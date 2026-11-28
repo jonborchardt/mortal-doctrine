@@ -570,6 +570,9 @@ importers:
       '@mortal-doctrine/commands':
         specifier: workspace:*
         version: link:../commands
+      '@mortal-doctrine/movement':
+        specifier: workspace:*
+        version: link:../movement
       '@mortal-doctrine/sim-core':
         specifier: workspace:*
         version: link:../sim-core
