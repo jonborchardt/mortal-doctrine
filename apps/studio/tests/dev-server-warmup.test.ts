@@ -50,6 +50,24 @@ afterAll(async () => {
   expect(server.httpServer?.listening).toBe(false);
 }, TIMEOUT_MS);
 
+// Runs first, against the fresh server: the e2e `webServer` probe requests this path and starts
+// Studio tests once it answers, so every lab must already be transformed by then.
+it(
+  'ticket 0208: the dev server readiness path answers only after every lazy lab component is transformed',
+  async () => {
+    const urls = [...lazyLabComponentUrls().values()].flat();
+    expect(urls).toContain('/src/labs/animation/AnimationLab.tsx');
+    const response = await fetch(new URL('/__studio-ready', server.resolvedUrls?.local[0]));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('ready');
+
+    const graph = server.environments.client.moduleGraph;
+    const modules = await Promise.all(urls.map((url) => graph.getModuleByUrl(url)));
+    expect(urls.filter((_, index) => !modules[index]?.transformResult)).toEqual([]);
+  },
+  TIMEOUT_MS,
+);
+
 it(
   'ticket 0215: the Studio dev server transforms every lazy lab component at start, unrequested',
   async () => {
