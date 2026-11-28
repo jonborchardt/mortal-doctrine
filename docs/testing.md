@@ -75,11 +75,9 @@ Every simulation-layer subsystem must show:
   runner one screenshot-and-decode sample can take longer than the default 5 s `expect` budget.
 - Labs are tested by loading their URL directly. The Studio dev server pre-transforms every lab
   component at start (`server.warmup` in `apps/studio/vite.config.ts`), so a lab's first visit
-  does not spend the assertion budget on on-demand transforms of its lazy chunk. Warmup runs in
-  the background after the server listens, so Playwright waits on the dev-only `/__studio-ready`
-  path, which answers once every lab component is transformed and the server is idle (ticket
-  0208). Studio tests start only after warmup has finished; otherwise the first Studio test of a
-  run would wait behind the whole cold start inside its 5 s assertion budget.
+  does not spend the assertion budget on on-demand transforms of its lazy chunk. Playwright waits
+  on the dev-only `/__studio-ready` path, which answers once warmup has finished, so the first
+  Studio test does not pay the cold start (ticket 0208).
 
 ## Visual evidence
 

@@ -21,8 +21,7 @@ async function freePort(): Promise<number> {
 process.env.MD_E2E_GAME_PORT ??= String(await freePort());
 process.env.MD_E2E_STUDIO_PORT ??= String(await freePort());
 
-// `ready` is the path the server must answer before tests start. The Studio's answers only once
-// every lab is warmed (ticket 0208), so the first Studio test does not pay the cold start.
+// Studio's readiness path answers only after lab warmup (ticket 0208).
 const apps = [
   { name: 'game', port: process.env.MD_E2E_GAME_PORT, ready: '' },
   { name: 'studio', port: process.env.MD_E2E_STUDIO_PORT, ready: '/__studio-ready' },
