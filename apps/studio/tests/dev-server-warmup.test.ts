@@ -10,17 +10,20 @@ const POLL_TIMEOUT_MS = 45_000;
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-// Every component a `src/labs/<id>/lab.ts` imports lazily, read from disk.
-function lazyLabComponentUrls(): string[] {
+// Every component a `src/labs/<id>/lab.ts` imports lazily, read from disk, keyed by lab directory.
+function lazyLabComponentUrls(): Map<string, string[]> {
   const labsDir = new URL('../src/labs/', import.meta.url);
-  return readdirSync(labsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((dir) => {
-      const source = readFileSync(new URL(`${dir.name}/lab.ts`, labsDir), 'utf8');
-      return [...source.matchAll(/import\('\.\/(\w+)'\)/g)].map(
-        (match) => `/src/labs/${dir.name}/${match[1]}.tsx`,
-      );
-    });
+  return new Map(
+    readdirSync(labsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((dir) => {
+        const source = readFileSync(new URL(`${dir.name}/lab.ts`, labsDir), 'utf8');
+        const urls = [...source.matchAll(/import\('\.\/(\w+)'\)/g)].map(
+          (match) => `/src/labs/${dir.name}/${match[1]}.tsx`,
+        );
+        return [dir.name, urls] as const;
+      }),
+  );
 }
 
 let server: ViteDevServer;
@@ -51,8 +54,13 @@ it(
   'ticket 0215: the Studio dev server transforms every lazy lab component at start, unrequested',
   async () => {
     expect(server.httpServer?.listening).toBe(true);
-    const urls = lazyLabComponentUrls();
+    const byLab = lazyLabComponentUrls();
+    // A lab whose lazy import this file cannot read would silently go unchecked (ticket 0205).
+    const unreadLabs = [...byLab].filter(([, found]) => found.length === 0).map(([lab]) => lab);
+    expect(unreadLabs, 'lab directories with no lazy component import found in lab.ts').toEqual([]);
+    const urls = [...byLab.values()].flat();
     expect(urls).toContain('/src/labs/audio/AudioLab.tsx');
+    expect(urls).toContain('/src/labs/replay/ReplayLab.tsx');
 
     const graph = server.environments.client.moduleGraph;
     const untransformed = async () => {
