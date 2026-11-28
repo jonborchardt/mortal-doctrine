@@ -118,6 +118,7 @@ test('loads the Training Hall and its fixtures from its own origin without error
   );
   expect(urls.filter((url) => url.startsWith(href('/fixtures/arena/')))).toEqual([]);
   expect(urls).toContain(href('/fixtures/skeleton/manifest.json'));
+  expect(urls.some((url) => url.startsWith(href('/fixtures/skeleton/textures/')))).toBe(true);
   for (const url of urls.filter((url) => /^https?:/.test(url))) {
     expect(new URL(url).origin, url).toBe(new URL(baseURL ?? '').origin);
   }

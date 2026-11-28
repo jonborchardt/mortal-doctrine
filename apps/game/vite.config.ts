@@ -26,9 +26,16 @@ function contentAssets(name: string, packageDir: string): Plugin {
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const path = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
-        if (!path.startsWith(prefix)) return next();
-        const file = resolve(assets, path.slice(prefix.length));
+        const raw = (req.url ?? '').split('?')[0] ?? '';
+        if (!raw.startsWith(prefix)) return next();
+        let path: string;
+        try {
+          path = decodeURIComponent(raw.slice(prefix.length));
+        } catch {
+          res.statusCode = 404; // malformed escape
+          return res.end();
+        }
+        const file = resolve(assets, path);
         // Never serve anything outside the assets directory (`..` traversal).
         const inside = relative(assets, file);
         const outside = inside.startsWith('..') || isAbsolute(inside);
@@ -37,7 +44,12 @@ function contentAssets(name: string, packageDir: string): Plugin {
           return res.end();
         }
         res.setHeader('Content-Type', CONTENT_TYPES[extname(file)] ?? 'application/octet-stream');
-        createReadStream(file).pipe(res);
+        createReadStream(file)
+          .on('error', () => {
+            res.statusCode = 500;
+            res.end();
+          })
+          .pipe(res);
       });
     },
     writeBundle(options) {
