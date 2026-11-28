@@ -4,10 +4,17 @@ const MOVEMENT_LAB = '/labs/movement';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
+/**
+ * Steps the lab to `frame`. One actionability-checked focus, then one Enter per tick: a click per
+ * tick waits for stability every time and overran the test timeout on a loaded machine (0212).
+ */
 async function stepTo(page: Page, frame: number) {
   const readout = page.getByTestId('movement-frame');
   const current = Number(await readout.textContent());
-  for (let i = current; i < frame; i++) await button(page, 'Step').click();
+  const step = button(page, 'Step');
+  await expect(step).toBeEnabled();
+  await step.focus();
+  for (let i = current; i < frame; i++) await page.keyboard.press('Enter');
   await expect(readout).toHaveText(String(frame));
 }
 
