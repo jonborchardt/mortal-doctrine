@@ -130,9 +130,9 @@ test('loads the Training Hall and its fixtures from its own origin without error
 // the left wall and its right edge `visualBounds.right` at the right wall. The ground image must
 // cover the view there, at both canvas edges below the ground line (y = 460).
 const EDGES = [
-  { point: { x: 2, y: 520 }, colour: GROUND },
-  { point: { x: 958, y: 520 }, colour: GROUND },
-];
+  { x: 2, y: 520 },
+  { x: 958, y: 520 },
+].map((point) => ({ point, colour: GROUND }));
 
 test('the ground covers the view at both camera extremes', async ({ page }, testInfo) => {
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });

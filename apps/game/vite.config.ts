@@ -17,17 +17,12 @@ const CONTENT_TYPES: Record<string, string> = {
 function contentAssets(name: string, packageDir: string): Plugin {
   const assets = fileURLToPath(new URL(`${packageDir}/assets`, import.meta.url));
   const prefix = `/content/${name}/`;
-  let outDir = '';
-  const checkAssets = () => {
-    if (!existsSync(join(assets, 'manifest.json'))) {
-      throw new Error(`content assets: no manifest.json in ${assets}`);
-    }
-  };
   return {
     name: 'mortal-doctrine-content-assets',
-    configResolved(config) {
-      checkAssets();
-      outDir = resolve(config.root, config.build.outDir);
+    configResolved() {
+      if (!existsSync(join(assets, 'manifest.json'))) {
+        throw new Error(`content assets: no manifest.json in ${assets}`);
+      }
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -37,7 +32,7 @@ function contentAssets(name: string, packageDir: string): Plugin {
         // Never serve anything outside the assets directory (`..` traversal).
         const inside = relative(assets, file);
         const outside = inside.startsWith('..') || isAbsolute(inside);
-        if (outside || !existsSync(file) || !statSync(file).isFile()) {
+        if (outside || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
           res.statusCode = 404;
           return res.end();
         }
@@ -45,9 +40,9 @@ function contentAssets(name: string, packageDir: string): Plugin {
         createReadStream(file).pipe(res);
       });
     },
-    writeBundle() {
-      checkAssets();
-      cpSync(assets, join(outDir, 'content', name), { recursive: true });
+    writeBundle(options) {
+      if (!options.dir) throw new Error('content assets: build output has no dir');
+      cpSync(assets, join(options.dir, 'content', name), { recursive: true });
     },
   };
 }
