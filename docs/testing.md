@@ -71,7 +71,9 @@ Every simulation-layer subsystem must show:
 - Assert behavior, not existence: counters advance, Step adds exactly one frame, keys move x.
 - Wait with auto-retrying assertions (`expect(...).toHaveText`, `expect.poll`). Never
   `waitForTimeout`.
-- Labs are tested by loading their URL directly.
+- Labs are tested by loading their URL directly. The Studio dev server pre-transforms every lab
+  component at start (`server.warmup` in `apps/studio/vite.config.ts`), so a lab's first visit
+  does not spend the assertion budget on on-demand transforms of its lazy chunk.
 
 ## Visual evidence
 

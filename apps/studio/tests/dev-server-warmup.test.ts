@@ -1,0 +1,65 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createServer, type ViteDevServer } from 'vite';
+
+// Ticket 0215: a lab's first paint must not wait for on-demand transforms of its lazy chunk.
+// A cold dev server start is slow, so Vitest's 5 s defaults do not apply in this file.
+const TIMEOUT_MS = 60_000;
+const POLL_TIMEOUT_MS = 45_000;
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+// Every component a `src/labs/<id>/lab.ts` imports lazily, read from disk.
+function lazyLabComponentUrls(): string[] {
+  const labsDir = new URL('../src/labs/', import.meta.url);
+  return readdirSync(labsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((dir) => {
+      const source = readFileSync(new URL(`${dir.name}/lab.ts`, labsDir), 'utf8');
+      return [...source.matchAll(/import\('\.\/(\w+)'\)/g)].map(
+        (match) => `/src/labs/${dir.name}/${match[1]}.tsx`,
+      );
+    });
+}
+
+let server: ViteDevServer;
+let cacheDir: string;
+
+beforeAll(async () => {
+  // A private cache, so the e2e dev server's node_modules/.vite is never rewritten from here.
+  cacheDir = mkdtempSync(`${root}/node_modules/.vite-warmup-test-`);
+  server = await createServer({
+    root,
+    configFile: `${root}/vite.config.ts`,
+    cacheDir,
+    logLevel: 'silent',
+    server: { host: '127.0.0.1', port: 0, strictPort: false },
+    // Skip the dependency scan: this test is about source transforms, not pre-bundling.
+    optimizeDeps: { noDiscovery: true },
+  });
+  await server.listen();
+}, TIMEOUT_MS);
+
+afterAll(async () => {
+  await server.close();
+  rmSync(cacheDir, { recursive: true, force: true });
+  expect(server.httpServer?.listening).toBe(false);
+}, TIMEOUT_MS);
+
+it(
+  'ticket 0215: the Studio dev server transforms every lazy lab component at start, unrequested',
+  async () => {
+    expect(server.httpServer?.listening).toBe(true);
+    const urls = lazyLabComponentUrls();
+    expect(urls).toContain('/src/labs/audio/AudioLab.tsx');
+
+    const graph = server.environments.client.moduleGraph;
+    const untransformed = async () => {
+      const modules = await Promise.all(urls.map((url) => graph.getModuleByUrl(url)));
+      return urls.filter((_, index) => !modules[index]?.transformResult);
+    };
+    await expect.poll(untransformed, { timeout: POLL_TIMEOUT_MS }).toEqual([]);
+  },
+  TIMEOUT_MS,
+);
