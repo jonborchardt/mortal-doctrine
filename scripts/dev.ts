@@ -3,9 +3,10 @@
 // Runs directly under Node 24 type stripping: keep it dependency-free and erasable-syntax only.
 //
 // Usage: node scripts/dev.ts <command> [args...]
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 
 const POLL_MS = 500;
+const LIST_ATTEMPTS = 5;
 const windows = process.platform === 'win32';
 const [command, ...args] = process.argv.slice(2);
 if (command === undefined) {
@@ -43,35 +44,51 @@ if (windows) watchAncestors();
 function watchAncestors(): void {
   const watched = [process.ppid];
   // The direct parent is the cmd.exe that pnpm starts scripts with, and it outlives pnpm. Find
-  // the rest of the chain (pnpm itself, the corepack shim, the `pnpm.cmd` shell) by command line.
-  execFile(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)" }',
-    ],
-    { windowsHide: true, maxBuffer: 64 * 1024 * 1024 },
-    (error, stdout) => {
-      if (error) return; // Still watching the direct parent.
-      const processes = new Map<number, { parent: number; commandLine: string }>();
-      for (const line of stdout.split(/\r?\n/)) {
-        const match = /^(\d+) (\d+) (.*)$/.exec(line);
-        if (match) {
-          processes.set(Number(match[1]), { parent: Number(match[2]), commandLine: match[3]! });
+  // the rest of the chain (pnpm itself, the corepack shim, the `pnpm.cmd` shell) by command line,
+  // one process at a time: on a loaded machine, listing every process takes ~35 s and a lookup by
+  // PID a few. A failed lookup is retried a few times; meanwhile the direct parent is watched.
+  // A process that is exiting can still be listed, without a command line: treat it as gone.
+  const ancestorLookup = [
+    `$p = ${process.ppid}`,
+    'for ($i = 0; $i -lt 32; $i++) {',
+    '  $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p"; if (-not $o.CommandLine) { break }',
+    '  "$p $($o.ParentProcessId) $($o.CommandLine)"',
+    "  if ($i -and $o.CommandLine -notmatch 'pnpm') { break }; $p = $o.ParentProcessId",
+    '}',
+  ].join('\n');
+  let listing: ChildProcess | undefined;
+  // Leave no PowerShell behind when the tree ends first.
+  process.on('exit', () => listing?.kill());
+  const listAncestors = (attempt: number): void => {
+    listing = execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', ancestorLookup],
+      { windowsHide: true },
+      (error, stdout) => {
+        if (error) {
+          if (attempt < LIST_ATTEMPTS)
+            setTimeout(() => listAncestors(attempt + 1), POLL_MS).unref();
+          return;
         }
-      }
-      let pid = processes.get(process.ppid)?.parent;
-      while (pid !== undefined && !watched.includes(pid)) {
-        const ancestor = processes.get(pid);
-        // Gone already (killed before this listing) counts as dead: keep it so the poll sees it.
-        if (ancestor && !/pnpm/i.test(ancestor.commandLine)) break;
-        watched.push(pid);
-        pid = ancestor?.parent;
-      }
-    },
-  );
+        const processes = new Map<number, { parent: number; commandLine: string }>();
+        for (const line of stdout.split(/\r?\n/)) {
+          const match = /^(\d+) (\d+) (.*)$/.exec(line);
+          if (match) {
+            processes.set(Number(match[1]), { parent: Number(match[2]), commandLine: match[3]! });
+          }
+        }
+        let pid = processes.get(process.ppid)?.parent;
+        while (pid !== undefined && !watched.includes(pid)) {
+          const ancestor = processes.get(pid);
+          // Gone already (killed before this lookup) counts as dead: keep it so the poll sees it.
+          if (ancestor && !/pnpm/i.test(ancestor.commandLine)) break;
+          watched.push(pid);
+          pid = ancestor?.parent;
+        }
+      },
+    );
+  };
+  listAncestors(1);
 
   // PID reuse could hide a death; the window is too small to engineer around.
   setInterval(() => {

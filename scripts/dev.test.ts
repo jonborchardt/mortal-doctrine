@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const launcher = join(import.meta.dirname, 'dev.ts');
 const fixture = join(import.meta.dirname, 'fixtures', 'dev-tree.ts');
+const loadedMachine = join(import.meta.dirname, 'fixtures', 'loaded-machine');
 
 function isAlive(pid: number): boolean {
   try {
@@ -22,8 +23,8 @@ function isAlive(pid: number): boolean {
  * reach the processes below it. Elsewhere it is the pnpm running this test, which passes a
  * SIGTERM down by itself.
  */
-function spawnPnpmDev(cwd: string): ChildProcess {
-  const options: SpawnOptions = { cwd, stdio: ['ignore', 'pipe', 'inherit'] };
+function spawnPnpmDev(cwd: string, env = process.env): ChildProcess {
+  const options: SpawnOptions = { cwd, env, stdio: ['ignore', 'pipe', 'inherit'] };
   if (process.platform === 'win32') return spawn('pnpm run dev', { ...options, shell: true });
   const pnpm = process.env['npm_execpath'] ?? 'pnpm';
   return /\.[cm]?js$/.test(pnpm)
@@ -61,14 +62,13 @@ describe('dev launcher', () => {
     expect(code).toBe(7);
   });
 
-  it('leaves no process behind when the pnpm run that started it is killed', async () => {
-    // A `pnpm dev` like the real one: pnpm runs a package script that calls the launcher.
-    const directory = mkdtempSync(join(tmpdir(), 'dev-launcher-'));
-    directories.push(directory);
+  /** Runs a `pnpm dev` like the real one, kills the `pnpm` run and expects the tree to end. */
+  async function expectTreeEndsWhenPnpmIsKilled(directory: string, env = process.env) {
+    // pnpm runs a package script that calls the launcher.
     const dev = `node "${launcher}" node "${fixture}"`;
     writeFileSync(join(directory, 'package.json'), JSON.stringify({ scripts: { dev } }));
 
-    const pnpm = spawnPnpmDev(directory);
+    const pnpm = spawnPnpmDev(directory, env);
     started.push(pnpm.pid!);
     let output = '';
     pnpm.stdout!.on('data', (chunk: Buffer) => (output += chunk.toString()));
@@ -90,5 +90,28 @@ describe('dev launcher', () => {
       timeout: 30_000,
       interval: 100,
     });
+  }
+
+  function temporaryDirectory(): string {
+    const directory = mkdtempSync(join(tmpdir(), 'dev-launcher-'));
+    directories.push(directory);
+    return directory;
+  }
+
+  it('leaves no process behind when the pnpm run that started it is killed', async () => {
+    await expectTreeEndsWhenPnpmIsKilled(temporaryDirectory());
   }, 70_000);
+
+  it.skipIf(process.platform !== 'win32')(
+    'leaves no process behind when the process queries are slow or fail at first (Windows)',
+    async () => {
+      // WMI on a loaded machine, as the launcher's PowerShell sees it: see the fixture.
+      const key = Object.keys(process.env).find((name) => /^PSModulePath$/i.test(name));
+      const modules = [loadedMachine, ...(key ? [process.env[key]] : [])].join(';');
+      const env = { ...process.env, [key ?? 'PSModulePath']: modules };
+      const directory = temporaryDirectory();
+      await expectTreeEndsWhenPnpmIsKilled(directory, env);
+    },
+    70_000,
+  );
 });
