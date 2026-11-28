@@ -63,7 +63,7 @@ describe('dev launcher', () => {
   });
 
   /** Runs a `pnpm dev` like the real one, kills the `pnpm` run and expects the tree to end. */
-  async function expectTreeEndsWhenPnpmIsKilled(directory: string, env = process.env) {
+  async function expectTreeEndsWhenPnpmIsKilled(directory: string, env?: NodeJS.ProcessEnv) {
     // pnpm runs a package script that calls the launcher.
     const dev = `node "${launcher}" node "${fixture}"`;
     writeFileSync(join(directory, 'package.json'), JSON.stringify({ scripts: { dev } }));
@@ -109,8 +109,7 @@ describe('dev launcher', () => {
       const key = Object.keys(process.env).find((name) => /^PSModulePath$/i.test(name));
       const modules = [loadedMachine, ...(key ? [process.env[key]] : [])].join(';');
       const env = { ...process.env, [key ?? 'PSModulePath']: modules };
-      const directory = temporaryDirectory();
-      await expectTreeEndsWhenPnpmIsKilled(directory, env);
+      await expectTreeEndsWhenPnpmIsKilled(temporaryDirectory(), env);
     },
     70_000,
   );

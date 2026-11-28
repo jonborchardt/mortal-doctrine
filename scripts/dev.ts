@@ -51,9 +51,10 @@ function watchAncestors(): void {
   const ancestorLookup = [
     `$p = ${process.ppid}`,
     'for ($i = 0; $i -lt 32; $i++) {',
-    '  $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p"; if (-not $o.CommandLine) { break }',
-    '  "$p $($o.ParentProcessId) $($o.CommandLine)"',
-    "  if ($i -and $o.CommandLine -notmatch 'pnpm') { break }; $p = $o.ParentProcessId",
+    '  $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p"',
+    "  if ($i -and $o.CommandLine -and $o.CommandLine -notmatch 'pnpm') { break }",
+    // Gone already (killed before this lookup) counts as dead: print it so the poll sees it.
+    '  if ($i) { "$p" }; if (-not $o.CommandLine) { break }; $p = $o.ParentProcessId',
     '}',
   ].join('\n');
   let listing: ChildProcess | undefined;
@@ -70,21 +71,7 @@ function watchAncestors(): void {
             setTimeout(() => listAncestors(attempt + 1), POLL_MS).unref();
           return;
         }
-        const processes = new Map<number, { parent: number; commandLine: string }>();
-        for (const line of stdout.split(/\r?\n/)) {
-          const match = /^(\d+) (\d+) (.*)$/.exec(line);
-          if (match) {
-            processes.set(Number(match[1]), { parent: Number(match[2]), commandLine: match[3]! });
-          }
-        }
-        let pid = processes.get(process.ppid)?.parent;
-        while (pid !== undefined && !watched.includes(pid)) {
-          const ancestor = processes.get(pid);
-          // Gone already (killed before this lookup) counts as dead: keep it so the poll sees it.
-          if (ancestor && !/pnpm/i.test(ancestor.commandLine)) break;
-          watched.push(pid);
-          pid = ancestor?.parent;
-        }
+        watched.push(...(stdout.match(/^\d+/gm) ?? []).map(Number));
       },
     );
   };
