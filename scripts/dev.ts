@@ -48,7 +48,10 @@ function watchAncestors(): void {
   // one process at a time: on a loaded machine, listing every process takes ~35 s and a lookup by
   // PID a few. A failed lookup is retried a few times; meanwhile the direct parent is watched.
   // A process that is exiting can still be listed, without a command line: treat it as gone.
+  // CIM errors are non-terminating: stop on them so a failed lookup exits non-zero and is retried
+  // instead of printing a truncated chain.
   const ancestorLookup = [
+    "$ErrorActionPreference = 'Stop'",
     `$p = ${process.ppid}`,
     'for ($i = 0; $i -lt 32; $i++) {',
     '  $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p"',
