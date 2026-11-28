@@ -1,9 +1,5 @@
 import { parseCommandList } from '@mortal-doctrine/commands';
-import {
-  arenaRulesSchema,
-  DEFAULT_ARENA_RULES,
-  DEFAULT_MOVEMENT_PARAMETERS,
-} from '@mortal-doctrine/movement';
+import { arenaRulesSchema, DEFAULT_ARENA_RULES } from '@mortal-doctrine/movement';
 import { parseFrameInputs, type FrameInputs } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -13,7 +9,13 @@ import {
   type InputProvider,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
-import { movementPairSchema, REPLAY_VERSION, type Replay, type ReplayChecksum } from './format';
+import {
+  DEFAULT_MOVEMENT_PAIR,
+  movementPairSchema,
+  REPLAY_VERSION,
+  type Replay,
+  type ReplayChecksum,
+} from './format';
 import { digestInputs, EMPTY_INPUTS_DIGEST, formatHash, hashState } from './hash';
 
 const DEFAULT_CHECKSUM_INTERVAL = 60;
@@ -50,9 +52,7 @@ export function createReplayRecorder(config: ReplayRecorderConfig): ReplayRecord
     historyCapacity: config.options?.historyCapacity ?? DEFAULT_HISTORY_CAPACITY,
     // Validated copies, so the replay does not alias the caller's objects.
     commands: parseCommandList(config.options?.commands ?? []),
-    movement: movementPairSchema.parse(
-      config.options?.movement ?? [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
-    ),
+    movement: movementPairSchema.parse(config.options?.movement ?? DEFAULT_MOVEMENT_PAIR),
     arena: arenaRulesSchema.parse(config.options?.arena ?? DEFAULT_ARENA_RULES),
   };
   if (serializeState(getState()) !== serializeState(createInitialState(options))) {

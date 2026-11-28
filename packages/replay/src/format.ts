@@ -27,6 +27,11 @@ export const movementPairSchema = z
   .tuple([movementParametersSchema, movementParametersSchema])
   .readonly();
 
+export const DEFAULT_MOVEMENT_PAIR = [
+  DEFAULT_MOVEMENT_PARAMETERS,
+  DEFAULT_MOVEMENT_PARAMETERS,
+] as const;
+
 export const replaySchema = z
   .object({
     replayVersion: z.literal(REPLAY_VERSION),
@@ -38,10 +43,7 @@ export const replaySchema = z
         /** Missing on import (replays exported before commands were recorded) reads as none. */
         commands: commandListSchema.default([]),
         /** Missing on import (replays exported before they were recorded) read as the defaults. */
-        movement: movementPairSchema.default([
-          DEFAULT_MOVEMENT_PARAMETERS,
-          DEFAULT_MOVEMENT_PARAMETERS,
-        ]),
+        movement: movementPairSchema.default(DEFAULT_MOVEMENT_PAIR),
         arena: arenaRulesSchema.default(DEFAULT_ARENA_RULES),
       })
       .readonly(),
