@@ -68,7 +68,7 @@ composed session from its production package. A gap names the ticket that closes
 | Arena and parallax (M1.12)              | done   | The game draws `arena-training-hall` through the camera; the labs draw the placeholder  |
 | Visual effects (M1.13)                  | done   | Spawned once per event, live and in playback                                            |
 | Audio (M1.14)                           | done   | Cues trigger once per event; `clear()` restarts a timeline on one player                |
-| Replay (M1.15)                          | gap    | Records and replays without desync; the player returns each tick's events. Options #216 |
+| Replay (M1.15)                          | done   | Records and replays without desync, with every `createInitialState` option (#216)       |
 | Mesh deformation and skinning (M1.16)   | done   | Not part of the composition; covered by the Skeleton Lab                                |
 | Arena consistency (gameplay vs. visual) | done   | `integration-arena.test.ts` (placeholder); `arena-training-hall` tests                  |
 | Determinism (soak, restore)             | done   | `integration-soak.test.ts`: 36,037 frames, 24 seeded restores, equal hashes and events  |
@@ -81,8 +81,8 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 - **#222** Texture manifests: share one loaded manifest between several renderables. The lab
   hands one mannequin a non-releasing copy of the other's textures.
 - **#219** Animation Lab: draw with the Pixi skeletal renderer (deferred from M1.18).
-- **#216** (filed earlier) Replay: sessions created with `movement` or `arena` options cannot
-  be recorded, so the lab's session uses the default movement parameters and arena.
+- **#216** (closed) Replay records and plays sessions created with `movement` or `arena`
+  options. The lab's session still uses the default movement parameters and arena.
 
 M2 combat work on the simulation side is not blocked by any of these. #222 should
 land before the M2 sandbox draws hits on two mannequins. The game screen already runs the
