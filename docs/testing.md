@@ -71,6 +71,8 @@ Every simulation-layer subsystem must show:
 - Assert behavior, not existence: counters advance, Step adds exactly one frame, keys move x.
 - Wait with auto-retrying assertions (`expect(...).toHaveText`, `expect.poll`). Never
   `waitForTimeout`.
+- The canvas colour poll (`expectColours` in `e2e/canvas.ts`) has a 15 s budget: on a starved
+  runner one screenshot-and-decode sample can take longer than the default 5 s `expect` budget.
 - Labs are tested by loading their URL directly. The Studio dev server pre-transforms every lab
   component at start (`server.warmup` in `apps/studio/vite.config.ts`), so a lab's first visit
   does not spend the assertion budget on on-demand transforms of its lazy chunk.
