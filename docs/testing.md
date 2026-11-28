@@ -78,6 +78,10 @@ Every simulation-layer subsystem must show:
   does not spend the assertion budget on on-demand transforms of its lazy chunk. Playwright waits
   on the dev-only `/__studio-ready` path, which answers once warmup has finished, so the first
   Studio test does not pay the cold start (ticket 0208).
+- Playwright runs one worker per four hardware threads, at most 3 and at least 1, because each
+  worker renders WebGL in software (SwiftShader); the default of half the threads starved tests
+  into timeouts (ticket 0213). The measurements are in the comment above `workers` in
+  `playwright.config.ts`.
 
 ## Visual evidence
 
