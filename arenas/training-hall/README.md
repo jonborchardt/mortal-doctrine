@@ -8,9 +8,10 @@ The Training Hall arena: one definition holding both the gameplay arena rules a 
 with and the presentation data drawn for it. The package's tests are the consistency check
 between the two halves.
 
-**Non-goals:** wiring into `apps/game`, `match-view`, the Studio labs or the M2 sandbox, and
-serving `assets/` to the browser (a separate ticket; the game still draws the placeholder arena);
-real art, stage hazards, foreground layers; an arena registry or selection; a shared engine
+**Used by** `apps/game`, which creates its match with `rules`, draws `arena` and serves
+`assets/` at `/content/arena-training-hall/` (ADR 0008).
+
+**Non-goals:** wiring into `match-view`, the Studio labs or the M2 sandbox; real art, stage hazards, foreground layers; an arena registry or selection; a shared engine
 `ArenaDefinition` type or checker.
 
 ## API

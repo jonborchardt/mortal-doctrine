@@ -100,6 +100,11 @@ Each content package keeps assets in `assets/` with an `assets/manifest.json`:
 ```
 
 - Paths are relative to the manifest, forward slashes, no `..`.
+- The app that composes a content package serves its `assets/` unmodified at
+  `/content/<package name without scope>/` on the app's own origin (dev middleware plus a copy
+  into `dist/content/<name>/` at build), so the manifest URL is
+  `/content/<name>/manifest.json`. Example: `apps/game/vite.config.ts` serves
+  `/content/arena-training-hall/`. See ADR 0008.
 - Texture files: `<attachment-or-name>@2x.png`, kebab-case.
 - Every content file (manifest, rig, animation set, move list) has an integer `schemaVersion`;
   loaders validate with the Zod schema for that version and reject unknown versions.

@@ -316,9 +316,9 @@ manifest texture ids); `createArenaRenderable` is a registered renderable that d
 back to front in one renderer layer, shifting each horizontally by its factor for the frame's
 `View` (Pixi-free rule: `parallaxToScreen`). It owns the textures it is given. Gameplay bounds
 stay in `movement`. The first arena content package, `@mortal-doctrine/arena-training-hall`,
-holds its rules and presentation data in one definition checked by its tests; it is not wired
-into any app yet (#233), so the game draws the placeholder arena through `match-view`. See the
-package README.
+holds its rules and presentation data in one definition checked by its tests; the game creates
+its match with those rules and draws that arena through `match-view`, loading the textures from
+`/content/arena-training-hall/` (ADR 0008). See the package README.
 
 **Effects (implemented, `@mortal-doctrine/effects`).** Zod-validated effect definitions
 (`core/<name>` or `<character>/<name>`; placeholder `sprite` or `particles`) and an event-type →
@@ -333,8 +333,9 @@ Integration Lab share: `createTickSource` splits a runner advance into per-tick
 `{ state, events }`; `createPresenter` feeds the camera and audio every tick, then draws once
 through the camera's view; `mountMatchStage` builds the Pixi stage (renderer, arena, two
 skeletons, effects) and queues mounts so a teardown and the next build never interleave. It names no rig,
-arena, cue or effect: the placeholder match is its `./testing` fixture, which the game uses
-until content packages are wired in (#233). See the package README.
+arena, cue or effect: the placeholder match is its `./testing` fixture. The game uses it for
+the fighters, commands, effects and audio, and the Training Hall for the arena. See the package
+README.
 
 The 960×540 viewport and the 2× texture resolution are **defaults, not architectural
 constraints**. No code may assume the logical viewport equals the arena width.

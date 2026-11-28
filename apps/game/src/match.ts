@@ -3,9 +3,11 @@
 // `App.tsx`, so PixiJS ships as its own chunk.
 import { createAudioPlayer, type TriggeredCue } from '@mortal-doctrine/audio';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
+import { TRAINING_HALL } from '@mortal-doctrine/arena-training-hall';
 import { createPresenter, createTickSource, mountMatchStage } from '@mortal-doctrine/match-view';
-// No content packages exist yet (ticket #226): the game shows the placeholder match fixture.
-// The one production import of a `testing` entry; see `docs/testing.md`.
+// The arena is the Training Hall; the fighters, commands, effects, audio and seed are still the
+// placeholder match fixture until character content exists. The one production import of a
+// `testing` entry; see `docs/testing.md`.
 import {
   PRESENTATION,
   SESSION_OPTIONS,
@@ -13,7 +15,20 @@ import {
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
-import { createSimulationRunner } from '@mortal-doctrine/simulation';
+import { createInitialState, createSimulationRunner } from '@mortal-doctrine/simulation';
+
+const SESSION = { ...SESSION_OPTIONS, arena: TRAINING_HALL.rules };
+const ARENA_STAGE = {
+  ...STAGE,
+  arena: TRAINING_HALL.arena,
+  // Served by this app's Vite config from the package's `assets/` (ADR 0008).
+  arenaManifest: '/content/arena-training-hall/manifest.json',
+};
+const ARENA_PRESENTATION = {
+  ...PRESENTATION,
+  camera: { ...PRESENTATION.camera, bounds: TRAINING_HALL.arena.visualBounds },
+  initial: createInitialState(SESSION),
+};
 
 /**
  * Starts the match in `host`, writing the HUD into the `[data-readout]` nodes of `root` directly
@@ -25,7 +40,7 @@ export function startMatch(
   root: HTMLElement,
   onError: (cause: unknown) => void,
 ): () => void {
-  const mount = mountMatchStage(host, STAGE);
+  const mount = mountMatchStage(host, ARENA_STAGE);
   let disposed = false;
   let teardown = () => {};
   const readouts = new Map(
@@ -45,7 +60,7 @@ export function startMatch(
         createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
         createInputCapture(DEFAULT_PLAYER_BINDINGS[1]),
       ] as const;
-      const runner = createSimulationRunner(SESSION_OPTIONS);
+      const runner = createSimulationRunner(SESSION);
       // Sampled once per simulation tick, so taps shorter than a tick are not lost.
       const ticks = createTickSource(
         () => runner.state,
@@ -56,7 +71,7 @@ export function startMatch(
         ...toneAudio(new AudioContext()),
         gestureTarget: window,
       });
-      const presenter = createPresenter({ ...PRESENTATION, audio, draw: stage.draw });
+      const presenter = createPresenter({ ...ARENA_PRESENTATION, audio, draw: stage.draw });
 
       // Counted as they appear: the effects list and the audio log both forget old entries.
       let activeEffects = new Set<string>();
@@ -82,6 +97,7 @@ export function startMatch(
         write('frame', String(state.frame));
         write('fps', String(Math.round(renderer.fps)));
         write('p1-x', String(state.fighters[0].x / SUBUNITS_PER_UNIT));
+        write('p2-x', String(state.fighters[1].x / SUBUNITS_PER_UNIT));
         write('effects-spawned', String(effectsSpawned));
         write('audio-cues', String(cuesPlayed));
       });
