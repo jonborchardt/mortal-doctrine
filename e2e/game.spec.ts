@@ -51,7 +51,7 @@ test('keyboard input moves player one', async ({ page }) => {
   await page.keyboard.up('KeyA');
 });
 
-// The placeholder match at rest: the fighters' pushbox edges (210 and 750 world units) plus the
+// The match at rest: the fighters' pushbox edges (210 and 750 world units) plus the
 // 80-unit margin a side, so the camera shows 700 world units across the 960 px canvas (960 / 700
 // = 1.3714 px per world unit), centred on x = 480 between the fighters at 240 and 720, ground
 // line at y = 460. A mannequin's body attachment is centred 130 world units above its feet:
@@ -104,19 +104,62 @@ test('a jump spawns effects and triggers audio cues', async ({ page }) => {
   await page.keyboard.up('ArrowUp');
 });
 
-test('loads its fixtures from its own origin without failed requests or errors', async ({
+test('loads the Training Hall and its fixtures from its own origin without errors', async ({
   page,
   baseURL,
 }) => {
   // The stage has loaded both manifests and every texture once it draws.
   await expectMatchAtRest(page);
   const urls = requested.get(page) ?? [];
-  for (const manifest of ['arena', 'skeleton']) {
-    expect(urls).toContain(new URL(`/fixtures/${manifest}/manifest.json`, baseURL).href);
-  }
-  expect(urls.filter((url) => url.includes('/fixtures/')).length).toBeGreaterThan(2);
+  const href = (path: string) => new URL(path, baseURL).href;
+  expect(urls).toContain(href('/content/arena-training-hall/manifest.json'));
+  expect(urls.some((url) => url.startsWith(href('/content/arena-training-hall/textures/')))).toBe(
+    true,
+  );
+  expect(urls.filter((url) => url.startsWith(href('/fixtures/arena/')))).toEqual([]);
+  expect(urls).toContain(href('/fixtures/skeleton/manifest.json'));
   for (const url of urls.filter((url) => /^https?:/.test(url))) {
     expect(new URL(url).origin, url).toBe(new URL(baseURL ?? '').origin);
   }
   expect(problems.get(page)).toEqual([]);
+});
+
+// The Training Hall is 960 world units wide and the standing pushbox 60, so a fighter at a wall
+// stands 30 units from it. With both fighters at a wall the camera frames them at its closest
+// zoom, clamped to the arena's visual bounds: the canvas's left edge is `visualBounds.left` at
+// the left wall and its right edge `visualBounds.right` at the right wall. The ground image must
+// cover the view there, at both canvas edges below the ground line (y = 460).
+const EDGES = [
+  { point: { x: 2, y: 520 }, colour: GROUND },
+  { point: { x: 958, y: 520 }, colour: GROUND },
+];
+
+test('the ground covers the view at both camera extremes', async ({ page }, testInfo) => {
+  await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
+  const p1 = page.getByTestId('p1-x');
+  const p2 = page.getByTestId('p2-x');
+
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.down('Numpad4');
+  await expect(p1).toHaveText('30');
+  await expect.poll(async () => Number(await p2.textContent())).toBeLessThan(200);
+  await expectColours(page, EDGES);
+  await page.screenshot({
+    path: testInfo.outputPath('game-training-hall-left.png'),
+    fullPage: true,
+  });
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('Numpad4');
+
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('Numpad6');
+  await expect(p2).toHaveText('930');
+  await expect.poll(async () => Number(await p1.textContent())).toBeGreaterThan(760);
+  await expectColours(page, EDGES);
+  await page.screenshot({
+    path: testInfo.outputPath('game-training-hall-right.png'),
+    fullPage: true,
+  });
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('Numpad6');
 });

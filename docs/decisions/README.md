@@ -13,3 +13,4 @@ supersedes the old one and update the old one's status line.
 | 0005 | [Layered workspace packages with enforced boundaries](0005-workspace-package-boundaries.md) | Accepted                 |
 | 0006 | [Studio labs with convention-based registration](0006-studio-labs.md)                       | Accepted                 |
 | 0007 | [Character content isolation](0007-character-content-isolation.md)                          | Accepted (not yet built) |
+| 0008 | [Content asset delivery at `/content/<package>/`](0008-content-asset-delivery.md)           | Accepted                 |

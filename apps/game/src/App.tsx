@@ -48,6 +48,9 @@ export function App() {
           P1 x <span data-testid="p1-x" data-readout="p1-x" />
         </span>
         <span>
+          P2 x <span data-testid="p2-x" data-readout="p2-x" />
+        </span>
+        <span>
           Effects <span data-testid="effects-spawned" data-readout="effects-spawned" />
         </span>
         <span>
@@ -58,7 +61,7 @@ export function App() {
         ref={hostRef}
         data-testid="arena"
         role="img"
-        aria-label="Two mannequin fighters in the placeholder arena"
+        aria-label="Two mannequin fighters in the Training Hall arena"
         className="w-full max-w-[960px]"
       />
       <p className="text-sm text-neutral-400">

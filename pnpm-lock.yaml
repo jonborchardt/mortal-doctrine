@@ -221,6 +221,9 @@ importers:
 
   apps/game:
     dependencies:
+      '@mortal-doctrine/arena-training-hall':
+        specifier: workspace:*
+        version: link:../../arenas/training-hall
       '@mortal-doctrine/audio':
         specifier: workspace:*
         version: link:../../packages/audio

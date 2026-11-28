@@ -83,7 +83,9 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
 - Declarative, schema-validated definitions (stats, moves with frame data, rig, animations,
   effects, audio cues) plus optional custom mechanics through engine-provided extension points.
 - Assets under the package's `assets/` with a manifest; see
-  [content-conventions.md](content-conventions.md).
+  [content-conventions.md](content-conventions.md). The composing app serves them at
+  `/content/<package name without scope>/` (ADR 0008; `apps/game/vite.config.ts` does it for
+  `arena-training-hall`).
 - Adding a character must not require engine changes for ordinary behavior. If it does, the
   engine contract is missing something: raise a separate ticket.
 
@@ -96,7 +98,7 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   rendering controls select the viewport (recreating the loop), toggle interpolation (with an
   alpha readout), register a lab-local fixture renderable in a chosen layer and pick its texture
   resolution; a readout lists every fixture's update count, destroy count and texture release. The game
-  shows frame number, FPS, player one's x in world units, and counts of effects spawned and
+  draws the Training Hall arena and shows frame number, FPS, each player's x in world units, and counts of effects spawned and
   audio cues triggered.
 - The Input Lab (`/labs/input`) shows, per player, raw device state (held keys, gamepad buttons
   and stick), presses latched for the next tick, the frames sampled each tick, and a log of
