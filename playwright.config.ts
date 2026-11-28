@@ -21,9 +21,11 @@ async function freePort(): Promise<number> {
 process.env.MD_E2E_GAME_PORT ??= String(await freePort());
 process.env.MD_E2E_STUDIO_PORT ??= String(await freePort());
 
+// `ready` is the path the server must answer before tests start. The Studio's answers only once
+// every lab is warmed (ticket 0208), so the first Studio test does not pay the cold start.
 const apps = [
-  { name: 'game', port: process.env.MD_E2E_GAME_PORT },
-  { name: 'studio', port: process.env.MD_E2E_STUDIO_PORT },
+  { name: 'game', port: process.env.MD_E2E_GAME_PORT, ready: '' },
+  { name: 'studio', port: process.env.MD_E2E_STUDIO_PORT, ready: '/__studio-ready' },
 ];
 const isCI = Boolean(process.env.CI);
 
@@ -54,9 +56,9 @@ export default defineConfig({
       launchOptions: { args: ['--enable-unsafe-swiftshader'] },
     },
   })),
-  webServer: apps.map(({ name, port }) => ({
+  webServer: apps.map(({ name, port, ready }) => ({
     command: `pnpm --filter @mortal-doctrine/${name} exec vite --host 127.0.0.1 --port ${port} --strictPort`,
-    url: `http://127.0.0.1:${port}`,
+    url: `http://127.0.0.1:${port}${ready}`,
     reuseExistingServer: false,
   })),
 });
