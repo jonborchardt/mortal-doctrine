@@ -48,6 +48,7 @@ export const JAB: Move = {
   startup: 3,
   active: 2,
   recovery: 4,
+  cancels: [],
   hitboxes: [
     {
       from: 3,
@@ -77,6 +78,7 @@ export const FLICK: Move = {
   startup: 0,
   active: 3,
   recovery: 2,
+  cancels: [],
   hitboxes: [
     {
       from: 0,
@@ -111,6 +113,7 @@ export const TWO_HIT: Move = {
   startup: 2,
   active: 5,
   recovery: 3,
+  cancels: [],
   hitboxes: [
     {
       from: 2,
@@ -169,6 +172,7 @@ export const SWEEP: Move = {
   startup: 5,
   active: 3,
   recovery: 8,
+  cancels: [],
   hitboxes: [
     {
       from: 5,
@@ -198,6 +202,7 @@ export const AIR_KICK: Move = {
   startup: 4,
   active: 6,
   recovery: 50,
+  cancels: [],
   hitboxes: [
     {
       from: 4,
@@ -227,6 +232,7 @@ export const AIR_JAB: Move = {
   startup: 2,
   active: 2,
   recovery: 2,
+  cancels: [],
   hitboxes: [
     {
       from: 2,
@@ -251,6 +257,7 @@ export const AIR_JAB: Move = {
 /** Every fixture move; the default hurtboxes are deliberately not centred on the origin. */
 export const FIXTURE_COMBAT_DATA: FighterCombatData = {
   maxHealth: 1000,
+  buffer: 0,
   moves: [JAB, FLICK, TWO_HIT, SWEEP, AIR_KICK, AIR_JAB],
   hurtboxes: {
     standing: [{ x: -2000, y: 0, width: 5000, height: 12_000 }],
@@ -267,6 +274,9 @@ export interface CombatScenario {
   /** The frame the move's command fires on (the `move-start` frame). */
   readonly start: number;
   readonly inputs: (frame: number) => FrameInputs;
+  /** Both fighters' commands and data, when not `FIXTURE_COMMANDS` / `FIXTURE_COMBAT_DATA`. */
+  readonly commands?: readonly CommandDefinition[];
+  readonly data?: FighterCombatData;
 }
 
 const solo =
@@ -395,3 +405,164 @@ export function combatBlockScript(frame: number): FrameInputs {
   const c = frame % 360;
   return [p0, c < 120 ? RIGHT | DOWN : c < 240 ? RIGHT : p1];
 }
+
+/** Quarter-circle forward plus A2 within 12 frames: the chain fixture's motion command. */
+export const SPECIAL: CommandDefinition = {
+  id: 'special',
+  motion: ['down', 'down-forward', 'forward'],
+  trigger: { buttons: ['A2'], edge: 'press', chordWindow: 0 },
+  maxFrames: 12,
+};
+/** The chain fixture's commands: A1 `punch`, A3 `heavy` and the `special` motion. */
+export const CHAIN_COMMANDS: readonly CommandDefinition[] = [PUNCH, HEAVY, SPECIAL];
+
+/**
+ * Standing `punch`: 3 / 2 / 6 (11 frames), the jab's box, 30 damage. On hit it cancels into
+ * `heavy` or `special` on move frames 4..7.
+ */
+export const CHAIN_LIGHT: Move = {
+  id: 'light',
+  command: 'punch',
+  stance: 'standing',
+  startup: 3,
+  active: 2,
+  recovery: 6,
+  hitboxes: [
+    {
+      from: 3,
+      to: 4,
+      boxes: [
+        {
+          x: 3000,
+          y: 8000,
+          width: 5000,
+          height: 2000,
+          group: 0,
+          damage: 30,
+          ...reaction(3, 12, 400, 300, 800),
+          ...guard('mid', 8, 400, 2),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [
+    { into: 'heavy', from: 4, to: 7, on: 'hit' },
+    { into: 'special', from: 4, to: 7, on: 'hit' },
+  ],
+};
+
+/**
+ * Standing `heavy`: 4 / 3 / 12 (19 frames), 70 damage. On hit or block it cancels into `special`
+ * on move frames 5..9.
+ */
+export const CHAIN_HEAVY: Move = {
+  id: 'heavy',
+  command: 'heavy',
+  stance: 'standing',
+  startup: 4,
+  active: 3,
+  recovery: 12,
+  hitboxes: [
+    {
+      from: 4,
+      to: 6,
+      boxes: [
+        {
+          x: 3000,
+          y: 6000,
+          width: 7000,
+          height: 3000,
+          group: 0,
+          damage: 70,
+          ...reaction(5, 16, 600, 400, 900),
+          ...guard('mid', 10, 600, 5),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [{ into: 'special', from: 5, to: 9, on: 'either' }],
+};
+
+/** Standing `special` (quarter-circle forward + A2): 6 / 3 / 20 (29 frames), 120 damage. */
+export const CHAIN_SPECIAL: Move = {
+  id: 'special',
+  command: 'special',
+  stance: 'standing',
+  startup: 6,
+  active: 3,
+  recovery: 20,
+  hitboxes: [
+    {
+      from: 6,
+      to: 8,
+      boxes: [
+        {
+          x: 3000,
+          y: 5000,
+          width: 9000,
+          height: 4000,
+          group: 0,
+          damage: 120,
+          ...reaction(6, 20, 1500, 600, 1200),
+          ...guard('mid', 12, 1000, 15),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
+/**
+ * The chain data set (with `CHAIN_COMMANDS`): light → heavy → special, a 5-frame input buffer
+ * and the fixture hurtboxes. Separate from `FIXTURE_COMBAT_DATA`, which has no buffer and no
+ * cancels.
+ */
+export const CHAIN_COMBAT_DATA: FighterCombatData = {
+  maxHealth: 1000,
+  buffer: 5,
+  moves: [CHAIN_SPECIAL, CHAIN_HEAVY, CHAIN_LIGHT],
+  hurtboxes: FIXTURE_COMBAT_DATA.hurtboxes,
+};
+
+/**
+ * Player 0's chain against a standing player 1, as a 120-frame loop (`CHAIN_COMMANDS`,
+ * `CHAIN_COMBAT_DATA`): walks in on frames 0..27, light on 30 (hits on 33), heavy on 34, the
+ * first frozen tick of the light's hitstop, so it is buffered and cancels the light on 37 (hits
+ * on 41), then the special's motion on 46..48, which cancels the heavy on 48 (hits on 54).
+ */
+export function combatChainScript(frame: number): FrameInputs {
+  const c = frame % 120;
+  if (c < 28) return [RIGHT, 0];
+  const p0 = { 30: A1, 34: A3, 46: DOWN, 47: DOWN | RIGHT, 48: RIGHT | A2 }[c] ?? 0;
+  return [p0, 0];
+}
+
+/**
+ * A Combat Lab scenario in which player 0 buffers a command while stunned (`CHAIN_COMMANDS`,
+ * `CHAIN_COMBAT_DATA`, `COMBAT_LAB_ARENA`): player 1 walks in and hits with its light on frame
+ * 33; player 0 is in hitstun on frames 37..48 and presses A1 on frame 46, so its own light waits
+ * in the buffer and starts on frame 49, the tick the stun ends.
+ */
+export const CHAIN_STUN_SCENARIO: CombatScenario = {
+  id: 'chain-stun',
+  name: 'Buffer in hitstun: light pressed on frame 46, starts on 49',
+  move: CHAIN_LIGHT,
+  start: 49,
+  inputs: (frame) => [frame === 46 ? A1 : 0, frame < 28 ? LEFT : frame === 30 ? A1 : 0],
+  commands: CHAIN_COMMANDS,
+  data: CHAIN_COMBAT_DATA,
+};
+
+/** The Combat Lab's chain scenario: the first loop of `combatChainScript`, then nothing. */
+export const CHAIN_SCENARIO: CombatScenario = {
+  id: 'chain',
+  name: 'Chain: light, heavy, special (buffered input, two cancels)',
+  move: CHAIN_LIGHT,
+  start: 30,
+  inputs: (frame) => (frame < 120 ? combatChainScript(frame) : [0, 0]),
+  commands: CHAIN_COMMANDS,
+  data: CHAIN_COMBAT_DATA,
+};

@@ -115,7 +115,10 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   through production `step`, paused at frame 0. Readouts show the frame and player 1's move id,
   move frame and phase; a timeline has one cell per move frame (S / A / R) with the current one
   marked; an SVG view draws both fighters' hurtboxes and hitboxes (`combatBoxes`) and pushboxes
-  (`pushboxOf`) with text labels. Move select, Play/Pause, Step and Reset.
+  (`pushboxOf`) with text labels. Move select, Play/Pause, Step and Reset. The chain scenario
+  (`CHAIN_SCENARIO`) plays light, heavy, special with a buffered input and two cancels: readouts
+  list player 1's move sequence and buffered commands, and the timeline gets one row per move
+  with cancel windows, the cancelled frame and the buffered frame marked.
 - The Pose Constraints Lab (`/labs/pose-constraints`) runs the mannequin's rest pose through the
   production constraint stage (`MANNEQUIN_REACH`: two-bone IK on the right arm, an aim on the
   head, angle limits). Drag the target or type its position; a mix slider and a bend control

@@ -73,6 +73,23 @@ export const moveSchema = z
     hitboxes: frameRangesOf(hitboxSchema),
     /** Ranges that replace the default hurtboxes on their frames (empty `boxes` = none). */
     hurtboxes: frameRangesOf(boxSchema),
+    /**
+     * Moves this one can be cancelled into: on move frames `from..to` (inclusive), when `on`
+     * holds for this move instance (`hit`: a group hit unblocked; `block`: a group was blocked;
+     * `either`: a group connected; `always`), a command of the move `into` starts it instead.
+     */
+    cancels: z
+      .array(
+        z
+          .strictObject({
+            into: z.string().min(1),
+            from: frameCount,
+            to: frameCount,
+            on: z.enum(['hit', 'block', 'either', 'always']),
+          })
+          .readonly(),
+      )
+      .readonly(),
   })
   .superRefine((move, ctx) => {
     const total = move.startup + move.active + move.recovery;
@@ -83,6 +100,12 @@ export const moveSchema = z
         message: `startup + active + recovery is ${total}, not an int32`,
       });
     }
+    move.cancels.forEach((cancel, index) => {
+      const issue = (message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['cancels', index, 'to'], message });
+      if (cancel.from > cancel.to) issue(`must be at least from (${cancel.from})`);
+      if (cancel.to >= total) issue(`must be below the move's ${total} frames`);
+    });
     const firstActive = move.startup;
     const lastActive = move.startup + move.active - 1;
     for (const key of ['hitboxes', 'hurtboxes'] as const) {
@@ -112,6 +135,8 @@ export const fighterCombatDataSchema = z
   .strictObject({
     /** The health a fighter starts with; positive. */
     maxHealth: positive,
+    /** Unfrozen ticks a command recognised while the fighter cannot act is kept; 0 = none. */
+    buffer: frameCount,
     /** In priority order: the first matching move starts. Ids are unique. */
     moves: z.array(moveSchema).readonly(),
     /** Default hurtboxes per stance. */
@@ -132,6 +157,14 @@ export const fighterCombatDataSchema = z
           message: `duplicate id "${move.id}"`,
         });
       }
+      move.cancels.forEach((cancel, cancelIndex) => {
+        if (data.moves.some((other) => other.id === cancel.into)) return;
+        ctx.addIssue({
+          code: 'custom',
+          path: ['moves', index, 'cancels', cancelIndex, 'into'],
+          message: `unknown move "${cancel.into}"`,
+        });
+      });
     });
   })
   .readonly();
@@ -143,8 +176,13 @@ const actionSchema = z.discriminatedUnion('kind', [
       kind: z.literal('move'),
       move: z.string(),
       frame: frameCount,
-      /** Hit groups of this move instance that have already hit, ascending and unique. */
+      /**
+       * Hit groups of this move instance that have already hit or been blocked, ascending and
+       * unique.
+       */
       connected: z.array(int32Schema.nonnegative()).readonly(),
+      /** The groups of `connected` that were blocked, ascending and unique. */
+      blocked: z.array(int32Schema.nonnegative()).readonly(),
     })
     .readonly(),
   z
@@ -182,8 +220,31 @@ const fighterCombatSchema = z
     health: int32Schema.nonnegative(),
     /** Frozen ticks still to come; the same for both fighters. */
     hitstop: frameCount,
+    /**
+     * Commands recognised while the fighter could not act, in recognition order, each with the
+     * unfrozen ticks it can still be used on (`1..data.buffer`). Command ids are unique.
+     */
+    buffered: z
+      .array(z.strictObject({ command: z.string().min(1), frames: positive }).readonly())
+      .readonly(),
   })
-  .superRefine(({ data, action, health }, ctx) => {
+  .superRefine(({ data, action, health, buffered }, ctx) => {
+    buffered.forEach((entry, index) => {
+      if (entry.frames > data.buffer) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['buffered', index, 'frames'],
+          message: `must be at most the buffer (${data.buffer})`,
+        });
+      }
+      if (buffered.findIndex((other) => other.command === entry.command) !== index) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['buffered', index, 'command'],
+          message: `duplicate command "${entry.command}"`,
+        });
+      }
+    });
     if (health > data.maxHealth) {
       ctx.addIssue({
         code: 'custom',
@@ -217,6 +278,15 @@ const fighterCombatSchema = z
         issue(`move "${move.id}" has no hit group ${group}`);
       }
     });
+    action.blocked.forEach((group, index) => {
+      const issue = (message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['action', 'blocked', index], message });
+      const previous = action.blocked[index - 1];
+      if (previous !== undefined && group <= previous) {
+        issue(`must be above the previous group (${previous})`);
+      }
+      if (!action.connected.includes(group)) issue(`group ${group} is not in connected`);
+    });
   })
   .readonly();
 
@@ -246,6 +316,7 @@ export type MovePhase = 'startup' | 'active' | 'recovery';
 /** No moves and no hurtboxes: what a fighter gets when the `combat` option is omitted. */
 export const DEFAULT_FIGHTER_COMBAT_DATA: FighterCombatData = {
   maxHealth: 1000,
+  buffer: 0,
   moves: [],
   hurtboxes: { standing: [], crouching: [], airborne: [] },
 };
@@ -260,9 +331,10 @@ export interface MoveEndEvent extends SimulationEventEnvelope<'move-end'> {
   readonly move: string;
   /**
    * `completed`: the last frame ran. `landed`: an airborne move's fighter touched the ground.
-   * `interrupted`: the fighter was hit.
+   * `interrupted`: the fighter was hit. `cancelled`: another move started inside a cancel window
+   * (its `move-start` follows on the same tick).
    */
-  readonly reason: 'completed' | 'landed' | 'interrupted';
+  readonly reason: 'completed' | 'landed' | 'interrupted' | 'cancelled';
 }
 /** An active hitbox of `attacker`'s move overlapped a hurtbox of `defender` (phase 6). */
 export interface HitEvent extends SimulationEventEnvelope<'hit'> {
@@ -334,8 +406,8 @@ export function initialCombat(
   ],
 ): CombatSlice {
   return [
-    { data: data[0], action: NEUTRAL, health: data[0].maxHealth, hitstop: 0 },
-    { data: data[1], action: NEUTRAL, health: data[1].maxHealth, hitstop: 0 },
+    { data: data[0], action: NEUTRAL, health: data[0].maxHealth, hitstop: 0, buffered: [] },
+    { data: data[1], action: NEUTRAL, health: data[1].maxHealth, hitstop: 0, buffered: [] },
   ];
 }
 
@@ -356,13 +428,45 @@ function replaceActions(
   ];
 }
 
+type Buffered = CombatSlice[number]['buffered'];
+
+/** `buffered` with each of `commands` at the full `buffer` frames (new ones appended in order). */
+function record(buffered: Buffered, commands: readonly string[], buffer: number): Buffered {
+  if (buffer === 0 || commands.length === 0) return buffered;
+  const fresh = [...new Set(commands)].filter(
+    (command) => !buffered.some((entry) => entry.command === command),
+  );
+  return [
+    ...buffered.map((entry) =>
+      commands.includes(entry.command) ? { ...entry, frames: buffer } : entry,
+    ),
+    ...fresh.map((command) => ({ command, frames: buffer })),
+  ];
+}
+
+/** Does the cancel condition `on` hold for this move instance? */
+function cancelHolds(
+  on: Move['cancels'][number]['on'],
+  action: CombatAction & { kind: 'move' },
+): boolean {
+  if (on === 'always') return true;
+  if (on === 'either') return action.connected.length > 0;
+  if (on === 'block') return action.blocked.length > 0;
+  return action.connected.length > action.blocked.length;
+}
+
 /**
- * Phase "combat actions", before movement. Nothing happens during hitstop. Otherwise, per
- * player: a running move advances one frame and ends (`move-end` `completed`) when it runs out;
- * a `hitstun`, `blockstun` or `landing` stun counts down and ends (`stun-end`) when it has run out; then a
- * neutral fighter (also one whose move or stun just ended) starts the first move in move-list
- * order whose `command` fired for that player this tick and whose `stance` is the fighter's
- * start-of-tick stance. Pure.
+ * Phase "combat actions", before movement. During hitstop the only thing that happens is that
+ * this tick's commands enter each fighter's buffer. Otherwise, per player: a running move
+ * advances one frame and ends (`move-end` `completed`) when it runs out; a `hitstun`,
+ * `blockstun` or `landing` stun counts down and ends (`stun-end`) when it has run out. Then
+ * selection runs over the candidates, this tick's commands plus the buffered ones: a neutral
+ * fighter (also one whose move or stun just ended) starts the first move in move-list order
+ * whose `command` is a candidate and whose `stance` is the fighter's start-of-tick stance; a
+ * fighter still in a move does the same among the targets of that move's cancels whose window
+ * covers the new move frame and whose condition holds (`move-end` `cancelled`, then
+ * `move-start`). Starting a move empties the buffer. Otherwise the buffered commands age by one
+ * tick, and a fighter in a move or stun buffers this tick's commands. Pure.
  */
 export function updateCombatActions(
   slice: CombatSlice,
@@ -375,10 +479,21 @@ export function updateCombatActions(
   },
 ): CombatUpdate {
   const { frame, fighters, commands } = context;
-  if (slice[0].hitstop > 0) return { slice, events: [] };
+  const firedBy = (player: 0 | 1) =>
+    commands.filter((fired) => fired.player === player).map((fired) => fired.command);
+  if (slice[0].hitstop > 0) {
+    const frozen = (player: 0 | 1): CombatSlice[number] => {
+      const fighter = slice[player];
+      return {
+        ...fighter,
+        buffered: record(fighter.buffered, firedBy(player), fighter.data.buffer),
+      };
+    };
+    return { slice: [frozen(0), frozen(1)], events: [] };
+  }
   const events: CombatEvent[] = [];
-  const advance = (player: 0 | 1): CombatAction => {
-    const { data } = slice[player];
+  const advance = (player: 0 | 1): CombatSlice[number] => {
+    const { data, buffered } = slice[player];
     let action = slice[player].action;
     const running = currentMove(slice[player]);
     if (action.kind === 'move') {
@@ -407,21 +522,61 @@ export function updateCombatActions(
         action = { ...action, frames, velocity: null };
       }
     }
-    if (action.kind === 'neutral') {
+    const fired = firedBy(player);
+    if (action.kind !== 'stun') {
+      const current = action;
+      /** `undefined`: any move (neutral); otherwise the ids the running move cancels into now. */
+      const targets =
+        current.kind === 'move'
+          ? (running?.cancels ?? [])
+              .filter(
+                (cancel) =>
+                  cancel.from <= current.frame &&
+                  current.frame <= cancel.to &&
+                  cancelHolds(cancel.on, current),
+              )
+              .map((cancel) => cancel.into)
+          : undefined;
       const stance = stanceOf(fighters[player]);
       const start = data.moves.find(
         (move) =>
           move.stance === stance &&
-          commands.some((fired) => fired.player === player && fired.command === move.command),
+          (targets?.includes(move.id) ?? true) &&
+          (fired.includes(move.command) ||
+            buffered.some((entry) => entry.command === move.command)),
       );
       if (start) {
+        if (current.kind === 'move') {
+          events.push(
+            Object.freeze({
+              type: 'move-end',
+              frame,
+              player,
+              move: current.move,
+              reason: 'cancelled',
+            }),
+          );
+        }
         events.push(Object.freeze({ type: 'move-start', frame, player, move: start.id }));
-        action = { kind: 'move', move: start.id, frame: 0, connected: [] };
+        return {
+          ...slice[player],
+          action: { kind: 'move', move: start.id, frame: 0, connected: [], blocked: [] },
+          buffered: [],
+        };
       }
     }
-    return action;
+    // Nothing started: the buffered commands age, and a fighter that cannot act keeps this
+    // tick's commands.
+    const aged = buffered.flatMap((entry) =>
+      entry.frames > 1 ? [{ ...entry, frames: entry.frames - 1 }] : [],
+    );
+    return {
+      ...slice[player],
+      action,
+      buffered: action.kind === 'neutral' ? aged : record(aged, fired, data.buffer),
+    };
   };
-  return { slice: replaceActions(slice, [advance(0), advance(1)]), events };
+  return { slice: [advance(0), advance(1)], events };
 }
 
 /**
@@ -589,7 +744,8 @@ function blocks(
  * the defender guards against (`blocks`, decided per hit on its own `level`) is a block instead:
  * a `block` event with `chip` as its `damage`. All hits are found before any is applied, so
  * trades do not depend on order. Each defender's `health` then drops by the damage and chip,
- * clamped at 0, and each attacker's action records the groups that hit or were blocked. A
+ * clamped at 0, and each attacker's action records the groups that hit or were blocked
+ * (`connected`) and which of those were blocked (`blocked`). A
  * fighter that was hit reacts to the first unblocked hit it took (event order): its move ends
  * (`move-end` `interrupted`) and it enters `hitstun`, or `air` stun when airborne
  * (`stun-start`); a fighter that blocked every hit enters `blockstun` from the first block. Both
@@ -698,8 +854,16 @@ export function updateCombatHits(
       return { ...fighter, action: stun };
     }
     if (action.kind !== 'move' || hits[player].length === 0) return fighter;
+    const sortGroups = (groups: number[]) => groups.sort((a, b) => a - b);
     const connected = [...action.connected, ...hits[player].map(({ group }) => group)];
-    return { ...fighter, action: { ...action, connected: connected.sort((a, b) => a - b) } };
+    const blocked = [
+      ...action.blocked,
+      ...hits[player].flatMap(({ group, event }) => (event.type === 'block' ? [group] : [])),
+    ];
+    return {
+      ...fighter,
+      action: { ...action, connected: sortGroups(connected), blocked: sortGroups(blocked) },
+    };
   };
   return { slice: [apply(0), apply(1)], events };
 }
