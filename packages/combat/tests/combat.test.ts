@@ -8,6 +8,7 @@ import {
   DEFAULT_FIGHTER_COMBAT_DATA,
   fighterCombatDataSchema,
   initialCombat,
+  LANDING_RECOVERY,
   lockedFighters,
   moveFrames,
   movePhase,
@@ -47,8 +48,8 @@ const standing = (x: number, facing: 1 | -1): CombatFighter => ({
 const FIGHTERS = [standing(24_000, 1), standing(72_000, -1)] as const;
 
 const withActions = (p0: CombatAction, p1: CombatAction): CombatSlice => [
-  { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000 },
-  { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000 },
+  { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop: 0 },
+  { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop: 0 },
 ];
 const inMove = (move: Move, frame: number, connected: readonly number[] = []): CombatAction => ({
   kind: 'move',
@@ -75,12 +76,14 @@ describe('fixtures', () => {
     expect(COMBAT_SCENARIOS.slice(6).map((s) => [s.id, s.move.id])).toEqual([
       ['jab-close', 'jab'],
       ['two-hit-close', 'two-hit'],
+      ['jab-corner', 'jab'],
     ]);
     expect(combatSliceSchema.parse(initialCombat(DATA))).toEqual(withActions(NEUTRAL, NEUTRAL));
     expect(initialCombat()[1]).toEqual({
       data: DEFAULT_FIGHTER_COMBAT_DATA,
       action: NEUTRAL,
       health: 1000,
+      hitstop: 0,
     });
   });
 });
@@ -167,7 +170,9 @@ describe('updateCombatActions', () => {
         fighters: [{ ...FIGHTERS[0], ...change }, FIGHTERS[1]],
         commands: [{ player: 0, command }],
       });
-      expect(events.map((event) => event.move)).toEqual(expected === null ? [] : [expected]);
+      expect(events).toEqual(
+        expected === null ? [] : [{ type: 'move-start', frame: 0, player: 0, move: expected }],
+      );
     }
     expect(JSON.stringify(slice)).toBe(before);
   });
@@ -194,11 +199,21 @@ describe('combatBoxes', () => {
   // World rectangles [x (left), y (bottom), width, height] for player 0 (x 24000, facing 1)
   // and player 1 (x 72000, facing -1), worked out by hand from the fixture data:
   // facing 1: x = 24000 + box.x; facing -1: x = 72000 - box.x - box.width.
-  // Hitboxes also carry [group, damage].
+  // Hitboxes also carry [group, damage] and the reaction data of the fixture box with that
+  // damage (the two-hit boxes, then the jab and the air kick): hitstop, hitstun, pushback and launch.
   type Rect = [x: number, y: number, width: number, height: number, ...hit: [number, number] | []];
+  const REACTIONS: Record<number, object> = {
+    40: { hitstop: 2, hitstun: 5, pushback: 800, launch: { vx: 200, vy: 600 } },
+    60: { hitstop: 4, hitstun: 12, pushback: 1600, launch: { vx: 500, vy: 1000 } },
+    30: { hitstop: 4, hitstun: 9, pushback: 1000, launch: { vx: 300, vy: 700 } },
+    50: { hitstop: 3, hitstun: 8, pushback: 1000, launch: { vx: 300, vy: 800 } }, // jab
+    80: { hitstop: 3, hitstun: 10, pushback: 800, launch: { vx: 400, vy: 600 } }, // air kick
+  };
   const rects = (list: readonly Rect[]) =>
     list.map(([x, y, width, height, group, damage]) =>
-      group === undefined ? { x, y, width, height } : { x, y, width, height, group, damage },
+      group === undefined
+        ? { x, y, width, height }
+        : { x, y, width, height, group, damage, ...REACTIONS[damage ?? -1] },
     );
   const STAND: [Rect, Rect] = [
     [22_000, 0, 5000, 12_000],
@@ -422,5 +437,57 @@ describe('schemas', () => {
     rejects([0, 'action', 'frame'], -1);
     rejects([0, 'action', 'move'], 'uppercut');
     rejects([1, 'action', 'kind'], 'stunned');
+  });
+
+  it('reject bad hitstop, hitstun, pushback and launch values in a hitbox', () => {
+    const box = ['hitboxes', 0, 'boxes', 0];
+    for (const field of ['hitstop', 'hitstun', 'pushback']) {
+      rejectsMove([...box, field], -1);
+      rejectsMove([...box, field], 1.5);
+      rejectsMove([...box, field], undefined);
+      expect(issuePath(moveSchema, TWO_HIT, [...box, field], 0)).toBeUndefined();
+    }
+    rejectsMove([...box, 'launch'], undefined);
+    rejectsMove([...box, 'launch', 'vx'], 0.5);
+    rejectsMove([...box, 'launch', 'vy'], 2 ** 31);
+    rejectsMove([...box, 'launch', 'vz'], 1, [...box, 'launch']);
+    // A launch may point down or toward the attacker.
+    expect(
+      issuePath(moveSchema, TWO_HIT, [...box, 'launch'], { vx: -100, vy: -900 }),
+    ).toBeUndefined();
+    // Through the fighter data, the path names the move.
+    rejecter(fighterCombatDataSchema, FIXTURE_COMBAT_DATA)(['moves', 0, ...box, 'hitstun'], -3);
+  });
+
+  it('reject an out-of-range stun counter, a bad stun kind or velocity, and unequal hitstop', () => {
+    const stun = (kind: 'hitstun' | 'air' | 'landing', frames: number): CombatAction => ({
+      kind: 'stun',
+      stun: kind,
+      frames,
+      velocity: null,
+    });
+    const slice = withActions(stun('hitstun', 8), stun('landing', LANDING_RECOVERY));
+    expect(combatSliceSchema.parse(slice)).toEqual(slice);
+    const rejects = rejecter(combatSliceSchema, slice);
+    rejects([0, 'action', 'frames'], -1);
+    rejects([0, 'action', 'frames'], 2.5);
+    rejects([0, 'action', 'frames'], undefined);
+    rejects([1, 'action', 'frames'], LANDING_RECOVERY + 1);
+    rejects([1, 'action', 'frames'], -1);
+    rejects([0, 'action', 'stun'], 'dizzy');
+    rejects([0, 'action', 'velocity'], undefined);
+    rejects([0, 'action', 'velocity'], { vx: 1.5, vy: 0 }, [0, 'action', 'velocity', 'vx']);
+    rejects([0, 'action', 'connected'], [], [0, 'action']);
+    // An air stun ends by landing: its counter is always 0.
+    const air = withActions(stun('air', 0), NEUTRAL);
+    expect(combatSliceSchema.parse(air)).toEqual(air);
+    rejecter(combatSliceSchema, air)([0, 'action', 'frames'], 1);
+    // Hitstop: a frame count, the same for both fighters.
+    rejects([0, 'hitstop'], -1);
+    rejects([1, 'hitstop'], 0.5);
+    rejects([0, 'hitstop'], undefined);
+    rejects([0, 'hitstop'], 3, [1, 'hitstop']);
+    const frozen = slice.map((fighter) => ({ ...fighter, hitstop: 3 }));
+    expect(combatSliceSchema.parse(frozen)).toEqual(frozen);
   });
 });

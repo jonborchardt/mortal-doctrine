@@ -139,7 +139,8 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   rules in the `movement` README), (5) combat landing, (6) combat hits, (7) collect events; then
   `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
   where the fighter ended up afterwards, and hits are tested on the boxes of the state after the
-  tick (see Combat below). The `rng` slice has no phase yet
+  tick (see Combat below). During hitstop phases 1 and 2 run as usual, phases 3 to 5 change
+  nothing and phase 6 only counts the hitstop down. The `rng` slice has no phase yet
   (no gameplay draws), so `step` leaves it unchanged. The `arena` rules are read-only during a
   run; `createInitialState` and `deserializeState` check them against both fighters' pushboxes
   (width ≥ the two widest pushbox widths; `maxSeparation` above the two widest half-widths and
@@ -147,11 +148,15 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
 
 ### Combat
 
-**Implemented (M2.01 and M2.02, `@mortal-doctrine/combat`; data format, frame tables, the box
-query and the hit rules are in its README).** Each fighter has combat data (`maxHealth`, a move
-list and default hurtboxes per stance, `createInitialState({ combat: [p0, p1] })`), `health`, and
-an action: neutral, or a move with its frame counter and the hit groups that already hit. Stun,
-hitstop, pushback, blocking, cancels, combos and KO are later tickets.
+**Implemented (M2.01 to M2.03, `@mortal-doctrine/combat`; data format, frame tables, the box
+query, the hit rules and the hit reactions are in its README).** Each fighter has combat data
+(`maxHealth`, a move list and default hurtboxes per stance,
+`createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter and an
+action: neutral, a move with its frame counter and the hit groups that already hit, or a stun
+(`hitstun`, `air` or `landing`) with its remaining frames and a not-yet-applied velocity. Each
+hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`, `pushback` and
+`launch`. Blocking, buffering and cancels, combo counting and scaling, knockdown and KO are
+later tickets.
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -175,12 +180,30 @@ hitstop, pushback, blocking, cancels, combos and KO are later tickets.
   looks ahead at movement: a fighter airborne at the start of tick L who lands during L starts
   its airborne move and phase 5 ends it in the same tick, so frame L carries `move-start`,
   `land` and `move-end` `landed` and the state after it is neutral.
-- **Movement lock.** `step` derives `locked: [boolean, boolean]` (the action is a move after
-  phase 3) with combat's `lockedFighters` and passes it in `MovementContext`: this is how
+- **Movement lock.** `step` derives `locked: [boolean, boolean]` (the action is a move or a stun
+  after phase 3) with combat's `lockedFighters` and passes it in `MovementContext`: this is how
   movement learns that a fighter is not controllable, and neither slice reads or writes the
   other. A locked grounded fighter does not jump or walk, keeps `crouching` and decelerates by
   `groundFriction`; a locked airborne fighter integrates as usual; a locked fighter keeps its
   facing. Walls, max separation and pushbox separation are unchanged.
+- **Hit reactions (M2.03).** A fighter hit on tick H reacts to the first hit it took: its move,
+  if any, ends (`move-end` `interrupted`) and it enters `hitstun`, or `air` stun when airborne
+  (`stun-start`); both fighters' `hitstop` becomes the largest hitstop of the tick's hits. Ticks
+  `H + 1 .. H + hitstop` are frozen: `command` events still fire, nothing else advances, and a
+  command recognised then starts nothing. From the first unfrozen tick `U`, `hitstun` lasts
+  exactly `hitstun` unfrozen ticks; on tick `U + hitstun` the fighter is neutral (`stun-end`)
+  and may act. Frame advantage on hit is therefore `hitstun − (T − 1 − k)` for a move of `T`
+  frames hitting on move frame `k`. An `air` stun lasts until the fighter lands and is followed
+  by `LANDING_RECOVERY` (6) frames of `landing` stun. A stunned fighter can be hit again, which
+  restarts the reaction.
+- **How reactions reach movement.** Like the lock, through `MovementContext` only. `step`
+  spreads combat's `reactionMovement(state.combat, state.fighters)` (start-of-tick values) into
+  it: `frozen` (hitstop: movement returns the fighters unchanged), `velocity` (on tick `U`, the
+  defender's `pushback` as `vx` away from the attacker, or the `launch` for an airborne
+  defender; movement applies it in place of its velocity rule on that tick) and `pushed` (the
+  fighter is in hitstun: what the wall clamp removes from its step moves the other fighter the
+  opposite way, so in the corner the attacker is pushed back instead). The pushback distance is
+  `v + (v − f) + (v − 2f) + …` for speed `v` and the defender's `groundFriction` `f`.
 - **Cross-slice check.** Every move's `command` must be the id of a command definition. The rule
   is one function in `combat` (`unknownMoveCommands`) called by the state schema (path
   `state.combat.<player>.data.moves.<move>.command`) and by the replay schema
@@ -306,8 +329,8 @@ type SimulationEvent =
       readonly frame: number;
       readonly player: 0 | 1;
       readonly move: string;
-      readonly reason: 'completed' | 'landed';
-    } // the tick after the move's last frame, or the landing tick of an airborne move
+      readonly reason: 'completed' | 'landed' | 'interrupted';
+    } // the tick after the move's last frame, the landing tick of an airborne move, or the hit
   | {
       readonly type: 'hit';
       readonly frame: number;
@@ -316,7 +339,18 @@ type SimulationEvent =
       readonly move: string; // the attacker's move id
       readonly damage: number; // the hitbox's damage, not the health lost
       readonly contact: { readonly x: number; readonly y: number }; // integer intersection centre
-    }; // the tick whose resulting boxes first overlap, once per hit group and move instance
+    } // the tick whose resulting boxes first overlap, once per hit group and move instance
+  | {
+      readonly type: 'stun-start';
+      readonly frame: number;
+      readonly player: 0 | 1;
+      readonly kind: 'hitstun' | 'air' | 'landing';
+    } // the hit tick (hitstun, air) or the landing tick of an air-stunned fighter
+  | {
+      readonly type: 'stun-end';
+      readonly frame: number;
+      readonly player: 0 | 1;
+    }; // the tick control returns; a move may start on it
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -327,10 +361,12 @@ type SimulationEvent =
   is consumed or suppressed), movement events within a player as `jump`, `land`,
   `wall-contact`.
 - Combat events come from three phases. Order within a frame: `command` events; combat actions
-  by player, within a player `move-end` (`completed`) then `move-start`; movement events; combat
-  landing `move-end` (`landed`) by player; combat hits `hit` by attacker, within an attacker by
-  the data position of each hit group's first active box. So `land` precedes `move-end`
-  `landed`, and `hit` is last.
+  by player, within a player `move-end` (`completed`) or `stun-end`, then `move-start`; movement
+  events; combat landing `move-end` (`landed`) or `stun-start` (`landing`) by player; combat
+  hits: every `hit` by attacker, within an attacker by the data position of each hit group's
+  first active box, then per fighter that was hit, by player, `move-end` (`interrupted`) and
+  `stun-start`. So `land` precedes `move-end` `landed`, and a `hit` precedes the `move-end` and
+  `stun-start` it causes.
 - The array (and each event) is new and frozen every step. Nothing a consumer does with it can
   affect the simulation: the only inputs to `step` are state and `FrameInputs`.
 - The runner's `advance` returns `{ ticks, events }` with events in tick order; `stepOnce`

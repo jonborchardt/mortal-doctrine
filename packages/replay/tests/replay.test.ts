@@ -760,6 +760,22 @@ describe('a session with combat options', () => {
       /replay\.options\.combat\.1\.hurtboxes\.airborne: /,
     );
     expect(combat([first, { ...second, extra: true }])).toThrow(/replay\.options\.combat\.1: /);
+    // The hit reaction fields of a hitbox (M2.03) are required and non-negative.
+    const jabBox = (change: object) =>
+      withMove(0, {
+        hitboxes: FIXTURE_COMBAT_DATA.moves[0]?.hitboxes.map((range) => ({
+          ...range,
+          boxes: range.boxes.map((box) => ({ ...box, ...change })),
+        })),
+      });
+    for (const field of ['hitstop', 'hitstun', 'pushback']) {
+      expect(combat([jabBox({ [field]: -1 }), second])).toThrow(
+        `replay.options.combat.0.moves.0.hitboxes.0.boxes.0.${field}: `,
+      );
+      expect(combat([first, jabBox({ [field]: undefined })])).toThrow(
+        `replay.options.combat.1.moves.0.hitboxes.0.boxes.0.${field}: `,
+      );
+    }
   });
 
   it('rejects a move whose command is not among options.commands, never blaming the arena', () => {
@@ -1003,8 +1019,9 @@ describe('hashState', () => {
     // Re-pinned for M1.05: state gained `arena` and the full fighter movement state.
     // Re-pinned for M2.01: state gained the `combat` slice (per-fighter data and action).
     // Re-pinned for M2.02: combat data gained `maxHealth` and each fighter's entry `health`.
-    expect(hashState(initial)).toBe('3e69c12d');
-    expect(hashState(later)).toBe('aebfaf20');
+    // Re-pinned for M2.03: each fighter's combat entry gained `hitstop`.
+    expect(hashState(initial)).toBe('2e4a8ce1');
+    expect(hashState(later)).toBe('14fed414');
   });
 });
 
@@ -1019,9 +1036,16 @@ describe('a session with hits', () => {
     const provider = recorder.provider(combatBrawlScript);
     const events: SimulationEvent[] = [];
     for (let i = 0; i < 1200; i++) events.push(...runner.stepOnce(provider));
-    // Not vacuous: both fighters hit, and both ended at zero health.
+    // Not vacuous: both fighters hit, and both ended at zero health; the hits stunned, froze
+    // (hitstop) and interrupted moves.
     const attackers = events.flatMap((event) => (event.type === 'hit' ? [event.attacker] : []));
     expect(new Set(attackers)).toEqual(new Set([0, 1]));
+    const count = (type: string) => events.filter((event) => event.type === type).length;
+    expect(count('stun-start')).toBe(count('hit'));
+    expect(count('stun-end')).toBeGreaterThan(20);
+    expect(
+      events.some((event) => event.type === 'move-end' && event.reason === 'interrupted'),
+    ).toBe(true);
     expect(runner.state.combat.map((fighter) => fighter.health)).toEqual([0, 0]);
 
     const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));

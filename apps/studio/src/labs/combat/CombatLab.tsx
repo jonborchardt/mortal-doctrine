@@ -50,6 +50,8 @@ interface Session {
   loads: number;
   /** The `hit` events of the latest batch of ticks that had any; kept until the next hit or load. */
   hits: readonly HitEvent[];
+  /** The latest hit's attacker and the frame each fighter could act again (`null`: not yet). */
+  exchange: { attacker: 0 | 1; free: [number | null, number | null] } | null;
 }
 
 const DEFAULT_SCENARIO = COMBAT_SCENARIOS[0] as CombatScenario;
@@ -72,6 +74,7 @@ export function CombatLab() {
       scenario: DEFAULT_SCENARIO,
       loads: 0,
       hits: [],
+      exchange: null,
     };
     sessionRef.current = session;
     const readouts = new Map(
@@ -95,7 +98,7 @@ export function CombatLab() {
         last === undefined ? 0 : now - last,
         scenario.inputs,
       );
-      if (ticks > 0) keepHits(session, events);
+      if (ticks > 0) keepEvents(session, events);
       last = now;
       const { state } = runner;
       if (state.frame !== shownFrame || session.loads !== shownLoads) {
@@ -111,6 +114,9 @@ export function CombatLab() {
         write('p1-health', healthText(state, 0));
         write('p2-health', healthText(state, 1));
         write('hit', session.hits.length ? session.hits.map(hitText).join('; ') : 'none');
+        write('p2-stun', stunText(state, 1));
+        write('hitstop', String(state.combat[0].hitstop));
+        write('advantage', advantageText(session));
         const boxes = drawBoxes(state, session.hits);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
@@ -136,6 +142,7 @@ export function CombatLab() {
   const load = (session: Session) => {
     session.runner = createRunner();
     session.hits = [];
+    session.exchange = null;
     session.loads += 1;
   };
   const togglePause = () =>
@@ -145,7 +152,7 @@ export function CombatLab() {
     });
   const stepTick = () =>
     control((session) => {
-      keepHits(session, session.runner.stepOnce(session.scenario.inputs));
+      keepEvents(session, session.runner.stepOnce(session.scenario.inputs));
     });
   const chooseScenario = (id: string) =>
     control((session) => {
@@ -249,6 +256,29 @@ export function CombatLab() {
           <dd className="text-neutral-100" data-testid="combat-hit" data-readout="hit" />
         </div>
       </dl>
+      <dl
+        id="combat-reaction"
+        role="group"
+        aria-label="Hit reaction"
+        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
+      >
+        <div className="flex gap-2">
+          <dt>P2 stun</dt>
+          <dd className="text-neutral-100" data-testid="combat-p2-stun" data-readout="p2-stun" />
+        </div>
+        <div className="flex gap-2">
+          <dt>Hitstop left</dt>
+          <dd className="text-neutral-100" data-testid="combat-hitstop" data-readout="hitstop" />
+        </div>
+        <div className="flex gap-2">
+          <dt>Frame advantage</dt>
+          <dd
+            className="text-neutral-100"
+            data-testid="combat-advantage"
+            data-readout="advantage"
+          />
+        </div>
+      </dl>
       <section aria-label="Phase timeline" className="font-mono text-xs">
         <h2 className="mb-1 text-sm text-neutral-400">
           Phase timeline of {scenario.move.id}: one cell per move frame (S startup, A active, R
@@ -260,7 +290,7 @@ export function CombatLab() {
         data-testid="combat-view"
         role="img"
         aria-label="Both fighters' pushboxes, hurtboxes and hitboxes"
-        aria-describedby="combat-readouts combat-health"
+        aria-describedby="combat-readouts combat-health combat-reaction"
         className="w-full max-w-[720px] rounded"
         style={{ backgroundColor: VIEW_BACKGROUND }}
         viewBox={`0 ${-VIEW_HEIGHT} ${VIEW_WIDTH} ${VIEW_HEIGHT + VIEW_BELOW}`}
@@ -273,7 +303,10 @@ export function CombatLab() {
         from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code> (push), drawn in world
         units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit
         arena. Player 2 stands still. When a hit registers, its contact point is marked with a cross
-        labelled HIT and the Last hit readout names its frame; both stay until the next hit.
+        labelled HIT and the Last hit readout names its frame; both stay until the next hit. P2 stun
+        shows the stun state and the frames it has left, Hitstop left the frozen ticks still to
+        come, and Frame advantage the measured result of the latest hit: the frame the defender
+        could act again minus the frame the attacker could (shown once both have happened).
       </p>
     </section>
   );
@@ -339,10 +372,40 @@ function drawBox(
   return [rect, label];
 }
 
-/** Keeps every `hit` of a batch of ticks (Play may run several per animation frame), if any. */
-function keepHits(session: Session, events: readonly SimulationEvent[]): void {
+/**
+ * Keeps every `hit` of a batch of ticks (Play may run several per animation frame), if any, and
+ * measures the frame advantage: each hit starts a new exchange, and the first `move-end` (not
+ * interrupted) or `stun-end` of each fighter after it is the frame that fighter can act again.
+ */
+function keepEvents(session: Session, events: readonly SimulationEvent[]): void {
   const hits = events.filter((event): event is HitEvent => event.type === 'hit');
   if (hits.length) session.hits = hits;
+  for (const event of events) {
+    if (event.type === 'hit') {
+      session.exchange = { attacker: event.attacker, free: [null, null] };
+    } else if (
+      session.exchange &&
+      (event.type === 'stun-end' || (event.type === 'move-end' && event.reason !== 'interrupted'))
+    ) {
+      session.exchange.free[event.player] ??= event.frame;
+    }
+  }
+}
+
+function stunText(state: SimulationState, player: 0 | 1): string {
+  const { action } = state.combat[player];
+  if (action.kind !== 'stun') return 'none';
+  return action.stun === 'air' ? 'air' : `${action.stun} ${action.frames}`;
+}
+
+/** Defender's first free frame minus the attacker's, signed; `-` until both are known. */
+function advantageText({ exchange }: Session): string {
+  if (!exchange) return '-';
+  const attackerFree = exchange.free[exchange.attacker];
+  const defenderFree = exchange.free[exchange.attacker === 0 ? 1 : 0];
+  if (attackerFree === null || defenderFree === null) return '-';
+  const advantage = defenderFree - attackerFree;
+  return advantage > 0 ? `+${advantage}` : String(advantage);
 }
 
 function healthText(state: SimulationState, player: 0 | 1): string {

@@ -61,6 +61,25 @@ export interface MovementContext {
    * ignores its input and only decelerates; a locked fighter keeps its facing. Omitted = nobody.
    */
   readonly locked?: readonly [boolean, boolean];
+  /** The tick is frozen (e.g. hitstop): the slice is returned as it is, with no events. */
+  readonly frozen?: boolean;
+  /**
+   * Per fighter: a velocity applied this tick in place of rule 1 (no input, friction or gravity
+   * on this tick). A grounded fighter takes only `vx`. Omitted or `null` = none.
+   */
+  readonly velocity?: readonly [AppliedVelocity | null, AppliedVelocity | null];
+  /**
+   * Per fighter: being pushed back this tick (e.g. grounded hitstun). The part of its step the
+   * wall clamp removes moves the other fighter the same distance the other way, and the wall
+   * does not drop its `vx`. Omitted = nobody.
+   */
+  readonly pushed?: readonly [boolean, boolean];
+}
+
+/** World-space velocity in sub-units/frame, both int32. */
+export interface AppliedVelocity {
+  readonly vx: number;
+  readonly vy: number;
 }
 
 /**
@@ -93,6 +112,8 @@ export function pushboxOf(fighter: FighterState): Pushbox {
   return fighter.crouching ? pushboxes.crouching : pushboxes.standing;
 }
 
+const PLAYERS = [0, 1] as const;
+
 type Draft = { -readonly [K in keyof FighterState]: FighterState[K] };
 
 /** Rules 1–2: velocity from input (or gravity), then position and landing. */
@@ -100,12 +121,16 @@ function integrate(
   start: FighterState,
   input: InputFrame,
   locked: boolean,
+  applied: AppliedVelocity | null,
 ): { f: Draft; jumped: boolean } {
   const p = start.params;
   const d = resolveDirection(input);
   const f: Draft = { ...start };
   let jumped = false;
-  if (!f.grounded) {
+  if (applied) {
+    f.vx = applied.vx;
+    if (!f.grounded) f.vy = applied.vy;
+  } else if (!f.grounded) {
     f.vy -= p.gravity;
   } else if (locked) {
     // No jump, walk or crouch change: only ground friction.
@@ -158,19 +183,35 @@ export function updateMovement(
   context: MovementContext,
 ): { readonly slice: MovementSlice; readonly events: readonly MovementEvent[] } {
   const { frame, inputs, arena, locked = [false, false] } = context;
+  if (context.frozen) return { slice, events: [] };
+  const { velocity = [null, null], pushed = [false, false] } = context;
   const { width } = arena;
   const integrated = [
-    integrate(slice[0], inputs[0], locked[0]),
-    integrate(slice[1], inputs[1], locked[1]),
+    integrate(slice[0], inputs[0], locked[0], velocity[0]),
+    integrate(slice[1], inputs[1], locked[1], velocity[1]),
   ] as const;
   const drafts = [integrated[0].f, integrated[1].f] as const;
 
-  // Rule 3: wall clamp. Rule 6: velocity into the wall that corrected x is dropped.
-  for (const f of drafts) {
+  // Rule 3: wall clamp. Rule 6: velocity into the wall that corrected x is dropped, except for a
+  // pushed fighter, whose removed distance is remembered for the transfer below.
+  const clamp = (f: Draft) => {
     const h = pushboxOf(f).width / 2;
-    const clamped = Math.min(width - h, Math.max(h, f.x));
-    if ((clamped > f.x && f.vx < 0) || (clamped < f.x && f.vx > 0)) f.vx = 0;
+    return Math.min(width - h, Math.max(h, f.x));
+  };
+  const removed = [0, 0];
+  for (const player of PLAYERS) {
+    const f = drafts[player];
+    const clamped = clamp(f);
+    if (pushed[player]) removed[player] = f.x - clamped;
+    else if ((clamped > f.x && f.vx < 0) || (clamped < f.x && f.vx > 0)) f.vx = 0;
     f.x = clamped;
+  }
+  // Rule 3 for pushed fighters: what the wall took from one moves the other the opposite way,
+  // as far as the other's own wall allows.
+  for (const player of PLAYERS) {
+    const other = drafts[player === 0 ? 1 : 0];
+    other.x -= removed[player] ?? 0;
+    other.x = clamp(other);
   }
 
   // Rule 4: max separation, undone only by fighters that moved away this tick.
@@ -229,7 +270,7 @@ export function updateMovement(
   }
 
   const events: MovementEvent[] = [];
-  for (const player of [0, 1] as const) {
+  for (const player of PLAYERS) {
     const start = slice[player];
     const end = drafts[player];
     if (integrated[player].jumped) events.push(Object.freeze({ type: 'jump', frame, player }));
