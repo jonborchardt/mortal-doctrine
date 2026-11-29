@@ -213,3 +213,81 @@ test('a recorded session replays to the same final frame, hash, effects and cues
   await expect(readout(page, 'played-frame')).toHaveText('—');
   await expect(button(page, 'Step')).toBeFocused();
 });
+
+// The overlay's pushbox outline colour (`BOX_COLOURS.pushbox`).
+const PUSHBOX: Rgb = [0xb8, 0xb0, 0xc8];
+// At rest the camera shows sub-units 13000..83000 across the 960 px canvas with the ground on
+// y 460: 960 / 700 px per world unit. A standing pushbox is 6000 wide and 12000 tall, so its
+// left edge is 3000 left of the fighter: x (24000 - 3000 - 13000) / 100 * 960 / 700 = 110 and
+// (72000 - 3000 - 13000) / 100 * 960 / 700 = 768, sampled halfway up at y 460 - 60 * 960 / 700.
+const RESTING_PUSHBOX_EDGES = [
+  { x: 110, y: 378 },
+  { x: 768, y: 378 },
+];
+
+test('the combat boxes toggle draws the pushboxes over the match and they follow the fighter', async ({
+  page,
+}, testInfo) => {
+  // Twenty single steps of the whole composition, each waiting for its drawn frame.
+  test.slow();
+  await openLab(page);
+  const canvas = page.getByTestId('arena').locator('canvas');
+  const toggle = page.getByRole('button', { name: 'Combat boxes' });
+  const pushboxes = (not: boolean) =>
+    RESTING_PUSHBOX_EDGES.map((point) => ({ point, colour: PUSHBOX, not }));
+
+  const background = () =>
+    toggle.evaluate(
+      (element: unknown) =>
+        (
+          globalThis as unknown as {
+            getComputedStyle(element: unknown): { backgroundColor: string };
+          }
+        ).getComputedStyle(element).backgroundColor,
+    );
+
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expectColours(page, pushboxes(true));
+  const unpressed = await background();
+  // Keyboard-operable: focus and Space.
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expectColours(page, pushboxes(false));
+  // The pressed state is visible, not only announced.
+  await expect.poll(background).not.toBe(unpressed);
+  await toggle
+    .locator('..')
+    .screenshot({ path: testInfo.outputPath('integration-lab-boxes-toggle-pressed.png') });
+  await canvas.screenshot({ path: testInfo.outputPath('integration-lab-boxes-standing.png') });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expectColours(page, pushboxes(true));
+  // Paused throughout: toggling ran no tick and built no second canvas.
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await expect(canvas).toHaveCount(1);
+
+  // On again, then player one's jump is stepped to its apex as in the camera test.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.down('KeyW');
+  for (let tick = 1; tick <= 20; tick++) {
+    await button(page, 'Step').click();
+    await expect(readout(page, 'frame')).toHaveText(String(tick));
+  }
+  await page.keyboard.up('KeyW');
+  await expect(readout(page, 'p1-state')).toHaveText('air');
+  // The airborne pushbox (4000 wide, 8000 tall) through the camera's current view: its left
+  // edge, halfway up.
+  const left = await numberOf(page, 'camera-left')();
+  const right = await numberOf(page, 'camera-right')();
+  const scale = (960 * 100) / (right - left);
+  const x = await numberOf(page, 'p1-x')();
+  const y = await numberOf(page, 'p1-y')();
+  expect(y).toBeGreaterThan(19_000);
+  const edge = { x: ((x - 2000 - left) / 100) * scale, y: 460 - ((y + 4000) / 100) * scale };
+  await expectColours(page, [{ point: edge, colour: PUSHBOX }]);
+  await canvas.screenshot({ path: testInfo.outputPath('integration-lab-boxes-airborne.png') });
+  await expect(readout(page, 'frame')).toHaveText('20');
+  await expect(canvas).toHaveCount(1);
+});
