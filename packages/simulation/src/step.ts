@@ -1,5 +1,6 @@
 import {
   lockedFighters,
+  reactionMovement,
   updateCombatActions,
   updateCombatHits,
   updateCombatLanding,
@@ -44,25 +45,32 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     histories: input.slice.history,
     facing: playerFacing(state),
   });
-  // 3. Combat actions: running moves advance or complete, then neutral fighters start the move
-  //    this tick's commands select for their start-of-tick stance.
+  // Hitstop: phases 1 and 2 run as usual; phases 3 to 5 change nothing and phase 6 only counts
+  // the hitstop down (each owner checks the slice it is given).
+  // 3. Combat actions: running moves advance or complete and stuns count down or end, then
+  //    neutral fighters start the move this tick's commands select for their start-of-tick
+  //    stance.
   const actions = updateCombatActions(state.combat, {
     frame,
     fighters: state.fighters,
     commands: commands.events,
   });
   // 4. Movement: walk, crouch, jump, walls, separation limit, pushboxes, facing. A fighter in a
-  //    move is locked: no walk, jump, crouch change or turn.
+  //    move or stunned is locked: no walk, jump, crouch change or turn. The start-of-tick hit
+  //    reactions add the freeze, the pushback or launch velocity and the corner transfer.
   const fighters = updateMovement(state.fighters, {
     frame,
     inputs: validInputs,
     arena: state.arena,
     locked: lockedFighters(actions.slice),
+    ...reactionMovement(state.combat, state.fighters),
   });
-  // 5. Combat landing: an airborne move ends when its fighter is grounded at the end of the tick.
+  // 5. Combat landing: an airborne move ends, and an air stun becomes landing recovery, when the
+  //    fighter is grounded at the end of the tick.
   const landing = updateCombatLanding(actions.slice, { frame, fighters: fighters.slice });
   // 6. Combat hits: active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
-  //    all hits are found first, then damage is applied (trades are order-independent).
+  //    all hits are found first, then damage, stun and hitstop are applied (trades are
+  //    order-independent).
   const combat = updateCombatHits(landing.slice, { frame, fighters: fighters.slice });
   // 7. Collect events in phase order (each phase already orders by player, then emission).
   const events: readonly SimulationEvent[] = Object.freeze([

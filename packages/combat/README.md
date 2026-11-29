@@ -9,12 +9,17 @@ recovery on exact frames, carries hitboxes and hurtboxes as data, and locks the 
 movement while it runs. The package owns the `combat` slice of simulation state (schemas, initial
 value, three pure updates, events) and the box query; `@mortal-doctrine/simulation` composes it
 as phases 3, 5 and 6 of `step`. A hitbox that overlaps the opponent's hurtbox hits once per hit
-group and move instance and takes its damage off the opponent's health.
+group and move instance and takes its damage off the opponent's health. The fighter that was hit
+reacts, driven by the hitbox's data: both fighters freeze (hitstop), the defender is stunned and
+pushed back, and an airborne defender is launched, falls and recovers on landing (see Hit
+reactions).
 
-**Non-goals (later M2 tickets):** any reaction to a hit: stun, hitstop and pushback (#243);
-blocking (#244); buffering and cancels (#245); combo counting and scaling (#246); KO, rounds and
-match flow (M4: health stays at 0 and nothing else happens); moves that move the fighter;
-throws, projectiles, knockdown, meter. No character move lists: move sets are data passed in by
+**Non-goals (later M2 tickets):** blocking, blockstun and guard (#244); buffering and cancels
+(#245: a command recognised during hitstop or stun starts nothing); combo counting, damage
+scaling and juggle limits (#246); KO, rounds and match flow (M4: health stays at 0 and nothing
+else happens); moves that move the fighter; launching a grounded defender, knockdown, wake-up,
+counter-hit, wall bounce; throws, projectiles, meter; screen shake, hit sparks, audio and
+visual-only freezes (presentation). No character move lists: move sets are data passed in by
 the caller, and the ones here are `./testing` placeholders.
 
 ## Data (D1)
@@ -25,10 +30,15 @@ durations are integer frames.
 - **Box** `{ x, y, width, height }`: `x` / `y` are the offsets of the left and bottom edges from
   the fighter origin (bottom centre of the pushbox, +y up), authored facing right; `width` and
   `height` are > 0.
-- **Hitbox** `{ x, y, width, height, group, damage }`: a box plus its hit `group` (≥ 0) and the
-  `damage` (≥ 0) a hit by this box deals. Hurtboxes are plain boxes. A group may have several
-  boxes on one frame (e.g. a sweetspot listed before a sourspot) and may span several ranges
-  (one hit with a changing shape); a multi-hit move uses one group per hit.
+- **Hitbox** `{ x, y, width, height, group, damage, hitstop, hitstun, pushback, launch }`: a box
+  plus its hit `group` (≥ 0), the `damage` (≥ 0) a hit by this box deals and the reaction to
+  that hit, all required: `hitstop` (frames ≥ 0 both fighters freeze), `hitstun` (frames ≥ 0 a
+  grounded defender is stunned), `pushback` (sub-units/frame ≥ 0, the grounded defender's
+  initial speed away from the attacker) and `launch: { vx, vy }` (sub-units/frame, any sign: the
+  velocity an airborne defender gets; `vx` > 0 is away from the attacker, `vy` > 0 is up).
+  Hurtboxes are plain boxes. A group may have several boxes on one frame (e.g. a sweetspot
+  listed before a sourspot) and may span several ranges (one hit with a changing shape); a
+  multi-hit move uses one group per hit.
 - **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes }`. `id` and
   `command` are non-empty; `command` is the id of the command definition that starts the move;
   `stance` is `standing`, `crouching` or `airborne`; `startup ≥ 0`, `active ≥ 1`, `recovery ≥ 0`
@@ -43,13 +53,23 @@ durations are integer frames.
   the starting health (> 0), the move list (ids unique, order is priority) and the default
   hurtboxes per stance. Omitted from `createInitialState`, a fighter gets
   `DEFAULT_FIGHTER_COMBAT_DATA`: `maxHealth` 1000, no moves, no hurtboxes.
-- **Slice** `combat: [{ data, action, health }, …]`. `health` starts at `data.maxHealth` and
-  stays in `0..maxHealth`. `action` is `{ kind: 'neutral' }` or
-  `{ kind: 'move', move, frame, connected }`, where `move` names a move in `data`,
-  `0 ≤ frame < T`, and `connected` lists the hit groups that already hit in this move instance:
-  ascending, unique, each a group of the move (a new move instance starts with `[]`).
+- **Slice** `combat: [{ data, action, health, hitstop }, …]`. `health` starts at
+  `data.maxHealth` and stays in `0..maxHealth`. `hitstop` (≥ 0) is the number of frozen ticks
+  still to come; it is one freeze, so both fighters' values must be equal. `action` is one of:
+  - `{ kind: 'neutral' }`;
+  - `{ kind: 'move', move, frame, connected }`, where `move` names a move in `data`,
+    `0 ≤ frame < T`, and `connected` lists the hit groups that already hit in this move
+    instance: ascending, unique, each a group of the move (a new move instance starts with
+    `[]`);
+  - `{ kind: 'stun', stun, frames, velocity }`: no control. `stun` is `hitstun` (hit on the
+    ground), `air` (hit in the air, lasts until landing) or `landing` (recovery after that).
+    `frames` (≥ 0) counts the unfrozen stunned ticks still to come: at most `LANDING_RECOVERY`
+    for `landing` and always 0 for `air`. `velocity` is `{ vx, vy }` while the hit's pushback
+    or launch has not been handed to movement yet (`vx` away from the attacker), else `null`.
 
-Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.1.startup`.
+Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.1.startup`,
+`state.combat.0.data.moves.0.hitboxes.0.boxes.0.hitstun`, `state.combat.1.action.frames` or
+`state.combat.1.hitstop`.
 
 ## Phases and timing (D2)
 
@@ -58,12 +78,20 @@ landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
 
 - **Phase 3, `updateCombatActions`**, per fighter in player order, reads the start-of-tick
   fighters and this tick's `command` events. A running move's `frame` goes up by 1; if it reaches
-  `T` the action becomes neutral (`move-end`, reason `completed`). Then, if the fighter is
-  neutral (also when its move just ended), move selection runs.
+  `T` the action becomes neutral (`move-end`, reason `completed`). A `hitstun` or `landing` stun
+  whose `frames` is 0 ends: the action becomes neutral (`stun-end`); otherwise `frames` goes
+  down by 1 (an `air` stun just continues) and a pending `velocity` is cleared, because movement
+  gets it on this tick. Then, if the fighter is neutral (also when its move or stun just ended),
+  move selection runs.
 - **Phase 5, `updateCombatLanding`**, reads the end-of-tick fighters: a fighter in a move whose
-  `stance` is `airborne` and who is grounded becomes neutral (`move-end`, reason `landed`).
+  `stance` is `airborne` and who is grounded becomes neutral (`move-end`, reason `landed`), and
+  a grounded fighter in `air` stun enters `landing` stun (`stun-start`, kind `landing`).
 - **Phase 6, `updateCombatHits`**, reads the slice after phase 5 and the end-of-tick fighters,
-  so it sees exactly the boxes `combatBoxes` returns for the state after the tick (see Hits).
+  so it sees exactly the boxes `combatBoxes` returns for the state after the tick (see Hits),
+  and gives every fighter that was hit its reaction (see Hit reactions).
+- **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
+  frozen: phases 3 and 5 return the slice unchanged, and phase 6 tests nothing and only lowers
+  `hitstop` by 1. Each function decides this from the slice it is given.
 
 So for a command that fires on frame F and a move of `T` frames:
 
@@ -113,30 +141,54 @@ Consequences worth knowing:
 
 ## Movement lock (D4)
 
-`lockedFighters(slice)` is `[boolean, boolean]`: the action is a move. `step` computes it after
-phase 3 and passes it to movement as `MovementContext.locked`; combat never writes the `fighters`
-slice and movement never reads the `combat` slice. A locked grounded fighter does not jump or
-walk, keeps `crouching` as it is and only decelerates by `groundFriction`. A locked airborne
-fighter moves exactly as an unlocked one. A locked fighter keeps its facing, also when the
-opponent crosses over. Walls, max separation and pushbox separation are unchanged.
+`lockedFighters(slice)` is `[boolean, boolean]`: the action is a move or a stun. `step` computes
+it after phase 3 and passes it to movement as `MovementContext.locked`; combat never writes the
+`fighters` slice and movement never reads the `combat` slice. A locked grounded fighter does not
+jump or walk, keeps `crouching` as it is and only decelerates by `groundFriction`. A locked
+airborne fighter moves exactly as an unlocked one. A locked fighter keeps its facing, also when
+the opponent crosses over. Walls, max separation and pushbox separation are unchanged.
+
+`reactionMovement(slice, fighters)` is the other thing combat tells movement. It reads the
+**start-of-tick** slice and fighters and returns `{ frozen, velocity, pushed }`, which `step`
+spreads into the same `MovementContext`:
+
+- `frozen`: `hitstop > 0`. Movement returns the fighters unchanged on a frozen tick.
+- `velocity: [v | null, v | null]`: on an unfrozen tick, a stunned fighter's pending `velocity`
+  in world space: `vx` multiplied by the **opponent's facing** (the attacker faces the defender,
+  so that is away from the attacker, and the rule mirrors exactly), `vy` as stored. Movement
+  applies it on this tick, and phase 3 of the same tick clears it in the slice.
+- `pushed: [boolean, boolean]`: on an unfrozen tick, the fighter is in `hitstun` with
+  `frames > 0`, that is, on exactly the ticks its hitstun lasts. Movement uses it for the corner
+  rule below.
 
 ## Events (D5)
 
 ```ts
 { type: 'move-start', frame, player, move }
-{ type: 'move-end', frame, player, move, reason: 'completed' | 'landed' }
+{ type: 'move-end', frame, player, move, reason: 'completed' | 'landed' | 'interrupted' }
 { type: 'hit', frame, attacker, defender, move, damage, contact: { x, y } }
+{ type: 'stun-start', frame, player, kind: 'hitstun' | 'air' | 'landing' }
+{ type: 'stun-end', frame, player }
 ```
 
 Frozen, stamped with the processed frame; `move` is the move id. `hit` fields: `attacker` and
 `defender` are player indices (`0 | 1`, always different); `move` is the attacker's move id;
 `damage` is the chosen hitbox's `damage` (not the health actually lost, which is less at the
 clamp); `contact` is the integer centre of the chosen hitbox/hurtbox intersection (frozen), for
-effects. Order within a frame: `command` events; phase 3 by player, within a player `move-end`
-then `move-start`; movement events (`jump`, `land`, `wall-contact`); phase 5 `move-end` `landed`
-by player; phase 6 `hit` by attacker, within an attacker by the data position of each group's
-first box active on this frame. So `land` precedes `move-end` `landed`, `hit` comes last, and
-player 0 precedes player 1 inside each phase.
+effects. `move-end` `interrupted` is the move of a fighter that was hit. `stun-start` is on the
+tick a stun state begins (the hit tick for `hitstun` and `air`, the landing tick for `landing`);
+`stun-end` is on the tick control returns (the fighter is neutral and may start a move on that
+same tick). A hit on a fighter that is already stunned emits a new `stun-start` only, and an
+`air` stun turning into `landing` emits no `stun-end`.
+
+Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
+`stun-end`, then `move-start`; movement events (`jump`, `land`, `wall-contact`); phase 5 by
+player, `move-end` `landed` or `stun-start` `landing`; phase 6 every `hit` by attacker, within
+an attacker by the data position of each group's first box active on this frame, and then per
+fighter that was hit, in player order, `move-end` `interrupted` (if it was in a move) and
+`stun-start`. So `land` precedes `move-end` `landed` and `stun-start` `landing`, a `hit`
+precedes the `move-end` and `stun-start` it causes, and player 0 precedes player 1 inside each
+phase.
 
 ## Hits (D8)
 
@@ -158,7 +210,9 @@ All hits of the tick are found from the same snapshot before any is applied, so 
 `health` becomes `max(0, health − Σ damage)`, and each attacker's `connected` gains the groups
 that hit (kept ascending). A group therefore hits at most once per move instance, several groups
 can hit on one tick (one `hit` each), and restoring a state mid-move keeps the record. At
-`health` 0 nothing else happens and later hits still register.
+`health` 0 nothing else happens and later hits still register. Every fighter that took a hit
+then reacts (next section); an attacker that was itself hit on the same tick loses its move, so
+its `connected` record goes with it.
 
 **Mirror rule for `contact`.** Mirroring the arena maps `x → W − x` and an intersection
 `[l, r]` to `[W − r, W − l]`, whose floored centre is `W − ⌈(l + r) / 2⌉`. So the mirrored
@@ -174,21 +228,131 @@ sub-units away, command on frame F:
 | `hit`      |      |      | 40  |     |     | 60  |     |     |     |     |
 | Defender   | 1000 | 1000 | 960 | 960 | 960 | 900 | 900 | 900 | 900 | 900 |
 
-The `hit` events are on ticks F + 2 and F + 5; on move frames 3 and 6 the groups still overlap
-but have already hit.
+Without hitstop the `hit` events would be on ticks F + 2 and F + 5; with the fixture's hitstop
+(2 on group 0) move frame 5 is reached two ticks later, on tick F + 7. On move frames 3 and 6
+the groups still overlap but have already hit.
+
+## Hit reactions (D9)
+
+A fighter that takes one or more hits on tick H reacts to the **first** of them in event order;
+that hit's hitbox (the one that also gives `damage`) supplies `hitstun`, `pushback` and `launch`.
+Both fighters' `hitstop` becomes the **largest** `hitstop` among all hits of the tick, so a trade
+freezes both for the longer one. In the state after tick H:
+
+- the defender's action is a stun. If it was in a move (startup, active or recovery alike), the
+  move ends first: `move-end` `interrupted`, then `stun-start`;
+- grounded at the end of tick H: `{ stun: 'hitstun', frames: hitstun, velocity: { vx: pushback,
+vy: 0 } }`; airborne: `{ stun: 'air', frames: 0, velocity: launch }`;
+- nothing has moved yet: the velocity is pending.
+
+A hit on a fighter that is already stunned (any kind) does the same again: the reaction restarts
+from the new hitbox. A trade stuns both fighters.
+
+### Hitstop
+
+Ticks `H + 1 .. H + hitstop` are frozen. On a frozen tick input history and command recognition
+run as usual, so `command` events still fire on the tick the button is pressed, but no action
+counter advances, no move starts or ends, movement returns both fighters unchanged (`x`, `y`,
+`vx`, `vy`, everything), no landing is processed and no hit is tested. A command recognised
+during hitstop starts nothing later either (buffering is #245). `U = H + hitstop + 1` is the
+first unfrozen tick.
+
+### Hitstun and frame advantage
+
+Stun counts unfrozen ticks only. On each unfrozen tick, phase 3 ends a `hitstun` whose `frames`
+is 0, else lowers `frames` by 1. So the defender is stunned on ticks `U .. U + hitstun − 1`
+(walk, jump, crouch and attack inputs do nothing; its `vx` only decays by ground friction) and
+on tick `U + hitstun` it is neutral (`stun-end`), handled like a move that just ended: move
+selection runs on that tick, and movement obeys its input again.
+
+The jab fixture (`T = 9`, hit on move frame `k = 3`, `hitstop 3`, `hitstun 8`, `pushback 1000`)
+against a standing fighter with ground friction 400, command on frame 0:
+
+| Tick                | 3 (H)               | 4   | 5   | 6   | 7 (U) | 8   | 9   | 10  | 11  | 12         | 13  | 14  | 15         |
+| ------------------- | ------------------- | --- | --- | --- | ----- | --- | --- | --- | --- | ---------- | --- | --- | ---------- |
+| Frozen              | no                  | yes | yes | yes | no    | no  | no  | no  | no  | no         | no  | no  | no         |
+| `hitstop` after     | 3                   | 2   | 1   | 0   | 0     | 0   | 0   | 0   | 0   | 0          | 0   | 0   | 0          |
+| Attacker move frame | 3                   | 3   | 3   | 3   | 4     | 5   | 6   | 7   | 8   | — (free)   | —   | —   | —          |
+| Defender `frames`   | 8                   | 8   | 8   | 8   | 7     | 6   | 5   | 4   | 3   | 2          | 1   | 0   | — (free)   |
+| Defender `vx`       | 0                   | 0   | 0   | 0   | 1000  | 600 | 200 | 0   | 0   | 0          | 0   | 0   | 0          |
+| Events              | `hit`, `stun-start` |     |     |     |       |     |     |     |     | `move-end` |     |     | `stun-end` |
+
+From the table: the attacker's move frame is `k` until `U` and `k + 1 + j` on tick `U + j`, so
+its move ends, and it can act, on tick `U + (T − 1 − k)`. The defender can act on tick
+`U + hitstun`. **Frame advantage** is the first tick the defender can act minus the first tick
+the attacker can act:
+
+```
+advantage = hitstun − (T − 1 − k)
+```
+
+Positive means the attacker acts first. Hitstop is not in it, because both fighters freeze for
+the same ticks. Jab above: `8 − (9 − 1 − 3) = +3` (ticks 15 and 12). The fixtures give flick
+hitting on its first frame `3 − (5 − 1 − 0) = −1` and two-hit's second hit
+`12 − (10 − 1 − 5) = +8`. The formula counts a move that runs to its end; one cut short by
+landing frees the attacker earlier.
+
+### Pushback and the corner
+
+On tick `U` movement gets the defender's pending velocity, `vx = pushback` away from the attacker
+(the attacker's facing decides the direction), and moves the defender by the full `pushback` on
+that tick. From the next tick the defender, being locked and grounded, decelerates by its own
+`groundFriction` `f`, so with `v = pushback` it travels
+
+```
+distance = v + (v − f) + (v − 2f) + …   (terms above 0 only)
+```
+
+for example `1000 + 600 + 200 = 1800` for the jab and `400` for the flick at friction 400.
+Mid-screen the defender's `x` changes by exactly that distance and the attacker's does not. If
+the hitstun ends before the slide does, the fighter is neutral with the `vx` it has left and
+movement's normal rules take over.
+
+**Corner.** On every tick of the defender's hitstun (`pushed`), whatever part of its step the
+wall clamp removes moves the attacker the same distance the other way, and the wall does not
+stop the defender's `vx`, so the sequence above keeps running while it is pinned. The defender's
+displacement plus the attacker's (both away from each other) therefore equals `distance`, and a
+defender pinned at the wall leaves all of it to the attacker. The jab against a defender 500
+from the wall: the defender moves 500, the attacker `500 + 600 + 200 = 1300`. The attacker is
+moved in position only (its `vx` is untouched), is itself stopped by its own wall, and the
+transfer happens inside movement's wall rule, before max separation and pushbox separation,
+which then apply as usual (a `maxSeparation` limit can therefore take the transfer back). The
+exact rule is in the `movement` README.
+
+### Air hits and landing recovery
+
+An airborne defender enters `air` stun. On tick `U` movement sets its velocity to `launch`
+(`vx` away from the attacker) and moves it by that, without gravity on that tick; from the next
+tick it falls under its normal gravity with `vx` kept. It keeps its airborne default hurtboxes,
+so it can be hit again while falling, which restarts the reaction (new hitstop, new launch). On
+the tick it lands (`land`), phase 5 puts it in `landing` stun for `LANDING_RECOVERY = 6` frames
+(`stun-start` `landing`): the six ticks after the landing tick are without control, and on the
+seventh it is neutral (`stun-end`). A fighter hit during landing recovery is grounded, so that
+is a new `hitstun`.
+
+The jab hitting a fighter that jumped on the same frame (default movement parameters: jump
+velocity 1950, gravity 100; launch `{ vx: 300, vy: 800 }`), defender's values after each tick:
+
+| Tick   | 3 (H)                     | 4–6   | 7 (U) | 8     | …   | 14, 15 | …   | 29    | 30                             | 31–36 | 37         |
+| ------ | ------------------------- | ----- | ----- | ----- | --- | ------ | --- | ----- | ------------------------------ | ----- | ---------- |
+| `y`    | 7200                      | 7200  | 8000  | 8700  |     | 10800  |     | 300   | 0                              | 0     | 0          |
+| `vy`   | 1650                      | 1650  | 800   | 700   |     | 100, 0 |     | −1400 | 0                              | 0     | 0          |
+| Action | `air`                     | `air` | `air` | `air` |     | `air`  |     | `air` | `landing` 6                    | 5 … 0 | neutral    |
+| Events | `hit`, `stun-start` `air` |       |       |       |     |        |     |       | `land`, `stun-start` `landing` |       | `stun-end` |
 
 ## Box query (D6)
 
 `combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes }` as world
 rectangles `{ x, y, width, height }` with `x` the left and `y` the bottom edge; hitboxes
-(`WorldHitbox`) also carry their `group` and `damage`, and both lists keep data order:
+(`WorldHitbox`) also carry the rest of their data unchanged (`group`, `damage`, `hitstop`,
+`hitstun`, `pushback`, `launch`), and both lists keep data order:
 
 - facing `1`: `x = fighter.x + box.x`; facing `-1`: `x = fighter.x − box.x − box.width`;
   `y = fighter.y + box.y`.
 - In a move: the hitboxes of the range covering the move frame (none otherwise), and the
   override hurtboxes if a hurtbox range covers the frame, otherwise the default hurtboxes of the
   fighter's current stance.
-- Neutral: the default hurtboxes of the current stance and no hitboxes.
+- Neutral or stunned: the default hurtboxes of the current stance and no hitboxes.
 
 The result is exact: coordinates are sums of int32 values, so they are safe integers but may lie
 outside int32. Nothing stores them. Pushboxes are not part of this query: use
@@ -212,21 +376,24 @@ Both messages contain the unknown command id.
 
 ## API
 
-| Export                                                                                     | Purpose                                                          |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `moveSchema`, `fighterCombatDataSchema`                                                    | Zod schemas of the data (D1)                                     |
-| `combatSliceSchema`, `CombatSlice`, `CombatAction`                                         | The two-fighter slice and the action                             |
-| `Move`, `FighterCombatData`, `MovePhase`                                                   | Data types                                                       |
-| `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                         |
-| `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth` (default: the default data) |
-| `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, complete, select. Pure, `{ slice, events }`    |
-| `updateCombatLanding(slice, { frame, fighters })`                                          | Phase 5: end airborne moves of grounded fighters. Pure           |
-| `updateCombatHits(slice, { frame, fighters })`                                             | Phase 6: hits, damage, `connected` (D8). Pure                    |
-| `lockedFighters(slice)`                                                                    | `[boolean, boolean]` for `MovementContext.locked`                |
-| `moveFrames(move)`, `movePhase(move, frame)`                                               | `T`; `startup`, `active` or `recovery` for a move frame          |
-| `combatBoxes(slice, fighters)`, `WorldBox`, `WorldHitbox`, `FighterBoxes`, `CombatFighter` | The box query (D6)                                               |
-| `unknownMoveCommands(data, commandIds)`                                                    | The cross-check (D7)                                             |
-| `CombatEvent`, `MoveStartEvent`, `MoveEndEvent`, `HitEvent`                                | Event types (D5)                                                 |
+| Export                                                                                     | Purpose                                                         |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `moveSchema`, `fighterCombatDataSchema`                                                    | Zod schemas of the data (D1)                                    |
+| `combatSliceSchema`, `CombatSlice`, `CombatAction`                                         | The two-fighter slice and the action                            |
+| `LANDING_RECOVERY`                                                                         | 6: frames without control after an air-hit fighter lands        |
+| `reactionMovement(slice, fighters)`                                                        | `{ frozen, velocity, pushed }` for `MovementContext` (D4)       |
+| `Move`, `FighterCombatData`, `MovePhase`                                                   | Data types                                                      |
+| `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                        |
+| `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop                |
+| `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, complete, count stun, select. Pure            |
+| `updateCombatLanding(slice, { frame, fighters })`                                          | Phase 5: end airborne moves, start landing recovery. Pure       |
+| `updateCombatHits(slice, { frame, fighters })`                                             | Phase 6: hits, damage, reactions, hitstop (D8, D9). Pure        |
+| `lockedFighters(slice)`                                                                    | `[boolean, boolean]` for `MovementContext.locked`: move or stun |
+| `moveFrames(move)`, `movePhase(move, frame)`                                               | `T`; `startup`, `active` or `recovery` for a move frame         |
+| `combatBoxes(slice, fighters)`, `WorldBox`, `WorldHitbox`, `FighterBoxes`, `CombatFighter` | The box query (D6)                                              |
+| `unknownMoveCommands(data, commandIds)`                                                    | The cross-check (D7)                                            |
+| `CombatEvent`, `MoveStartEvent`, `MoveEndEvent`, `HitEvent`                                | Event types (D5)                                                |
+| `StunStartEvent`, `StunEndEvent`                                                           | Event types (D5)                                                |
 
 `@mortal-doctrine/combat/testing` (tests and labs only): the one-button commands `PUNCH` (A1),
 `KICK` (A2), `HEAVY` (A3) and `FIXTURE_COMMANDS`; the moves `JAB` (standing punch, 3 / 2 / 4),
@@ -235,10 +402,25 @@ Both messages contain the unknown command id.
 4 / 6 / 50, always ends by landing), `AIR_JAB` (airborne punch, 2 / 2 / 2) and
 `FIXTURE_COMBAT_DATA` holding all six (`maxHealth` 1000; jab 50, flick 30, sweep 70, air kick
 80, air jab 40 damage); `COMBAT_SCENARIOS` (one scripted start per move that whiffs, then
-`jab-close` and `two-hit-close`, which walk in and connect, each with the frame its command fires
-on) and `COMBAT_LAB_ARENA` for the Combat Lab; `combatCycleScript` (a 240-frame loop per player
-that starts every move and never connects, for long runs); `combatBrawlScript` (a 120-frame loop
-in which both fighters meet, hit and trade); `mirrorBoxes(boxes, width)`.
+`jab-close` and `two-hit-close`, which walk in and connect, and `jab-corner`, which first pushes
+player 2 against the right wall, each with the frame its command fires on) and
+`COMBAT_LAB_ARENA` for the Combat Lab; `combatCycleScript` (a 240-frame loop per player that
+starts every move and never connects, for long runs); `combatBrawlScript` (a 120-frame loop in
+which both fighters keep walking in: player 0's flick and two-hit, a trade of jabs, player 1's
+two-hit, with hitstop, hitstun, pushback, interrupts and re-hits); `mirrorBoxes(boxes, width)`.
+
+Reaction data of the fixture hitboxes:
+
+| Hitbox            | `hitstop` | `hitstun` | `pushback` | `launch` (`vx`, `vy`) |
+| ----------------- | --------- | --------- | ---------- | --------------------- |
+| jab               | 3         | 8         | 1000       | 300, 800              |
+| flick             | 2         | 3         | 400        | 200, 500              |
+| two-hit, group 0  | 2         | 5         | 800        | 200, 600              |
+| two-hit, group 1  | 4         | 12        | 1600       | 500, 1000             |
+| two-hit, sourspot | 4         | 9         | 1000       | 300, 700              |
+| sweep             | 4         | 14        | 1200       | 400, 1200             |
+| air kick          | 3         | 10        | 800        | 400, 600              |
+| air jab           | 2         | 7         | 600        | 300, 900              |
 
 ## Usage
 
@@ -259,17 +441,24 @@ const [p0] = combatBoxes(next.combat, next.fighters); // hurtboxes and (from fra
 Who calls it: `simulation` (`step`, the state schema), `replay` (the options schema), and the
 Studio Combat Lab (`/labs/combat`), which draws `combatBoxes` and `pushboxOf` for the fixture
 moves, shows both fighters' health and marks the frame a hit registers (readout and contact
-cross).
+cross), and shows player 2's stun state, the hitstop left and the frame advantage measured from
+the events of the latest hit.
 
 ## Tests
 
 `pnpm --filter @mortal-doctrine/combat test`: frame tables of `movePhase`, the three updates,
 literal `combatBoxes` rectangles for every frame of `TWO_HIT` in both facings, the cross-check
 and schema rejections; `tests/hits.test.ts`: the overlap boundary table (±1 sub-unit on all four
-edges), groups, sweetspot choice, whiffs, trades, the health clamp and the `hit` event shape.
+edges), groups, sweetspot choice, whiffs, trades, the health clamp and the `hit` event shape;
+`tests/reactions.test.ts`: the reaction to a hit (grounded, airborne, interrupts, trades, two
+groups on one tick, re-hits), the hitstop table, the stun counters and landing recovery, and
+`reactionMovement`.
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,
 hit-once and multi-hit tables, trade mirror symmetry, restore between two hits) in
-`packages/simulation/tests/hits.test.ts`; replay coverage, including a hitting session, in
+`packages/simulation/tests/hits.test.ts`, and for reactions (hitstop and hitstun frame tables,
+measured frame advantage, pushback mid-screen and in both corners, the air-hit trajectory,
+interrupts, mirror symmetry, determinism, restore mid-hitstop and mid-stun, validation) in
+`packages/simulation/tests/reactions.test.ts`; replay coverage, including a hitting session, in
 `packages/replay/tests`.

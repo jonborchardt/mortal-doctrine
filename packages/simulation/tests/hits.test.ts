@@ -1,6 +1,8 @@
 // Hits through `step`: the first hit tick at the overlap boundary, hit-once and multi-hit frame
 // tables, whiffs, trade symmetry, event order, determinism, restore between two hits and the
-// lab scenarios. The pure phase is tested in packages/combat/tests/hits.test.ts.
+// lab scenarios. The pure phase is tested in packages/combat/tests/hits.test.ts; what happens
+// after a hit (hitstop, stun, pushback, air hits) is in tests/reactions.test.ts, and the tick
+// numbers here include the fixture moves' hitstop and pushback.
 import { combatBoxes, type HitEvent, type WorldBox } from '@mortal-doctrine/combat';
 import {
   COMBAT_LAB_ARENA,
@@ -103,15 +105,17 @@ describe('first hit at the overlap boundary', () => {
 
 describe('hit once and multi-hit', () => {
   it('a jab overlapping on both active frames hits once and deals 50 once', () => {
+    // Hit on tick 3 (move frame 3); the jab's hitstop holds that state on ticks 4, 5 and 6;
+    // tick 7 is move frame 4, with player 1 pushed back 1000 and still inside the box.
     const ticks = trace(at(40_000, 48_000), once([A1, 0]), 12);
     expect(ticks.map((tick) => p0Overlaps(tick.state))).toEqual(
-      [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0].map(Boolean),
+      [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0].map(Boolean),
     );
     expect(hitTable(ticks)).toEqual(['', '', '', 'P1:50', '', '', '', '', '', '', '', '']);
     expect(ticks.map((tick) => tick.state.combat[1].health)).toEqual([
       1000, 1000, 1000, 950, 950, 950, 950, 950, 950, 950, 950, 950,
     ]);
-    expect(ticks[4]?.state.combat[0].action).toEqual({
+    expect(ticks[7]?.state.combat[0].action).toEqual({
       kind: 'move',
       move: 'jab',
       frame: 4,
@@ -120,29 +124,37 @@ describe('hit once and multi-hit', () => {
   });
 
   it('two-hit hits on move frames 2 (group 0, 40) and 5 (group 1, 60)', () => {
-    // Frame table, command on frame 0 (state after tick k is move frame k):
-    // move frame  0  1  2   3  4  5   6  7  8  9
-    // phase       S  S  A   A  A  A   A  R  R  R
-    // hitbox      -  -  g0  g0 -  g1  g1 -  -  -
-    // hit         -  -  40  -  -  60  -  -  -  -
-    const ticks = trace(at(40_000, 48_000), once([A3, 0]), 11);
-    expect(hitTable(ticks)).toEqual(['', '', 'P1:40', '', '', 'P1:60', '', '', '', '', '']);
+    // Frame table, command on frame 0. Group 0's hitstop (2) holds move frame 2 on ticks 3 and
+    // 4, group 1's (4) holds move frame 5 on ticks 8 to 11:
+    // tick        0  1  2   3  4  5   6  7   8..11  12  13
+    // move frame  0  1  2   2  2  3   4  5   5      6   7
+    // phase       S  S  A   A  A  A   A  A   A      A   R
+    // hitbox      -  -  g0  g0 g0 g0  -  g1  g1     g1  -
+    // hit         -  -  40  -  -  -   -  60  -      -   -
+    // Player 1 is pushed back 800 + 400 on ticks 5 and 6 and 1600 on tick 12, and stays inside
+    // the boxes.
+    const ticks = trace(at(40_000, 48_000), once([A3, 0]), 14);
+    expect(hitTable(ticks)).toEqual([
+      ...['', '', 'P1:40', '', '', '', '', 'P1:60'],
+      ...['', '', '', '', '', ''],
+    ]);
     expect(ticks.map((tick) => tick.state.combat[1].health)).toEqual([
-      1000, 1000, 960, 960, 960, 900, 900, 900, 900, 900, 900,
+      1000, 1000, 960, 960, 960, 960, 960, 900, 900, 900, 900, 900, 900, 900,
     ]);
     expect(ticks.map((tick) => p0Overlaps(tick.state))).toEqual(
-      [0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0].map(Boolean),
+      [0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0].map(Boolean),
     );
-    expect(hits(ticks[5])).toEqual([
+    expect(hits(ticks[7])).toEqual([
       {
         type: 'hit',
-        frame: 5,
+        frame: 7,
         attacker: 0,
         defender: 1,
         move: 'two-hit',
         damage: 60,
-        // Hitbox x 43000..49000, y 5000..8000 against hurtbox x 45000..50000, y 0..12000.
-        contact: { x: 47_000, y: 6500 },
+        // Hitbox x 43000..49000, y 5000..8000 against the hurtbox of player 1 at x 49200
+        // (after group 0's 1200 of pushback): x 46200..51200, y 0..12000.
+        contact: { x: 47_600, y: 6500 },
       },
     ]);
   });
@@ -150,7 +162,7 @@ describe('hit once and multi-hit', () => {
 
 describe('whiffs', () => {
   it('the whiff scenarios never hit, and health stays at maxHealth throughout', () => {
-    const whiffs = COMBAT_SCENARIOS.filter((s) => !s.id.endsWith('-close'));
+    const whiffs = COMBAT_SCENARIOS.filter((s) => !/-(close|corner)$/.test(s.id));
     expect(whiffs).toHaveLength(6);
     for (const scenario of whiffs) {
       const lab = createInitialState({ ...OPTIONS, arena: COMBAT_LAB_ARENA });
@@ -161,15 +173,18 @@ describe('whiffs', () => {
   });
 
   it('the lab walk-in scenarios connect on the documented frames', () => {
+    // Two-hit's second hit comes 2 frozen ticks (group 0's hitstop) later than move frame 5
+    // alone would put it.
     const expected: Record<string, string[]> = {
       'jab-close': ['33 P1:50'],
-      'two-hit-close': ['32 P1:40', '35 P1:60'],
+      'two-hit-close': ['32 P1:40', '37 P1:60'],
+      'jab-corner': ['83 P1:50'],
     };
     for (const [id, table] of Object.entries(expected)) {
       const scenario = COMBAT_SCENARIOS.find((s) => s.id === id);
       if (!scenario) throw new Error(`no scenario ${id}`);
       const lab = createInitialState({ ...OPTIONS, arena: COMBAT_LAB_ARENA });
-      const ticks = trace(lab, scenario.inputs, 50);
+      const ticks = trace(lab, scenario.inputs, 110);
       expect(
         ticks.flatMap((tick, frame) =>
           hits(tick).length ? [`${frame} ${hitTable([tick]).join('')}`] : [],
@@ -195,6 +210,7 @@ describe('event order', () => {
         damage: 30,
         contact: { x: 44_500, y: 7000 },
       },
+      { type: 'stun-start', frame: 2, player: 1, kind: 'hitstun' },
     ]);
     expect(Object.isFrozen(ticks[2]?.events)).toBe(true);
     expect(ticks[2]?.events.every((event) => Object.isFrozen(event))).toBe(true);
@@ -203,8 +219,8 @@ describe('event order', () => {
 
 describe('trade symmetry', () => {
   // Player 0 jabs on frame 0 (hits on tick 3), player 1 starts two-hit on frame 1 (group 0 on
-  // tick 3, group 1 on tick 6): a trade on tick 3. Every contact sum is even here, so the
-  // mirror of contact x is exactly WIDTH − x.
+  // tick 3): a trade on tick 3, which interrupts both moves, so two-hit's group 1 never comes
+  // out. Every contact sum is even here, so the mirror of contact x is exactly WIDTH − x.
   const script: InputProvider = (f) => (f === 0 ? [A1, 0] : f === 1 ? [0, A3] : [0, 0]);
   /** Sides and roles swapped: positions mirrored and player inputs exchanged. */
   const swapped: InputProvider = (f) => {
@@ -214,26 +230,17 @@ describe('trade symmetry', () => {
 
   it('damages both on the same tick, player 0’s hit first', () => {
     const ticks = trace(at(40_000, 46_000), script, 12);
-    expect(hitTable(ticks)).toEqual([
-      '',
-      '',
-      '',
-      'P1:50 P2:40',
-      '',
-      '',
-      'P2:60',
-      '',
-      '',
-      '',
-      '',
-      '',
-    ]);
+    expect(hitTable(ticks)).toEqual(['', '', '', 'P1:50 P2:40', '', '', '', '', '', '', '', '']);
     expect(hits(ticks[3]).map((hit) => [hit.attacker, hit.defender, hit.move])).toEqual([
       [0, 1, 'jab'],
       [1, 0, 'two-hit'],
     ]);
     expect(health(ticks[3])).toEqual([960, 950]);
-    expect(health(ticks.at(-1))).toEqual([900, 950]);
+    expect(health(ticks.at(-1))).toEqual([960, 950]);
+    expect(ticks.at(-1)?.state.combat.map((fighter) => fighter.action.kind)).toEqual([
+      'stun',
+      'stun',
+    ]);
   });
 
   it('the mirrored setup gives the mirrored result', () => {
@@ -259,7 +266,7 @@ describe('trade symmetry', () => {
         .sort((a, b) => a.attacker - b.attacker);
       expect(hits(other)).toEqual(expected);
     });
-    expect(health(mirrored.at(-1))).toEqual([950, 900]);
+    expect(health(mirrored.at(-1))).toEqual([950, 960]);
   });
 });
 
@@ -297,9 +304,9 @@ describe('hit determinism', () => {
   });
 
   it('restoring between two-hit’s two hits continues with the second hit only', () => {
-    const uninterrupted = trace(at(40_000, 48_000), once([A3, 0]), 11);
-    // After tick 3: group 0 has hit, group 1 has not.
-    const middle = uninterrupted[3]?.state;
+    const uninterrupted = trace(at(40_000, 48_000), once([A3, 0]), 14);
+    // After tick 5 (move frame 3, the hitstop over): group 0 has hit, group 1 has not.
+    const middle = uninterrupted[5]?.state;
     if (!middle) throw new Error('no state');
     expect(middle.combat[0].action).toEqual({
       kind: 'move',
@@ -309,12 +316,12 @@ describe('hit determinism', () => {
     });
     const restored = deserializeState(serializeState(middle));
     expect(restored).toEqual(middle);
-    const rest = trace(restored, once([A3, 0]), 7);
-    expect(rest.flatMap(hits).map((hit) => [hit.frame, hit.damage])).toEqual([[5, 60]]);
+    const rest = trace(restored, once([A3, 0]), 8);
+    expect(rest.flatMap(hits).map((hit) => [hit.frame, hit.damage])).toEqual([[7, 60]]);
     expect(rest.map((t) => serializeState(t.state))).toEqual(
-      uninterrupted.slice(4).map((t) => serializeState(t.state)),
+      uninterrupted.slice(6).map((t) => serializeState(t.state)),
     );
-    expect(rest.flatMap((t) => t.events)).toEqual(uninterrupted.slice(4).flatMap((t) => t.events));
+    expect(rest.flatMap((t) => t.events)).toEqual(uninterrupted.slice(6).flatMap((t) => t.events));
   });
 
   it('rejects a serialized state with health above maxHealth or an unknown connected group', () => {

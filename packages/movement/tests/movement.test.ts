@@ -7,10 +7,11 @@ import {
   initialMovement,
   movementParametersSchema,
   updateMovement,
+  type MovementContext,
   type MovementParameters,
   type MovementSlice,
 } from '../src/index';
-import { RAMPED_MOVEMENT_PARAMETERS, runMovement } from '../src/testing';
+import { mirrorEvent, mirrorSlice, RAMPED_MOVEMENT_PARAMETERS, runMovement } from '../src/testing';
 
 const { LEFT, RIGHT, UP, DOWN } = InputBit;
 
@@ -673,6 +674,149 @@ describe('locked fighters', () => {
     ];
     for (const pair of inputs) {
       expect(tick(moving, pair, [false, false])).toEqual(tick(moving, pair));
+    }
+  });
+});
+
+describe('frozen ticks, applied velocities and pushed fighters', () => {
+  const arena = DEFAULT_ARENA_RULES;
+  const [p0, p1] = initialMovement([RAMPED_MOVEMENT_PARAMETERS, RAMPED_MOVEMENT_PARAMETERS], arena);
+  type Extra = Pick<MovementContext, 'locked' | 'frozen' | 'velocity' | 'pushed'>;
+  const tick = (slice: MovementSlice, extra: Extra = {}, inputs: FrameInputs = [0, 0]) =>
+    updateMovement(slice, { frame: 5, inputs, arena, ...extra });
+
+  it('a frozen tick returns the slice unchanged, with no events, whatever is held or applied', () => {
+    const slice: MovementSlice = [
+      { ...p0, x: 30_000, vx: 200 },
+      { ...p1, y: 50, vx: -300, vy: -400, grounded: false },
+    ];
+    const before = JSON.stringify(slice);
+    const result = tick(
+      slice,
+      {
+        frozen: true,
+        velocity: [
+          { vx: 900, vy: 0 },
+          { vx: 100, vy: 700 },
+        ],
+        pushed: [true, true],
+      },
+      [UP | RIGHT, LEFT],
+    );
+    expect(result).toEqual({ slice, events: [] });
+    expect(result.slice).toBe(slice);
+    expect(JSON.stringify(slice)).toBe(before);
+    // The same tick unfrozen moves both and lands player 1.
+    const moved = tick(slice);
+    expect(moved.slice.map((f) => f.x)).toEqual([30_155, 71_700]);
+    expect(moved.events).toEqual([{ type: 'land', frame: 5, player: 1 }]);
+    expect(tick(slice, { frozen: false })).toEqual(moved);
+  });
+
+  it('an applied velocity takes effect on that tick, in place of input, friction and gravity', () => {
+    // Grounded: only vx is taken; the tick moves by the full 900, friction (45) starts next tick.
+    const grounded: MovementSlice = [{ ...p0, x: 30_000, vx: -200 }, p1];
+    const velocity = [{ vx: 900, vy: 5000 }, null] as const;
+    for (const inputs of [
+      [0, 0],
+      [UP | LEFT, 0],
+    ] as const) {
+      const first = tick(grounded, { velocity, locked: [true, false] }, inputs);
+      expect(first.slice[0]).toEqual({ ...grounded[0], x: 30_900, vx: 900 });
+      expect(first.slice[1]).toEqual(p1);
+      expect(first.events).toEqual([]);
+      const second = tick(first.slice, { locked: [true, false] }, inputs);
+      expect(second.slice[0]).toMatchObject({ x: 31_755, vx: 855, y: 0, vy: 0, grounded: true });
+    }
+    // Airborne: vx and vy are replaced and there is no gravity on this tick; gravity (90) is
+    // back on the next one.
+    const airborne: MovementSlice = [p0, { ...p1, y: 4000, vx: -300, vy: -250, grounded: false }];
+    const launched = tick(airborne, { velocity: [null, { vx: 350, vy: 600 }] });
+    expect(launched.slice[1]).toEqual({ ...airborne[1], x: 72_350, y: 4600, vx: 350, vy: 600 });
+    expect(tick(launched.slice).slice[1]).toMatchObject({ x: 72_700, y: 5110, vx: 350, vy: 510 });
+    // A downward velocity that reaches the ground lands on the same tick.
+    const spiked = tick(airborne, { velocity: [null, { vx: 0, vy: -4000 }] });
+    expect(spiked.slice[1]).toMatchObject({ y: 0, vy: 0, grounded: true });
+    expect(spiked.events).toEqual([{ type: 'land', frame: 5, player: 1 }]);
+  });
+
+  it('a pushed fighter gives what the wall removes from its step to the other fighter', () => {
+    // Standing half-width 3500: the right wall holds x at 92500. Player 1 is 400 short of it
+    // and takes a 1000 step: 400 for itself, 600 moves player 0 the other way.
+    const near: MovementSlice = [
+      { ...p0, x: 80_000 },
+      { ...p1, x: 92_100 },
+    ];
+    const context: Extra = {
+      locked: [true, true],
+      velocity: [null, { vx: 1000, vy: 0 }],
+      pushed: [false, true],
+    };
+    const first = tick(near, context);
+    expect(first.slice.map((f) => [f.x, f.vx])).toEqual([
+      [79_400, 0],
+      [92_500, 1000],
+    ]);
+    expect(first.events).toEqual([{ type: 'wall-contact', frame: 5, player: 1, side: 'right' }]);
+    // Pinned: the wall keeps the pushed fighter's vx, which decays by friction (45), and the
+    // whole step goes to the other fighter, whose own vx stays 0.
+    const second = tick(first.slice, { locked: [true, true], pushed: [false, true] });
+    expect(second.slice.map((f) => [f.x, f.vx])).toEqual([
+      [78_445, 0],
+      [92_500, 955],
+    ]);
+    expect(second.events).toEqual([]);
+    // Without `pushed` the wall stops the fighter (rule 6) and nothing is transferred.
+    const plain = tick(near, { locked: [true, true], velocity: [null, { vx: 1000, vy: 0 }] });
+    expect(plain.slice.map((f) => [f.x, f.vx])).toEqual([
+      [80_000, 0],
+      [92_500, 0],
+    ]);
+    // A pushed fighter away from the walls transfers nothing.
+    const open: MovementSlice = [p0, { ...p1, x: 60_000 }];
+    expect(tick(open, context).slice.map((f) => f.x)).toEqual([24_000, 61_000]);
+  });
+
+  it('the transfer stops at the other fighter’s own wall and mirrors exactly', () => {
+    // A 20000 arena: player 0 is 300 from the left wall when player 1, pinned right, is pushed.
+    const narrow = { width: 20_000 };
+    const slice: MovementSlice = [
+      { ...p0, x: 3800 },
+      { ...p1, x: 16_500 },
+    ];
+    const context: Extra = {
+      locked: [true, true],
+      velocity: [null, { vx: 1000, vy: 0 }],
+      pushed: [false, true],
+    };
+    const result = updateMovement(slice, { frame: 0, inputs: [0, 0], arena: narrow, ...context });
+    expect(result.slice.map((f) => f.x)).toEqual([3500, 16_500]);
+    expect(result.events).toEqual([{ type: 'wall-contact', frame: 0, player: 0, side: 'left' }]);
+
+    const mirrored = updateMovement(mirrorSlice(slice, narrow.width), {
+      frame: 0,
+      inputs: [0, 0],
+      arena: narrow,
+      locked: [true, true],
+      velocity: [null, { vx: -1000, vy: 0 }],
+      pushed: [false, true],
+    });
+    expect(mirrored.slice).toEqual(mirrorSlice(result.slice, narrow.width));
+    expect(mirrored.events).toEqual(result.events.map(mirrorEvent));
+  });
+
+  it('omitting frozen, velocity and pushed is the same as passing their empty values', () => {
+    const slice: MovementSlice = [
+      { ...p0, x: 3600, vx: -300, facing: -1 },
+      { ...p1, y: 50, vy: -400, grounded: false },
+    ];
+    for (const inputs of [
+      [0, 0],
+      [UP | RIGHT, LEFT],
+    ] as const) {
+      expect(
+        tick(slice, { frozen: false, velocity: [null, null], pushed: [false, false] }, inputs),
+      ).toEqual(tick(slice, {}, inputs));
     }
   });
 });
