@@ -86,6 +86,9 @@ const names = (events: readonly SimulationEvent[]) =>
     if (event.type === 'hit' || event.type === 'block') {
       return [`${event.type} P${event.attacker + 1}>P${event.defender + 1}`];
     }
+    if (event.type === 'combo' || event.type === 'combo-end') {
+      return [`${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`];
+    }
     const detail = 'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
     return [`${event.type} P${event.player + 1}${detail}`];
   });
@@ -254,6 +257,13 @@ describe('mirror symmetry', () => {
         attacker: swapPlayer(event.attacker),
         defender: swapPlayer(event.defender),
         contact: { x: WIDTH - event.contact.x, y: event.contact.y },
+      };
+    }
+    if (event.type === 'combo' || event.type === 'combo-end') {
+      return {
+        ...event,
+        attacker: swapPlayer(event.attacker),
+        defender: swapPlayer(event.defender),
       };
     }
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };

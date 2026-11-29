@@ -91,8 +91,16 @@ const attack = (move: Move, options: { connected?: number[]; health?: number } =
       health: 1000,
       hitstop: 0,
       buffered: [],
+      combo: null,
     },
-    { data: DEFENDER, action: NEUTRAL, health: options.health ?? 1000, hitstop: 0, buffered: [] },
+    {
+      data: DEFENDER,
+      action: NEUTRAL,
+      health: options.health ?? 1000,
+      hitstop: 0,
+      buffered: [],
+      combo: null,
+    },
   ];
   expect(combatSliceSchema.parse(slice)).toEqual(slice);
   const result = updateCombatHits(slice, { inputs: NO_INPUT, frame: 41, fighters: FIGHTERS });
@@ -190,8 +198,16 @@ describe('whiffs', () => {
           health: 1000,
           hitstop: 0,
           buffered: [],
+          combo: null,
         },
-        { data: defender, action, health: defender.maxHealth, hitstop: 0, buffered: [] },
+        {
+          data: defender,
+          action,
+          health: defender.maxHealth,
+          hitstop: 0,
+          buffered: [],
+          combo: null,
+        },
       ];
       expect(updateCombatHits(slice, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS })).toEqual({
         slice,
@@ -202,8 +218,8 @@ describe('whiffs', () => {
 
   it('a neutral fighter never hits', () => {
     const slice: CombatSlice = [
-      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
-      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [], combo: null },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [], combo: null },
     ];
     expect(
       updateCombatHits(slice, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS }).events,
@@ -222,6 +238,7 @@ describe('trades and health', () => {
         health: health[0],
         hitstop: 0,
         buffered: [],
+        combo: null,
       },
       {
         data: { ...attackerData(p1), maxHealth: 1000 },
@@ -229,6 +246,7 @@ describe('trades and health', () => {
         health: health[1],
         hitstop: 0,
         buffered: [],
+        combo: null,
       },
     ];
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;
@@ -272,8 +290,9 @@ describe('trades and health', () => {
         health: 1000,
         hitstop: 0,
         buffered: [],
+        combo: null,
       },
-      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [], combo: null },
     ];
     const before = JSON.stringify(slice);
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;

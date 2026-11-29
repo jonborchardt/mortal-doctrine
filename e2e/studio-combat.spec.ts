@@ -393,6 +393,32 @@ test('a P2 guard blocks: standing against the jab in the corner, crouching again
   await expect(health).toHaveText('930 / 1000');
 });
 
+test('chain: P1’s combo readout counts the three hits to 220 damage and clears at stun-end', async ({
+  page,
+}, testInfo) => {
+  await page.goto(COMBAT_LAB);
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('chain');
+  await expectNeutralAtFrameZero(page);
+  const p1Combo = page.getByTestId('combat-p1-combo');
+  const p2Combo = page.getByTestId('combat-p2-combo');
+  await expect(p1Combo).toHaveText('-');
+  await expect(p2Combo).toHaveText('-');
+  // Hits on frames 33 (light, 30), 41 (heavy, 70) and 54 (special, 120).
+  await stepTo(page, 34);
+  await expect(p1Combo).toHaveText('1 hit, 30 damage');
+  await stepTo(page, 42);
+  await expect(p1Combo).toHaveText('2 hits, 100 damage');
+  await stepTo(page, 55);
+  await expect(p1Combo).toHaveText('3 hits, 220 damage');
+  await expect(p2Combo).toHaveText('-');
+  await page.screenshot({ path: testInfo.outputPath('combat-lab-chain-combo-frame-55.png') });
+  // P2's hitstun ends on frame 81: the combo ends with it.
+  await stepTo(page, 81);
+  await expect(p1Combo).toHaveText('3 hits, 220 damage');
+  await stepTo(page, 82);
+  await expect(p1Combo).toHaveText('-');
+});
+
 test('chain: a buffered heavy and a special cancel the previous move; the timeline marks both', async ({
   page,
 }, testInfo) => {

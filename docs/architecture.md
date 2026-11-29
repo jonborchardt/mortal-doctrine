@@ -149,20 +149,22 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
 
 ### Combat
 
-**Implemented (M2.01 to M2.05, `@mortal-doctrine/combat`; data format, frame tables, the box
-query, the hit rules, the hit reactions, blocking, the input buffer and cancels are in its
+**Implemented (M2.01 to M2.06, `@mortal-doctrine/combat`; data format, frame tables, the box
+query, the hit rules, the hit reactions, blocking, the input buffer, cancels and combos are in its
 README).** Each fighter has combat data
-(`maxHealth`, the input `buffer` length, a move list and default hurtboxes per stance,
+(`maxHealth`, the input `buffer` length, a move list, default hurtboxes per stance and the
+optional combo `scaling` percentages and `maxAirHits` limit,
 `createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter, the
-`buffered` commands and an
+`buffered` commands, its `combo` on the opponent (`{ hits, damage, airHits }` or `null`, only
+while the opponent is in `hitstun`, `air` or `landing` stun) and an
 action: neutral, a move with its frame counter and the hit groups that already hit or were
 blocked, or a stun
 (`hitstun`, `blockstun`, `air` or `landing`) with its remaining frames and a not-yet-applied
 velocity. Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
 `pushback` and `launch`; and for a block its guard `level` (`high`, `mid`, `low`), `blockstun`,
 `blockPushback` and `chip` (default 0). Each move lists its `cancels`: the moves it can be
-cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). Combo
-counting and scaling, knockdown and KO are later tickets.
+cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). Knockdown,
+KO and the combo HUD are later tickets.
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -174,7 +176,8 @@ counting and scaling, knockdown and KO are later tickets.
   `move-start`, on the tick the old move would have shown that frame). A start empties the
   buffer. Otherwise buffered commands age by one tick (they last `buffer` unfrozen ticks) and a
   fighter in a move or stun buffers this tick's commands; on a frozen tick commands are only
-  recorded.
+  recorded. A stun that runs out ends (`stun-end`) and ends the opponent's combo with it
+  (`combo-end` directly after, with the final totals).
 - **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
   who is grounded becomes neutral (`move-end`, `landed`).
 - **Phase 6, combat hits.** From the slice after phase 5, the end-of-tick `fighters` and this
@@ -183,6 +186,12 @@ counting and scaling, knockdown and KO are later tickets.
   if one of its boxes strictly overlaps (touching is not overlap, the pushbox rule) one of the
   defender's hurtboxes. All hits are found before any is applied, so a trade applies both hits
   whatever the order; `health` drops by the damage and clamps at 0 (nothing else happens at 0).
+  Each unblocked hit is the next hit of the attacker's combo (hit 1 without one) and its damage
+  is scaled by the attacker's `scaling` (`max(1, damage × percent / 100)` truncated, 0 stays 0;
+  `hit.damage` is the scaled value). Once the combo has `maxAirHits` air hits, the attacker's
+  hitboxes do not hit the airborne defender at all, checked hit by hit in event order. Each
+  attacker whose combo grew emits one `combo` with the new totals after the tick's other
+  phase-6 events.
 - **Blocking (M2.04).** A hit is blocked when, on the hit tick, the defender is grounded, neutral
   or in `blockstun`, and holds back: its raw input has the bit pointing away from the attacker
   (from the attacker's `x` towards its own; away from its facing on equal `x`) and not the other
@@ -384,7 +393,15 @@ type SimulationEvent =
       readonly type: 'stun-end';
       readonly frame: number;
       readonly player: 0 | 1;
-    }; // the tick control returns; a move may start on it
+    } // the tick control returns; a move may start on it
+  | {
+      readonly type: 'combo' | 'combo-end';
+      readonly frame: number;
+      readonly attacker: 0 | 1;
+      readonly defender: 0 | 1;
+      readonly hits: number;
+      readonly damage: number; // scaled, before the health clamp
+    }; // combo: the attacker's combo grew on this tick; combo-end: right after the defender's stun-end
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -395,11 +412,13 @@ type SimulationEvent =
   is consumed or suppressed), movement events within a player as `jump`, `land`,
   `wall-contact`.
 - Combat events come from three phases. Order within a frame: `command` events; combat actions
-  by player, within a player `move-end` (`completed`) or `stun-end`, then `move-start`; movement
+  by player, within a player `move-end` (`completed`) or `stun-end` (and `combo-end` directly
+  after it), then `move-start`; movement
   events; combat landing `move-end` (`landed`) or `stun-start` (`landing`) by player; combat
   hits: every `hit` or `block` by attacker, within an attacker by the data position of each hit
   group's first active box, then per fighter that was hit or blocked, by player, `move-end`
-  (`interrupted`) and `stun-start`. So `land` precedes `move-end` `landed`, and a `hit` or
+  (`interrupted`) and `stun-start`, then `combo` per attacker whose combo grew, by player. So
+  `land` precedes `move-end` `landed`, and a `hit` or
   `block` precedes the `move-end` and `stun-start` it causes.
 - The array (and each event) is new and frozen every step. Nothing a consumer does with it can
   affect the simulation: the only inputs to `step` are state and `FrameInputs`.

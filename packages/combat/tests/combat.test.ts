@@ -48,8 +48,8 @@ const standing = (x: number, facing: 1 | -1): CombatFighter => ({
 const FIGHTERS = [standing(24_000, 1), standing(72_000, -1)] as const;
 
 const withActions = (p0: CombatAction, p1: CombatAction): CombatSlice => [
-  { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop: 0, buffered: [] },
-  { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop: 0, buffered: [] },
+  { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop: 0, buffered: [], combo: null },
+  { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop: 0, buffered: [], combo: null },
 ];
 const inMove = (move: Move, frame: number, connected: readonly number[] = []): CombatAction => ({
   kind: 'move',
@@ -88,6 +88,7 @@ describe('fixtures', () => {
       health: 1000,
       hitstop: 0,
       buffered: [],
+      combo: null,
     });
   });
 });

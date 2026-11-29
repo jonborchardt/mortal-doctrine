@@ -92,6 +92,9 @@ const names = (events: readonly SimulationEvent[]) =>
     if (event.type === 'hit' || event.type === 'block') {
       return [`${event.type} P${event.attacker + 1}>P${event.defender + 1}`];
     }
+    if (event.type === 'combo' || event.type === 'combo-end') {
+      return [`${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`];
+    }
     const detail = 'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
     return [`${event.type} P${event.player + 1}${detail}`];
   });
@@ -187,6 +190,7 @@ describe('hitstop', () => {
           contact: { x: 46_875, y: 9000 },
         },
         { type: 'stun-start', frame: 3, player: 1, kind: 'hitstun' },
+        { type: 'combo', frame: 3, attacker: 0, defender: 1, hits: 1, damage: 50 },
       ],
       [],
       [{ type: 'command', frame: 5, player: 1, command: 'punch' }],
@@ -217,7 +221,7 @@ describe('hitstun', () => {
       return [tick, action(state, 1), x, y, vx, names(events).join(', ')];
     });
     expect(table.slice(3)).toEqual([
-      [3, 'hitstun 8', 48_000, 0, 0, 'hit P1>P2, stun-start P2 hitstun'],
+      [3, 'hitstun 8', 48_000, 0, 0, 'hit P1>P2, stun-start P2 hitstun, combo P1 1 50'],
       [4, 'hitstun 8', 48_000, 0, 0, ''],
       [5, 'hitstun 8', 48_000, 0, 0, ''],
       [6, 'hitstun 8', 48_000, 0, 0, ''],
@@ -231,7 +235,7 @@ describe('hitstun', () => {
       [13, 'hitstun 1', 49_800, 0, 0, ''],
       [14, 'hitstun 0', 49_800, 0, 0, ''],
       // Control returns: the punch pressed on this tick starts the jab.
-      [15, 'jab 0', 49_800, 0, 0, 'stun-end P2, move-start P2'],
+      [15, 'jab 0', 49_800, 0, 0, 'stun-end P2, combo-end P1 1 50, move-start P2'],
       [16, 'jab 1', 49_800, 0, 0, ''],
     ]);
     // The mashed buttons were recognised all along: only `command` events, never a move or jump.
@@ -243,13 +247,14 @@ describe('hitstun', () => {
     expect(ticks[15]?.events).toEqual([
       { type: 'command', frame: 15, player: 1, command: 'punch' },
       { type: 'stun-end', frame: 15, player: 1 },
+      { type: 'combo-end', frame: 15, attacker: 0, defender: 1, hits: 1, damage: 50 },
       { type: 'move-start', frame: 15, player: 1, move: 'jab' },
     ]);
   });
 
   it('gives movement back on the tick the stun ends', () => {
     const ticks = trace(at(40_000, 48_000), stunned(UP), 16);
-    expect(names(ticks[15]?.events ?? [])).toEqual(['stun-end P2', 'jump P2']);
+    expect(names(ticks[15]?.events ?? [])).toEqual(['stun-end P2', 'combo-end P1 1 50', 'jump P2']);
     expect(stateAt(ticks, 15).fighters[1]).toMatchObject({ y: 1950, grounded: false });
   });
 });
@@ -404,10 +409,12 @@ describe('air hits', () => {
       '0 jump P2',
       '3 hit P1>P2',
       '3 stun-start P2 air',
+      '3 combo P1 1 50',
       '12 move-end P1 completed',
       '30 land P2',
       '30 stun-start P2 landing',
       `${30 + LANDING_RECOVERY + 1} stun-end P2`,
+      `${30 + LANDING_RECOVERY + 1} combo-end P1 1 50`,
     ]);
     expect(LANDING_RECOVERY).toBe(6);
   });
@@ -439,14 +446,17 @@ describe('air hits', () => {
       '0 jump P2',
       '3 hit P1>P2',
       '3 stun-start P2 air',
+      '3 combo P1 1 50',
       '12 move-end P1 completed',
       '18 move-start P1',
       '21 hit P1>P2',
       '21 stun-start P2 air',
+      '21 combo P1 2 100',
       '30 move-end P1 completed',
       '49 land P2',
       '49 stun-start P2 landing',
       '56 stun-end P2',
+      '56 combo-end P1 2 100',
     ]);
     expect(rows(ticks, 20).slice(0, 8)).toEqual([
       [20, 50_200, 9300, -500, false, 'air'],
@@ -542,6 +552,7 @@ describe('a hit interrupts the defender’s move', () => {
         },
         { type: 'move-end', frame: 5, player: 1, move, reason: 'interrupted' },
         { type: 'stun-start', frame: 5, player: 1, kind: 'hitstun' },
+        { type: 'combo', frame: 5, attacker: 0, defender: 1, hits: 1, damage: 60 },
       ]);
       expect(ticks[5]?.events.every((event) => Object.isFrozen(event))).toBe(true);
       expect(action(stateAt(ticks, 5), 1)).toBe('hitstun 12');
@@ -555,7 +566,11 @@ describe('a hit interrupts the defender’s move', () => {
 
   it('a neutral defender has no move to end', () => {
     const ticks = trace(at(40_000, 51_500), script([0, A3, 0]), 7);
-    expect(names(ticks[5]?.events ?? [])).toEqual(['hit P1>P2', 'stun-start P2 hitstun']);
+    expect(names(ticks[5]?.events ?? [])).toEqual([
+      'hit P1>P2',
+      'stun-start P2 hitstun',
+      'combo P1 1 60',
+    ]);
   });
 });
 
@@ -575,6 +590,13 @@ describe('mirror symmetry', () => {
         contact: { x: WIDTH - event.contact.x, y: event.contact.y },
       };
       return mirrored;
+    }
+    if (event.type === 'combo' || event.type === 'combo-end') {
+      return {
+        ...event,
+        attacker: swapPlayer(event.attacker),
+        defender: swapPlayer(event.defender),
+      };
     }
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };

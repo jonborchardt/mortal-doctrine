@@ -72,7 +72,8 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   const landing = updateCombatLanding(actions.slice, { frame, fighters: fighters.slice });
   // 6. Combat hits: active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
   //    all hits are found first, then damage, stun and hitstop are applied (trades are
-  //    order-independent).
+  //    order-independent). Unblocked hits extend the attacker's combo (scaled damage, juggle
+  //    limit); phase 3 ends a combo when the defender's stun ends.
   const combat = updateCombatHits(landing.slice, {
     frame,
     fighters: fighters.slice,

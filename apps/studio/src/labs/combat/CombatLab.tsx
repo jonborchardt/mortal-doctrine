@@ -174,6 +174,8 @@ export function CombatLab() {
         );
         write('p1-health', healthText(state, 0));
         write('p2-health', healthText(state, 1));
+        write('p1-combo', comboText(state, 0));
+        write('p2-combo', comboText(state, 1));
         write('hit', contactsText(session.contacts, 'hit'));
         write('block', contactsText(session.contacts, 'block'));
         write('p2-stun', stunText(state, 1));
@@ -339,6 +341,14 @@ export function CombatLab() {
             data-testid="combat-p2-health"
             data-readout="p2-health"
           />
+        </div>
+        <div className="flex gap-2">
+          <dt>P1 combo</dt>
+          <dd className="text-neutral-100" data-testid="combat-p1-combo" data-readout="p1-combo" />
+        </div>
+        <div className="flex gap-2">
+          <dt>P2 combo</dt>
+          <dd className="text-neutral-100" data-testid="combat-p2-combo" data-readout="p2-combo" />
         </div>
         <div className="flex gap-2">
           <dt>Last hit</dt>
@@ -589,6 +599,12 @@ function advantageText({ exchange }: Session): string {
 function healthText(state: SimulationState, player: 0 | 1): string {
   const fighter = state.combat[player];
   return `${fighter.health} / ${fighter.data.maxHealth}`;
+}
+
+/** A fighter's live combo on the opponent as `3 hits, 220 damage`, or `-`. */
+function comboText(state: SimulationState, player: 0 | 1): string {
+  const { combo } = state.combat[player];
+  return combo ? `${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'}, ${combo.damage} damage` : '-';
 }
 
 /** The latest batch's events of `type`, or `none`. */

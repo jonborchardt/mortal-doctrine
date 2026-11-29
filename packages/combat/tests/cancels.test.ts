@@ -171,7 +171,12 @@ describe('cancel window and condition', () => {
         { 0: ['punch'], 8: ['heavy'] },
         9,
       );
-      expect(ticks[3]?.events.map((event) => event.type)).toEqual(['hit', 'block', 'stun-start']);
+      expect(ticks[3]?.events.map((event) => event.type)).toEqual([
+        'hit',
+        'block',
+        'stun-start',
+        'combo',
+      ]);
       expect(ticks[7]?.slice[0].action).toEqual({
         kind: 'move',
         move: 'light',
