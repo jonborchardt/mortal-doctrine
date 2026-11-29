@@ -33,11 +33,13 @@ export function createHud(viewportWidth: number): Hud {
   const barWidth = centreX - MARGIN - BAR.gap;
   const container = new Container({ label: 'combat-hud' });
   const bars = new Graphics({ label: 'health-bars' });
+  // Each bar's outer end: player 1's on the left, player 2's on the right.
+  const outers = [MARGIN, viewportWidth - MARGIN] as const;
   // Player 1's readout under its bar on the left, player 2's on the right.
   const combos = ([0, 1] as const).map((player) => {
     const text = new Text({ text: '', style: COMBO_STYLE, label: `combo-p${player + 1}` });
     text.anchor.set(player, 0);
-    text.position.set(centreX + (player === 0 ? -1 : 1) * (BAR.gap + barWidth), COMBO_Y);
+    text.position.set(outers[player], COMBO_Y);
     text.visible = false;
     return text;
   });
@@ -55,20 +57,16 @@ export function createHud(viewportWidth: number): Hud {
       ({ memory, view } = hudStep(memory, state, events));
       bars.clear();
       view.forEach(({ health, trail, combo }, player) => {
-        const side = player === 0 ? -1 : 1;
+        const outer = outers[player]!;
         // From the outer end inward.
-        const segment = (fraction: number, colour: string) => {
+        const rect = (fraction: number) => {
           const width = barWidth * fraction;
-          const outer = centreX + side * (BAR.gap + barWidth);
-          if (width > 0)
-            bars.rect(side < 0 ? outer : outer - width, BAR.y, width, BAR.height).fill(colour);
+          return bars.rect(player === 0 ? outer : outer - width, BAR.y, width, BAR.height);
         };
-        segment(1, COLOURS.back);
-        segment(trail, COLOURS.trail);
-        segment(health, COLOURS.health);
-        bars
-          .rect(centreX + (side < 0 ? -BAR.gap - barWidth : BAR.gap), BAR.y, barWidth, BAR.height)
-          .stroke({ width: 2, color: COLOURS.frame });
+        rect(1).fill(COLOURS.back);
+        if (trail > 0) rect(trail).fill(COLOURS.trail);
+        if (health > 0) rect(health).fill(COLOURS.health);
+        rect(1).stroke({ width: 2, color: COLOURS.frame });
         const text = combos[player]!;
         text.visible = combo !== null;
         if (combo)
