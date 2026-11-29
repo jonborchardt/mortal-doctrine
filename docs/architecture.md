@@ -483,7 +483,7 @@ its match with those rules and draws that arena through `match-view`, loading th
 **Effects (implemented, `@mortal-doctrine/effects`).** Zod-validated effect definitions
 (`core/<name>` or `<character>/<name>`; placeholder `sprite` or `particles`) and an event-type →
 effect mapping drive a renderable in the `effects` layer. It spawns each event identity once, at
-the event's fighter in the drawn snapshot (a combat `hit` at its contact point), ages effects
+the event's fighter in the drawn snapshot (a combat `hit` or `block` at its contact point; `combo` and `combo-end` spawn nothing), ages effects
 only by host-supplied display time (`advance`) and destroys them on expiry; a backwards snapshot
 frame or `clear()` destroys every effect and forgets the spawned identities, so a re-simulation
 after a restore shows each effect once. The game and the Integration Lab mount it through `match-view`. See the package README.

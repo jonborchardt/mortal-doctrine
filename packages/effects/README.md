@@ -46,9 +46,9 @@ units: logical pixels at view scale 1).
 ## Rules
 
 **Position.** An effect spawns at the event's `player` fighter position in the snapshot drawn
-with it, plus the mapping's `offset` (sub-units). A combat `hit` spawns at its `contact` point
-plus the `offset`, whatever the fighters' positions. Other events without a `player` (`block`,
-`combo`, `combo-end`) spawn nothing.
+with it, plus the mapping's `offset` (sub-units). A combat `hit` or `block` spawns at its
+`contact` point plus the `offset`, whatever the fighters' positions. Other events without a
+`player` (`combo`, `combo-end`) spawn nothing.
 It stays at that world position and follows the view (camera) on every drawn frame. In a
 multi-tick batch, an earlier tick's event uses the latest snapshot position.
 
@@ -82,7 +82,7 @@ renderer.onFrame((elapsedMs) => {
 
 ## Integration points
 
-- **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including `hit.contact`,
+- **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit` and `block`,
   `view`) from `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
 - **Used by** the Studio Effects Lab (`/labs/effects`). Not wired into `apps/game` yet.

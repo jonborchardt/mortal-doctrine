@@ -22,7 +22,7 @@ import {
 } from '@mortal-doctrine/animation/testing';
 import { parseArena } from '@mortal-doctrine/arena';
 import { PLACEHOLDER_ARENA } from '@mortal-doctrine/arena/testing';
-import type { AudioContextLike, AudioPlayerOptions } from '@mortal-doctrine/audio';
+import type { AudioContextLike, AudioPlayerOptions, CueDefinition } from '@mortal-doctrine/audio';
 import { createToneBuffers, FIXTURE_CUES } from '@mortal-doctrine/audio/testing';
 import type { CameraConfig } from '@mortal-doctrine/camera';
 import { FIXTURE_CAMERA_CONFIG } from '@mortal-doctrine/camera/testing';
@@ -30,6 +30,7 @@ import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
 import type { FighterState } from '@mortal-doctrine/movement';
+import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
 import { loadRig } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
@@ -58,7 +59,43 @@ export const CAMERA_CONFIG: CameraConfig = {
   ...FIXTURE_CAMERA_CONFIG,
   bounds: ARENA.visualBounds,
   headroom: 25_000,
+  // A hit shakes harder and longer than a block; both are shorter than a landing.
+  shake: {
+    ...FIXTURE_CAMERA_CONFIG.shake,
+    hit: { amplitude: 9, frames: 8 },
+    block: { amplitude: 3, frames: 5 },
+  },
 };
+
+/**
+ * The placeholder effects: the core fixtures plus an orange particle spark for a hit and a pale
+ * blue flash for a block.
+ */
+export const EFFECTS: readonly EffectDefinition[] = [
+  ...CORE_EFFECTS,
+  {
+    id: 'core/hit-spark',
+    kind: 'particles',
+    lifetimeMs: 300,
+    colour: 0xff8a2a,
+    size: 8,
+    count: 10,
+    distance: 60,
+  },
+  { id: 'core/block-spark', kind: 'sprite', lifetimeMs: 250, colour: 0x8fd8ff, size: 36 },
+];
+/** The core mapping with `hit` and `block` at their contact point as their own sparks. */
+export const EFFECT_MAPPING: EffectMapping = {
+  ...CORE_MAPPING,
+  hit: { effect: 'core/hit-spark' },
+  block: { effect: 'core/block-spark' },
+};
+/** The fixture cues plus a low thump for a hit and a short high clack for a block. */
+export const CUES: readonly CueDefinition[] = [
+  ...FIXTURE_CUES,
+  { id: 'hit', bus: 'sfx', variations: ['hit-thump'], events: ['hit'] },
+  { id: 'block', bus: 'sfx', variations: ['block-clack'], events: ['block'] },
+];
 
 const WALK = loadClip(WALK_CYCLE);
 const AIR = loadClip(RAISE_STAFF);
@@ -150,14 +187,14 @@ export const STAGE: MatchStageOptions = {
   arenaManifest: '/fixtures/arena/manifest.json',
   rig: loadRig(MANNEQUIN_RIG),
   skeletonManifest: '/fixtures/skeleton/manifest.json',
-  effects: { definitions: CORE_EFFECTS, mapping: CORE_MAPPING },
+  effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
 };
 
 /** `createAudioPlayer` options for the placeholder tone cues; add `gestureTarget`. */
 export function toneAudio(context: AudioContextLike) {
   return {
     context,
-    cues: FIXTURE_CUES,
+    cues: CUES,
     buffers: createToneBuffers(context),
   } satisfies Partial<AudioPlayerOptions>;
 }

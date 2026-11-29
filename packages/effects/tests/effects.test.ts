@@ -147,12 +147,38 @@ describe('hit effects', () => {
     expect(effects.active).toHaveLength(1);
   });
 
-  it('still spawns nothing for a mapped block', () => {
+  it('spawns a mapped block once at its contact point plus offset, whatever the fighter positions', () => {
+    const block = { ...FIXTURE_EVENTS.hit, type: 'block' } as const;
+    const offset = { x: -300, y: 1200 };
+    const mapping = { ...CORE_MAPPING, block: { effect: 'core/dust-burst', offset } };
+    const effects = createEffectsRenderable({ definitions: CORE_EFFECTS, mapping });
+    feed(effects, 11, [block]);
+    feed(effects, 11, [block]);
+    feed(effects, 14, [block]);
+    expect(ids(effects)).toEqual(['core/dust-burst']);
+    expect(effects.container.children).toHaveLength(1);
+    const expected = worldToScreen(VIEW, contact.x + offset.x, contact.y + offset.y);
+    expect(at(effects)?.position).toMatchObject(expected);
+
+    const initial = createEffectsRenderable({ definitions: CORE_EFFECTS, mapping });
+    initial.update({
+      state: { ...INITIAL, frame: 11 },
+      previous: undefined,
+      alpha: 0,
+      events: [block],
+      view: VIEW,
+    });
+    expect(at(initial)?.position).toMatchObject(expected);
+  });
+
+  it('spawns nothing for a mapped event with neither a player nor a contact point', () => {
     const effects = createEffectsRenderable({
       definitions: CORE_EFFECTS,
-      mapping: { ...CORE_MAPPING, block: { effect: 'core/dust-burst' } },
+      mapping: { ...CORE_MAPPING, combo: { effect: 'core/dust-burst' } },
     });
-    feed(effects, 11, [{ ...FIXTURE_EVENTS.hit, type: 'block' }]);
+    feed(effects, 11, [
+      { type: 'combo', frame: 10, attacker: 0, defender: 1, hits: 2, damage: 70 },
+    ]);
     expect(effects.active).toEqual([]);
     expect(effects.container.children).toHaveLength(0);
   });
