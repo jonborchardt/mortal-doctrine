@@ -57,7 +57,10 @@ Every simulation-layer subsystem must show:
   several hitbox ranges and hurtbox overrides (`FIXTURE_COMBAT_DATA`: `JAB`, `FLICK`, `TWO_HIT`,
   `SWEEP`, `AIR_KICK`, `AIR_JAB`), `COMBAT_SCENARIOS` (one scripted start per move, with the frame
   its command fires on) and `COMBAT_LAB_ARENA`, `combatCycleScript` (inputs for both players
-  that start every move, for long runs) and `mirrorBoxes` for symmetry tests. Frame tables and
+  that start every move, for long runs) and `mirrorBoxes` for symmetry tests. A separate chain
+  data set for buffering and cancels: `CHAIN_COMMANDS` (with the `SPECIAL` motion),
+  `CHAIN_COMBAT_DATA` (`CHAIN_LIGHT`, `CHAIN_HEAVY`, `CHAIN_SPECIAL`, a 5-frame buffer),
+  `combatChainScript` and `CHAIN_SCENARIO`. Frame tables and
   box rectangles in the combat tests are literals worked out by hand from the fixture data.
 - Camera fixtures (`@mortal-doctrine/camera/testing`): `FIXTURE_CAMERA_CONFIG`, a placeholder
   960×540 framing whose visual bounds reach 4000 sub-units beyond each wall of the default arena,

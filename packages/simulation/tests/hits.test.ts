@@ -120,6 +120,7 @@ describe('hit once and multi-hit', () => {
       move: 'jab',
       frame: 4,
       connected: [0],
+      blocked: [],
     });
   });
 
@@ -314,6 +315,7 @@ describe('hit determinism', () => {
       move: 'two-hit',
       frame: 3,
       connected: [0],
+      blocked: [],
     });
     const restored = deserializeState(serializeState(middle));
     expect(restored).toEqual(middle);

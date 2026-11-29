@@ -133,6 +133,7 @@ describe('frame tables', () => {
         move: move.id,
         frame: k,
         connected: [],
+        blocked: [],
       });
       phases.push(movePhase(move, k).charAt(0).toUpperCase());
       // The hitboxes are out on exactly the active frames of these moves.
@@ -219,6 +220,7 @@ describe('movement lock', () => {
         move: 'sweep',
         frame: frame - 2,
         connected: [],
+        blocked: [],
       });
     }
     expect(ticks[18]?.events).toEqual([
@@ -282,6 +284,7 @@ describe('movement lock', () => {
         move: 'air-kick',
         frame: frame - 10,
         connected: [],
+        blocked: [],
       });
     }
     expect(ticks[39]?.events).toEqual([
@@ -295,7 +298,13 @@ describe('movement lock', () => {
   it('a short airborne move completes in the air', () => {
     const ticks = run(jumping(A1), 45);
     expect(ticks.map(position)).toEqual(run(jumping(0), 45).map(position));
-    expect(action(ticks[15])).toEqual({ kind: 'move', move: 'air-jab', frame: 5, connected: [] });
+    expect(action(ticks[15])).toEqual({
+      kind: 'move',
+      move: 'air-jab',
+      frame: 5,
+      connected: [],
+      blocked: [],
+    });
     expect(ticks[16]?.events).toEqual([
       { type: 'move-end', frame: 16, player: 0, move: 'air-jab', reason: 'completed' },
     ]);
@@ -361,9 +370,27 @@ describe('stance and priority', () => {
     // Jab on frame 2 runs ticks 2..10; kick on 5 is ignored, kick on 11 starts the flick.
     const ticks = run((f) => (f === 2 ? A1 : f === 5 || f === 11 ? A2 : 0), 14);
     expect(ticks[5]?.events).toEqual([{ type: 'command', frame: 5, player: 0, command: 'kick' }]);
-    expect(action(ticks[5])).toEqual({ kind: 'move', move: 'jab', frame: 3, connected: [] });
-    expect(action(ticks[10])).toEqual({ kind: 'move', move: 'jab', frame: 8, connected: [] });
-    expect(action(ticks[11])).toEqual({ kind: 'move', move: 'flick', frame: 0, connected: [] });
+    expect(action(ticks[5])).toEqual({
+      kind: 'move',
+      move: 'jab',
+      frame: 3,
+      connected: [],
+      blocked: [],
+    });
+    expect(action(ticks[10])).toEqual({
+      kind: 'move',
+      move: 'jab',
+      frame: 8,
+      connected: [],
+      blocked: [],
+    });
+    expect(action(ticks[11])).toEqual({
+      kind: 'move',
+      move: 'flick',
+      frame: 0,
+      connected: [],
+      blocked: [],
+    });
     expect(starts(ticks)).toEqual([
       [2, 'jab'],
       [11, 'flick'],
@@ -595,6 +622,7 @@ describe('combat validation', () => {
       move: 'jab',
       frame: 8,
       connected: [],
+      blocked: [],
     });
     expect(deserializeState(serializeState(jabbing))).toEqual(jabbing);
     const edited = (change: object) => {
@@ -633,12 +661,13 @@ describe('combat validation', () => {
   it('defaults to no moves and no hurtboxes, and accepts different data per player', () => {
     const empty = {
       maxHealth: 1000,
+      buffer: 0,
       moves: [],
       hurtboxes: { standing: [], crouching: [], airborne: [] },
     };
     expect(createInitialState().combat).toEqual([
-      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0 },
-      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0 },
+      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
+      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
     ]);
     const lone: FighterCombatData = { ...FIXTURE_COMBAT_DATA, moves: [FLICK] };
     const mixed = createInitialState({ commands: [KICK], combat: [lone, empty] });

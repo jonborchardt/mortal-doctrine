@@ -2,7 +2,11 @@ import { DEFAULT_FIGHTER_COMBAT_DATA, type FighterCombatData } from '@mortal-doc
 import {
   combatBlockScript,
   combatBrawlScript,
+  combatChainScript,
   combatCycleScript,
+  CHAIN_COMBAT_DATA,
+  CHAIN_COMMANDS,
+  COMBAT_LAB_ARENA,
   FIXTURE_COMBAT_DATA,
   FIXTURE_COMMANDS,
 } from '@mortal-doctrine/combat/testing';
@@ -283,8 +287,18 @@ describe('recorder', () => {
       movement: [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
       arena: DEFAULT_ARENA_RULES,
       combat: [
-        { maxHealth: 1000, moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
-        { maxHealth: 1000, moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
+        {
+          maxHealth: 1000,
+          buffer: 0,
+          moves: [],
+          hurtboxes: { standing: [], crouching: [], airborne: [] },
+        },
+        {
+          maxHealth: 1000,
+          buffer: 0,
+          moves: [],
+          hurtboxes: { standing: [], crouching: [], airborne: [] },
+        },
       ],
     });
     expect(replay.checksumInterval).toBe(60);
@@ -1021,8 +1035,10 @@ describe('hashState', () => {
     // Re-pinned for M2.01: state gained the `combat` slice (per-fighter data and action).
     // Re-pinned for M2.02: combat data gained `maxHealth` and each fighter's entry `health`.
     // Re-pinned for M2.03: each fighter's combat entry gained `hitstop`.
-    expect(hashState(initial)).toBe('2e4a8ce1');
-    expect(hashState(later)).toBe('14fed414');
+    // Re-pinned for M2.05: combat data gained `buffer` and `cancels`, each fighter's entry
+    // `buffered`, and the move action `blocked`.
+    expect(hashState(initial)).toBe('4c6ed163');
+    expect(hashState(later)).toBe('89474b0e');
   });
 });
 
@@ -1077,6 +1093,39 @@ describe('a session with blocks', () => {
       true,
     );
     expect(events.some((event) => event.type === 'hit')).toBe(true);
+
+    const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));
+    const played: SimulationEvent[] = [];
+    let result;
+    while ((result = player.stepOnce())) played.push(...result.events);
+    expect(player.desync).toBeNull();
+    expect(serializeState(player.state)).toBe(serializeState(runner.state));
+    expect(played).toEqual(events);
+  });
+});
+
+describe('a session with buffered commands and cancels', () => {
+  it('records and plays back the chain without a desync', () => {
+    const options = {
+      commands: CHAIN_COMMANDS,
+      combat: [CHAIN_COMBAT_DATA, CHAIN_COMBAT_DATA],
+      arena: COMBAT_LAB_ARENA,
+    } satisfies InitialStateOptions;
+    const runner = createSimulationRunner(options);
+    const recorder = createReplayRecorder({ options, getState: () => runner.state });
+    const provider = recorder.provider(combatChainScript);
+    const events: SimulationEvent[] = [];
+    let buffered = 0;
+    for (let i = 0; i < 600; i++) {
+      events.push(...runner.stepOnce(provider));
+      if (runner.state.combat[0].buffered.length > 0) buffered++;
+    }
+    // Not vacuous: two cancels and three ticks with a buffered command in each of the 5 loops.
+    const cancels = events.filter(
+      (event) => event.type === 'move-end' && event.reason === 'cancelled',
+    );
+    expect(cancels).toHaveLength(10);
+    expect(buffered).toBe(15);
 
     const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));
     const played: SimulationEvent[] = [];

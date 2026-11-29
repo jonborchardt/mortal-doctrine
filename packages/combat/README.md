@@ -13,11 +13,12 @@ group and move instance and takes its damage off the opponent's health. The figh
 reacts, driven by the hitbox's data: both fighters freeze (hitstop), the defender is stunned and
 pushed back, and an airborne defender is launched, falls and recovers on landing (see Hit
 reactions). A grounded defender holding back blocks a hit of the right height instead: it takes
-chip damage and blockstun and is pushed back (see Blocking).
+chip damage and blockstun and is pushed back (see Blocking). A command recognised while the
+fighter cannot act waits in a short per-fighter buffer, and a move can be cancelled into another
+inside a data-defined window (see Buffer and cancels).
 
 **Non-goals (later M2 tickets):** air blocking, proximity guard, guard break and parries (not
-planned yet); buffering and cancels
-(#245: a command recognised during hitstop or stun starts nothing); combo counting, damage
+planned yet); kara cancels, negative edge and plinking; combo counting, damage
 scaling and juggle limits (#246); KO, rounds and match flow (M4: health stays at 0 and nothing
 else happens); moves that move the fighter; launching a grounded defender, knockdown, wake-up,
 counter-hit, wall bounce; throws, projectiles, meter; screen shake, hit sparks, audio and
@@ -45,7 +46,7 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   Hurtboxes are plain boxes. A group may have several boxes on one frame (e.g. a sweetspot
   listed before a sourspot) and may span several ranges (one hit with a changing shape); a
   multi-hit move uses one group per hit.
-- **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes }`. `id` and
+- **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes, cancels }`. `id` and
   `command` are non-empty; `command` is the id of the command definition that starts the move;
   `stance` is `standing`, `crouching` or `airborne`; `startup ≥ 0`, `active ≥ 1`, `recovery ≥ 0`
   and the total `T = startup + active + recovery` is an int32. Move frames are numbered
@@ -55,18 +56,28 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   inside the active window `[startup, startup + active − 1]` and has at least one box. A
   **hurtbox** range replaces the default hurtboxes on its frames; an empty `boxes` means the
   fighter has no hurtbox there.
-- **Fighter combat data** `{ maxHealth, moves, hurtboxes: { standing, crouching, airborne } }`:
-  the starting health (> 0), the move list (ids unique, order is priority) and the default
-  hurtboxes per stance. Omitted from `createInitialState`, a fighter gets
-  `DEFAULT_FIGHTER_COMBAT_DATA`: `maxHealth` 1000, no moves, no hurtboxes.
-- **Slice** `combat: [{ data, action, health, hitstop }, …]`. `health` starts at
+- `cancels` is a list of `{ into, from, to, on }`, required (`[]` for none): on move frames
+  `from..to` (inclusive, `0 ≤ from ≤ to < T`) the move can be cancelled into the move whose id is
+  `into` (a move of the same fighter data) when the condition `on` holds: `hit`, `block`,
+  `either` or `always` (see Buffer and cancels). Entries may overlap and may name the same
+  target.
+- **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
+airborne } }`: the starting health (> 0), the input buffer length `buffer` in frames (≥ 0,
+  required; `0` means no buffering), the move list (ids unique, order is priority) and the
+  default hurtboxes per stance. Omitted from `createInitialState`, a fighter gets
+  `DEFAULT_FIGHTER_COMBAT_DATA`: `maxHealth` 1000, `buffer` 0, no moves, no hurtboxes.
+- **Slice** `combat: [{ data, action, health, hitstop, buffered }, …]`. `health` starts at
   `data.maxHealth` and stays in `0..maxHealth`. `hitstop` (≥ 0) is the number of frozen ticks
-  still to come; it is one freeze, so both fighters' values must be equal. `action` is one of:
+  still to come; it is one freeze, so both fighters' values must be equal. `buffered` is the
+  input buffer, `[{ command, frames }, …]`: command ids, unique, in the order they were first
+  recognised, each with the number of unfrozen ticks it can still be used on,
+  `1 ≤ frames ≤ data.buffer` (so it is always `[]` with `buffer: 0`). `action` is one of:
   - `{ kind: 'neutral' }`;
-  - `{ kind: 'move', move, frame, connected }`, where `move` names a move in `data`,
-    `0 ≤ frame < T`, and `connected` lists the hit groups that already hit in this move
-    instance: ascending, unique, each a group of the move (a new move instance starts with
-    `[]`);
+  - `{ kind: 'move', move, frame, connected, blocked }`, where `move` names a move in `data`,
+    `0 ≤ frame < T`, `connected` lists the hit groups that already hit or were blocked in this
+    move instance (ascending, unique, each a group of the move) and `blocked` lists the ones of
+    them that were blocked (ascending, unique, a subset of `connected`). A new move instance
+    starts with both `[]`;
   - `{ kind: 'stun', stun, frames, velocity }`: no control. `stun` is `hitstun` (hit on the
     ground), `blockstun` (blocked), `air` (hit in the air, lasts until landing) or `landing`
     (recovery after that).
@@ -76,8 +87,10 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
 
 Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.1.startup`,
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.hitstun`,
-`state.combat.0.data.moves.0.hitboxes.0.boxes.0.level`, `state.combat.1.action.frames` or
-`state.combat.1.hitstop`.
+`state.combat.0.data.moves.0.hitboxes.0.boxes.0.level`, `state.combat.1.action.frames`,
+`state.combat.1.hitstop`, `state.combat.0.data.moves.0.cancels.0.into` (unknown move),
+`…cancels.0.to` (`from > to` or `to ≥ T`), `state.combat.0.buffered.0.frames` or
+`state.combat.0.action.blocked.0`.
 
 ## Phases and timing (D2)
 
@@ -90,8 +103,10 @@ landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
   `landing` stun
   whose `frames` is 0 ends: the action becomes neutral (`stun-end`); otherwise `frames` goes
   down by 1 (an `air` stun just continues) and a pending `velocity` is cleared, because movement
-  gets it on this tick. Then, if the fighter is neutral (also when its move or stun just ended),
-  move selection runs.
+  gets it on this tick. Then move selection runs for a fighter that is neutral (also when its
+  move or stun just ended) or still in a move with an open cancel window, over this tick's
+  commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
+  cancels).
 - **Phase 5, `updateCombatLanding`**, reads the end-of-tick fighters: a fighter in a move whose
   `stance` is `airborne` and who is grounded becomes neutral (`move-end`, reason `landed`), and
   a grounded fighter in `air` stun enters `landing` stun (`stun-start`, kind `landing`).
@@ -100,8 +115,9 @@ landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
   returns for the state after the tick (see Hits), decides which hits are blocked (see
   Blocking) and gives every fighter that was hit or blocked its reaction (see Hit reactions).
 - **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
-  frozen: phases 3 and 5 return the slice unchanged, and phase 6 tests nothing and only lowers
-  `hitstop` by 1. Each function decides this from the slice it is given.
+  frozen: phase 3 only records this tick's commands in the buffers, phase 5 returns the slice
+  unchanged, and phase 6 tests nothing and only lowers `hitstop` by 1. Each function decides
+  this from the slice it is given.
 
 So for a command that fires on frame F and a move of `T` frames:
 
@@ -123,8 +139,8 @@ The jab fixture (`startup 3, active 2, recovery 4`, `T = 9`) with its command on
 
 `move-start` is on frame 2 and `move-end` `completed` on frame 11. A move with `startup: 0` is
 active in the state after the tick its command fires. A new move can start on tick `F + T`, the
-tick the previous one ends; that is not a cancel (cancels are #245), and a move therefore costs
-exactly `T` ticks.
+tick the previous one ends; that is not a cancel, and a move that is not cancelled therefore
+costs exactly `T` ticks.
 
 An airborne move cut short by landing is the one exception: it is neutral from the landing tick
 on. An airborne move shorter than the rest of the jump ends in the air with `completed`.
@@ -135,8 +151,9 @@ The stance is taken from the **start-of-tick** fighter: not grounded is `airborn
 `crouching` flag decides between `crouching` and `standing`. The first move **in move-list
 order** whose `command` is among the command ids fired for that player this tick and whose
 `stance` equals that stance starts. The order of the command definitions does not matter, and
-nothing is consumed. Moves start only from neutral: a command that fires during a move starts
-nothing.
+the command recogniser consumes nothing. That is the whole rule for a neutral fighter with an
+empty buffer; Buffer and cancels below extends the set of commands (the buffered ones count as
+fired) and lets a fighter in a move select among that move's cancel targets.
 
 Consequences worth knowing:
 
@@ -148,6 +165,98 @@ Consequences worth knowing:
   `landed`; the state after tick L is neutral and grounded; the lock covered tick L only, and an
   airborne lock changes nothing in movement, so the fighter's position is the same as without
   the move. Presentation sees a `move-start` / `move-end` pair with nothing between.
+
+## Buffer and cancels (D11)
+
+**Candidates.** On an unfrozen tick, after phase 3 has advanced or ended the fighter's move or
+stun, the candidate commands are this tick's `command` events for that player plus the commands
+in its `buffered` list. Then exactly one of three things happens:
+
+1. **Neutral** (also when the move or stun just ended): the D3 rule over the candidates. The
+   first move in move-list order whose `command` is a candidate and whose `stance` is the
+   start-of-tick stance starts.
+2. **Still in a move, on new move frame `k`:** take the move's `cancels` entries with
+   `from ≤ k ≤ to` whose condition holds. The D3 rule runs over the candidates, restricted to
+   the moves those entries name (`into`); move-list order still decides between several, and the
+   stance must match as always. If one starts, that is a **cancel**.
+3. **Stunned:** nothing can start.
+
+If a move starts, by 1 or 2, the fighter's buffer is emptied and this tick's other commands are
+not kept: one press gives at most one move, and a mash cannot queue two. Otherwise the buffer is
+updated: every entry's `frames` goes down by 1 and an entry at 0 is removed; then, if the
+fighter **cannot act** (it is in a move or stun after this phase), each of this tick's commands
+is recorded with `frames = data.buffer`, a new one at the end of the list and one already there
+reset in place. A neutral fighter's unused commands are dropped; entries it still holds (their
+move did not fit its stance) just keep ageing.
+
+On a **frozen** tick (hitstop) nobody can act: phase 3 records this tick's commands in the same
+way and does nothing else, so entries do not age during hitstop.
+
+**How long a command lasts.** A command recorded on tick C has `frames = B` after it and is a
+candidate on the next `B` unfrozen ticks; after the last of them it is gone. So if the fighter
+can first act on tick A, with only unfrozen ticks between:
+
+| Command recognised on | Result                                                    |
+| --------------------- | --------------------------------------------------------- |
+| `A − B − 1`           | expired on tick `A − 1`; starts nothing                   |
+| `A − B` … `A − 1`     | buffered; its move starts on tick `A` (`move-start` on A) |
+| `A`                   | not buffered; starts on tick `A` by the plain D3 rule     |
+
+With `buffer: 0` nothing is ever recorded. The same holds in move recovery, `hitstun`,
+`blockstun` and `landing` stun. The jab's hitstun (free on tick 15) with `buffer: 3` and one kick on
+tick 8 gives `buffered` `kick 3`, `kick 2`, `kick 1` after ticks 8, 9, 10 and `[]` from tick 11.
+
+**Cancel conditions**, all about the current move instance:
+
+| `on`     | Holds when                                                    | Hit | Blocked | Whiff |
+| -------- | ------------------------------------------------------------- | --- | ------- | ----- |
+| `hit`    | a group of `connected` is not in `blocked` (an unblocked hit) | yes | no      | no    |
+| `block`  | `blocked` is not empty                                        | no  | yes     | no    |
+| `either` | `connected` is not empty                                      | yes | yes     | no    |
+| `always` | always                                                        | yes | yes     | yes   |
+
+A multi-hit move with one group hit and another blocked satisfies `hit`, `block` and `either`.
+Phase 6 writes `connected` and `blocked` at the end of the hit tick H and phase 3 reads them, so
+a hit or block on tick H can be cancelled no earlier than the first unfrozen tick after it,
+`U = H + hitstop + 1`.
+
+**The cancel frame.** A cancel happens on the tick the old move would have shown move frame `k`
+(`k` inside the window): the state after that tick shows frame 0 of the new move instead, with
+`connected: []` and `blocked: []`, and the tick's events are `move-end` (old move, reason
+`cancelled`) and then `move-start` (new move). The old move never shows frame `k`. A move
+cannot be cancelled on the tick it starts, so a window's frame 0 is never used.
+
+**The chain fixture** (`CHAIN_COMBAT_DATA`, `buffer: 5`): `light` (3 / 2 / 6) cancels into
+`heavy` or `special` on `hit` on move frames 4..7; `heavy` (4 / 3 / 12) cancels into `special`
+on `either` on move frames 5..9. `combatChainScript` against a standing fighter that does not
+guard, light on frame 30:
+
+| Tick | Input        | P1 after the tick | `buffered` | P2 after     | Events                                                                |
+| ---- | ------------ | ----------------- | ---------- | ------------ | --------------------------------------------------------------------- |
+| 30   | A1           | `light` 0         |            | neutral      | `move-start` light                                                    |
+| 33   |              | `light` 3         |            | `hitstun` 12 | `hit` 30, `stun-start`; hitstop 3                                     |
+| 34   | A3 (frozen)  | `light` 3         | `heavy` 5  | `hitstun` 12 | `command` heavy                                                       |
+| 35   | (frozen)     | `light` 3         | `heavy` 5  | `hitstun` 12 |                                                                       |
+| 36   | (frozen)     | `light` 3         | `heavy` 5  | `hitstun` 12 |                                                                       |
+| 37   | (U)          | `heavy` 0         |            | `hitstun` 11 | `move-end` light `cancelled`, `move-start` heavy                      |
+| 41   |              | `heavy` 4         |            | `hitstun` 16 | `hit` 70, `stun-start`; hitstop 5 (ticks 42..46)                      |
+| 47   | down-forward | `heavy` 5         |            | `hitstun` 15 |                                                                       |
+| 48   | forward + A2 | `special` 0       |            | `hitstun` 14 | `command` special, `move-end` heavy `cancelled`, `move-start` special |
+| 54   |              | `special` 6       |            | `hitstun` 20 | `hit` 120, `stun-start`; hitstop 6 (ticks 55..60)                     |
+| 81   |              | `special` 27      |            | neutral      | `stun-end`                                                            |
+| 83   |              | neutral           |            | neutral      | `move-end` special `completed`                                        |
+
+On tick 37 the light would have shown move frame 4, the first frame of its window; on tick 48
+the heavy would have shown move frame 6. Player 2 is stunned on every tick from 33 to 80, so the
+three hits are a true combo.
+
+**The hitstop case.** The row for tick 34 is the general rule: a command recognised on any
+frozen tick of the hitstop after a hit (34, 35 or 36 here) is in the buffer with full `frames`
+on tick U, the first tick the hit can be cancelled on, and starts its move there, never
+earlier. Because frozen ticks do not age the buffer, that works with any `buffer ≥ 1`; with
+`buffer: 0` the command is lost. A blocked light does not open its `hit` window: the heavy
+then waits in the buffer and, if the light ends within 5 unfrozen ticks, starts on that tick as
+a new move, not as a cancel.
 
 ## Movement lock (D4)
 
@@ -175,7 +284,7 @@ spreads into the same `MovementContext`:
 
 ```ts
 { type: 'move-start', frame, player, move }
-{ type: 'move-end', frame, player, move, reason: 'completed' | 'landed' | 'interrupted' }
+{ type: 'move-end', frame, player, move, reason: 'completed' | 'landed' | 'interrupted' | 'cancelled' }
 { type: 'hit', frame, attacker, defender, move, damage, contact: { x, y } }
 { type: 'block', frame, attacker, defender, move, damage, contact: { x, y } }
 { type: 'stun-start', frame, player, kind: 'hitstun' | 'blockstun' | 'air' | 'landing' }
@@ -187,7 +296,9 @@ Frozen, stamped with the processed frame; `move` is the move id. `hit` fields: `
 `damage` is the chosen hitbox's `damage` (not the health actually lost, which is less at the
 clamp); `contact` is the integer centre of the chosen hitbox/hurtbox intersection (frozen), for
 effects. `block` replaces `hit` for a blocked hit and has the same fields, with `damage` holding
-the hitbox's `chip`. `move-end` `interrupted` is the move of a fighter that was hit.
+the hitbox's `chip`. `move-end` `interrupted` is the move of a fighter that was hit;
+`move-end` `cancelled` is a move replaced by one of its cancel targets, whose `move-start`
+follows directly on the same tick.
 `stun-start` is on the tick a stun state begins (the hit or block tick for `hitstun`,
 `blockstun` and `air`, the landing tick for `landing`);
 `stun-end` is on the tick control returns (the fighter is neutral and may start a move on that
@@ -195,7 +306,7 @@ same tick). A hit on a fighter that is already stunned emits a new `stun-start` 
 `air` stun turning into `landing` emits no `stun-end`.
 
 Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
-`stun-end`, then `move-start`; movement events (`jump`, `land`, `wall-contact`); phase 5 by
+`stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
 player, `move-end` `landed` or `stun-start` `landing`; phase 6 every `hit` or `block` by
 attacker, within an attacker by the data position of each group's first box active on this
 frame, and then per fighter that was hit or blocked, in player order, `move-end` `interrupted`
@@ -267,8 +378,8 @@ Ticks `H + 1 .. H + hitstop` are frozen. On a frozen tick input history and comm
 run as usual, so `command` events still fire on the tick the button is pressed, but no action
 counter advances, no move starts or ends, movement returns both fighters unchanged (`x`, `y`,
 `vx`, `vy`, everything), no landing is processed and no hit is tested. A command recognised
-during hitstop starts nothing later either (buffering is #245). `U = H + hitstop + 1` is the
-first unfrozen tick.
+during hitstop is recorded in the fighter's buffer if its data has one (Buffer and cancels) and
+is lost otherwise. `U = H + hitstop + 1` is the first unfrozen tick.
 
 ### Hitstun and frame advantage
 
@@ -471,7 +582,7 @@ Both messages contain the unknown command id.
 | `Move`, `FighterCombatData`, `MovePhase`                                                   | Data types                                                       |
 | `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                         |
 | `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop                 |
-| `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, complete, count stun, select. Pure             |
+| `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
 | `updateCombatLanding(slice, { frame, fighters })`                                          | Phase 5: end airborne moves, start landing recovery. Pure        |
 | `updateCombatHits(slice, { frame, fighters, inputs })`                                     | Phase 6: hits, blocks, damage, reactions, hitstop (D8–D10). Pure |
 | `lockedFighters(slice)`                                                                    | `[boolean, boolean]` for `MovementContext.locked`: move or stun  |
@@ -496,7 +607,18 @@ starts every move and never connects, for long runs); `combatBrawlScript` (a 120
 which both fighters keep walking in: player 0's flick and two-hit, a trade of jabs, player 1's
 two-hit, with hitstop, hitstun, pushback, interrupts and re-hits); `combatBlockScript` (the brawl
 with player 2 holding a crouching guard, then a standing guard, then brawling, in a 360-frame
-loop: blocks, chip and hits); `mirrorBoxes(boxes, width)`.
+loop: blocks, chip and hits); `mirrorBoxes(boxes, width)`. Every one of these moves has
+`cancels: []` and `FIXTURE_COMBAT_DATA` has `buffer: 0`.
+
+The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
+A2) and `CHAIN_COMMANDS` (`PUNCH`, `HEAVY`, `SPECIAL`); the moves `CHAIN_LIGHT` (`light`,
+standing punch, 3 / 2 / 6, 30 damage), `CHAIN_HEAVY` (`heavy`, 4 / 3 / 12, 70 damage) and
+`CHAIN_SPECIAL` (`special`, 6 / 3 / 20, 120 damage) with the cancels listed under Buffer and
+cancels; `CHAIN_COMBAT_DATA` (those three, `buffer: 5`); `combatChainScript` (a 120-frame loop
+for `COMBAT_LAB_ARENA`: player 0 walks in and plays the chain against a standing player 1); and
+`CHAIN_SCENARIO`, the Combat Lab scenario that plays its first loop (a `CombatScenario` may
+carry its own `commands` and `data`), and `CHAIN_STUN_SCENARIO`, in which player 1 hits player 0
+and player 0 buffers its light during the hitstun (pressed on frame 46, out on 49).
 
 Reaction data of the fixture hitboxes:
 
@@ -510,6 +632,9 @@ Reaction data of the fixture hitboxes:
 | sweep             | 4         | 14        | 1200       | 400, 1200             | low     | 6           | 1000            | 7      |
 | air kick          | 3         | 10        | 800        | 400, 600              | high    | 8           | 600             | 8      |
 | air jab           | 2         | 7         | 600        | 300, 900              | high    | 5           | 400             | 4      |
+| chain light       | 3         | 12        | 400        | 300, 800              | mid     | 8           | 400             | 2      |
+| chain heavy       | 5         | 16        | 600        | 400, 900              | mid     | 10          | 600             | 5      |
+| chain special     | 6         | 20        | 1500       | 600, 1200             | mid     | 12          | 1000            | 15     |
 
 ## Usage
 
@@ -523,7 +648,7 @@ const data: FighterCombatData = FIXTURE_COMBAT_DATA;
 let state = createInitialState({ commands: FIXTURE_COMMANDS, combat: [data, data] });
 const { state: next, events } = step(state, [InputBit.A1, 0]);
 // events: command "punch", then { type: 'move-start', frame: 0, player: 0, move: 'jab' }
-// next.combat[0].action: { kind: 'move', move: 'jab', frame: 0, connected: [] }
+// next.combat[0].action: { kind: 'move', move: 'jab', frame: 0, connected: [], blocked: [] }
 const [p0] = combatBoxes(next.combat, next.fighters); // hurtboxes and (from frame 3) hitboxes
 ```
 
@@ -532,7 +657,12 @@ Studio Combat Lab (`/labs/combat`), which draws `combatBoxes` and `pushboxOf` fo
 moves, shows both fighters' health and marks the frame a hit registers (readout and contact
 cross), and shows player 2's stun state, the hitstop left and the frame advantage measured from
 the events of the latest hit or block. Its P2 guard setting (`none`, `stand`, `crouch`) makes
-player 2 hold back or down-back on every tick, and a Last block readout names each block.
+player 2 hold back or down-back on every tick, and a Last block readout names each block. Its
+chain scenario plays `CHAIN_SCENARIO`: a P1 sequence readout lists the moves player 1 started
+with how each ended, a P1 buffer readout shows the buffered commands and their frames left, and
+the timeline has one row per move, with cancel windows labelled by condition and the cancelled
+frame and the frame a command was buffered on marked; a command buffered while player 1 is
+stunned (`CHAIN_STUN_SCENARIO`) is marked in a last row by its frame number.
 
 ## Tests
 
@@ -544,7 +674,11 @@ edges), groups, sweetspot choice, whiffs, trades, the health clamp and the `hit`
 groups on one tick, re-hits), the hitstop table, the stun counters and landing recovery, and
 `reactionMovement`; `tests/blocking.test.ts`: the guard table (all nine cells), who cannot
 block, the cross-up rule, chip and the `block` event, several hits on one tick, blockstun and
-the block fields' schema.
+the block fields' schema; `tests/buffer.test.ts`: the buffer boundary table (recovery, hitstun,
+blockstun, landing recovery; `buffer` 0, 1 and 4), ageing, reset, single use, frozen ticks and
+the buffer schema; `tests/cancels.test.ts`: the window (`from − 1`, `from`, `to`, `to + 1`) by
+outcome (hit, block, whiff) table for each `on`, the mixed hit-and-block move, the cancel's
+events, target selection and the cancel and `blocked` schema.
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,
@@ -554,5 +688,9 @@ measured frame advantage, pushback mid-screen and in both corners, the air-hit t
 interrupts, mirror symmetry, determinism, restore mid-hitstop and mid-stun, validation) in
 `packages/simulation/tests/reactions.test.ts`, and for blocking (blockstun table, block
 advantage, a blocked two-hit, block pushback, mirror symmetry, determinism, restore
-mid-blockstun, validation) in `packages/simulation/tests/blocking.test.ts`; replay coverage, including a hitting session, in
-`packages/replay/tests`.
+mid-blockstun, validation) in `packages/simulation/tests/blocking.test.ts`, and for buffering
+and cancels (the buffer boundary in all four situations, the chain as a true combo with its
+frame tables, a command during hitstop, a cancel on block, mirror symmetry, 3,600-frame
+determinism, restore with a buffered command, inside a cancel window and with a `blocked`
+record, validation) in `packages/simulation/tests/buffer-cancels.test.ts`; replay coverage,
+including a hitting session and the chain, in `packages/replay/tests`.

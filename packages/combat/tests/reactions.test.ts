@@ -39,6 +39,7 @@ const inMove = (move: Move, frame: number, connected: readonly number[] = []): C
   move: move.id,
   frame,
   connected,
+  blocked: [],
 });
 const stun = (
   kind: 'hitstun' | 'air' | 'landing',
@@ -47,8 +48,8 @@ const stun = (
 ): CombatAction => ({ kind: 'stun', stun: kind, frames, velocity });
 const slice = (p0: CombatAction, p1: CombatAction, hitstop = 0): CombatSlice => {
   const value: CombatSlice = [
-    { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop },
-    { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop },
+    { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop, buffered: [] },
+    { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop, buffered: [] },
   ];
   expect(combatSliceSchema.parse(value)).toEqual(value);
   return value;
@@ -191,8 +192,8 @@ describe('the reaction to a hit', () => {
     };
     const data = { ...FIXTURE_COMBAT_DATA, moves: [both] };
     const before: CombatSlice = [
-      { data, action: inMove(both, 2), health: 1000, hitstop: 0 },
-      { data, action: NEUTRAL, health: 1000, hitstop: 0 },
+      { data, action: inMove(both, 2), health: 1000, hitstop: 0, buffered: [] },
+      { data, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
     ];
     const result = updateCombatHits(before, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS });
     expect(types(result.events)).toEqual(['hit P1', 'hit P1', 'stun-start P2 hitstun']);

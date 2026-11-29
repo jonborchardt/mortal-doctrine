@@ -48,14 +48,15 @@ const standing = (x: number, facing: 1 | -1): CombatFighter => ({
 const FIGHTERS = [standing(24_000, 1), standing(72_000, -1)] as const;
 
 const withActions = (p0: CombatAction, p1: CombatAction): CombatSlice => [
-  { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop: 0 },
-  { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop: 0 },
+  { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop: 0, buffered: [] },
+  { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop: 0, buffered: [] },
 ];
 const inMove = (move: Move, frame: number, connected: readonly number[] = []): CombatAction => ({
   kind: 'move',
   move: move.id,
   frame,
   connected,
+  blocked: [],
 });
 const NEUTRAL: CombatAction = { kind: 'neutral' };
 
@@ -64,6 +65,7 @@ describe('fixtures', () => {
     expect(fighterCombatDataSchema.parse(FIXTURE_COMBAT_DATA)).toEqual(FIXTURE_COMBAT_DATA);
     expect(fighterCombatDataSchema.parse(DEFAULT_FIGHTER_COMBAT_DATA)).toEqual({
       maxHealth: 1000,
+      buffer: 0,
       moves: [],
       hurtboxes: { standing: [], crouching: [], airborne: [] },
     });
@@ -85,6 +87,7 @@ describe('fixtures', () => {
       action: NEUTRAL,
       health: 1000,
       hitstop: 0,
+      buffered: [],
     });
   });
 });

@@ -59,12 +59,12 @@ const probe = (...levels: Level[]): Move => ({
 });
 
 const NEUTRAL: CombatAction = { kind: 'neutral' };
-const inMove = (move: Move, frame: number, connected: readonly number[] = []): CombatAction => ({
-  kind: 'move',
-  move: move.id,
-  frame,
-  connected,
-});
+const inMove = (
+  move: Move,
+  frame: number,
+  connected: readonly number[] = [],
+  blocked: readonly number[] = [],
+): CombatAction => ({ kind: 'move', move: move.id, frame, connected, blocked });
 const stun = (
   kind: 'hitstun' | 'blockstun' | 'air' | 'landing',
   frames: number,
@@ -78,8 +78,8 @@ const slice = (
 ): CombatSlice => {
   const data: FighterCombatData = { ...FIXTURE_COMBAT_DATA, moves };
   const value: CombatSlice = [
-    { data, action: p0, health: 1000, hitstop: 0 },
-    { data, action: p1, health, hitstop: 0 },
+    { data, action: p0, health: 1000, hitstop: 0, buffered: [] },
+    { data, action: p1, health, hitstop: 0, buffered: [] },
   ];
   expect(combatSliceSchema.parse(value)).toEqual(value);
   return value;
@@ -284,7 +284,7 @@ describe('a blocked hit', () => {
     ]);
     expect(result.events.every((event) => Object.isFrozen(event))).toBe(true);
     expect(result.slice).toEqual([
-      { ...result.slice[0], action: inMove(JAB, 3, [0]), hitstop: 3, health: 1000 },
+      { ...result.slice[0], action: inMove(JAB, 3, [0], [0]), hitstop: 3, health: 1000 },
       {
         ...result.slice[1],
         action: stun('blockstun', 4, { vx: 800, vy: 0 }),
@@ -357,7 +357,7 @@ describe('several hits on one tick', () => {
       hitstop: 4,
       action: stun('blockstun', 4, { vx: 800, vy: 0 }),
     });
-    expect(result.slice[0].action).toEqual(inMove(probe('high', 'mid'), 3, [0, 1]));
+    expect(result.slice[0].action).toEqual(inMove(probe('high', 'mid'), 3, [0, 1], [0, 1]));
   });
 
   it('one unblocked: the hit reaction from the first unblocked hit; damage plus chip', () => {
