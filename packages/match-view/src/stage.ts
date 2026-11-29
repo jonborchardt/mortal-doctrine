@@ -31,7 +31,10 @@ export interface MatchStageOptions {
 }
 
 export interface MatchStage {
-  /** For `onFrame` and frame diagnostics. The mount owns it: do not destroy it. */
+  /**
+   * For `onFrame`, frame diagnostics and registering extra renderables (`createBoxOverlay`). The
+   * mount owns it: do not destroy it.
+   */
   readonly renderer: ArenaRenderer;
   readonly effects: EffectsRenderable;
   /** Sets the view and both fighters' poses, then renders the snapshot with its events. */

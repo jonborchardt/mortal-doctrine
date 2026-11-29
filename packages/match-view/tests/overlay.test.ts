@@ -1,0 +1,213 @@
+// The combat debug overlay: box placement tables through the view, and the renderable's toggle
+// and release.
+import type { Graphics } from 'pixi.js';
+import { combatBoxes } from '@mortal-doctrine/combat';
+import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
+import { pushboxOf } from '@mortal-doctrine/movement';
+import { worldToScreen, type RenderFrame, type View } from '@mortal-doctrine/renderer';
+import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/sim-core';
+import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
+import { describe, expect, it } from 'vitest';
+import { createBoxOverlay, screenBoxes, type ScreenBox } from '../src/index';
+
+const { UP, DOWN, A3 } = InputBit;
+
+/** The one Node API this file uses; the package is typed without Node's types. */
+interface NodeFs {
+  readFileSync(this: void, path: URL, encoding: 'utf8'): string;
+}
+const { readFileSync } = (
+  globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }
+).process.getBuiltinModule('node:fs');
+// 2 px per world unit, world origin at screen (100, 500).
+const VIEW: View = { scale: 2, originX: 100, originY: 500 };
+
+/** The fixture combat match after `ticks` ticks of `script`. */
+function after(ticks: number, script: (frame: number) => FrameInputs): SimulationState {
+  let state = createInitialState({
+    commands: FIXTURE_COMMANDS,
+    combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
+  });
+  for (let i = 0; i < ticks; i++) state = step(state, script(state.frame)).state;
+  return state;
+}
+const idle = (): FrameInputs => [0, 0];
+
+const box = (
+  kind: ScreenBox['kind'],
+  player: 0 | 1,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): ScreenBox => ({ kind, player, x, y, width, height });
+
+// Player 0 at x 24000 faces right (1), player 1 at 72000 faces left (-1).
+const STANDING = after(0, idle);
+const CROUCHING = after(2, () => [DOWN, DOWN]);
+const AIRBORNE = after(10, (frame) => (frame === 0 ? [UP, UP] : [0, 0]));
+// TWO_HIT pressed on frame 2, shown on move frame 2: its first hitbox and its hurtbox override.
+const TWO_HIT = after(5, (frame) => (frame === 2 ? [A3, A3] : [0, 0]));
+
+const CASES: readonly { name: string; state: SimulationState; boxes: ScreenBox[] }[] = [
+  {
+    name: 'standing',
+    state: STANDING,
+    boxes: [
+      box('pushbox', 0, 520, 260, 120, 240),
+      box('hurtbox', 0, 540, 260, 100, 240),
+      box('pushbox', 1, 1480, 260, 120, 240),
+      box('hurtbox', 1, 1480, 260, 100, 240),
+    ],
+  },
+  {
+    name: 'crouching',
+    state: CROUCHING,
+    boxes: [
+      box('pushbox', 0, 520, 360, 120, 140),
+      box('hurtbox', 0, 530, 360, 120, 140),
+      box('pushbox', 1, 1480, 360, 120, 140),
+      box('hurtbox', 1, 1470, 360, 120, 140),
+    ],
+  },
+  {
+    name: 'airborne (y 15000)',
+    state: AIRBORNE,
+    boxes: [
+      box('pushbox', 0, 540, 40, 80, 160),
+      box('hurtbox', 0, 550, 20, 80, 160),
+      box('pushbox', 1, 1500, 40, 80, 160),
+      box('hurtbox', 1, 1490, 20, 80, 160),
+    ],
+  },
+  {
+    name: 'two-hit, move frame 2',
+    state: TWO_HIT,
+    boxes: [
+      box('pushbox', 0, 520, 260, 120, 240),
+      box('hurtbox', 0, 550, 280, 130, 220),
+      box('hitbox', 0, 640, 280, 80, 40),
+      box('pushbox', 1, 1480, 260, 120, 240),
+      box('hurtbox', 1, 1440, 280, 130, 220),
+      box('hitbox', 1, 1400, 280, 80, 40),
+    ],
+  },
+];
+
+describe('screenBoxes', () => {
+  it('the fixtures are in the stances and the move they are named for', () => {
+    const stance = ({ fighters }: SimulationState) =>
+      fighters.map(({ facing, grounded, crouching, y }) => ({ facing, grounded, crouching, y }));
+    expect(stance(STANDING)).toEqual([
+      { facing: 1, grounded: true, crouching: false, y: 0 },
+      { facing: -1, grounded: true, crouching: false, y: 0 },
+    ]);
+    expect(stance(CROUCHING).map(({ crouching }) => crouching)).toEqual([true, true]);
+    expect(stance(AIRBORNE).map(({ grounded, y }) => ({ grounded, y }))).toEqual([
+      { grounded: false, y: 15_000 },
+      { grounded: false, y: 15_000 },
+    ]);
+    expect(TWO_HIT.combat.map(({ action }) => action)).toMatchObject([
+      { kind: 'move', move: 'two-hit', frame: 2 },
+      { kind: 'move', move: 'two-hit', frame: 2 },
+    ]);
+  });
+
+  it.each(CASES)('$name: every box of both players on screen', ({ state, boxes }) => {
+    expect(screenBoxes(state, VIEW)).toEqual(boxes);
+  });
+
+  it.each([
+    { scale: 1.5, originX: -300, originY: 420 },
+    { scale: 0.75, originX: 250, originY: 610 },
+  ])('pans and zooms with the view %o', (view) => {
+    const combat = combatBoxes(TWO_HIT.combat, TWO_HIT.fighters);
+    const world = ([0, 1] as const).flatMap((player) => {
+      const fighter = TWO_HIT.fighters[player];
+      const { width, height } = pushboxOf(fighter);
+      return [
+        { x: fighter.x - width / 2, y: fighter.y, width, height },
+        ...combat[player].hurtboxes,
+        ...combat[player].hitboxes,
+      ];
+    });
+    const actual = screenBoxes(TWO_HIT, view);
+    expect(actual).toHaveLength(6);
+    actual.forEach((screen, index) => {
+      const { x, y, width, height } = world[index]!;
+      // Top-left: the left edge and the top edge, `y + height` (world y is up).
+      const corner = worldToScreen(view, x, y + height);
+      expect(screen.x).toBeCloseTo(corner.x, 9);
+      expect(screen.y).toBeCloseTo(corner.y, 9);
+      expect(screen.width).toBeCloseTo((width / SUBUNITS_PER_UNIT) * view.scale, 9);
+      expect(screen.height).toBeCloseTo((height / SUBUNITS_PER_UNIT) * view.scale, 9);
+    });
+  });
+
+  it('default combat data gives exactly the two pushboxes', () => {
+    expect(screenBoxes(createInitialState(), VIEW)).toEqual([
+      box('pushbox', 0, 520, 260, 120, 240),
+      box('pushbox', 1, 1480, 260, 120, 240),
+    ]);
+  });
+
+  it('the transform module imports nothing from pixi.js', () => {
+    const source = readFileSync(new URL('../src/boxes.ts', import.meta.url), 'utf8');
+    const imports = [...source.matchAll(/from '([^']+)'/g)].map(([, specifier]) => specifier);
+    expect(imports).toContain('@mortal-doctrine/combat');
+    expect(imports).not.toContain('pixi.js');
+  });
+});
+
+describe('createBoxOverlay', () => {
+  const frame: RenderFrame = {
+    state: TWO_HIT,
+    previous: undefined,
+    alpha: 0,
+    events: [],
+    view: VIEW,
+  };
+  /** Bounds of what the overlay drew; empty when nothing was. */
+  const bounds = (overlay: ReturnType<typeof createBoxOverlay>) =>
+    (overlay.container as Graphics).bounds;
+
+  it('is on the overlay layer, hidden by default, and toggles one container', () => {
+    const overlay = createBoxOverlay();
+    const { container } = overlay;
+    expect(overlay.layer).toBe('overlay');
+    expect(overlay.visible).toBe(false);
+    overlay.update(frame);
+    expect(container.visible).toBe(false);
+    expect(bounds(overlay).width).toBe(0);
+
+    overlay.visible = true;
+    overlay.update(frame);
+    expect(container.visible).toBe(true);
+    // From the leftmost box (player 0's pushbox, x 520) to the rightmost edge (player 1's
+    // pushbox, 1480 + 120), widened by half the stroke on each side.
+    expect(bounds(overlay).minX).toBeCloseTo(520 - 1.5, 6);
+    expect(bounds(overlay).maxX).toBeCloseTo(1600 + 1.5, 6);
+
+    overlay.visible = false;
+    overlay.update(frame);
+    expect(container.visible).toBe(false);
+    overlay.visible = true;
+    overlay.update(frame);
+    expect(overlay.container).toBe(container);
+    expect(container.visible).toBe(true);
+  });
+
+  it('destroy() destroys its container, the only Pixi object it creates; again is a no-op', () => {
+    const overlay = createBoxOverlay();
+    overlay.visible = true;
+    overlay.update(frame);
+    const { container } = overlay;
+    expect(container.children).toEqual([]);
+    overlay.destroy();
+    expect(container.destroyed).toBe(true);
+    overlay.destroy();
+    overlay.visible = false;
+    overlay.update(frame);
+    expect(container.destroyed).toBe(true);
+  });
+});

@@ -19,16 +19,18 @@
     "@mortal-doctrine/arena": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
+    "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",
     "@mortal-doctrine/effects": "workspace:*",
     "@mortal-doctrine/movement": "workspace:*",
     "@mortal-doctrine/renderer": "workspace:*",
     "@mortal-doctrine/rig": "workspace:*",
+    "@mortal-doctrine/sim-core": "workspace:*",
     "@mortal-doctrine/simulation": "workspace:*",
-    "@mortal-doctrine/skeleton-renderer": "workspace:*"
+    "@mortal-doctrine/skeleton-renderer": "workspace:*",
+    "pixi.js": "^8.23.0"
   },
   "devDependencies": {
-    "@mortal-doctrine/sim-core": "workspace:*",
     "vitest": "^5.1.2"
   }
 }
