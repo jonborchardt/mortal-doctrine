@@ -37,6 +37,7 @@ pose function is the caller's); round timer, names, portraits and meters in the 
 | `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                |
 | `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `fighterClip(state, player)` is `{ clip, frame }`, `fighterPose(state, player)` that clip sampled there.                                                                                                                                             |
 | `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                  |
+| `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`)                            | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them.                                                                                                             |
 
 ## Rules
 
@@ -60,6 +61,21 @@ standing or crouching, the landing clip, one held pose for an air stun); neutral
 state (walk cycle on the simulation frame, raised staff in the air, crouch, idle). Move frames
 and stun counts do not change during hitstop and the walk cycle is held then, so both poses hold
 for as long as the simulation is frozen. A move without a clip throws.
+
+**Placeholder combat presentation (`./testing`).** Data only, matched on the event type; the
+engines are `@mortal-doctrine/effects`, `audio` and `camera`. Each inherits the other packages'
+fixtures unchanged (`CORE_EFFECTS` and `CORE_MAPPING`, `FIXTURE_CUES`,
+`FIXTURE_CAMERA_CONFIG.shake`) and adds or overrides:
+
+| Event   | Effect (`EFFECTS`, `EFFECT_MAPPING`), at the event's `contact` point             | Cue (`CUES`), bus `sfx`               | Shake (`CAMERA_CONFIG.shake`) |
+| ------- | -------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------- |
+| `hit`   | `core/hit-spark`: orange particle burst, 300 ms (overrides the core `hit` entry) | `hit`: `hit-thump`, 150 Hz, 140 ms    | amplitude 9 px, 8 frames      |
+| `block` | `core/block-spark`: pale blue flash, 250 ms                                      | `block`: `block-clack`, 880 Hz, 70 ms | amplitude 3 px, 5 frames      |
+
+One spark and one cue per event identity, so replaying, seeking or restoring shows and plays each
+once (the effects' and the audio player's own rules). Two hits on one tick give two sparks and two
+cues. The spark stays at its world position through hitstop while the view shakes. Strength is
+per event type, not per hit: damage does not scale the shake, the spark or the cue.
 
 **Stage.** The renderer is created without placeholders. The arena renderable owns the arena
 manifest's textures. Both skeletons draw from one manifest, loaded once per skeleton: each
@@ -154,6 +170,11 @@ mount.dispose();
   the movement states, and the hold through hitstop. `tests/headroom.test.ts` keeps the airborne
   mannequin, jumping attack included, below the viewport top. Replay and restore equivalence of
   the poses is in `apps/studio/tests/integration-poses.test.ts`.
+- `tests/combat-presentation.test.ts` covers the placeholder combat presentation with a real
+  hit and a real block: the mappings are valid and keep the inherited entries, one spark and one
+  cue each (different ids and sounds), the hit shaking harder than the block and both settling
+  exactly, and the spark held at the contact point through hitstop. Replay equivalence is in
+  `apps/studio/tests/integration-replay.test.ts`; in the browser, `e2e/studio-integration.spec.ts`.
 - Node tests (`tests/match-view.test.ts`) cover the presenter order, batch independence of the
   camera and the tick split. The stage needs WebGL: its build, release and remount are covered in
   the browser by `e2e/game.spec.ts` and `e2e/studio-integration.spec.ts`.

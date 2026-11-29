@@ -537,3 +537,74 @@ test('the HUD shows the chain on player two: health, trail and combo, the same i
   await expect(readout(page, 'frame')).toHaveText(String(start + 25));
   for (const key of HUD_READOUTS) await expect(readout(page, key), key).toHaveText(recorded[key]!);
 });
+
+test('a hit and a block each show their own spark and play their own cue', async ({
+  page,
+}, testInfo) => {
+  // About twenty single steps of the whole composition, each waiting for its drawn frame.
+  test.slow();
+  await openLab(page);
+  const canvas = page.getByTestId('arena').locator('canvas');
+
+  /**
+   * Player one walks in until the pushboxes touch, pauses and starts the light, which connects
+   * on its fourth tick. Paused just before that tick; returns its frame and the counts so far.
+   */
+  const approachAndStrike = async () => {
+    await page.keyboard.down('KeyD');
+    await button(page, 'Play').click();
+    await expect
+      .poll(async () => (await numberOf(page, 'p2-x')()) - (await numberOf(page, 'p1-x')()))
+      .toBeLessThan(7000);
+    await button(page, 'Pause').click();
+    await expect(button(page, 'Step')).toBeEnabled();
+    await page.keyboard.up('KeyD');
+    const start = await numberOf(page, 'frame')();
+    await page.keyboard.down('KeyU');
+    await stepTo(page, start + 1);
+    await page.keyboard.up('KeyU');
+    await stepTo(page, start + 2);
+    await stepTo(page, start + 3);
+    await expect(readout(page, 'p1-clip')).toHaveText('light');
+    await expect(readout(page, 'hud-p2-health')).toHaveText('1.000');
+    return {
+      frame: start + 3,
+      effects: await numberOf(page, 'effects-spawned')(),
+      cues: await numberOf(page, 'cues')(),
+    };
+  };
+
+  // Unguarded: the hit spark and the hit cue, one of each, on the tick the light connects.
+  const hit = await approachAndStrike();
+  await stepTo(page, hit.frame + 1);
+  await expect(readout(page, 'hud-p2-health')).toHaveText('0.970');
+  await expect(readout(page, 'effects-last')).toHaveText('core/hit-spark');
+  await expect(readout(page, 'effects-spawned')).toHaveText(String(hit.effects + 1));
+  await expect(readout(page, 'cues')).toHaveText(String(hit.cues + 1));
+  await expect(readout(page, 'cue-log')).toContainText(`frame ${hit.frame} · hit → hit`);
+  await expect(readout(page, 'cue-log')).not.toContainText('block');
+  // Review evidence: the spark a few ticks into its burst (frozen in hitstop or not, it ages).
+  for (let tick = 2; tick <= 5; tick++) await stepTo(page, hit.frame + tick);
+  await canvas.screenshot({ path: testInfo.outputPath('integration-hit-spark.png') });
+  // Nothing more came of the same hit.
+  await expect(readout(page, 'effects-spawned')).toHaveText(String(hit.effects + 1));
+  await expect(readout(page, 'cues')).toHaveText(String(hit.cues + 1));
+
+  // Guarded: player two holds back (numpad 6, away from player one) on the tick it connects.
+  await button(page, 'Reset').click();
+  await expectFixture(page);
+  const block = await approachAndStrike();
+  await page.keyboard.down('Numpad6');
+  await stepTo(page, block.frame + 1);
+  await page.keyboard.up('Numpad6');
+  await expect(readout(page, 'effects-last')).toHaveText('core/block-spark');
+  await expect(readout(page, 'effects-spawned')).toHaveText(String(block.effects + 1));
+  await expect(readout(page, 'cues')).toHaveText(String(block.cues + 1));
+  await expect(readout(page, 'cue-log')).toContainText(`frame ${block.frame} · block → block`);
+  await expect(readout(page, 'cue-log')).not.toContainText('hit → hit');
+  await expect(readout(page, 'p2-clip')).toHaveText('blockstun-standing');
+  for (let tick = 2; tick <= 4; tick++) await stepTo(page, block.frame + tick);
+  await canvas.screenshot({ path: testInfo.outputPath('integration-block-spark.png') });
+  await expect(readout(page, 'effects-spawned')).toHaveText(String(block.effects + 1));
+  await expect(readout(page, 'cues')).toHaveText(String(block.cues + 1));
+});

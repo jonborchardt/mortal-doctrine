@@ -120,6 +120,9 @@ const FIXTURE_TONES: Readonly<Record<string, { frequency: number; durationMs: nu
   'jump-voice': { frequency: 660, durationMs: 180 },
   'land-thud': { frequency: 110, durationMs: 160 },
   'wall-sting': { frequency: 220, durationMs: 400 },
+  // Used by the placeholder match's cues (`@mortal-doctrine/match-view/testing`).
+  'hit-thump': { frequency: 150, durationMs: 140 },
+  'block-clack': { frequency: 880, durationMs: 70 },
 };
 
 /** Every bus, a multi-variation cue, and one cue per current `SimulationEvent` type. */

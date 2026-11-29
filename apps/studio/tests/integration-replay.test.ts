@@ -1,17 +1,12 @@
 import { createAudioPlayer, DEDUPE_WINDOW_FRAMES, type TriggeredCue } from '@mortal-doctrine/audio';
-import {
-  createFakeAudioContext,
-  createToneBuffers,
-  FakeGestureTarget,
-  FIXTURE_CUES,
-} from '@mortal-doctrine/audio/testing';
+import { createFakeAudioContext, FakeGestureTarget } from '@mortal-doctrine/audio/testing';
 import type { CameraOutput } from '@mortal-doctrine/camera';
 import { createEffectsRenderable } from '@mortal-doctrine/effects';
-import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
 import { createPresenter, type DrawFrame, type Tick } from '@mortal-doctrine/match-view';
-import { PRESENTATION, SEED } from '@mortal-doctrine/match-view/testing';
+import { CUES, PRESENTATION, SEED, STAGE, toneAudio } from '@mortal-doctrine/match-view/testing';
 import { createReplayPlayer } from '@mortal-doctrine/replay';
-import type { SimulationState } from '@mortal-doctrine/simulation';
+import { InputBit } from '@mortal-doctrine/sim-core';
+import type { InputProvider, SimulationState } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
 import { createSession, scriptedInputs } from '../src/labs/integration/session';
 
@@ -24,15 +19,10 @@ const FRAMES = 1500;
  * production audio player on a fake context. Logs what each presented frame produced.
  */
 function createHeadless() {
-  const effects = createEffectsRenderable({ definitions: CORE_EFFECTS, mapping: CORE_MAPPING });
+  const effects = createEffectsRenderable(STAGE.effects);
   const context = createFakeAudioContext();
   const gestures = new FakeGestureTarget();
-  const audio = createAudioPlayer({
-    context,
-    cues: FIXTURE_CUES,
-    buffers: createToneBuffers(context),
-    gestureTarget: gestures,
-  });
+  const audio = createAudioPlayer({ ...toneAudio(context), gestureTarget: gestures });
   gestures.dispatchEvent(new Event('pointerdown'));
   expect(audio.state).toBe('unlocked');
 
@@ -74,28 +64,25 @@ function createHeadless() {
   };
 }
 
-it('a recorded session replays with the same camera, effects, cues and poses', () => {
-  const session = createSession(scriptedInputs(SEED));
+type Session = ReturnType<typeof createSession>;
+
+/** Records `frames` frames of the session; returns what their presentation produced. */
+function recordRun(session: Session, frames: number) {
   session.record();
   const live = createHeadless();
-  for (let frame = 0; frame < FRAMES; frame++) {
+  for (let frame = 0; frame < frames; frame++) {
     const ticks = session.step();
     live.present(session.state, ticks);
   }
   session.stop();
-  expect(session.recorded?.frame).toBe(FRAMES);
+  return live;
+}
 
-  // The run produced something to compare, and every effect and cue exactly once.
-  const liveEffects = live.spawned.flat();
-  expect(liveEffects.length).toBeGreaterThan(100);
-  expect(new Set(liveEffects).size).toBe(liveEffects.length);
-  expect(live.cues.flat().length).toBe(live.context.sources.length);
-  expect(new Set(live.cues.flat().map((cue) => cue.cue))).toEqual(
-    new Set(FIXTURE_CUES.map((cue) => cue.id)),
-  );
-  expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
-
-  // Playback through the session, with a new presentation as the lab makes for a new timeline.
+/**
+ * Plays the recording back through the session, with a new presentation as the lab makes for a
+ * new timeline, and expects it to produce what the live run did. Returns that presentation.
+ */
+function playBack(session: Session, live: ReturnType<typeof createHeadless>) {
   session.playReplay();
   const playback = createHeadless();
   while (!session.played) {
@@ -109,6 +96,28 @@ it('a recorded session replays with the same camera, effects, cues and poses', (
   expect(playback.spawned).toEqual(live.spawned);
   expect(playback.cues).toEqual(live.cues);
   expect(playback.poses).toEqual(live.poses);
+  return playback;
+}
+
+it('a recorded session replays with the same camera, effects, cues and poses', () => {
+  const session = createSession(scriptedInputs(SEED));
+  const live = recordRun(session, FRAMES);
+  expect(session.recorded?.frame).toBe(FRAMES);
+
+  // The run produced something to compare, and every effect and cue exactly once.
+  const liveEffects = live.spawned.flat();
+  expect(liveEffects.length).toBeGreaterThan(100);
+  expect(new Set(liveEffects).size).toBe(liveEffects.length);
+  expect(live.cues.flat().length).toBe(live.context.sources.length);
+  expect(new Set(live.cues.flat().map((cue) => cue.cue))).toEqual(
+    // Nobody guards in the seeded run: the next test covers the block.
+    new Set(CUES.map((cue) => cue.id).filter((id) => id !== 'block')),
+  );
+  expect(CUES.map((cue) => cue.id)).toEqual(expect.arrayContaining(['hit', 'block']));
+  expect(liveEffects.some((effect) => effect.startsWith('core/hit-spark '))).toBe(true);
+  expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
+
+  const playback = playBack(session, live);
 
   // A seek back inside the dedupe windows, then the player's own ticks into the same
   // presentation: the cleared effects come back once each and no cue plays again.
@@ -136,4 +145,35 @@ it('a recorded session replays with the same camera, effects, cues and poses', (
   expect(playback.active()).toEqual(expected);
   expect(playback.context.sources.length).toBe(sources);
   expect(playback.cameras.at(-1)).toEqual(playback.cameras.at(-2));
+});
+
+// Long enough for the pushboxes to touch from the fixture's starting positions.
+const WALK_FRAMES = 150;
+/**
+ * Player one walks in and strikes with the light every 40 frames, closing in again after the
+ * first; player two guards the first (holds back, away from player one) and takes the rest. A
+ * function of the frame only.
+ */
+const guardThenHit: InputProvider = (frame) => {
+  if (frame < WALK_FRAMES) return [InputBit.RIGHT, 0];
+  const since = frame - WALK_FRAMES;
+  const one = since % 40 === 0 ? InputBit.A1 : since > 20 && since < 40 ? InputBit.RIGHT : 0;
+  return [one, since < 6 ? InputBit.RIGHT : 0];
+};
+
+it('a guarded and an unguarded strike replay with the same sparks, cues and shake', () => {
+  const session = createSession(guardThenHit);
+  const live = recordRun(session, WALK_FRAMES + 120);
+
+  const ids = live.spawned.flat().map((effect) => effect.split(' ')[0]);
+  expect(ids.filter((id) => id === 'core/block-spark')).toHaveLength(1);
+  expect(ids.filter((id) => id === 'core/hit-spark').length).toBeGreaterThanOrEqual(1);
+  const cues = live.cues.flat().map(({ type, cue }) => `${type} → ${cue}`);
+  expect(cues.filter((cue) => cue === 'block → block')).toHaveLength(1);
+  expect(cues).toContain('hit → hit');
+  expect(cues.indexOf('block → block')).toBeLessThan(cues.indexOf('hit → hit'));
+  expect(live.cues.flat().length).toBe(live.context.sources.length);
+  expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
+
+  playBack(session, live);
 });
