@@ -8,18 +8,14 @@ const positive = int32Schema.positive();
  * A rectangle relative to the fighter origin (bottom centre of the pushbox, +y up), authored
  * facing right: `x`/`y` are the offsets of its left and bottom edges.
  */
-const boxSchema = z
-  .strictObject({ x: int32Schema, y: int32Schema, width: positive, height: positive })
-  .readonly();
+const boxShape = { x: int32Schema, y: int32Schema, width: positive, height: positive };
+const boxSchema = z.strictObject(boxShape).readonly();
 const boxListSchema = z.array(boxSchema).readonly();
 
 /** A box that hits: `group` is its hit group, `damage` what a hit by this box deals. */
 const hitboxSchema = z
   .strictObject({
-    x: int32Schema,
-    y: int32Schema,
-    width: positive,
-    height: positive,
+    ...boxShape,
     group: int32Schema.nonnegative(),
     damage: int32Schema.nonnegative(),
   })

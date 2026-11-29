@@ -40,7 +40,7 @@ const BOX_STYLES: Record<BoxKind, { label: string; color: string; dash?: string;
 // Cell backgrounds under #f5f5f5 text: 5.48:1, 6.02:1 and 6.16:1 (WCAG 1.4.3 asks for 4.5:1).
 const PHASE_COLORS = { startup: '#7a6016', active: '#a33a2b', recovery: '#2f5f8a' } as const;
 const VIEW_BACKGROUND = '#171717';
-// 14.6:1 against the view background.
+// 13.8:1 against the view background.
 const HIT_COLOR = '#ffe14d';
 
 interface Session {
@@ -48,7 +48,7 @@ interface Session {
   scenario: CombatScenario;
   /** Bumped by every load, so the loop redraws even when the frame number is unchanged. */
   loads: number;
-  /** The `hit` events of the tick that produced the current state. */
+  /** The `hit` events of the latest batch of ticks that had any; kept until the next hit or load. */
   hits: readonly HitEvent[];
 }
 
@@ -95,7 +95,7 @@ export function CombatLab() {
         last === undefined ? 0 : now - last,
         scenario.inputs,
       );
-      if (ticks > 0) session.hits = lastTickHits(events, runner.state);
+      if (ticks > 0) keepHits(session, events);
       last = now;
       const { state } = runner;
       if (state.frame !== shownFrame || session.loads !== shownLoads) {
@@ -110,7 +110,7 @@ export function CombatLab() {
         write('phase', current < 0 ? 'neutral' : movePhase(scenario.move, current));
         write('p1-health', healthText(state, 0));
         write('p2-health', healthText(state, 1));
-        write('hit', session.hits.length ? session.hits.map(hitText).join('; ') : '-');
+        write('hit', session.hits.length ? session.hits.map(hitText).join('; ') : 'none');
         const boxes = drawBoxes(state, session.hits);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
@@ -145,8 +145,7 @@ export function CombatLab() {
     });
   const stepTick = () =>
     control((session) => {
-      const events = session.runner.stepOnce(session.scenario.inputs);
-      session.hits = lastTickHits(events, session.runner.state);
+      keepHits(session, session.runner.stepOnce(session.scenario.inputs));
     });
   const chooseScenario = (id: string) =>
     control((session) => {
@@ -224,6 +223,7 @@ export function CombatLab() {
         </div>
       </dl>
       <dl
+        id="combat-health"
         role="group"
         aria-label="Health and hits"
         className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
@@ -245,7 +245,7 @@ export function CombatLab() {
           />
         </div>
         <div className="flex gap-2">
-          <dt>Hit this frame</dt>
+          <dt>Last hit</dt>
           <dd className="text-neutral-100" data-testid="combat-hit" data-readout="hit" />
         </div>
       </dl>
@@ -260,7 +260,7 @@ export function CombatLab() {
         data-testid="combat-view"
         role="img"
         aria-label="Both fighters' pushboxes, hurtboxes and hitboxes"
-        aria-describedby="combat-readouts"
+        aria-describedby="combat-readouts combat-health"
         className="w-full max-w-[720px] rounded"
         style={{ backgroundColor: VIEW_BACKGROUND }}
         viewBox={`0 ${-VIEW_HEIGHT} ${VIEW_WIDTH} ${VIEW_HEIGHT + VIEW_BELOW}`}
@@ -272,8 +272,8 @@ export function CombatLab() {
         Player 1 plays the selected fixture move through production <code>step</code>. Boxes come
         from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code> (push), drawn in world
         units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit
-        arena. Player 2 stands still. On the frame a hit registers, the contact point is marked with
-        a cross labelled HIT and the readout names the frame.
+        arena. Player 2 stands still. When a hit registers, its contact point is marked with a cross
+        labelled HIT and the Last hit readout names its frame; both stay until the next hit.
       </p>
     </section>
   );
@@ -339,11 +339,10 @@ function drawBox(
   return [rect, label];
 }
 
-/** The `hit` events of the tick that produced `state` (the last tick of `events`). */
-function lastTickHits(events: readonly SimulationEvent[], state: SimulationState): HitEvent[] {
-  return events.filter(
-    (event): event is HitEvent => event.type === 'hit' && event.frame === state.frame - 1,
-  );
+/** Keeps every `hit` of a batch of ticks (Play may run several per animation frame), if any. */
+function keepHits(session: Session, events: readonly SimulationEvent[]): void {
+  const hits = events.filter((event): event is HitEvent => event.type === 'hit');
+  if (hits.length) session.hits = hits;
 }
 
 function healthText(state: SimulationState, player: 0 | 1): string {

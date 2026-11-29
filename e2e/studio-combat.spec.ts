@@ -175,7 +175,7 @@ test('jab after walking in: P2 health drops by 50 on the hit frame, marked once'
   const hit = page.getByTestId('combat-hit');
   const contact = page.getByTestId('combat-view').locator('[data-kind="contact"]');
   await expect(p2Health).toHaveText('1000 / 1000');
-  await expect(hit).toHaveText('-');
+  await expect(hit).toHaveText('none');
 
   // P1 walks in on frames 0..27 and jabs on frame 30; move frame 3, the first active frame,
   // shows after 34 steps, the result of processing frame 33.
@@ -196,12 +196,32 @@ test('jab after walking in: P2 health drops by 50 on the hit frame, marked once'
     fullPage: true,
   });
 
-  // Still overlapping on the second active frame, but the group already hit.
+  // Still overlapping on the second active frame, but the group already hit: no new hit, the
+  // readout and marker keep showing frame 33's.
   await stepTo(page, 35);
   await expect(boxes(page, 'hitbox')).toHaveCount(1);
   await expect(p2Health).toHaveText('950 / 1000');
-  await expect(hit).toHaveText('-');
+  await expect(hit).toHaveText('frame 33: P1 jab hits P2 for 50');
+  await expect(contact).toHaveCount(1);
+
+  await button(page, 'Reset').click();
+  await expect(hit).toHaveText('none');
   await expect(contact).toHaveCount(0);
+});
+
+test('jab after walking in, played: the hit readout and marker stay after the hit', async ({
+  page,
+}) => {
+  await page.goto(COMBAT_LAB);
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-close');
+  await expectNeutralAtFrameZero(page);
+  await button(page, 'Play').click();
+  // Play may run several ticks per animation frame; the hit must still reach the readout.
+  await expect(page.getByTestId('combat-hit')).toHaveText('frame 33: P1 jab hits P2 for 50');
+  await button(page, 'Pause').click();
+  await expect(page.getByTestId('combat-p2-health')).toHaveText('950 / 1000');
+  await expect(page.getByTestId('combat-hit')).toHaveText('frame 33: P1 jab hits P2 for 50');
+  await expect(page.getByTestId('combat-view').locator('[data-kind="contact"]')).toHaveCount(1);
 });
 
 test('review evidence: two-hit after walking in hits on both groups', async ({
@@ -214,7 +234,7 @@ test('review evidence: two-hit after walking in hits on both groups', async ({
   // Command on frame 30: group 0 hits on frame 32 (33 steps), group 1 on frame 35 (36 steps).
   const shots: [steps: number, health: string, hitText: string][] = [
     [33, '960 / 1000', 'frame 32: P1 two-hit hits P2 for 40'],
-    [34, '960 / 1000', '-'],
+    [34, '960 / 1000', 'frame 32: P1 two-hit hits P2 for 40'],
     [36, '900 / 1000', 'frame 35: P1 two-hit hits P2 for 60'],
   ];
   for (const [steps, health, hitText] of shots) {
