@@ -9,7 +9,7 @@ import { fighterPose, PRESENTATION, STAGE } from '../src/testing';
 
 const { DOWN } = InputBit;
 const MANNEQUIN = loadRig(MANNEQUIN_RIG);
-const CROUCHING = [0, 1].reduce((state) => step(state, [DOWN, DOWN]).state, PRESENTATION.initial);
+const CROUCHING = step(step(PRESENTATION.initial, [DOWN, DOWN]).state, [DOWN, DOWN]).state;
 
 /** The lowest and highest y, rig space, of the bone segments under the drawn slots. */
 function drawnSpan(rig: typeof MANNEQUIN, pose: Pose) {
@@ -25,12 +25,10 @@ function drawnSpan(rig: typeof MANNEQUIN, pose: Pose) {
 
 describe('placeholder mannequin', () => {
   it.each([
-    { name: 'standing', state: PRESENTATION.initial, highest: 175 },
-    { name: 'crouching', state: CROUCHING, highest: 105 },
-  ])('reaches the ground, its pushbox bottom: $name', ({ state, highest }) => {
-    expect(state.fighters.map((fighter) => fighter.crouching)).toEqual(
-      state === CROUCHING ? [true, true] : [false, false],
-    );
+    { name: 'standing', state: PRESENTATION.initial, crouching: false, highest: 175 },
+    { name: 'crouching', state: CROUCHING, crouching: true, highest: 105 },
+  ])('reaches the ground, its pushbox bottom: $name', ({ state, crouching, highest }) => {
+    expect(state.fighters.map((fighter) => fighter.crouching)).toEqual([crouching, crouching]);
     for (const player of [0, 1] as const) {
       const pose = fighterPose(state, player);
       const span = drawnSpan(STAGE.rig, pose);

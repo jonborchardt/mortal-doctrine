@@ -177,6 +177,8 @@ export const PRESENTATION = {
   pose: fighterPose,
 } as const satisfies Partial<PresenterOptions>;
 
+const LOWER_BONES = ['thigh-left', 'thigh-right', 'shin-left', 'shin-right', 'hips'];
+
 /**
  * The mannequin's drawn lower body: one slot each on its hips, thighs and shins, behind the
  * body. Without it the lowest drawn part is the spine, 110 world units above the feet.
@@ -185,16 +187,13 @@ const LOWER_BODY: RigData = {
   schemaVersion: 1,
   id: 'lower-body',
   bones: [],
-  slots: ['thigh-left', 'thigh-right', 'shin-left', 'shin-right', 'hips'].map((bone, index) => ({
+  slots: LOWER_BONES.map((bone, index) => ({
     id: bone,
     bone,
     drawOrder: index - 5,
     attachment: `${bone}-plain`,
   })),
-  attachments: ['hips', 'thigh-left', 'shin-left', 'thigh-right', 'shin-right'].map((slot) => ({
-    id: `${slot}-plain`,
-    slot,
-  })),
+  attachments: LOWER_BONES.map((slot) => ({ id: `${slot}-plain`, slot })),
   anchors: [],
 };
 
