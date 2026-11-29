@@ -14,10 +14,11 @@ reacts, driven by the hitbox's data: both fighters freeze (hitstop), the defende
 pushed back, and an airborne defender is launched, falls and recovers on landing (see Hit
 reactions). A grounded defender holding back blocks a hit of the right height instead: it takes
 chip damage and blockstun and is pushed back (see Blocking). A command recognised while the
-fighter cannot act waits in a short per-fighter buffer, and a move can be cancelled into another
-inside a data-defined window (see Buffer and cancels). Consecutive unblocked hits on a defender
-who has not recovered form a combo, tracked per attacker: later hits can deal scaled-down damage
-and an airborne defender can only be hit a limited number of times (see Combos).
+fighter cannot use it (in a move or stun, or no move fits its stance) waits in a short
+per-fighter buffer, and a move can be cancelled into another inside a data-defined window (see
+Buffer and cancels). Consecutive unblocked hits on a defender who has not recovered form a combo,
+tracked per attacker: later hits can deal scaled-down damage and an airborne defender can only be
+hit a limited number of times (see Combos).
 
 **Non-goals (later M2 tickets):** air blocking, proximity guard, guard break and parries (not
 planned yet); kara cancels, negative edge and plinking; per-move scaling modifiers, juggle
@@ -178,6 +179,10 @@ Consequences worth knowing:
   `landed`; the state after tick L is neutral and grounded; the lock covered tick L only, and an
   airborne lock changes nothing in movement, so the fighter's position is the same as without
   the move. Presentation sees a `move-start` / `move-end` pair with nothing between.
+- **Motion finished on its last direction's tick.** A standing special whose button is pressed
+  on the first forward tick of down, down-forward, forward starts nothing on that tick (the
+  fighter is still crouching from the down-forward). With `buffer > 0` the command is buffered
+  and the special starts on the next tick, once the fighter stands (ticket 0303).
 
 ## Buffer and cancels (D11)
 
@@ -196,11 +201,12 @@ in its `buffered` list. Then exactly one of three things happens:
 
 If a move starts, by 1 or 2, the fighter's buffer is emptied and this tick's other commands are
 not kept: one press gives at most one move, and a mash cannot queue two. Otherwise the buffer is
-updated: every entry's `frames` goes down by 1 and an entry at 0 is removed; then, if the
-fighter **cannot act** (it is in a move or stun after this phase), each of this tick's commands
-is recorded with `frames = data.buffer`, a new one at the end of the list and one already there
-reset in place. A neutral fighter's unused commands are dropped; entries it still holds (their
-move did not fit its stance) just keep ageing.
+updated: every entry's `frames` goes down by 1 and an entry at 0 is removed; then each of this
+tick's commands is recorded with `frames = data.buffer`, a new one at the end of the list and one
+already there reset in place. This holds whatever the fighter is doing: in a move or stun, or
+neutral with no move for the command in its stance (a punch late in a jump with no airborne
+punch, a standing special pressed while still crouching), in which case the move can start on a
+later tick when the stance fits.
 
 On a **frozen** tick (hitstop) nobody can act: phase 3 records this tick's commands in the same
 way and does nothing else, so entries do not age during hitstop.
@@ -213,7 +219,7 @@ can first act on tick A, with only unfrozen ticks between:
 | --------------------- | --------------------------------------------------------- |
 | `A − B − 1`           | expired on tick `A − 1`; starts nothing                   |
 | `A − B` … `A − 1`     | buffered; its move starts on tick `A` (`move-start` on A) |
-| `A`                   | not buffered; starts on tick `A` by the plain D3 rule     |
+| `A`                   | starts on tick `A` by the plain D3 rule; not buffered     |
 
 With `buffer: 0` nothing is ever recorded. The same holds in move recovery, `hitstun`,
 `blockstun` and `landing` stun. The jab's hitstun (free on tick 15) with `buffer: 3` and one kick on

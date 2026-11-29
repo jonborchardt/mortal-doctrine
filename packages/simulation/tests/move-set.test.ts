@@ -11,6 +11,8 @@ import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
 import {
   createInitialState,
+  deserializeState,
+  serializeState,
   step,
   type InitialStateOptions,
   type SimulationEvent,
@@ -194,17 +196,18 @@ describe('fixture move set', () => {
      * on if `hold`, else for one tick), and A2 pressed `delay` ticks after the first forward
      * tick.
      */
-    const started = (each: number, delay: number, hold: boolean) => {
+    const script = (each: number, delay: number, hold: boolean): InputProvider => {
       const press = 2 * each + delay;
-      const inputs = (f: number) => {
+      return (f) => {
         const forward = hold || f === 2 * each ? RIGHT : 0;
         const direction = f < each ? DOWN : f < 2 * each ? DOWN | RIGHT : forward;
-        return direction | (f === press ? A2 : 0);
+        return [direction | (f === press ? A2 : 0), 0];
       };
-      return trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], press + 2)
+    };
+    const started = (each: number, delay: number, hold: boolean) =>
+      trace(createInitialState(OPTIONS), script(each, delay, hold), 2 * each + delay + 2)
         .flatMap(({ events }) => events)
         .find((event) => event.type === 'move-start')?.move;
-    };
 
     // The motion's 12 frames run from the last down tick to the button: a roll of N ticks per
     // direction leaves 10 - N ticks after the first forward tick.
@@ -219,9 +222,9 @@ describe('fixture move set', () => {
         for (const hold of [true, false]) {
           const table = Array.from({ length: 13 }, (_, delay) => started(each, delay, hold));
           // With the forward itself: the fighter is still crouching from the down-forward at the
-          // start of that tick, so no standing move starts, and a neutral fighter does not
-          // buffer (ticket 0303).
-          expect(table[0], `hold ${hold}`).toBeUndefined();
+          // start of that tick, so no standing move starts then; the neutral fighter buffers the
+          // command and the special starts on the next tick (ticket 0303).
+          expect(table[0], `hold ${hold}`).toBe('special');
           expect(table.slice(1, last + 1), `hold ${hold}`).toEqual(
             Array.from({ length: last }, () => 'special'),
           );
@@ -232,6 +235,43 @@ describe('fixture move set', () => {
         }
       },
     );
+
+    it('with the button on the first forward tick T, starts on T + 1 (ticket 0303)', () => {
+      for (const each of [1, 2, 3, 4]) {
+        for (const hold of [true, false]) {
+          const press = 2 * each;
+          const ticks = trace(createInitialState(OPTIONS), script(each, 0, hold), press + 2);
+          expect(typed(ticks[press]!.events, 'move-start'), `each ${each}`).toEqual([]);
+          expect(ticks[press]!.state.combat[0].buffered.length, `each ${each}`).toBeGreaterThan(0);
+          expect(typed(ticks[press + 1]!.events, 'move-start'), `each ${each}`).toEqual([
+            { type: 'move-start', frame: press + 1, player: 0, move: 'special' },
+          ]);
+        }
+      }
+    });
+
+    it('is deterministic and restores from the tick with a neutral buffer (ticket 0303)', () => {
+      const each = 2;
+      const press = 2 * each;
+      const count = 40;
+      const run = () => trace(createInitialState(OPTIONS), script(each, 0, true), count);
+      const a = run();
+      expect(a.map((t) => serializeState(t.state))).toEqual(
+        run().map((t) => serializeState(t.state)),
+      );
+      for (const tick of a)
+        expect(deserializeState(serializeState(tick.state))).toEqual(tick.state);
+      const middle = a[press]!.state;
+      expect(middle.combat[0].action.kind).toBe('neutral');
+      expect(middle.combat[0].buffered.length).toBeGreaterThan(0);
+      const restored = deserializeState(serializeState(middle));
+      expect(restored).toEqual(middle);
+      const rest = trace(restored, script(each, 0, true), count - press - 1);
+      expect(rest.map((t) => serializeState(t.state))).toEqual(
+        a.slice(press + 1).map((t) => serializeState(t.state)),
+      );
+      expect(rest.map((t) => t.events)).toEqual(a.slice(press + 1).map((t) => t.events));
+    });
 
     it('is the mirrored motion for player 1, who faces left: forward is LEFT', () => {
       const motion = [DOWN, DOWN | LEFT, LEFT, LEFT | A2];

@@ -136,16 +136,20 @@ describe('ageing and single use', () => {
     expect(result.buffered[0]).toEqual([]);
   });
 
-  it('a neutral fighter’s unused commands are dropped', () => {
-    // No fixture move starts from `heavy` in the air.
+  it('a neutral fighter buffers a command that fits no move in its stance (ticket 0303)', () => {
+    // No fixture move starts from `heavy` in the air; `two-hit` starts from it standing.
     const airborne: CombatFighter = { ...STANDING, y: 5000, grounded: false };
-    const result = updateCombatActions(slice(NEUTRAL, 5), {
+    const first = updateCombatActions(slice(NEUTRAL, 5), {
       frame: 0,
       fighters: [airborne, FIGHTERS[1]],
       commands: [{ player: 0, command: 'heavy' }],
     });
-    expect(result.slice[0].buffered).toEqual([]);
-    expect(result.events).toEqual([]);
+    expect(first.slice[0].buffered).toEqual([{ command: 'heavy', frames: 5 }]);
+    expect(first.events).toEqual([]);
+    expect(combatSliceSchema.parse(first.slice)).toEqual(first.slice);
+    const landed = updateCombatActions(first.slice, { frame: 1, fighters: FIGHTERS, commands: [] });
+    expect(landed.events).toEqual([{ type: 'move-start', frame: 1, player: 0, move: 'two-hit' }]);
+    expect(landed.slice[0].buffered).toEqual([]);
   });
 
   it('player 1’s commands never enter player 0’s buffer', () => {
