@@ -11,11 +11,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const readout = (page: Page, key: string) => page.getByTestId(`camera-${key}`);
 const number = async (page: Page, key: string) => Number(await readout(page, key).textContent());
 
-/**
- * Steps from frame `from` to frame `to`. One actionability-checked focus, then one Enter per tick:
- * a click per tick waits for stability every time and overran the test timeout on a loaded
- * machine (0256).
- */
+/** Steps from frame `from` to `to`: focus Step once, Enter per tick (0256). */
 async function stepTo(page: Page, from: number, to: number) {
   const step = button(page, 'Step');
   await expect(step).toBeEnabled();
