@@ -189,7 +189,12 @@ test('panning moves each layer by its parallax factor, the ground line stays put
 
   // Both fighters walk right for 12 frames; the smoothed camera follows their midpoint.
   await page.getByRole('radio', { name: 'Right', exact: true }).check();
-  for (let i = 0; i < 12; i++) await button(page, 'Step').click();
+  // One focus, then Enter per tick: a click per tick overran the test timeout on a loaded
+  // machine (0256). Focus moves off the radio, so Enter activates Step.
+  const step = button(page, 'Step');
+  await expect(step).toBeEnabled();
+  await step.focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Enter');
   await expect(readout(page, 'frame')).toHaveText('12');
   await expect(readout(page, 'midpoint')).toHaveText('52800');
   const after = await readCamera(page);

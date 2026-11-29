@@ -89,6 +89,9 @@ Every simulation-layer subsystem must show:
   worker renders WebGL in software (SwiftShader); the default of half the threads starved tests
   into timeouts (ticket 0213). The measurements are in the comment above `workers` in
   `playwright.config.ts`.
+- A test that steps a lab many ticks focuses the button once and presses `Enter` per tick: a
+  click per tick re-runs the actionability check every time. Long scenarios are split into
+  separate tests rather than given more timeout (ticket 0212).
 
 ## Visual evidence
 
