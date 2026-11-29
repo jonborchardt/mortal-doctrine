@@ -64,6 +64,9 @@ it(
     const graph = server.environments.client.moduleGraph;
     const modules = await Promise.all(urls.map((url) => graph.getModuleByUrl(url)));
     expect(urls.filter((_, index) => !modules[index]?.transformResult)).toEqual([]);
+    // Ticket 0210: every test loads the shell entry first, so it must be transformed by then too.
+    const shell = await graph.getModuleByUrl('/src/main.tsx');
+    expect(shell?.transformResult, '/src/main.tsx transformed at ready').toBeTruthy();
   },
   TIMEOUT_MS,
 );
