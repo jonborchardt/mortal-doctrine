@@ -1,6 +1,6 @@
 // The fixture move set through `step`: each move's frame table and its hit and block results, the
 // light → heavy → special chain as one combo, and the guard levels.
-import { combatBoxes, fighterCombatDataSchema, moveFrames } from '@mortal-doctrine/combat';
+import { combatBoxes, moveFrames } from '@mortal-doctrine/combat';
 import {
   COMBAT_LAB_ARENA,
   combatChainScript,
@@ -80,8 +80,7 @@ const moveOf = (id: string) => {
   return move;
 };
 const boxOf = (id: string) => {
-  const box = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA).moves.find((m) => m.id === id)
-    ?.hitboxes[0]?.boxes[0];
+  const box = moveOf(id).hitboxes[0]?.boxes[0];
   if (!box) throw new Error(`No hitbox for ${id}`);
   return box;
 };

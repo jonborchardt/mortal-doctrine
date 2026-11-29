@@ -649,9 +649,9 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
   }),
 };
 
-const recoil = (lean: number, duration: number) => ({
-  spine: { rotation: [key(0, lean, SMOOTH), key(duration, 0)] },
-  head: { rotation: [key(0, lean, SMOOTH), key(duration, 0)] },
+const recoil = (lean: number) => ({
+  spine: { rotation: [key(0, lean, SMOOTH), key(20, 0)] },
+  head: { rotation: [key(0, lean, SMOOTH), key(20, 0)] },
 });
 /** The staff held upright in front of the body. */
 const GUARD = {
@@ -667,11 +667,11 @@ const GUARD = {
  * upright in front of the body, the landing rises from a squat.
  */
 export const HITSTUN_STANDING: ClipData = defineClip('hitstun-standing', 20, {
-  bones: recoil(30, 20),
+  bones: recoil(30),
   attachments: ANGRY,
 });
 export const HITSTUN_CROUCHING: ClipData = defineClip('hitstun-crouching', 20, {
-  bones: { root: CROUCHED, ...recoil(30, 20) },
+  bones: { root: CROUCHED, ...recoil(30) },
   attachments: ANGRY,
 });
 /** One held pose: an air stun has no frame count and ends by landing. */
