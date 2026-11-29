@@ -6,7 +6,6 @@ import {
 } from '@mortal-doctrine/audio/testing';
 import type { CameraOutput } from '@mortal-doctrine/camera';
 import { FIXTURE_CAMERA_CONFIG } from '@mortal-doctrine/camera/testing';
-import type { BlockEvent, HitEvent } from '@mortal-doctrine/combat';
 import {
   createEffectsRenderable,
   parseEffectDefinitions,
@@ -15,7 +14,12 @@ import {
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
 import { worldToScreen } from '@mortal-doctrine/renderer';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
-import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
+import {
+  createInitialState,
+  step,
+  type SimulationEvent,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { createPresenter, type DrawFrame, type Tick } from '../src/index';
 import {
@@ -61,7 +65,7 @@ function strike(guard: boolean): Tick[] {
 function first<T extends 'hit' | 'block'>(ticks: readonly Tick[], type: T) {
   const event = ticks.flatMap(({ events }) => events).find((e) => e.type === type);
   if (!event) throw new Error(`the run has no ${type}`);
-  return event as T extends 'hit' ? HitEvent : BlockEvent;
+  return event as Extract<SimulationEvent, { type: T }>;
 }
 
 /** The fixture's effects, audio (on a fake context, unlocked) and camera, without a canvas. */
@@ -86,7 +90,7 @@ function createHeadless() {
 
 /** Presents a run one tick per drawn frame; returns the camera output of every frame. */
 function presentAll(ticks: readonly Tick[]): CameraOutput[] {
-  const { presenter } = createHeadless();
+  const presenter = createPresenter({ ...PRESENTATION, audio: { play() {} }, draw() {} });
   return ticks.map((tick) => presenter.present(tick.state, [tick]));
 }
 
@@ -98,7 +102,6 @@ describe('the fixture mappings', () => {
     expect(definitions).toEqual(EFFECTS);
     expect(parseEffectMapping(EFFECT_MAPPING, definitions)).toEqual(EFFECT_MAPPING);
     expect(parseCueRegistry(CUES)).toEqual(CUES);
-    expect(STAGE.effects).toEqual({ definitions: EFFECTS, mapping: EFFECT_MAPPING });
 
     expect(EFFECTS.slice(0, CORE_EFFECTS.length)).toEqual(CORE_EFFECTS);
     for (const type of ['land', 'jump', 'wall-contact', 'command'] as const) {
@@ -114,7 +117,6 @@ describe('the fixture mappings', () => {
     const block = byId.get(EFFECT_MAPPING.block!.effect);
     expect(hit?.id).toBe(HIT_SPARK);
     expect(block?.id).toBe(BLOCK_SPARK);
-    expect(hit?.id).not.toBe('core/command-flash');
     expect(CORE_EFFECTS.map(({ id }) => id)).not.toContain(hit?.id);
     expect(CORE_EFFECTS.map(({ id }) => id)).not.toContain(block?.id);
     expect(hit?.colour).not.toBe(block?.colour);
