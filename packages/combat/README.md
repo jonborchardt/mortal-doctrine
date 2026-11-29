@@ -15,11 +15,14 @@ pushed back, and an airborne defender is launched, falls and recovers on landing
 reactions). A grounded defender holding back blocks a hit of the right height instead: it takes
 chip damage and blockstun and is pushed back (see Blocking). A command recognised while the
 fighter cannot act waits in a short per-fighter buffer, and a move can be cancelled into another
-inside a data-defined window (see Buffer and cancels).
+inside a data-defined window (see Buffer and cancels). Consecutive unblocked hits on a defender
+who has not recovered form a combo, tracked per attacker: later hits can deal scaled-down damage
+and an airborne defender can only be hit a limited number of times (see Combos).
 
 **Non-goals (later M2 tickets):** air blocking, proximity guard, guard break and parries (not
-planned yet); kara cancels, negative edge and plinking; combo counting, damage
-scaling and juggle limits (#246); KO, rounds and match flow (M4: health stays at 0 and nothing
+planned yet); kara cancels, negative edge and plinking; per-move scaling modifiers, juggle
+points and proration by starter (combo counting, scaling and the juggle limit came with #246);
+the combo HUD (M2.10 #250); KO, rounds and match flow (M4: health stays at 0 and nothing
 else happens); moves that move the fighter; launching a grounded defender, knockdown, wake-up,
 counter-hit, wall bounce; throws, projectiles, meter; screen shake, hit sparks, audio and
 visual-only freezes (presentation). No character move lists: move sets are data passed in by
@@ -62,11 +65,17 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   `either` or `always` (see Buffer and cancels). Entries may overlap and may name the same
   target.
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
-airborne } }`: the starting health (> 0), the input buffer length `buffer` in frames (≥ 0,
-  required; `0` means no buffering), the move list (ids unique, order is priority) and the
-  default hurtboxes per stance. Omitted from `createInitialState`, a fighter gets
-  `DEFAULT_FIGHTER_COMBAT_DATA`: `maxHealth` 1000, `buffer` 0, no moves, no hurtboxes.
-- **Slice** `combat: [{ data, action, health, hitstop, buffered }, …]`. `health` starts at
+airborne }, scaling?, maxAirHits? }`: the starting health (> 0), the input buffer length
+  `buffer` in frames (≥ 0, required; `0` means no buffering), the move list (ids unique, order is
+  priority) and the default hurtboxes per stance. Optional, for this fighter's combos (see
+  Combos): `scaling`, a non-empty list of integer percentages in `0..100` (absent: 100 % for
+  every hit), and `maxAirHits` (> 0; absent: no limit). Omitted from `createInitialState`, a
+  fighter gets `DEFAULT_FIGHTER_COMBAT_DATA`: `maxHealth` 1000, `buffer` 0, no moves, no
+  hurtboxes, no scaling, no limit.
+- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo }, …]`. `combo` is this
+  fighter's live combo on the opponent, `{ hits, damage, airHits }` (`hits` > 0, `damage` ≥ 0 and a safe integer rather than an int32, as it sums hits,
+  `0 ≤ airHits ≤ hits`), or `null`; it is only allowed while the opponent is in `hitstun`, `air`
+  or `landing` stun. `health` starts at
   `data.maxHealth` and stays in `0..maxHealth`. `hitstop` (≥ 0) is the number of frozen ticks
   still to come; it is one freeze, so both fighters' values must be equal. `buffered` is the
   input buffer, `[{ command, frames }, …]`: command ids, unique, in the order they were first
@@ -89,8 +98,10 @@ Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.hitstun`,
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.level`, `state.combat.1.action.frames`,
 `state.combat.1.hitstop`, `state.combat.0.data.moves.0.cancels.0.into` (unknown move),
-`…cancels.0.to` (`from > to` or `to ≥ T`), `state.combat.0.buffered.0.frames` or
-`state.combat.0.action.blocked.0`.
+`…cancels.0.to` (`from > to` or `to ≥ T`), `state.combat.0.buffered.0.frames`,
+`state.combat.0.action.blocked.0`, `state.combat.0.data.scaling.1`,
+`state.combat.0.data.maxAirHits`, `state.combat.0.combo` (the opponent is not in a combo stun) or
+`state.combat.0.combo.airHits`.
 
 ## Phases and timing (D2)
 
@@ -101,7 +112,8 @@ landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
   fighters and this tick's `command` events. A running move's `frame` goes up by 1; if it reaches
   `T` the action becomes neutral (`move-end`, reason `completed`). A `hitstun`, `blockstun` or
   `landing` stun
-  whose `frames` is 0 ends: the action becomes neutral (`stun-end`); otherwise `frames` goes
+  whose `frames` is 0 ends: the action becomes neutral (`stun-end`), and the opponent's combo
+  ends with it (`combo-end`, `combo` becomes `null`); otherwise `frames` goes
   down by 1 (an `air` stun just continues) and a pending `velocity` is cleared, because movement
   gets it on this tick. Then move selection runs for a fighter that is neutral (also when its
   move or stun just ended) or still in a move with an open cancel window, over this tick's
@@ -113,7 +125,8 @@ landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
 - **Phase 6, `updateCombatHits`**, reads the slice after phase 5, the end-of-tick fighters and
   this tick's raw input frames (for the guard only), so it sees exactly the boxes `combatBoxes`
   returns for the state after the tick (see Hits), decides which hits are blocked (see
-  Blocking) and gives every fighter that was hit or blocked its reaction (see Hit reactions).
+  Blocking), counts and scales combo hits and applies the juggle limit (see Combos) and gives
+  every fighter that was hit or blocked its reaction (see Hit reactions).
 - **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
   frozen: phase 3 only records this tick's commands in the buffers, phase 5 returns the slice
   unchanged, and phase 6 tests nothing and only lowers `hitstop` by 1. Each function decides
@@ -289,12 +302,14 @@ spreads into the same `MovementContext`:
 { type: 'block', frame, attacker, defender, move, damage, contact: { x, y } }
 { type: 'stun-start', frame, player, kind: 'hitstun' | 'blockstun' | 'air' | 'landing' }
 { type: 'stun-end', frame, player }
+{ type: 'combo', frame, attacker, defender, hits, damage }
+{ type: 'combo-end', frame, attacker, defender, hits, damage }
 ```
 
 Frozen, stamped with the processed frame; `move` is the move id. `hit` fields: `attacker` and
 `defender` are player indices (`0 | 1`, always different); `move` is the attacker's move id;
-`damage` is the chosen hitbox's `damage` (not the health actually lost, which is less at the
-clamp); `contact` is the integer centre of the chosen hitbox/hurtbox intersection (frozen), for
+`damage` is the chosen hitbox's `damage` scaled by the attacker's combo `scaling` (equal to the
+hitbox's `damage` without `scaling`; not the health actually lost, which is less at the clamp); `contact` is the integer centre of the chosen hitbox/hurtbox intersection (frozen), for
 effects. `block` replaces `hit` for a blocked hit and has the same fields, with `damage` holding
 the hitbox's `chip`. `move-end` `interrupted` is the move of a fighter that was hit;
 `move-end` `cancelled` is a move replaced by one of its cancel targets, whose `move-start`
@@ -303,14 +318,17 @@ follows directly on the same tick.
 `blockstun` and `air`, the landing tick for `landing`);
 `stun-end` is on the tick control returns (the fighter is neutral and may start a move on that
 same tick). A hit on a fighter that is already stunned emits a new `stun-start` only, and an
-`air` stun turning into `landing` emits no `stun-end`.
+`air` stun turning into `landing` emits no `stun-end`. `combo` is on each tick an attacker's
+combo grew, once per attacker, with the new totals; `combo-end` directly follows the defender's
+`stun-end` with the final totals. A one-hit combo emits both.
 
 Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
 `stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
 player, `move-end` `landed` or `stun-start` `landing`; phase 6 every `hit` or `block` by
 attacker, within an attacker by the data position of each group's first box active on this
 frame, and then per fighter that was hit or blocked, in player order, `move-end` `interrupted`
-(if it was in a move) and `stun-start`. So `land` precedes `move-end` `landed` and `stun-start`
+(if it was in a move) and `stun-start`, and then per attacker whose combo grew, in player order,
+`combo`. Phase 3 puts `combo-end` directly after the defender's `stun-end`. So `land` precedes `move-end` `landed` and `stun-start`
 `landing`, a `hit` or `block` precedes the `move-end` and `stun-start` it causes, and player 0 precedes player 1 inside each
 phase.
 
@@ -355,6 +373,40 @@ sub-units away, command on frame F:
 Without hitstop the `hit` events would be on ticks F + 2 and F + 5; with the fixture's hitstop
 (2 on group 0) move frame 5 is reached two ticks later, on tick F + 7. On move frames 3 and 6
 the groups still overlap but have already hit.
+
+## Combos (D12)
+
+A combo is per attacker, stored as `combo` on the attacker's slice entry. It lives while the
+defender is in `hitstun`, `air` or the `landing` recovery after `air`, and ends on the tick the
+defender's stun ends (phase 3: `stun-end`, then `combo-end`, and `combo` becomes `null`).
+
+- **Hit numbering.** Every unblocked hit counts, in phase-6 event order (two groups on one tick
+  are two hits). A hit on a defender with no live combo is hit 1 of a new one. A blocked hit
+  never counts: a defender can only block while neutral or in blockstun, so the combo has
+  already ended, and the next unblocked hit is hit 1 again.
+- **Scaling.** Hit number `n` uses entry `min(n, length) − 1` of the attacker's `scaling` (the
+  last entry repeats): `max(1, scaleRatio(damage, percent, 100))`, truncating, and 0 for a
+  0-damage hitbox. Without `scaling` every hit deals the hitbox's `damage`. Health loss, the
+  `hit` event's `damage` and the combo total all use the scaled value (before the health clamp).
+  Chip is never scaled.
+- **Juggle limit.** An air hit is an unblocked hit on a defender airborne at the end of the tick
+  (`airHits` counts them). Once the attacker's combo has `maxAirHits` air hits, its hitboxes do
+  not test the airborne defender at all: no event, no damage, no hitstop, and the group stays out
+  of `connected`. The check runs hit by hit in event order, so with `maxAirHits − 1` air hits and
+  two groups overlapping on one tick the first hits and the second does not, which does not undo
+  the first's hit, hitstop or reaction. A grounded defender (landing recovery or later) is hit
+  again, and the combo continues.
+
+The chain fixture (`CHAIN_COMBAT_DATA`, no `scaling`) through `step`, from
+`packages/simulation/tests/combo.test.ts`; with `scaling: [100, 50, 10]` its hits deal 30, 35
+and 12 instead (77 in total):
+
+| Tick | Events after the tick's other events | `combo` after the tick |
+| ---- | ------------------------------------ | ---------------------- |
+| 33   | `combo` 1 hit, 30                    | `{ 1, 30, 0 }`         |
+| 41   | `combo` 2 hits, 100                  | `{ 2, 100, 0 }`        |
+| 54   | `combo` 3 hits, 220                  | `{ 3, 220, 0 }`        |
+| 81   | `stun-end` P2, `combo-end` 3, 220    | `null`                 |
 
 ## Hit reactions (D9)
 
@@ -581,7 +633,7 @@ Both messages contain the unknown command id.
 | `reactionMovement(slice, fighters)`                                                        | `{ frozen, velocity, pushed }` for `MovementContext` (D4)        |
 | `Move`, `FighterCombatData`, `MovePhase`                                                   | Data types                                                       |
 | `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                         |
-| `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop                 |
+| `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop, no combo       |
 | `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
 | `updateCombatLanding(slice, { frame, fighters })`                                          | Phase 5: end airborne moves, start landing recovery. Pure        |
 | `updateCombatHits(slice, { frame, fighters, inputs })`                                     | Phase 6: hits, blocks, damage, reactions, hitstop (D8–D10). Pure |
@@ -590,7 +642,8 @@ Both messages contain the unknown command id.
 | `combatBoxes(slice, fighters)`, `WorldBox`, `WorldHitbox`, `FighterBoxes`, `CombatFighter` | The box query (D6)                                               |
 | `unknownMoveCommands(data, commandIds)`                                                    | The cross-check (D7)                                             |
 | `CombatEvent`, `MoveStartEvent`, `MoveEndEvent`, `HitEvent`, `BlockEvent`                  | Event types (D5)                                                 |
-| `StunStartEvent`, `StunEndEvent`                                                           | Event types (D5)                                                 |
+| `StunStartEvent`, `StunEndEvent`, `ComboEvent`, `ComboEndEvent`                            | Event types (D5)                                                 |
+| `Combo`                                                                                    | A live combo `{ hits, damage, airHits }` (D12)                   |
 
 `@mortal-doctrine/combat/testing` (tests and labs only): the one-button commands `PUNCH` (A1),
 `KICK` (A2), `HEAVY` (A3) and `FIXTURE_COMMANDS`; the moves `JAB` (standing punch, 3 / 2 / 4),
@@ -694,7 +747,8 @@ chain scenario plays `CHAIN_SCENARIO`: a P1 sequence readout lists the moves pla
 with how each ended, a P1 buffer readout shows the buffered commands and their frames left, and
 the timeline has one row per move, with cancel windows labelled by condition and the cancelled
 frame and the frame a command was buffered on marked; a command buffered while player 1 is
-stunned (`CHAIN_STUN_SCENARIO`) is marked in a last row by its frame number.
+stunned (`CHAIN_STUN_SCENARIO`) is marked in a last row by its frame number. P1 and P2 combo
+readouts show each fighter's live combo (`3 hits, 220 damage`), or `-` without one.
 
 ## Tests
 
@@ -710,7 +764,11 @@ the block fields' schema; `tests/buffer.test.ts`: the buffer boundary table (rec
 blockstun, landing recovery; `buffer` 0, 1 and 4), ageing, reset, single use, frozen ticks and
 the buffer schema; `tests/cancels.test.ts`: the window (`from − 1`, `from`, `to`, `to + 1`) by
 outcome (hit, block, whiff) table for each `on`, the mixed hit-and-block move, the cancel's
-events, target selection and the cancel and `blocked` schema.
+events, target selection and the cancel and `blocked` schema; `tests/combo.test.ts`: the
+scaling table (one named row per hit number 1..7, the minimum of 1, 0-damage rows), damage
+without scaling, the total before the clamp and unscaled chip, hit numbering, the end of a combo
+in phase 3 and through landing, blocks, the juggle limit (at the limit, after landing, no limit,
+two groups on one tick) and the combo schema rules.
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,
@@ -727,4 +785,8 @@ determinism, restore with a buffered command, inside a cancel window and with a 
 record, validation) in `packages/simulation/tests/buffer-cancels.test.ts`; replay coverage,
 including a hitting session and the chain, in `packages/replay/tests`. The move set through
 `step` (each move's frame table, hit and block results, the chain as one combo, the guard levels)
-is in `packages/simulation/tests/move-set.test.ts`.
+is in `packages/simulation/tests/move-set.test.ts`. Combos through `step` (the chain and the
+two-hit as one combo, a new combo after `stun-end`, exact event frame tables, scaling, the
+juggle limit through air and landing, mirror symmetry, 3,600-frame determinism, restore
+mid-combo, validation) are in `packages/simulation/tests/combo.test.ts`, and a replay of a
+scaled combo session with a juggle limit in `packages/replay/tests`.

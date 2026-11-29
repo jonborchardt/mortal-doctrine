@@ -213,6 +213,7 @@ describe('event order', () => {
         contact: { x: 44_500, y: 7000 },
       },
       { type: 'stun-start', frame: 2, player: 1, kind: 'hitstun' },
+      { type: 'combo', frame: 2, attacker: 0, defender: 1, hits: 1, damage: 30 },
     ]);
     expect(Object.isFrozen(ticks[2]?.events)).toBe(true);
     expect(ticks[2]?.events.every((event) => Object.isFrozen(event))).toBe(true);

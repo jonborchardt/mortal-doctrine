@@ -78,8 +78,8 @@ const slice = (
 ): CombatSlice => {
   const data: FighterCombatData = { ...FIXTURE_COMBAT_DATA, moves };
   const value: CombatSlice = [
-    { data, action: p0, health: 1000, hitstop: 0, buffered: [] },
-    { data, action: p1, health, hitstop: 0, buffered: [] },
+    { data, action: p0, health: 1000, hitstop: 0, buffered: [], combo: null },
+    { data, action: p1, health, hitstop: 0, buffered: [], combo: null },
   ];
   expect(combatSliceSchema.parse(value)).toEqual(value);
   return value;
@@ -88,7 +88,9 @@ const types = (events: readonly CombatEvent[]) =>
   events.map((event) =>
     event.type === 'hit' || event.type === 'block'
       ? `${event.type} P${event.attacker + 1}`
-      : `${event.type} P${event.player + 1}${'reason' in event ? ` ${event.reason}` : ''}${'kind' in event ? ` ${event.kind}` : ''}`,
+      : event.type === 'combo' || event.type === 'combo-end'
+        ? `${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`
+        : `${event.type} P${event.player + 1}${'reason' in event ? ` ${event.reason}` : ''}${'kind' in event ? ` ${event.kind}` : ''}`,
   );
 
 describe('the guard table', () => {
@@ -168,6 +170,7 @@ describe('who cannot block', () => {
       'hit P1',
       'move-end P2 interrupted',
       'stun-start P2 hitstun',
+      'combo P1 1 50',
     ]);
     expect(result.slice[1]).toMatchObject({
       health: 950,
@@ -181,7 +184,7 @@ describe('who cannot block', () => {
     ['landing recovery', stun('landing', 3)],
   ])('a defender in %s is hit again', (_name, action) => {
     const result = against(action);
-    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 hitstun']);
+    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 hitstun', 'combo P1 1 50']);
     expect(result.slice[1].action).toEqual(stun('hitstun', 8, { vx: 1000, vy: 0 }));
   });
 
@@ -191,7 +194,7 @@ describe('who cannot block', () => {
     ['in blockstun', stun('blockstun', 2)],
   ])('an airborne defender %s is hit and launched', (_name, action) => {
     const result = against(action, AIRBORNE);
-    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 air']);
+    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 air', 'combo P1 1 50']);
     expect(result.slice[1].action).toEqual(stun('air', 0, { vx: 300, vy: 800 }));
   });
 
@@ -363,7 +366,12 @@ describe('several hits on one tick', () => {
   it('one unblocked: the hit reaction from the first unblocked hit; damage plus chip', () => {
     // Standing guard: group 0 (high) is blocked for chip 5, group 1 (low) hits for 60.
     const result = twoGroups('high', 'low');
-    expect(types(result.events)).toEqual(['block P1', 'hit P1', 'stun-start P2 hitstun']);
+    expect(types(result.events)).toEqual([
+      'block P1',
+      'hit P1',
+      'stun-start P2 hitstun',
+      'combo P1 1 60',
+    ]);
     expect(result.slice[1]).toMatchObject({
       health: 935,
       hitstop: 4,
@@ -371,7 +379,12 @@ describe('several hits on one tick', () => {
     });
     // The other order: the hit comes first and still sets the reaction.
     const reversed = twoGroups('low', 'high');
-    expect(types(reversed.events)).toEqual(['hit P1', 'block P1', 'stun-start P2 hitstun']);
+    expect(types(reversed.events)).toEqual([
+      'hit P1',
+      'block P1',
+      'stun-start P2 hitstun',
+      'combo P1 1 50',
+    ]);
     expect(reversed.slice[1].health).toBe(1000 - 50 - 6);
   });
 });

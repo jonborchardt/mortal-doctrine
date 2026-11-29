@@ -1,6 +1,7 @@
 import {
   InputBit,
   int32Schema,
+  scaleRatio,
   type FrameInputs,
   type SimulationEventEnvelope,
 } from '@mortal-doctrine/sim-core';
@@ -147,6 +148,13 @@ export const fighterCombatDataSchema = z
         airborne: boxListSchema,
       })
       .readonly(),
+    /**
+     * Damage scaling in a combo, in percent (0..100): entry `i` for hit number `i + 1`, the last
+     * entry repeating for later hits. Absent: 100 % for every hit.
+     */
+    scaling: z.array(int32Schema.min(0).max(100)).min(1).readonly().optional(),
+    /** Air hits a combo of this fighter may have; later hits miss the airborne defender. */
+    maxAirHits: positive.optional(),
   })
   .superRefine((data, ctx) => {
     data.moves.forEach((move, index) => {
@@ -213,6 +221,20 @@ const actionSchema = z.discriminatedUnion('kind', [
     .readonly(),
 ]);
 
+/** A live combo: unblocked `hits` (scaled `damage` in total), `airHits` of them in the air. */
+const comboSchema = z
+  .strictObject({ hits: positive, damage: z.int().nonnegative(), airHits: frameCount })
+  .superRefine((combo, ctx) => {
+    if (combo.airHits > combo.hits) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['airHits'],
+        message: `must be at most hits (${combo.hits})`,
+      });
+    }
+  })
+  .readonly();
+
 const fighterCombatSchema = z
   .strictObject({
     data: fighterCombatDataSchema,
@@ -227,6 +249,8 @@ const fighterCombatSchema = z
     buffered: z
       .array(z.strictObject({ command: z.string().min(1), frames: positive }).readonly())
       .readonly(),
+    /** This fighter's combo on the opponent, or `null`. */
+    combo: comboSchema.nullable(),
   })
   .superRefine(({ data, action, health, buffered }, ctx) => {
     buffered.forEach((entry, index) => {
@@ -300,6 +324,22 @@ export const combatSliceSchema = z
         message: `must equal player 0's hitstop (${p0.hitstop})`,
       });
     }
+    for (const [player, attacker, defender] of [
+      [0, p0, p1],
+      [1, p1, p0],
+    ] as const) {
+      const { action } = defender;
+      if (
+        attacker.combo &&
+        !(action.kind === 'stun' && ['hitstun', 'air', 'landing'].includes(action.stun))
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [player, 'combo'],
+          message: 'a combo needs the opponent in hitstun, air or landing stun',
+        });
+      }
+    }
   })
   .readonly();
 
@@ -311,6 +351,7 @@ export type Move = z.infer<typeof moveSchema>;
 export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
 export type CombatAction = z.infer<typeof actionSchema>;
 export type CombatSlice = z.infer<typeof combatSliceSchema>;
+export type Combo = z.infer<typeof comboSchema>;
 export type MovePhase = 'startup' | 'active' | 'recovery';
 
 /** No moves and no hurtboxes: what a fighter gets when the `combat` option is omitted. */
@@ -342,7 +383,10 @@ export interface HitEvent extends SimulationEventEnvelope<'hit'> {
   readonly defender: 0 | 1;
   /** The attacker's move id. */
   readonly move: string;
-  /** The chosen hitbox's `damage` (not the health actually lost). */
+  /**
+   * The chosen hitbox's `damage` scaled by the attacker's combo `scaling` (not the health
+   * actually lost).
+   */
   readonly damage: number;
   /** Centre of the chosen hitbox/hurtbox intersection, floored on both axes. */
   readonly contact: { readonly x: number; readonly y: number };
@@ -361,8 +405,26 @@ export interface StunStartEvent extends SimulationEventEnvelope<'stun-start'> {
 export interface StunEndEvent extends SimulationEventEnvelope<'stun-end'> {
   readonly player: 0 | 1;
 }
+/** `attacker`'s combo grew on this tick (phase 6): the new totals. */
+export interface ComboEvent extends SimulationEventEnvelope<'combo'> {
+  readonly attacker: 0 | 1;
+  readonly defender: 0 | 1;
+  readonly hits: number;
+  /** Scaled damage in total, before the health clamp. */
+  readonly damage: number;
+}
+/** `attacker`'s combo ended with the defender's stun (phase 3, after its `stun-end`). */
+export interface ComboEndEvent
+  extends Omit<ComboEvent, 'type'>, SimulationEventEnvelope<'combo-end'> {}
 export type CombatEvent =
-  MoveStartEvent | MoveEndEvent | HitEvent | BlockEvent | StunStartEvent | StunEndEvent;
+  | MoveStartEvent
+  | MoveEndEvent
+  | HitEvent
+  | BlockEvent
+  | StunStartEvent
+  | StunEndEvent
+  | ComboEvent
+  | ComboEndEvent;
 
 /** What combat reads of a fighter (a structural subset of movement's `FighterState`). */
 export interface CombatFighter {
@@ -406,8 +468,22 @@ export function initialCombat(
   ],
 ): CombatSlice {
   return [
-    { data: data[0], action: NEUTRAL, health: data[0].maxHealth, hitstop: 0, buffered: [] },
-    { data: data[1], action: NEUTRAL, health: data[1].maxHealth, hitstop: 0, buffered: [] },
+    {
+      data: data[0],
+      action: NEUTRAL,
+      health: data[0].maxHealth,
+      hitstop: 0,
+      buffered: [],
+      combo: null,
+    },
+    {
+      data: data[1],
+      action: NEUTRAL,
+      health: data[1].maxHealth,
+      hitstop: 0,
+      buffered: [],
+      combo: null,
+    },
   ];
 }
 
@@ -459,7 +535,8 @@ function cancelHolds(
  * Phase "combat actions", before movement. During hitstop the only thing that happens is that
  * this tick's commands enter each fighter's buffer. Otherwise, per player: a running move
  * advances one frame and ends (`move-end` `completed`) when it runs out; a `hitstun`,
- * `blockstun` or `landing` stun counts down and ends (`stun-end`) when it has run out. Then
+ * `blockstun` or `landing` stun counts down and ends (`stun-end`) when it has run out, which also
+ * ends the opponent's combo (`combo-end` directly after, and its `combo` becomes `null`). Then
  * selection runs over the candidates, this tick's commands plus the buffered ones: a neutral
  * fighter (also one whose move or stun just ended) starts the first move in move-list order
  * whose `command` is a candidate and whose `stance` is the fighter's start-of-tick stance; a
@@ -515,6 +592,20 @@ export function updateCombatActions(
     } else if (action.kind === 'stun') {
       if (action.stun !== 'air' && action.frames === 0) {
         events.push(Object.freeze({ type: 'stun-end', frame, player }));
+        const attacker = player === 0 ? 1 : 0;
+        const combo = slice[attacker].combo;
+        if (combo) {
+          events.push(
+            Object.freeze({
+              type: 'combo-end',
+              frame,
+              attacker,
+              defender: player,
+              hits: combo.hits,
+              damage: combo.damage,
+            }),
+          );
+        }
         action = NEUTRAL;
       } else {
         // The pending velocity goes to movement on this tick (`reactionMovement`).
@@ -576,7 +667,14 @@ export function updateCombatActions(
       buffered: action.kind === 'neutral' ? aged : record(aged, fired, data.buffer),
     };
   };
-  return { slice: [advance(0), advance(1)], events };
+  const advanced = [advance(0), advance(1)] as const;
+  /** A fighter's combo ends when its opponent's stun did on this tick. */
+  const ended = (player: 0 | 1): CombatSlice[number] => {
+    const fighter = advanced[player];
+    const opponent = advanced[player === 0 ? 1 : 0];
+    return fighter.combo && opponent.action.kind !== 'stun' ? { ...fighter, combo: null } : fighter;
+  };
+  return { slice: [ended(0), ended(1)], events };
 }
 
 /**
@@ -742,7 +840,11 @@ function blocks(
  * instance hits if one of its boxes overlaps one of the defender's hurtboxes; the first
  * overlapping pair (hitboxes, then hurtboxes, in data order) gives `damage` and `contact`. A hit
  * the defender guards against (`blocks`, decided per hit on its own `level`) is a block instead:
- * a `block` event with `chip` as its `damage`. All hits are found before any is applied, so
+ * a `block` event with `chip` as its `damage`. An unblocked hit is the next hit of the
+ * attacker's combo (hit 1 without one): its `damage` is scaled by the attacker's `scaling`, and it
+ * is an air hit when the defender is airborne. Once the combo has `maxAirHits` air hits, the
+ * attacker's groups do not test the airborne defender at all (checked hit by hit in event
+ * order). All hits are found before any is applied, so
  * trades do not depend on order. Each defender's `health` then drops by the damage and chip,
  * clamped at 0, and each attacker's action records the groups that hit or were blocked
  * (`connected`) and which of those were blocked (`blocked`). A
@@ -752,7 +854,7 @@ function blocks(
  * fighters get the largest `hitstop` of the tick's hits and blocks. During hitstop nothing is
  * tested and the hitstop counts down instead. Events: `hit` and `block` by attacker, then by the
  * data position of each group's first active box; then per hit fighter in player order
- * `move-end`, `stun-start`. Pure.
+ * `move-end`, `stun-start`; then per attacker whose combo grew `combo` with the new totals. Pure.
  */
 export function updateCombatHits(
   slice: CombatSlice,
@@ -776,38 +878,62 @@ export function updateCombatHits(
     };
   }
   const boxes = combatBoxes(slice, fighters);
-  /** The groups that hit or were blocked, their hitboxes and their events, in event order. */
+  /**
+   * The groups that hit or were blocked, their hitboxes and their events, in event order, and
+   * the attacker's combo after them.
+   */
   const hitsBy = (
     attacker: 0 | 1,
-  ): { group: number; hitbox: WorldHitbox; event: HitEvent | BlockEvent }[] => {
-    const { action } = slice[attacker];
-    if (action.kind !== 'move') return [];
+  ): {
+    list: { group: number; hitbox: WorldHitbox; event: HitEvent | BlockEvent }[];
+    combo: Combo | null;
+  } => {
+    const { action, data } = slice[attacker];
+    let combo = slice[attacker].combo;
+    if (action.kind !== 'move') return { list: [], combo };
     const defender = attacker === 0 ? 1 : 0;
+    const airborne = !fighters[defender].grounded;
     const { hitboxes } = boxes[attacker];
     const { hurtboxes } = boxes[defender];
     const groups = [...new Set(hitboxes.map((box) => box.group))];
-    return groups.flatMap((group) => {
+    const list = groups.flatMap((group) => {
       if (action.connected.includes(group)) return [];
+      // The juggle limit: no more air hits in this combo.
+      if (airborne && data.maxAirHits !== undefined && (combo?.airHits ?? 0) >= data.maxAirHits) {
+        return [];
+      }
       for (const hitbox of hitboxes) {
         if (hitbox.group !== group) continue;
         const hurtbox = hurtboxes.find((candidate) => overlaps(hitbox, candidate));
         if (!hurtbox) continue;
         const blocked = blocks(slice, fighters, inputs, defender, hitbox.level);
+        let damage = hitbox.chip;
+        if (!blocked) {
+          const count = (combo?.hits ?? 0) + 1;
+          damage = scaledDamage(hitbox.damage, data.scaling, count);
+          combo = {
+            hits: count,
+            damage: (combo?.damage ?? 0) + damage,
+            airHits: (combo?.airHits ?? 0) + (airborne ? 1 : 0),
+          };
+        }
         const event: HitEvent | BlockEvent = Object.freeze({
           type: blocked ? 'block' : 'hit',
           frame,
           attacker,
           defender,
           move: action.move,
-          damage: blocked ? hitbox.chip : hitbox.damage,
+          damage,
           contact: contactOf(hitbox, hurtbox),
         });
         return [{ group, hitbox, event }];
       }
       return [];
     });
+    return { list, combo };
   };
-  const hits = [hitsBy(0), hitsBy(1)] as const;
+  const results = [hitsBy(0), hitsBy(1)] as const;
+  const hits = [results[0].list, results[1].list] as const;
   if (hits[0].length === 0 && hits[1].length === 0) return { slice, events: [] };
   const all = [...hits[0], ...hits[1]];
   const events: CombatEvent[] = all.map(({ event }) => event);
@@ -819,6 +945,7 @@ export function updateCombatHits(
       ...slice[player],
       health: Math.max(0, slice[player].health - damage),
       hitstop,
+      combo: results[player].combo,
     };
     const { action } = fighter;
     const first = taken[0]?.hitbox;
@@ -865,7 +992,32 @@ export function updateCombatHits(
       action: { ...action, connected: sortGroups(connected), blocked: sortGroups(blocked) },
     };
   };
-  return { slice: [apply(0), apply(1)], events };
+  const next = [apply(0), apply(1)] as const;
+  for (const attacker of PLAYERS) {
+    const { combo } = results[attacker];
+    if (!combo || combo === slice[attacker].combo) continue;
+    events.push(
+      Object.freeze({
+        type: 'combo',
+        frame,
+        attacker,
+        defender: attacker === 0 ? 1 : 0,
+        hits: combo.hits,
+        damage: combo.damage,
+      }),
+    );
+  }
+  return { slice: next, events };
+}
+
+/**
+ * `damage` scaled for hit number `hit` of a combo: `max(1, damage × percent / 100)`, truncated,
+ * with 0 staying 0.
+ */
+function scaledDamage(damage: number, scaling: readonly number[] | undefined, hit: number): number {
+  if (!scaling || damage === 0) return damage;
+  const percent = scaling[Math.min(hit, scaling.length) - 1] ?? 100;
+  return Math.max(1, scaleRatio(damage, percent, 100));
 }
 
 /**

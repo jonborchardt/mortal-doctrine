@@ -1037,8 +1037,9 @@ describe('hashState', () => {
     // Re-pinned for M2.03: each fighter's combat entry gained `hitstop`.
     // Re-pinned for M2.05: combat data gained `buffer` and `cancels`, each fighter's entry
     // `buffered`, and the move action `blocked`.
-    expect(hashState(initial)).toBe('4c6ed163');
-    expect(hashState(later)).toBe('89474b0e');
+    // Re-pinned for M2.06: each fighter's combat entry gained `combo`.
+    expect(hashState(initial)).toBe('418e92f9');
+    expect(hashState(later)).toBe('c519b65c');
   });
 });
 
@@ -1126,6 +1127,35 @@ describe('a session with buffered commands and cancels', () => {
     );
     expect(cancels).toHaveLength(10);
     expect(buffered).toBe(15);
+
+    const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));
+    const played: SimulationEvent[] = [];
+    let result;
+    while ((result = player.stepOnce())) played.push(...result.events);
+    expect(player.desync).toBeNull();
+    expect(serializeState(player.state)).toBe(serializeState(runner.state));
+    expect(played).toEqual(events);
+  });
+});
+
+describe('a session with combos', () => {
+  it('records and plays back scaled combos with a juggle limit without a desync', () => {
+    const data: FighterCombatData = { ...CHAIN_COMBAT_DATA, scaling: [100, 50], maxAirHits: 1 };
+    const options = {
+      commands: CHAIN_COMMANDS,
+      combat: [data, data],
+      arena: COMBAT_LAB_ARENA,
+    } satisfies InitialStateOptions;
+    const runner = createSimulationRunner(options);
+    const recorder = createReplayRecorder({ options, getState: () => runner.state });
+    const provider = recorder.provider(combatChainScript);
+    const events: SimulationEvent[] = [];
+    for (let i = 0; i < 600; i++) events.push(...runner.stepOnce(provider));
+    // Not vacuous: the three-hit chain in each of the 5 loops, scaled: 30 + 35 + 60.
+    const ends = events.flatMap((event) =>
+      event.type === 'combo-end' ? [[event.hits, event.damage]] : [],
+    );
+    expect(ends).toEqual(Array.from({ length: 5 }, () => [3, 125]));
 
     const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));
     const played: SimulationEvent[] = [];

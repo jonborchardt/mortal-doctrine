@@ -666,8 +666,8 @@ describe('combat validation', () => {
       hurtboxes: { standing: [], crouching: [], airborne: [] },
     };
     expect(createInitialState().combat).toEqual([
-      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
-      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
+      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [], combo: null },
+      { data: empty, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [], combo: null },
     ]);
     const lone: FighterCombatData = { ...FIXTURE_COMBAT_DATA, moves: [FLICK] };
     const mixed = createInitialState({ commands: [KICK], combat: [lone, empty] });
@@ -678,7 +678,7 @@ describe('combat validation', () => {
     expect(
       ticks[0]?.events.map((event) => [
         event.type,
-        event.type === 'hit' || event.type === 'block' ? event.attacker : event.player,
+        'attacker' in event ? event.attacker : event.player,
       ]),
     ).toEqual([
       ['command', 0],
