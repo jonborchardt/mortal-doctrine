@@ -1,0 +1,406 @@
+// The combat HUD: the view model's health, trail and combo rules on the scripted chain, its
+// independence of how ticks are batched into draws, and the renderable's screen-space drawing
+// and release.
+import {
+  CHAIN_COMBAT_DATA,
+  CHAIN_COMMANDS,
+  COMBAT_LAB_ARENA,
+  combatChainScript,
+} from '@mortal-doctrine/combat/testing';
+import type { RenderFrame, View } from '@mortal-doctrine/renderer';
+import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
+import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
+import { Container, type Graphics, type Text } from 'pixi.js';
+import { describe, expect, it } from 'vitest';
+import {
+  createHud,
+  HUD_COMBO_LINGER_FRAMES as L,
+  HUD_TRAIL_DRAIN_FRAMES as DRAIN,
+  HUD_TRAIL_HOLD_FRAMES as H,
+  hudStep,
+  type Hud,
+  type HudView,
+  type Tick,
+} from '../src/index';
+
+const INITIAL = createInitialState({
+  commands: CHAIN_COMMANDS,
+  combat: [CHAIN_COMBAT_DATA, CHAIN_COMBAT_DATA],
+  arena: COMBAT_LAB_ARENA,
+});
+
+/** `count` ticks of `script` from the chain fixture, with the simulation's own event stamps. */
+function run(script: (frame: number) => FrameInputs, count: number): Tick[] {
+  const ticks: Tick[] = [];
+  let state = INITIAL;
+  for (let i = 0; i < count; i++) {
+    const result = step(state, script(state.frame));
+    ticks.push(result);
+    ({ state } = result);
+  }
+  return ticks;
+}
+
+/**
+ * Draws frame 0, then each frame in `draws` with the events of every tick since the previous
+ * draw. Returns the view model by drawn frame.
+ */
+function feed(ticks: readonly Tick[], draws: readonly number[]): Map<number, HudView> {
+  const views = new Map<number, HudView>();
+  let { memory, view } = hudStep(undefined, INITIAL, []);
+  views.set(0, view);
+  let drawn = 0;
+  for (const frame of draws) {
+    const batch = ticks.slice(drawn, frame);
+    ({ memory, view } = hudStep(
+      memory,
+      batch.at(-1)!.state,
+      batch.flatMap((tick) => tick.events),
+    ));
+    views.set(frame, view);
+    drawn = frame;
+  }
+  return views;
+}
+const range = (from: number, to: number, by = 1) =>
+  Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, i) => from + i * by);
+
+// The chain (light, heavy, special: hits on ticks 33, 41 and 54 for 30 + 70 + 120, `combo-end`
+// on tick 81), then nothing.
+const CHAIN = run((frame) => (frame < 120 ? combatChainScript(frame) : [0, 0]), 200);
+// The chain, then player 0 walks in again and its light (pressed on 92) hits on tick 95, while
+// the trail drains; that one-hit combo ends on tick 111.
+const SECOND_PRESS = 92;
+const TWICE = run((frame) => {
+  if (frame < 84) return combatChainScript(frame);
+  return [frame < SECOND_PRESS ? InputBit.RIGHT : frame === SECOND_PRESS ? InputBit.A1 : 0, 0];
+}, 200);
+const names = (ticks: readonly Tick[]) =>
+  ticks
+    .flatMap((tick) => tick.events)
+    .flatMap((event) =>
+      event.type === 'hit' || event.type === 'block' || event.type === 'combo-end'
+        ? [`${event.frame} ${event.type} ${event.damage}`]
+        : [],
+    );
+const eventsOf = (ticks: readonly Tick[], from: number, to: number) =>
+  ticks.slice(from, to).flatMap((tick) => tick.events);
+
+describe('the fixtures', () => {
+  it('carry the simulation event stamps the HUD rules are written against', () => {
+    expect(names(CHAIN)).toEqual(['33 hit 30', '41 hit 70', '54 hit 120', '81 combo-end 220']);
+    expect(names(TWICE)).toEqual([
+      '33 hit 30',
+      '41 hit 70',
+      '54 hit 120',
+      '81 combo-end 220',
+      '95 hit 30',
+      '111 combo-end 30',
+    ]);
+  });
+});
+
+describe('health and the trailing segment', () => {
+  const views = feed(TWICE, range(1, 200));
+  const p2 = (frame: number) => views.get(frame)![1];
+  const stateAt = (frame: number): SimulationState => TWICE[frame - 1]!.state;
+
+  it('at full health both fractions are 1, for both players', () => {
+    for (const frame of range(0, 33)) {
+      expect(views.get(frame)!.map(({ health, trail }) => [health, trail])).toEqual([
+        [1, 1],
+        [1, 1],
+      ]);
+    }
+  });
+
+  it('the health fraction is health / maxHealth on every frame', () => {
+    for (const frame of range(1, 200)) {
+      const { health, data } = stateAt(frame).combat[1];
+      expect(p2(frame).health).toBe(health / data.maxHealth);
+      expect(views.get(frame)![0]).toMatchObject({ health: 1, trail: 1 });
+    }
+    expect(p2(34).health).toBe(0.97);
+    expect(p2(42).health).toBe(0.9);
+    expect(p2(55).health).toBe(0.78);
+    expect(p2(96).health).toBe(0.75);
+  });
+
+  it('holds at its value from before the hit for exactly H frames after the last hit, then drains', () => {
+    // Hits on ticks 33, 41 and 54: each restarts the hold at the trail's value, still 1.
+    for (const frame of range(34, 54 + H)) expect(p2(frame).trail).toBe(1);
+    // 1 / 60 of max health per frame from the frame after the hold.
+    for (const frame of range(54 + H + 1, 95)) {
+      expect(p2(frame).trail).toBe(1 - (frame - 54 - H) / DRAIN);
+    }
+    expect(p2(85).trail).toBeCloseTo(1 - 1 / 60, 12);
+  });
+
+  it('a second hit during the drain restarts the hold at the current trail value, with no jump up', () => {
+    // Tick 95 hits while the trail is at 1 - 11 / 60, above the health (0.78).
+    const held = 1 - (95 - 54 - H) / DRAIN;
+    expect(p2(95).trail).toBe(held);
+    expect(held).toBeGreaterThan(0.78);
+    for (const frame of range(96, 95 + H)) expect(p2(frame).trail).toBe(held);
+    // Then down to the new health fraction, 0.75, four frames later, and it stays there.
+    for (const frame of range(95 + H + 1, 95 + H + 3)) {
+      expect(p2(frame).trail).toBe(held - (frame - 95 - H) / DRAIN);
+    }
+    for (const frame of range(95 + H + 4, 200)) expect(p2(frame).trail).toBe(0.75);
+    // Never up, and never below the health.
+    for (const frame of range(1, 200)) {
+      expect(p2(frame).trail).toBeLessThanOrEqual(p2(frame - 1).trail);
+      expect(p2(frame).trail).toBeGreaterThanOrEqual(p2(frame).health);
+    }
+  });
+
+  it('without the second hit the trail reaches the health fraction and stops', () => {
+    const chain = feed(CHAIN, range(1, 200));
+    // 0.22 of the bar at 1 / 60 per frame: 14 frames after the hold.
+    expect(chain.get(54 + H + 13)![1].trail).toBeGreaterThan(0.78);
+    for (const frame of range(54 + H + 14, 200)) expect(chain.get(frame)![1].trail).toBe(0.78);
+  });
+});
+
+describe('the combo readout', () => {
+  const views = feed(CHAIN, range(1, 200));
+  const combo = (frame: number) => views.get(frame)![0].combo;
+
+  it('shows nothing before the first hit', () => {
+    for (const frame of range(0, 33)) expect(combo(frame)).toBeNull();
+  });
+
+  it('shows the live combo of the attacker while the simulation has one', () => {
+    // The hit on tick 33 is in the snapshot of frame 34; the combo ends on tick 81.
+    for (const frame of range(34, 81)) {
+      const live = CHAIN[frame - 1]!.state.combat[0].combo!;
+      expect(combo(frame)).toEqual({ hits: live.hits, damage: live.damage });
+    }
+    expect(combo(34)).toEqual({ hits: 1, damage: 30 });
+    expect(combo(42)).toEqual({ hits: 2, damage: 100 });
+    expect(combo(55)).toEqual({ hits: 3, damage: 220 });
+  });
+
+  it('after combo-end at frame e shows its totals for e + 1 .. e + L, then nothing', () => {
+    const e = 81;
+    for (const frame of range(e + 1, e + L)) {
+      expect(CHAIN[frame - 1]!.state.combat[0].combo).toBeNull();
+      expect(combo(frame)).toEqual({ hits: 3, damage: 220 });
+    }
+    for (const frame of range(e + L + 1, 200)) expect(combo(frame)).toBeNull();
+    // The defender never had a combo.
+    for (const frame of range(0, 200)) expect(views.get(frame)![1].combo).toBeNull();
+  });
+
+  it('a new live combo replaces a lingering readout', () => {
+    const twice = feed(TWICE, range(1, 200));
+    expect(twice.get(95)![0].combo).toEqual({ hits: 3, damage: 220 });
+    expect(twice.get(96)![0].combo).toEqual({ hits: 1, damage: 30 });
+    expect(twice.get(111 + L)![0].combo).toEqual({ hits: 1, damage: 30 });
+    expect(twice.get(111 + L + 1)![0].combo).toBeNull();
+  });
+});
+
+describe('batching ticks into draws', () => {
+  const each = feed(TWICE, range(1, 200));
+  it.each([
+    ['fixed batches of 3 ticks', range(3, 198, 3)],
+    // 30..90 holds the whole chain: its first hit (33) and its combo-end (81).
+    ['a batch in which a combo starts and ends', [10, 30, 90, 91, 200]],
+    // 60..180 crosses the end of both holds and drains (84, 98, 125, 129) and of both lingers.
+    ['a batch across the end of the hold, the drain and the linger', [60, 180, 200]],
+    ['batches from inside the drain to after the second hit', [90, 100, 126, 128, 172]],
+    ['one draw of everything', [200]],
+  ])('%s: shows what one tick per draw shows', (_name, draws) => {
+    const batched = feed(TWICE, draws);
+    expect([...batched.keys()]).toEqual([0, ...draws]);
+    for (const [frame, view] of batched) expect(view, `frame ${frame}`).toEqual(each.get(frame));
+  });
+
+  it('the same frame again changes nothing; an earlier frame resets the memory', () => {
+    const at = (frame: number) => TWICE[frame - 1]!.state;
+    const fresh = hudStep(undefined, INITIAL, []);
+    const drawn = hudStep(fresh.memory, at(70), eventsOf(TWICE, 0, 70));
+    expect(drawn.view).toEqual([
+      { health: 1, trail: 1, combo: { hits: 3, damage: 220 } },
+      { health: 0.78, trail: 1, combo: null },
+    ]);
+    // Redrawn, even with the events passed again: the same memory object and the same view.
+    const again = hudStep(drawn.memory, at(70), eventsOf(TWICE, 0, 70));
+    expect(again.memory).toBe(drawn.memory);
+    expect(again.view).toEqual(drawn.view);
+
+    // An earlier frame is a new timeline: trail = health, no linger, as from no memory at all.
+    const later = hudStep(drawn.memory, at(100), eventsOf(TWICE, 70, 100));
+    expect(later.view[1].trail).toBeGreaterThan(later.view[1].health);
+    expect(later.view[0].combo).not.toBeNull();
+    const reset = hudStep(later.memory, INITIAL, []);
+    expect(reset).toEqual(fresh);
+    expect(reset.view).toEqual([
+      { health: 1, trail: 1, combo: null },
+      { health: 1, trail: 1, combo: null },
+    ]);
+    // A new timeline first drawn after its first ticks shows what an uninterrupted feed shows.
+    const replayed = hudStep(later.memory, at(60), eventsOf(TWICE, 0, 60));
+    expect(replayed.view).toEqual(each.get(60));
+    expect(hudStep(replayed.memory, at(100), eventsOf(TWICE, 60, 100)).view).toEqual(each.get(100));
+  });
+
+  it('the memory is plain data and the view model module imports nothing from pixi.js', () => {
+    const { memory } = hudStep(undefined, TWICE[119]!.state, eventsOf(TWICE, 0, 120));
+    expect(JSON.parse(JSON.stringify(memory))).toEqual(memory);
+    const { readFileSync } = (
+      globalThis as unknown as {
+        process: {
+          getBuiltinModule(id: 'node:fs'): {
+            readFileSync(this: void, path: URL, encoding: 'utf8'): string;
+          };
+        };
+      }
+    ).process.getBuiltinModule('node:fs');
+    const source = readFileSync(new URL('../src/hud-model.ts', import.meta.url), 'utf8');
+    expect(source).not.toContain('pixi.js');
+  });
+});
+
+describe('createHud', () => {
+  const VIEW: View = { scale: 2, originX: 100, originY: 500 };
+  /** The drawn frame `frame` with the events of the ticks since frame `from`. */
+  const frameAt = (frame: number, view: View, from = 0): RenderFrame => ({
+    state: frame === 0 ? INITIAL : TWICE[frame - 1]!.state,
+    previous: undefined,
+    alpha: 0,
+    events: eventsOf(TWICE, from, frame),
+    view,
+  });
+  const parts = (hud: Hud) => {
+    const [bars, ...texts] = hud.container.children as [Graphics, Text, Text];
+    return { bars, texts };
+  };
+  /** Everything the HUD drew: each bar rectangle `[x, y, width, height]` and each text. */
+  const drawn = (hud: Hud) => {
+    const { bars, texts } = parts(hud);
+    return {
+      rects: bars.context.instructions.flatMap((instruction) =>
+        (
+          instruction.data as { path: { instructions: { action: string; data: number[] }[] } }
+        ).path.instructions
+          .filter(({ action }) => action === 'rect')
+          .map(({ data }) => [instruction.action, 'rect', ...data.slice(0, 4)]),
+      ),
+      texts: texts.map(({ text, visible, x, y, anchor }) => ({
+        text,
+        visible,
+        x,
+        y,
+        anchor: anchor.x,
+      })),
+      origin: [hud.container.x, hud.container.y, hud.container.scale.x, bars.x, bars.y],
+    };
+  };
+
+  it('is on the overlay layer and exposes the view model it drew', () => {
+    const hud = createHud(960);
+    expect(hud.layer).toBe('overlay');
+    expect(hud.view).toBeUndefined();
+    hud.update(frameAt(0, VIEW));
+    expect(hud.view).toEqual(hudStep(undefined, INITIAL, []).view);
+    // Mid-combo on frame 60: the bars and player 1's readout.
+    hud.update(frameAt(60, VIEW));
+    expect(hud.view).toEqual([
+      { health: 1, trail: 1, combo: { hits: 3, damage: 220 } },
+      { health: 0.78, trail: 1, combo: null },
+    ]);
+    expect(drawn(hud)).toEqual({
+      rects: [
+        // Player 1, full: back, trail, health, frame.
+        ['fill', 'rect', 60, 20, 400, 18],
+        ['fill', 'rect', 60, 20, 400, 18],
+        ['fill', 'rect', 60, 20, 400, 18],
+        ['stroke', 'rect', 60, 20, 400, 18],
+        // Player 2: the health fill is 0.78 of the bar, from its outer (right) edge.
+        ['fill', 'rect', 500, 20, 400, 18],
+        ['fill', 'rect', 500, 20, 400, 18],
+        ['fill', 'rect', 900 - 312, 20, 312, 18],
+        ['stroke', 'rect', 500, 20, 400, 18],
+      ],
+      texts: [
+        { text: 'P1 · 3 hits · 220 damage', visible: true, x: 60, y: 48, anchor: 0 },
+        { text: '', visible: false, x: 900, y: 48, anchor: 1 },
+      ],
+      origin: [0, 0, 1, 0, 0],
+    });
+    // The readout follows the view model through the batches of a 3-tick feed, to its end.
+    for (const frame of range(63, 198, 3)) {
+      hud.update(frameAt(frame, VIEW, frame - 3));
+      expect(parts(hud).texts[0].visible, `frame ${frame}`).toBe(hud.view![0].combo !== null);
+    }
+    expect(parts(hud).texts[0].visible).toBe(false);
+    hud.destroy();
+  });
+
+  it('labels each readout with its attacker: a singular hit, and player 2 on the right', () => {
+    const hud = createHud(960);
+    // One hit in, on frame 36.
+    const one = frameAt(36, VIEW);
+    hud.update(one);
+    expect(parts(hud).texts[0].text).toBe('P1 · 1 hit · 30 damage');
+    // The same fight with the players' combat slices swapped: the combo is player 2's.
+    const { state } = frameAt(60, VIEW);
+    const combat = [state.combat[1], state.combat[0]] as const;
+    hud.update({ ...one, state: { ...state, combat }, events: [] });
+    expect(drawn(hud).texts).toEqual([
+      { text: 'P1 · 1 hit · 30 damage', visible: false, x: 60, y: 48, anchor: 0 },
+      { text: 'P2 · 3 hits · 220 damage', visible: true, x: 900, y: 48, anchor: 1 },
+    ]);
+    hud.destroy();
+  });
+
+  it('is in screen space: pan and zoom change nothing it draws', () => {
+    const results = [VIEW, { scale: 0.75, originX: -300, originY: 610 }].map((view) => {
+      const hud = createHud(960);
+      hud.update(frameAt(0, view));
+      // In the drain, with the lingering readout: every part of the HUD is drawn.
+      hud.update(frameAt(90, view));
+      const result = drawn(hud);
+      hud.destroy();
+      return result;
+    });
+    expect(results[0]!.rects).toHaveLength(8);
+    expect(results[0]!.texts[0]).toMatchObject({ text: 'P1 · 3 hits · 220 damage', visible: true });
+    expect(results[1]).toEqual(results[0]);
+  });
+
+  it('destroy() destroys every Pixi object it created; again is a no-op', () => {
+    const hud = createHud(960);
+    hud.update(frameAt(60, VIEW));
+    const { container } = hud;
+    const { bars, texts } = parts(hud);
+    expect(container.children).toHaveLength(3);
+    hud.destroy();
+    expect([container, bars, ...texts].map((object) => object.destroyed)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    hud.destroy();
+    hud.update(frameAt(61, VIEW, 60));
+    expect(container.destroyed).toBe(true);
+  });
+
+  it('unregistering as the renderer does (off its layer, then destroy()) destroys it', () => {
+    // `ArenaRenderer.register` adds the container to the layer; its unregister and its destroy
+    // remove it and call `destroy()` once. The renderer itself needs WebGL (the e2e suite).
+    const layer = new Container({ label: 'overlay' });
+    const hud = createHud(960);
+    layer.addChild(hud.container);
+    hud.update(frameAt(60, VIEW));
+    const objects = [hud.container, ...hud.container.children];
+    hud.container.removeFromParent();
+    hud.destroy();
+    expect(layer.children).toEqual([]);
+    expect(objects.map((object) => object.destroyed)).toEqual([true, true, true, true]);
+    layer.destroy({ children: true });
+  });
+});

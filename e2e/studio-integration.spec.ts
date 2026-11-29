@@ -433,3 +433,107 @@ test('every move draws its hitbox over the striking staff on its first active fr
   }
   await expect(canvas).toHaveCount(1);
 });
+
+const HUD_READOUTS = [
+  'hud-p1-health',
+  'hud-p2-health',
+  'hud-p1-trail',
+  'hud-p2-trail',
+  'hud-p1-combo-hits',
+  'hud-p1-combo-damage',
+  'hud-p2-combo-hits',
+  'hud-p2-combo-damage',
+];
+
+test('the HUD shows the chain on player two: health, trail and combo, the same in the replay', async ({
+  page,
+}, testInfo) => {
+  // Twenty-five single steps of the whole composition, each waiting for its drawn frame.
+  test.slow();
+  await openLab(page);
+  const evidence = (name: string) =>
+    page.screenshot({ path: testInfo.outputPath(name), fullPage: true });
+  for (const key of HUD_READOUTS) {
+    await expect(readout(page, key), key).toHaveText(key.includes('combo') ? '-' : '1.000');
+  }
+  await evidence('hud-full-health.png');
+
+  // Recording, player one walks in until the pushboxes (6000 wide) touch, then pauses. It may
+  // have pushed player two further meanwhile: the chain lands from wherever that is.
+  await page.keyboard.down('KeyD');
+  await button(page, 'Record').click();
+  await expect(readout(page, 'mode')).toHaveText('recording');
+  await expect
+    .poll(async () => (await numberOf(page, 'p2-x')()) - (await numberOf(page, 'p1-x')()))
+    .toBeLessThan(7000);
+  await button(page, 'Pause').click();
+  await expect(button(page, 'Step')).toBeEnabled();
+  await page.keyboard.up('KeyD');
+  const start = await numberOf(page, 'frame')();
+  await expect(readout(page, 'hud-p2-health')).toHaveText('1.000');
+  await expect(readout(page, 'hud-p1-combo-hits')).toHaveText('-');
+
+  // The chain, tick by tick as `combatChainScript` times it: light, heavy four ticks later (in
+  // the light's hitstop, so it waits in the buffer), and the special's motion on ticks 16 to 18.
+  const keys: Record<number, string[]> = {
+    0: ['KeyU'],
+    4: ['KeyO'],
+    16: ['KeyS'],
+    17: ['KeyS', 'KeyD'],
+    18: ['KeyD', 'KeyI'],
+  };
+  /** Runs ticks up to the drawn frame `start + offset`, each with its keys held. */
+  let tick = 0;
+  const stepThrough = async (offset: number) => {
+    for (; tick < offset; tick++) {
+      const held = keys[tick] ?? [];
+      for (const key of held) await page.keyboard.down(key);
+      await stepTo(page, start + tick + 1);
+      for (const key of held) await page.keyboard.up(key);
+    }
+  };
+
+  // The light hits on tick 3: 30 of 1000. The trail stays where the bar was.
+  await stepThrough(4);
+  await expect.poll(numberOf(page, 'hud-p2-health')).toBeLessThan(1);
+  await expect(readout(page, 'hud-p2-health')).toHaveText('0.970');
+  await expect(readout(page, 'hud-p2-trail')).toHaveText('1.000');
+  await expect(readout(page, 'hud-p1-combo-hits')).toHaveText('1');
+  await evidence('hud-after-damage.png');
+
+  // The heavy hits on tick 11: two hits, 100 damage.
+  await stepThrough(12);
+  await expect.poll(numberOf(page, 'hud-p1-combo-hits')).toBeGreaterThanOrEqual(2);
+  await expect.poll(numberOf(page, 'hud-p1-combo-damage')).toBeGreaterThan(0);
+  await expect(readout(page, 'hud-p1-combo-damage')).toHaveText('100');
+  await evidence('hud-mid-combo.png');
+
+  // The special hits on tick 24. Player one took nothing and has the only combo.
+  await stepThrough(25);
+  const expected: Record<string, string> = {
+    'hud-p1-health': '1.000',
+    'hud-p2-health': '0.780',
+    'hud-p1-trail': '1.000',
+    'hud-p2-trail': '1.000',
+    'hud-p1-combo-hits': '3',
+    'hud-p1-combo-damage': '220',
+    'hud-p2-combo-hits': '-',
+    'hud-p2-combo-damage': '-',
+  };
+  for (const key of HUD_READOUTS) await expect(readout(page, key), key).toHaveText(expected[key]!);
+
+  // Stopped on the recording's last frame, the readouts hold still.
+  await button(page, 'Stop').click();
+  await expect(readout(page, 'mode')).toHaveText('live');
+  await expect(readout(page, 'recorded-frame')).toHaveText(String(start + 25));
+  const recorded: Record<string, string> = {};
+  for (const key of HUD_READOUTS) recorded[key] = (await readout(page, key).textContent()) ?? '';
+  expect(recorded).toEqual(expected);
+
+  // The replay starts from frame 0 (the HUD starts over) and runs in display-sized batches, not
+  // single steps: on its last frame the HUD shows what the recording showed.
+  await button(page, 'Play replay').click();
+  await expect(readout(page, 'played-frame')).toHaveText(String(start + 25), { timeout: 30_000 });
+  await expect(readout(page, 'frame')).toHaveText(String(start + 25));
+  for (const key of HUD_READOUTS) await expect(readout(page, key), key).toHaveText(recorded[key]!);
+});

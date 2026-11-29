@@ -8,3 +8,14 @@ export {
   type MatchStageMount,
   type MatchStageOptions,
 } from './stage';
+export { createHud, type Hud } from './hud';
+export {
+  HUD_COMBO_LINGER_FRAMES,
+  HUD_TRAIL_DRAIN_FRAMES,
+  HUD_TRAIL_HOLD_FRAMES,
+  hudStep,
+  type HudCombo,
+  type HudMemory,
+  type HudPlayerView,
+  type HudView,
+} from './hud-model';

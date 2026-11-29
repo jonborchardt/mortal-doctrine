@@ -4,6 +4,7 @@ import { visibleSpan } from '@mortal-doctrine/camera';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
 import {
   createBoxOverlay,
+  createHud,
   createPresenter,
   mountMatchStage,
   type Tick,
@@ -71,6 +72,9 @@ export function IntegrationLab() {
         // The production overlay, hidden until toggled; the renderer's destroy destroys it.
         const overlay = createBoxOverlay();
         renderer.register(overlay);
+        // The production HUD, after the overlay so it draws on top.
+        const hud = createHud(viewport.width);
+        renderer.register(hud);
 
         const captures = [
           createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
@@ -191,6 +195,13 @@ export function IntegrationLab() {
             write(`p${player + 1}-clip`, clip.id);
             write(`p${player + 1}-clip-frame`, String(frame));
           }
+          // What the HUD drew for this frame: its own view model.
+          hud.view?.forEach(({ health, trail, combo }, index) => {
+            write(`hud-p${index + 1}-health`, health.toFixed(3));
+            write(`hud-p${index + 1}-trail`, trail.toFixed(3));
+            write(`hud-p${index + 1}-combo-hits`, String(combo?.hits ?? '-'));
+            write(`hud-p${index + 1}-combo-damage`, String(combo?.damage ?? '-'));
+          });
           write('effects-active', String(effects.active.length));
           write('effects-spawned', String(spawned.size));
           write('effects-last', lastEffect);
@@ -342,6 +353,14 @@ export function IntegrationLab() {
         {readout('P1 clip frame', 'p1-clip-frame')}
         {readout('P2 clip', 'p2-clip')}
         {readout('P2 clip frame', 'p2-clip-frame')}
+        {readout('HUD P1 health', 'hud-p1-health')}
+        {readout('HUD P2 health', 'hud-p2-health')}
+        {readout('HUD P1 trail', 'hud-p1-trail')}
+        {readout('HUD P2 trail', 'hud-p2-trail')}
+        {readout('HUD P1 combo hits', 'hud-p1-combo-hits')}
+        {readout('HUD P2 combo hits', 'hud-p2-combo-hits')}
+        {readout('HUD P1 combo damage', 'hud-p1-combo-damage')}
+        {readout('HUD P2 combo damage', 'hud-p2-combo-damage')}
         {readout('Active effects', 'effects-active')}
         {readout('Effects spawned', 'effects-spawned')}
         {readout('Last effect', 'effects-last')}
@@ -416,6 +435,12 @@ export function IntegrationLab() {
           fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes (red) from the
           simulation over the match: step through a move with it on to compare the authored boxes
           with the pose.
+        </p>
+        <p>
+          The HUD over the match shows both health bars and each attacker&apos;s combo (hits and
+          damage). The red segment behind a bar is recent damage: it holds for 30 frames after the
+          last hit, then drains. A combo readout stays for 60 frames after the combo ends. The HUD
+          readouts above are the values it draws, as fractions of full health.
         </p>
         <p>
           Reset returns to the seeded fixture, paused at frame 0. Record restarts from the fixture,

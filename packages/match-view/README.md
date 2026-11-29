@@ -2,7 +2,7 @@
 
 **Layer:** `presentation` · **May depend on:** `renderer`, `skeleton-renderer`, `arena`, `effects`,
 `camera` (the systems it composes), `simulation`, `movement`, `animation`, `rig` (types only),
-`combat` (with `movement`, the box queries `combatBoxes`, `pushboxOf`), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay);
+`combat` (with `movement`, the box queries `combatBoxes`, `pushboxOf`), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay and the HUD);
 `./testing` also uses `audio`, `commands` and the other packages' `./testing` fixtures.
 
 The match as it is shown: the one composition of the M1 presentation systems, used by
@@ -13,26 +13,30 @@ placeholder match (mannequins, placeholder arena, tone cues) is the `./testing` 
 
 **Non-goals:** owning the simulation runner, input capture or the audio player (the app creates
 them); recording, playback, pause and step (Integration Lab); an animation state machine (the
-pose function is the caller's); HUD; content. It adds no options for the open engine gaps
+pose function is the caller's); round timer, names, portraits and meters in the HUD; content. It adds no options for the open engine gaps
 (#220 to #222): their workarounds live here once, as they were in the lab.
 
 ## API
 
-| Export                                                            | Meaning                                                                                                                                                                                     |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTickSource(getState, inputs)`                              | Splits a runner batch into ticks. Give `source.inputs` to the runner; `source.run(() => runner.advance(ms, source.inputs).events)` returns `Tick[]`.                                        |
-| `Tick`                                                            | `{ state, events }`: the snapshot after one tick and the events it emitted (an event's `frame` is the frame its tick started from).                                                         |
-| `createPresenter({ camera, initial, pose, audio, draw })`         | One timeline's presentation. `present(state, ticks)` returns the camera output. `pose(state, player)` gives a fighter's pose for a snapshot.                                                |
-| `DrawFrame`                                                       | What `draw` receives: `{ state, events, view, poses }`, with the events of every tick since the previous draw.                                                                              |
-| `mountMatchStage(host, options)`                                  | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                            |
-| `MatchStage`                                                      | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.    |
-| `createBoxOverlay()`                                              | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.              |
-| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, hurtboxes, then hitboxes.                 |
-| `BOX_COLOURS`                                                     | The outline colours by kind: pushbox `#b8b0c8`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (the Combat Lab's hues).                                                                                |
-| `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`) | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config. |
-| `fighterActivity` (`./testing`)                                   | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                         |
-| `fighterClip`, `fighterPose` (`./testing`)                        | The placeholder pose mapping: `fighterClip(state, player)` is `{ clip, frame }`, `fighterPose(state, player)` that clip sampled there.                                                      |
-| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)       | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                           |
+| Export                                                                       | Meaning                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTickSource(getState, inputs)`                                         | Splits a runner batch into ticks. Give `source.inputs` to the runner; `source.run(() => runner.advance(ms, source.inputs).events)` returns `Tick[]`.                                                                                                                               |
+| `Tick`                                                                       | `{ state, events }`: the snapshot after one tick and the events it emitted (an event's `frame` is the frame its tick started from).                                                                                                                                                |
+| `createPresenter({ camera, initial, pose, audio, draw })`                    | One timeline's presentation. `present(state, ticks)` returns the camera output. `pose(state, player)` gives a fighter's pose for a snapshot.                                                                                                                                       |
+| `DrawFrame`                                                                  | What `draw` receives: `{ state, events, view, poses }`, with the events of every tick since the previous draw.                                                                                                                                                                     |
+| `mountMatchStage(host, options)`                                             | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                                                                                                                   |
+| `MatchStage`                                                                 | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.                                                                                           |
+| `createBoxOverlay()`                                                         | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.                                                                                                     |
+| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                           | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, hurtboxes, then hitboxes.                                                                                                        |
+| `BOX_COLOURS`                                                                | The outline colours by kind: pushbox `#b8b0c8`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (the Combat Lab's hues).                                                                                                                                                                       |
+| `createHud(viewportWidth)`, `Hud`                                            | The combat HUD: a renderable on the `overlay` layer in screen space, with both health bars, their trailing segments and each attacker's combo readout. `hud.view` is the `HudView` it last drew (read-only; `undefined` before the first draw). Register it after the box overlay. |
+| `hudStep(memory, state, events)`                                             | Pixi-free HUD view model: from the previous draw's `HudMemory` (or `undefined`), the drawn snapshot and the events since the previous draw, returns `{ memory, view }`. Pure.                                                                                                      |
+| `HudView`, `HudPlayerView`, `HudCombo`, `HudMemory`                          | `HudView` is one `{ health, trail, combo }` per player: fractions of max health, and that player's combo as attacker, `{ hits, damage }` or `null`. `HudMemory` is plain data.                                                                                                     |
+| `HUD_TRAIL_HOLD_FRAMES`, `HUD_TRAIL_DRAIN_FRAMES`, `HUD_COMBO_LINGER_FRAMES` | The HUD's timing constants: `H = 30`, a drain of `1 / 60` of max health per frame, `L = 60`. Not options.                                                                                                                                                                          |
+| `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                        |
+| `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                |
+| `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `fighterClip(state, player)` is `{ clip, frame }`, `fighterPose(state, player)` that clip sampled there.                                                                                                                                             |
+| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                  |
 
 ## Rules
 
@@ -80,6 +84,38 @@ hidden its container is invisible and `update` draws nothing; toggling reuses th
 The renderer's destroy destroys it (idempotent). The Integration Lab's **Combat boxes** button
 toggles it.
 
+**Combat HUD.** `createHud(viewportWidth)` draws, on the `overlay` layer and in screen space (it ignores
+`frame.view`, so pan and zoom do not move it), a health bar per player with a trailing "recent
+damage" segment behind it, and a combo readout (`P1 · 3 hits · 220 damage`) under the attacker's bar. It reads
+the drawn snapshot and the frame's events only, through `hudStep`, and writes nothing back. The
+caller registers it, after the box overlay so it draws on top; `mountMatchStage` does not. The
+bars span `viewportWidth` (the stage's `viewport.width`, logical pixels), less a margin and a gap at the centre. The renderer's destroy destroys its container
+and everything in it (idempotent). The Integration Lab registers it and shows `hud.view` in its
+`hud-*` readouts.
+
+All HUD timing comes from the events' `frame` (the frame the tick started from) and the drawn
+`state.frame`, never from the number of draws, so any split of the same ticks into draws shows the
+same values:
+
+- **Health** is `state.combat[p].health / data.maxHealth`.
+- **Trail.** With no damage yet it equals the health fraction. A `hit` or `block` event on the
+  player (the damage events) holds the trail at the value it had at that event's frame, before the
+  damage; a new one during a hold or a drain restarts the hold at the trail's current value, so
+  it never jumps up. It stays unchanged for `H = 30` frames (`HUD_TRAIL_HOLD_FRAMES`) after the
+  last damage event's frame, then falls by `1 / 60` of max health per frame
+  (`HUD_TRAIL_DRAIN_FRAMES = 60` for a whole bar) and stops at the health fraction. The value is
+  computed in closed form from the held value, the last damage frame and `state.frame`. The
+  health before each damage event of a batch is rebuilt forward from the previously drawn health
+  and the batch's damage events in order, clamped at 0 (on a first draw, backward from the drawn
+  health).
+- **Combo.** While `state.combat[attacker].combo` is non-null (from one hit) the readout shows
+  its `{ hits, damage }`. Otherwise, after a `combo-end` with frame `e` (the last one of a
+  batch), it shows that event's totals on drawn frames `e + 1 .. e + L`, `L = 60`
+  (`HUD_COMBO_LINGER_FRAMES`). A new live combo replaces a lingering readout.
+- **Reset.** A drawn `state.frame` earlier than the previous one starts over (trail = health, no
+  linger): that is a restart, a new recording or a replay. Drawing the same frame again changes
+  nothing, so the HUD is frozen while the simulation is paused.
+
 ## Usage
 
 ```ts
@@ -108,6 +144,11 @@ mount.dispose();
 
 - `tests/overlay.test.ts` covers the overlay's box tables (standing, crouching, airborne, a
   move's active frame; both facings), pan and zoom, the toggle and release.
+- `tests/hud.test.ts` runs the chain fixture (light, heavy, special) through `hudStep`: health
+  and trail frame by frame (hold, drain, a second hit during the drain), the combo readout and
+  its linger, equal view models for one tick per draw and several batchings, the reset and the
+  redraw; and the renderable's rectangles and texts, the same under two views, and its release.
+  With the real renderer it runs in `e2e/studio-integration.spec.ts`.
 - `tests/pose.test.ts` covers the placeholder fixture (valid move set, unique command ids) and
   the pose mapping: a clip for every move, as long as the move, every stun kind in every stance,
   the movement states, and the hold through hitstop. `tests/headroom.test.ts` keeps the airborne
