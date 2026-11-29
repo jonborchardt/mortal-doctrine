@@ -3,7 +3,7 @@
 import type { CommandDefinition } from '@mortal-doctrine/commands';
 import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
-import type { FighterBoxes, FighterCombatData, Move } from './combat';
+import type { FighterBoxes, FighterCombatData, Move, WorldBox } from './combat';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
 
@@ -19,7 +19,7 @@ export const HEAVY = press('heavy', 'A3');
 /** One-button press commands: A1 `punch`, A2 `kick`, A3 `heavy`. */
 export const FIXTURE_COMMANDS: readonly CommandDefinition[] = [PUNCH, KICK, HEAVY];
 
-/** Standing `punch`: 3 startup, 2 active, 4 recovery (9 frames). */
+/** Standing `punch`: 3 startup, 2 active, 4 recovery (9 frames); one group, 50 damage. */
 export const JAB: Move = {
   id: 'jab',
   command: 'punch',
@@ -27,11 +27,17 @@ export const JAB: Move = {
   startup: 3,
   active: 2,
   recovery: 4,
-  hitboxes: [{ from: 3, to: 4, boxes: [{ x: 3000, y: 8000, width: 5000, height: 2000 }] }],
+  hitboxes: [
+    {
+      from: 3,
+      to: 4,
+      boxes: [{ x: 3000, y: 8000, width: 5000, height: 2000, group: 0, damage: 50 }],
+    },
+  ],
   hurtboxes: [],
 };
 
-/** Standing `kick` with no startup: 0 / 3 / 2 (5 frames). */
+/** Standing `kick` with no startup: 0 / 3 / 2 (5 frames); one group, 30 damage. */
 export const FLICK: Move = {
   id: 'flick',
   command: 'kick',
@@ -39,13 +45,21 @@ export const FLICK: Move = {
   startup: 0,
   active: 3,
   recovery: 2,
-  hitboxes: [{ from: 0, to: 2, boxes: [{ x: 3000, y: 6000, width: 3000, height: 2000 }] }],
+  hitboxes: [
+    {
+      from: 0,
+      to: 2,
+      boxes: [{ x: 3000, y: 6000, width: 3000, height: 2000, group: 0, damage: 30 }],
+    },
+  ],
   hurtboxes: [],
 };
 
 /**
- * Standing `heavy`: 2 / 5 / 3 (10 frames). Two hitbox ranges with a gap on frame 4 (the second
- * has two boxes) and two hurtbox overrides (frames 1–4 one box, frame 8 none).
+ * Standing `heavy`: 2 / 5 / 3 (10 frames). Two hitbox ranges with a gap on frame 4: group 0
+ * (40 damage) on frames 2–3, group 1 on frames 5–6 with two boxes (60, then a 30 sourspot above
+ * a standing hurtbox), so it hits at most twice. Two hurtbox overrides (frames 1–4 one box,
+ * frame 8 none).
  */
 export const TWO_HIT: Move = {
   id: 'two-hit',
@@ -55,13 +69,17 @@ export const TWO_HIT: Move = {
   active: 5,
   recovery: 3,
   hitboxes: [
-    { from: 2, to: 3, boxes: [{ x: 3000, y: 9000, width: 4000, height: 2000 }] },
+    {
+      from: 2,
+      to: 3,
+      boxes: [{ x: 3000, y: 9000, width: 4000, height: 2000, group: 0, damage: 40 }],
+    },
     {
       from: 5,
       to: 6,
       boxes: [
-        { x: 3000, y: 5000, width: 6000, height: 3000 },
-        { x: -1000, y: 12_000, width: 2000, height: 1500 },
+        { x: 3000, y: 5000, width: 6000, height: 3000, group: 1, damage: 60 },
+        { x: -1000, y: 12_000, width: 2000, height: 1500, group: 1, damage: 30 },
       ],
     },
   ],
@@ -79,7 +97,9 @@ export const SWEEP: Move = {
   startup: 5,
   active: 3,
   recovery: 8,
-  hitboxes: [{ from: 5, to: 7, boxes: [{ x: 3000, y: 0, width: 7000, height: 2500 }] }],
+  hitboxes: [
+    { from: 5, to: 7, boxes: [{ x: 3000, y: 0, width: 7000, height: 2500, group: 0, damage: 70 }] },
+  ],
   hurtboxes: [{ from: 5, to: 7, boxes: [{ x: -3000, y: 0, width: 9000, height: 5000 }] }],
 };
 
@@ -91,7 +111,13 @@ export const AIR_KICK: Move = {
   startup: 4,
   active: 6,
   recovery: 50,
-  hitboxes: [{ from: 4, to: 9, boxes: [{ x: 1000, y: -1500, width: 4500, height: 3000 }] }],
+  hitboxes: [
+    {
+      from: 4,
+      to: 9,
+      boxes: [{ x: 1000, y: -1500, width: 4500, height: 3000, group: 0, damage: 80 }],
+    },
+  ],
   hurtboxes: [],
 };
 
@@ -103,12 +129,19 @@ export const AIR_JAB: Move = {
   startup: 2,
   active: 2,
   recovery: 2,
-  hitboxes: [{ from: 2, to: 3, boxes: [{ x: 2000, y: 4000, width: 4000, height: 2000 }] }],
+  hitboxes: [
+    {
+      from: 2,
+      to: 3,
+      boxes: [{ x: 2000, y: 4000, width: 4000, height: 2000, group: 0, damage: 40 }],
+    },
+  ],
   hurtboxes: [],
 };
 
 /** Every fixture move; the default hurtboxes are deliberately not centred on the origin. */
 export const FIXTURE_COMBAT_DATA: FighterCombatData = {
+  maxHealth: 1000,
   moves: [JAB, FLICK, TWO_HIT, SWEEP, AIR_KICK, AIR_JAB],
   hurtboxes: {
     standing: [{ x: -2000, y: 0, width: 5000, height: 12_000 }],
@@ -118,7 +151,7 @@ export const FIXTURE_COMBAT_DATA: FighterCombatData = {
 };
 
 export interface CombatScenario {
-  /** The move's id. */
+  /** Unique; the move's id for the scenarios that start from the initial positions. */
   readonly id: string;
   readonly name: string;
   readonly move: Move;
@@ -136,7 +169,11 @@ const scenario = (
   name: string,
   start: number,
   frameFor: (frame: number) => InputFrame,
-): CombatScenario => ({ id: move.id, name, move, start, inputs: solo(frameFor) });
+  id = move.id,
+): CombatScenario => ({ id, name, move, start, inputs: solo(frameFor) });
+
+/** Walks right on frames 0..27 (11200 sub-units: 8800 from player 2 in the lab), `button` on 30. */
+const walkIn = (button: InputFrame) => (f: number) => (f < 28 ? RIGHT : f === 30 ? button : 0);
 
 /** A narrow arena for the Combat Lab, so both fighters and their boxes fill the view. */
 export const COMBAT_LAB_ARENA = { width: 40_000 } as const;
@@ -144,7 +181,8 @@ export const COMBAT_LAB_ARENA = { width: 40_000 } as const;
 /**
  * One scripted start per fixture move for player 1 (`FIXTURE_COMMANDS`, `FIXTURE_COMBAT_DATA`):
  * the command fires on frame `start`, so the state after `start + k + 1` ticks shows move frame
- * `k`. Player 2 stands still.
+ * `k`. Player 2 stands still. The first six start 20000 sub-units apart and whiff; the two
+ * `-close` ones walk in first and connect: the jab once (50), the two-hit twice (40, then 60).
  */
 export const COMBAT_SCENARIOS: readonly CombatScenario[] = [
   scenario(JAB, 'Jab (standing, 3 / 2 / 4)', 2, (f) => (f === 2 ? A1 : 0)),
@@ -157,6 +195,8 @@ export const COMBAT_SCENARIOS: readonly CombatScenario[] = [
     f === 0 ? UP : f === 10 ? A2 : 0,
   ),
   scenario(AIR_JAB, 'Air jab (airborne, 2 / 2 / 2)', 10, (f) => (f === 0 ? UP : f === 10 ? A1 : 0)),
+  scenario(JAB, 'Jab, after walking in (hits once)', 30, walkIn(A1), 'jab-close'),
+  scenario(TWO_HIT, 'Two-hit, after walking in (hits twice)', 30, walkIn(A3), 'two-hit-close'),
 ];
 
 /** One player's 240-frame loop: walks, every fixture move in every stance, and two jumps. */
@@ -187,11 +227,30 @@ export function mirrorBoxes(
   boxes: readonly [FighterBoxes, FighterBoxes],
   width: number,
 ): [FighterBoxes, FighterBoxes] {
-  const mirrorList = (list: FighterBoxes['hurtboxes']) =>
+  const mirrorList = <B extends WorldBox>(list: readonly B[]) =>
     list.map((box) => ({ ...box, x: width - box.x - box.width }));
   const flip = (own: FighterBoxes): FighterBoxes => ({
     hurtboxes: mirrorList(own.hurtboxes),
     hitboxes: mirrorList(own.hitboxes),
   });
   return [flip(boxes[0]), flip(boxes[1])];
+}
+
+/** One player's 120-frame brawl loop: walk in, jab, two-hit, flick, step back. */
+function brawlFrame(frame: number): InputFrame {
+  const c = frame % 120;
+  if (c < 70) return RIGHT;
+  if (c === 75) return A1; // jab
+  if (c === 87) return A3; // two-hit
+  if (c === 100) return A2; // flick
+  if (c >= 110) return LEFT;
+  return 0;
+}
+
+/**
+ * Repeating script in which the fighters meet and hit each other, trades included: player 0
+ * plays the brawl loop, player 1 the same loop 11 frames ahead with left and right swapped.
+ */
+export function combatBrawlScript(frame: number): FrameInputs {
+  return [brawlFrame(frame), mirror(brawlFrame(frame + 11))];
 }

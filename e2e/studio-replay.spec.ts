@@ -71,10 +71,10 @@ test('a recording of live input replays to the recorded final frame and position
   await playToEnd(page, recorded);
 });
 
-test('steps, seeks, exports and imports a replay; a malformed import is rejected', async ({
-  page,
-}) => {
-  const recorded = await recordWalk(page);
+// The step/seek checks and the import/playback checks are separate tests so neither pays for
+// both a real-time recording and a real-time playback plus the clicks in between (ticket 0212).
+test('seeks and steps a recorded replay, then exports it', async ({ page }) => {
+  await recordWalk(page);
   const frame = page.getByTestId('replay-frame');
   const x = page.getByTestId('replay-p1-x');
   const seek = page.getByLabel('Seek');
@@ -93,6 +93,20 @@ test('steps, seeks, exports and imports a replay; a malformed import is rejected
   await button(page, 'Export').click();
   await expect(json).toHaveValue(/^\{"replayVersion":1,/);
   await expect(json).toBeFocused();
+});
+
+test('exports and imports a replay; a malformed import is rejected and keeps the frame', async ({
+  page,
+}) => {
+  const recorded = await recordWalk(page);
+  const frame = page.getByTestId('replay-frame');
+  const json = page.getByLabel('Replay JSON');
+
+  await page.getByLabel('Seek').fill('31');
+  await expect(frame).toHaveText('31');
+
+  await button(page, 'Export').click();
+  await expect(json).toHaveValue(/^\{"replayVersion":1,/);
   const exported = await json.inputValue();
 
   // A malformed import reports the problem and keeps the loaded replay where it was.

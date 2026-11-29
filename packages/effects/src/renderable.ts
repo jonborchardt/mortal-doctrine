@@ -128,7 +128,8 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       const occurrences = new Map<string, number>();
       for (const event of events) {
         const target = mapping[event.type];
-        if (!target) continue;
+        // Events without a `player` (combat `hit`) have no fighter to anchor to: not spawned yet.
+        if (!target || !('player' in event)) continue;
         const fields = event as unknown as Readonly<Record<string, unknown>>;
         const base = JSON.stringify(
           Object.keys(fields)

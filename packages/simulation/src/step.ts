@@ -1,6 +1,7 @@
 import {
   lockedFighters,
   updateCombatActions,
+  updateCombatHits,
   updateCombatLanding,
   type CombatEvent,
 } from '@mortal-doctrine/combat';
@@ -59,13 +60,17 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     locked: lockedFighters(actions.slice),
   });
   // 5. Combat landing: an airborne move ends when its fighter is grounded at the end of the tick.
-  const combat = updateCombatLanding(actions.slice, { frame, fighters: fighters.slice });
-  // 6. Collect events in phase order (each phase already orders by player, then emission).
+  const landing = updateCombatLanding(actions.slice, { frame, fighters: fighters.slice });
+  // 6. Combat hits: active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
+  //    all hits are found first, then damage is applied (trades are order-independent).
+  const combat = updateCombatHits(landing.slice, { frame, fighters: fighters.slice });
+  // 7. Collect events in phase order (each phase already orders by player, then emission).
   const events: readonly SimulationEvent[] = Object.freeze([
     ...input.events,
     ...commands.events,
     ...actions.events,
     ...fighters.events,
+    ...landing.events,
     ...combat.events,
   ]);
 

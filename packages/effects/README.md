@@ -45,8 +45,9 @@ units: logical pixels at view scale 1).
 
 ## Rules
 
-**Position.** Simulation events carry no coordinates. An effect spawns at the event's
-`player` fighter position in the snapshot drawn with it, plus the mapping's `offset` (sub-units).
+**Position.** An effect spawns at the event's `player` fighter position in the snapshot drawn
+with it, plus the mapping's `offset` (sub-units). Events without a `player` (combat `hit`) spawn
+nothing yet.
 It stays at that world position and follows the view (camera) on every drawn frame. In a
 multi-tick batch, an earlier tick's event uses the latest snapshot position.
 
