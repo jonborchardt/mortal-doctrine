@@ -1,5 +1,6 @@
 import { DEFAULT_FIGHTER_COMBAT_DATA, type FighterCombatData } from '@mortal-doctrine/combat';
 import {
+  combatBrawlScript,
   combatCycleScript,
   FIXTURE_COMBAT_DATA,
   FIXTURE_COMMANDS,
@@ -281,8 +282,8 @@ describe('recorder', () => {
       movement: [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
       arena: DEFAULT_ARENA_RULES,
       combat: [
-        { moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
-        { moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
+        { maxHealth: 1000, moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
+        { maxHealth: 1000, moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
       ],
     });
     expect(replay.checksumInterval).toBe(60);
@@ -684,7 +685,7 @@ describe('a session with combat options', () => {
     );
     const reasons = events.flatMap((event) => (event.type === 'move-end' ? [event.reason] : []));
     expect([...new Set(reasons)].sort()).toEqual(['completed', 'landed']);
-    expect(events.every((event) => event.player === 0 || event.type !== 'move-start')).toBe(true);
+    expect(events.every((event) => event.type !== 'move-start' || event.player === 0)).toBe(true);
 
     const imported = deserializeReplay(serializeReplay(replay));
     expect(imported).toEqual(replay);
@@ -1001,7 +1002,34 @@ describe('hashState', () => {
   it('matches the pinned value, so a change to state serialization is noticed', () => {
     // Re-pinned for M1.05: state gained `arena` and the full fighter movement state.
     // Re-pinned for M2.01: state gained the `combat` slice (per-fighter data and action).
-    expect(hashState(initial)).toBe('85c354f7');
-    expect(hashState(later)).toBe('d73cbc8a');
+    // Re-pinned for M2.02: combat data gained `maxHealth` and each fighter's entry `health`.
+    expect(hashState(initial)).toBe('3e69c12d');
+    expect(hashState(later)).toBe('aebfaf20');
+  });
+});
+
+describe('a session with hits', () => {
+  it('records and plays back hits, trades and health at zero without a desync', () => {
+    const options = {
+      commands: FIXTURE_COMMANDS,
+      combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
+    } satisfies InitialStateOptions;
+    const runner = createSimulationRunner(options);
+    const recorder = createReplayRecorder({ options, getState: () => runner.state });
+    const provider = recorder.provider(combatBrawlScript);
+    const events: SimulationEvent[] = [];
+    for (let i = 0; i < 1200; i++) events.push(...runner.stepOnce(provider));
+    // Not vacuous: both fighters hit, and both ended at zero health.
+    const attackers = events.flatMap((event) => (event.type === 'hit' ? [event.attacker] : []));
+    expect(new Set(attackers)).toEqual(new Set([0, 1]));
+    expect(runner.state.combat.map((fighter) => fighter.health)).toEqual([0, 0]);
+
+    const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));
+    const played: SimulationEvent[] = [];
+    let result;
+    while ((result = player.stepOnce())) played.push(...result.events);
+    expect(player.desync).toBeNull();
+    expect(serializeState(player.state)).toBe(serializeState(runner.state));
+    expect(played).toEqual(events);
   });
 });

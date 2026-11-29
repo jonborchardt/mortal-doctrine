@@ -8,16 +8,28 @@ const positive = int32Schema.positive();
  * A rectangle relative to the fighter origin (bottom centre of the pushbox, +y up), authored
  * facing right: `x`/`y` are the offsets of its left and bottom edges.
  */
-const boxSchema = z
-  .strictObject({ x: int32Schema, y: int32Schema, width: positive, height: positive })
-  .readonly();
+const boxShape = { x: int32Schema, y: int32Schema, width: positive, height: positive };
+const boxSchema = z.strictObject(boxShape).readonly();
 const boxListSchema = z.array(boxSchema).readonly();
 
-/** Boxes in effect on move frames `from..to` (0-based, inclusive). */
-const frameRangeSchema = z
-  .strictObject({ from: frameCount, to: frameCount, boxes: boxListSchema })
+/** A box that hits: `group` is its hit group, `damage` what a hit by this box deals. */
+const hitboxSchema = z
+  .strictObject({
+    ...boxShape,
+    group: int32Schema.nonnegative(),
+    damage: int32Schema.nonnegative(),
+  })
   .readonly();
-const frameRangesSchema = z.array(frameRangeSchema).readonly();
+
+/** Boxes in effect on move frames `from..to` (0-based, inclusive). */
+const frameRangesOf = <T extends z.ZodType>(box: T) =>
+  z
+    .array(
+      z
+        .strictObject({ from: frameCount, to: frameCount, boxes: z.array(box).readonly() })
+        .readonly(),
+    )
+    .readonly();
 
 const stanceSchema = z.enum(['standing', 'crouching', 'airborne']);
 
@@ -32,9 +44,9 @@ export const moveSchema = z
     active: positive,
     recovery: frameCount,
     /** Ranges inside the active window, each with at least one box. */
-    hitboxes: frameRangesSchema,
+    hitboxes: frameRangesOf(hitboxSchema),
     /** Ranges that replace the default hurtboxes on their frames (empty `boxes` = none). */
-    hurtboxes: frameRangesSchema,
+    hurtboxes: frameRangesOf(boxSchema),
   })
   .superRefine((move, ctx) => {
     const total = move.startup + move.active + move.recovery;
@@ -72,6 +84,8 @@ export const moveSchema = z
 
 export const fighterCombatDataSchema = z
   .strictObject({
+    /** The health a fighter starts with; positive. */
+    maxHealth: positive,
     /** In priority order: the first matching move starts. Ids are unique. */
     moves: z.array(moveSchema).readonly(),
     /** Default hurtboxes per stance. */
@@ -98,12 +112,31 @@ export const fighterCombatDataSchema = z
 
 const actionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('neutral') }).readonly(),
-  z.strictObject({ kind: z.literal('move'), move: z.string(), frame: frameCount }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal('move'),
+      move: z.string(),
+      frame: frameCount,
+      /** Hit groups of this move instance that have already hit, ascending and unique. */
+      connected: z.array(int32Schema.nonnegative()).readonly(),
+    })
+    .readonly(),
 ]);
 
 const fighterCombatSchema = z
-  .strictObject({ data: fighterCombatDataSchema, action: actionSchema })
-  .superRefine(({ data, action }, ctx) => {
+  .strictObject({
+    data: fighterCombatDataSchema,
+    action: actionSchema,
+    health: int32Schema.nonnegative(),
+  })
+  .superRefine(({ data, action, health }, ctx) => {
+    if (health > data.maxHealth) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['health'],
+        message: `must be at most maxHealth (${data.maxHealth})`,
+      });
+    }
     if (action.kind !== 'move') return;
     const move = data.moves.find((candidate) => candidate.id === action.move);
     if (!move) {
@@ -119,12 +152,24 @@ const fighterCombatSchema = z
         message: `must be below the move's ${moveFrames(move)} frames`,
       });
     }
+    action.connected.forEach((group, index) => {
+      const issue = (message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['action', 'connected', index], message });
+      const previous = action.connected[index - 1];
+      if (previous !== undefined && group <= previous) {
+        issue(`must be above the previous group (${previous})`);
+      }
+      if (move && !move.hitboxes.some((range) => range.boxes.some((box) => box.group === group))) {
+        issue(`move "${move.id}" has no hit group ${group}`);
+      }
+    });
   })
   .readonly();
 
 export const combatSliceSchema = z.tuple([fighterCombatSchema, fighterCombatSchema]).readonly();
 
 type Box = z.infer<typeof boxSchema>;
+type Hitbox = z.infer<typeof hitboxSchema>;
 type Stance = z.infer<typeof stanceSchema>;
 export type Move = z.infer<typeof moveSchema>;
 export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
@@ -134,6 +179,7 @@ export type MovePhase = 'startup' | 'active' | 'recovery';
 
 /** No moves and no hurtboxes: what a fighter gets when the `combat` option is omitted. */
 export const DEFAULT_FIGHTER_COMBAT_DATA: FighterCombatData = {
+  maxHealth: 1000,
   moves: [],
   hurtboxes: { standing: [], crouching: [], airborne: [] },
 };
@@ -149,7 +195,18 @@ export interface MoveEndEvent extends SimulationEventEnvelope<'move-end'> {
   /** `completed`: the last frame ran. `landed`: an airborne move's fighter touched the ground. */
   readonly reason: 'completed' | 'landed';
 }
-export type CombatEvent = MoveStartEvent | MoveEndEvent;
+/** An active hitbox of `attacker`'s move overlapped a hurtbox of `defender` (phase 6). */
+export interface HitEvent extends SimulationEventEnvelope<'hit'> {
+  readonly attacker: 0 | 1;
+  readonly defender: 0 | 1;
+  /** The attacker's move id. */
+  readonly move: string;
+  /** The chosen hitbox's `damage` (not the health actually lost). */
+  readonly damage: number;
+  /** Centre of the chosen hitbox/hurtbox intersection, floored on both axes. */
+  readonly contact: { readonly x: number; readonly y: number };
+}
+export type CombatEvent = MoveStartEvent | MoveEndEvent | HitEvent;
 
 /** What combat reads of a fighter (a structural subset of movement's `FighterState`). */
 export interface CombatFighter {
@@ -161,9 +218,9 @@ export interface CombatFighter {
 }
 type Fighters = readonly [CombatFighter, CombatFighter];
 
-interface CombatUpdate {
+interface CombatUpdate<E extends CombatEvent = CombatEvent> {
   readonly slice: CombatSlice;
-  readonly events: readonly CombatEvent[];
+  readonly events: readonly E[];
 }
 
 const PLAYERS = [0, 1] as const;
@@ -193,8 +250,8 @@ export function initialCombat(
   ],
 ): CombatSlice {
   return [
-    { data: data[0], action: NEUTRAL },
-    { data: data[1], action: NEUTRAL },
+    { data: data[0], action: NEUTRAL, health: data[0].maxHealth },
+    { data: data[1], action: NEUTRAL, health: data[1].maxHealth },
   ];
 }
 
@@ -210,8 +267,8 @@ function replaceActions(
   actions: readonly [CombatAction, CombatAction],
 ): CombatSlice {
   return [
-    { data: slice[0].data, action: actions[0] },
-    { data: slice[1].data, action: actions[1] },
+    { ...slice[0], action: actions[0] },
+    { ...slice[1], action: actions[1] },
   ];
 }
 
@@ -240,7 +297,7 @@ export function updateCombatActions(
     if (action.kind === 'move') {
       const next = action.frame + 1;
       if (running && next < moveFrames(running)) {
-        action = { kind: 'move', move: action.move, frame: next };
+        action = { ...action, frame: next };
       } else {
         events.push(
           Object.freeze({
@@ -263,7 +320,7 @@ export function updateCombatActions(
       );
       if (start) {
         events.push(Object.freeze({ type: 'move-start', frame, player, move: start.id }));
-        action = { kind: 'move', move: start.id, frame: 0 };
+        action = { kind: 'move', move: start.id, frame: 0, connected: [] };
       }
     }
     return action;
@@ -311,9 +368,15 @@ export interface WorldBox {
   readonly width: number;
   readonly height: number;
 }
+/** A world-space hitbox with its hit `group` and `damage` from the move data. */
+export interface WorldHitbox extends WorldBox {
+  readonly group: number;
+  readonly damage: number;
+}
 export interface FighterBoxes {
   readonly hurtboxes: readonly WorldBox[];
-  readonly hitboxes: readonly WorldBox[];
+  /** In data order. */
+  readonly hitboxes: readonly WorldHitbox[];
 }
 
 /**
@@ -329,23 +392,104 @@ export function combatBoxes(
   const boxesOf = (player: 0 | 1): FighterBoxes => {
     const fighter = fighters[player];
     const { data, action } = slice[player];
-    const toWorld = (box: Box): WorldBox => ({
+    const toWorld = <B extends Box | Hitbox>(box: B): B => ({
+      ...box,
       x: fighter.facing === 1 ? fighter.x + box.x : fighter.x - box.x - box.width,
       y: fighter.y + box.y,
-      width: box.width,
-      height: box.height,
     });
     const move = currentMove(slice[player]);
     /** The boxes of the range covering the current move frame, if the fighter is in a move. */
-    const boxesAt = (key: 'hitboxes' | 'hurtboxes') =>
-      move && action.kind === 'move'
-        ? move[key].find((range) => range.from <= action.frame && action.frame <= range.to)?.boxes
+    const boxesAt = <B>(ranges: readonly { from: number; to: number; boxes: readonly B[] }[]) =>
+      action.kind === 'move'
+        ? ranges.find((range) => range.from <= action.frame && action.frame <= range.to)?.boxes
         : undefined;
-    const hurtboxes = boxesAt('hurtboxes') ?? data.hurtboxes[stanceOf(fighter)];
-    const hitboxes = boxesAt('hitboxes') ?? [];
+    const hurtboxes = (move && boxesAt(move.hurtboxes)) ?? data.hurtboxes[stanceOf(fighter)];
+    const hitboxes = (move && boxesAt(move.hitboxes)) ?? [];
     return { hurtboxes: hurtboxes.map(toWorld), hitboxes: hitboxes.map(toWorld) };
   };
   return [boxesOf(0), boxesOf(1)];
+}
+
+/** Strict overlap on both axes, the pushbox rule: boxes that only touch do not overlap. */
+function overlaps(a: WorldBox, b: WorldBox): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+/** Floored centre of the intersection of two overlapping boxes. */
+function contactOf(a: WorldBox, b: WorldBox): HitEvent['contact'] {
+  const centre = (low: number, high: number) => Math.floor((low + high) / 2);
+  return Object.freeze({
+    x: centre(Math.max(a.x, b.x), Math.min(a.x + a.width, b.x + b.width)),
+    y: centre(Math.max(a.y, b.y), Math.min(a.y + a.height, b.y + b.height)),
+  });
+}
+
+/**
+ * Phase "combat hits", after combat landing, on the end-of-tick fighters. Per attacker in player
+ * order, each hit group with a box active on the move frame that has not hit yet in this move
+ * instance hits if one of its boxes overlaps one of the defender's hurtboxes; the first
+ * overlapping pair (hitboxes, then hurtboxes, in data order) gives `damage` and `contact`. All
+ * hits are found before any is applied, so trades do not depend on order. Each defender's
+ * `health` then drops by the damage, clamped at 0, and each attacker's action records the groups
+ * that hit. Events by attacker, then by the data position of each group's first active box. Pure.
+ */
+export function updateCombatHits(
+  slice: CombatSlice,
+  context: {
+    readonly frame: number;
+    /** End-of-tick fighters. */
+    readonly fighters: Fighters;
+  },
+): CombatUpdate<HitEvent> {
+  const { frame, fighters } = context;
+  const boxes = combatBoxes(slice, fighters);
+  /** The groups that hit and their events, in event order. */
+  const hitsBy = (attacker: 0 | 1): { group: number; event: HitEvent }[] => {
+    const { action } = slice[attacker];
+    if (action.kind !== 'move') return [];
+    const defender = attacker === 0 ? 1 : 0;
+    const { hitboxes } = boxes[attacker];
+    const { hurtboxes } = boxes[defender];
+    const groups = [...new Set(hitboxes.map((box) => box.group))];
+    return groups.flatMap((group) => {
+      if (action.connected.includes(group)) return [];
+      for (const hitbox of hitboxes) {
+        if (hitbox.group !== group) continue;
+        const hurtbox = hurtboxes.find((candidate) => overlaps(hitbox, candidate));
+        if (!hurtbox) continue;
+        const event: HitEvent = Object.freeze({
+          type: 'hit',
+          frame,
+          attacker,
+          defender,
+          move: action.move,
+          damage: hitbox.damage,
+          contact: contactOf(hitbox, hurtbox),
+        });
+        return [{ group, event }];
+      }
+      return [];
+    });
+  };
+  const hits = [hitsBy(0), hitsBy(1)] as const;
+  if (hits[0].length === 0 && hits[1].length === 0) return { slice, events: [] };
+  const apply = (player: 0 | 1): CombatSlice[number] => {
+    const fighter = slice[player];
+    const taken = hits[player === 0 ? 1 : 0].reduce((sum, { event }) => sum + event.damage, 0);
+    const health = Math.max(0, fighter.health - taken);
+    const { action } = fighter;
+    if (action.kind !== 'move' || hits[player].length === 0) return { ...fighter, health };
+    const connected = [...action.connected, ...hits[player].map(({ group }) => group)];
+    return {
+      ...fighter,
+      health,
+      action: { ...action, connected: connected.sort((a, b) => a - b) },
+    };
+  };
+  return {
+    slice: [apply(0), apply(1)],
+    events: [...hits[0], ...hits[1]].map(({ event }) => event),
+  };
 }
 
 /**

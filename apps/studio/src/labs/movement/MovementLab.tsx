@@ -344,7 +344,9 @@ function record(session: Session, events: readonly SimulationEvent[]) {
         : event.type === 'command'
           ? ` ${event.command}`
           : '';
-    session.log.push(`frame ${event.frame}: ${event.type} P${event.player + 1}${detail}`);
+    session.log.push(
+      `frame ${event.frame}: ${event.type} P${(event.type === 'hit' ? event.attacker : event.player) + 1}${detail}`,
+    );
   }
   if (session.log.length > LOG_KEPT) session.log.splice(0, session.log.length - LOG_KEPT);
 }

@@ -47,27 +47,41 @@ const standing = (x: number, facing: 1 | -1): CombatFighter => ({
 const FIGHTERS = [standing(24_000, 1), standing(72_000, -1)] as const;
 
 const withActions = (p0: CombatAction, p1: CombatAction): CombatSlice => [
-  { data: FIXTURE_COMBAT_DATA, action: p0 },
-  { data: FIXTURE_COMBAT_DATA, action: p1 },
+  { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000 },
+  { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000 },
 ];
-const inMove = (move: Move, frame: number): CombatAction => ({
+const inMove = (move: Move, frame: number, connected: readonly number[] = []): CombatAction => ({
   kind: 'move',
   move: move.id,
   frame,
+  connected,
 });
 const NEUTRAL: CombatAction = { kind: 'neutral' };
 
 describe('fixtures', () => {
-  it('are valid data, and every scenario names a fixture move', () => {
+  it('are valid data, every move has a scenario and scenario ids are unique', () => {
     expect(fighterCombatDataSchema.parse(FIXTURE_COMBAT_DATA)).toEqual(FIXTURE_COMBAT_DATA);
     expect(fighterCombatDataSchema.parse(DEFAULT_FIGHTER_COMBAT_DATA)).toEqual({
+      maxHealth: 1000,
       moves: [],
       hurtboxes: { standing: [], crouching: [], airborne: [] },
     });
     expect(commandListSchema.parse(FIXTURE_COMMANDS)).toEqual(FIXTURE_COMMANDS);
-    expect(COMBAT_SCENARIOS.map((scenario) => scenario.move)).toEqual(FIXTURE_COMBAT_DATA.moves);
+    // One scenario per move from the initial positions (id = move id), then the walk-ins.
+    expect(COMBAT_SCENARIOS.slice(0, 6).map((scenario) => scenario.move)).toEqual(
+      FIXTURE_COMBAT_DATA.moves,
+    );
+    expect(COMBAT_SCENARIOS.slice(0, 6).every((s) => s.id === s.move.id)).toBe(true);
+    expect(COMBAT_SCENARIOS.slice(6).map((s) => [s.id, s.move.id])).toEqual([
+      ['jab-close', 'jab'],
+      ['two-hit-close', 'two-hit'],
+    ]);
     expect(combatSliceSchema.parse(initialCombat(DATA))).toEqual(withActions(NEUTRAL, NEUTRAL));
-    expect(initialCombat()[1]).toEqual({ data: DEFAULT_FIGHTER_COMBAT_DATA, action: NEUTRAL });
+    expect(initialCombat()[1]).toEqual({
+      data: DEFAULT_FIGHTER_COMBAT_DATA,
+      action: NEUTRAL,
+      health: 1000,
+    });
   });
 });
 
@@ -180,9 +194,12 @@ describe('combatBoxes', () => {
   // World rectangles [x (left), y (bottom), width, height] for player 0 (x 24000, facing 1)
   // and player 1 (x 72000, facing -1), worked out by hand from the fixture data:
   // facing 1: x = 24000 + box.x; facing -1: x = 72000 - box.x - box.width.
-  type Rect = [x: number, y: number, width: number, height: number];
+  // Hitboxes also carry [group, damage].
+  type Rect = [x: number, y: number, width: number, height: number, ...hit: [number, number] | []];
   const rects = (list: readonly Rect[]) =>
-    list.map(([x, y, width, height]) => ({ x, y, width, height }));
+    list.map(([x, y, width, height, group, damage]) =>
+      group === undefined ? { x, y, width, height } : { x, y, width, height, group, damage },
+    );
   const STAND: [Rect, Rect] = [
     [22_000, 0, 5000, 12_000],
     [69_000, 0, 5000, 12_000],
@@ -192,16 +209,16 @@ describe('combatBoxes', () => {
     [67_000, 0, 6500, 11_000],
   ];
   const HIT_A: [Rect, Rect] = [
-    [27_000, 9000, 4000, 2000],
-    [65_000, 9000, 4000, 2000],
+    [27_000, 9000, 4000, 2000, 0, 40],
+    [65_000, 9000, 4000, 2000, 0, 40],
   ];
   const HIT_B: [Rect, Rect] = [
-    [27_000, 5000, 6000, 3000],
-    [63_000, 5000, 6000, 3000],
+    [27_000, 5000, 6000, 3000, 1, 60],
+    [63_000, 5000, 6000, 3000, 1, 60],
   ];
   const HIT_C: [Rect, Rect] = [
-    [23_000, 12_000, 2000, 1500],
-    [71_000, 12_000, 2000, 1500],
+    [23_000, 12_000, 2000, 1500, 1, 30],
+    [71_000, 12_000, 2000, 1500, 1, 30],
   ];
   /** Per two-hit frame: [hurtboxes, hitboxes], each entry a [player 0, player 1] pair. */
   const TWO_HIT_FRAMES: [hurt: [Rect, Rect][], hit: [Rect, Rect][]][] = [
@@ -258,7 +275,7 @@ describe('combatBoxes', () => {
     expect(kicking).toEqual([
       {
         hurtboxes: rects([[22_500, 6000, 4000, 8000]]),
-        hitboxes: rects([[25_000, 3500, 4500, 3000]]),
+        hitboxes: rects([[25_000, 3500, 4500, 3000, 0, 80]]),
       },
       { hurtboxes: rects([[69_500, 1300, 4000, 8000]]), hitboxes: [] },
     ]);
@@ -274,7 +291,7 @@ describe('combatBoxes', () => {
   it('stays exact beyond int32', () => {
     const far = { ...FIGHTERS[0], x: 2_147_483_647 };
     const [boxes] = combatBoxes(withActions(inMove(JAB, 3), NEUTRAL), [far, FIGHTERS[1]]);
-    expect(boxes.hitboxes).toEqual(rects([[2_147_486_647, 8000, 5000, 2000]]));
+    expect(boxes.hitboxes).toEqual(rects([[2_147_486_647, 8000, 5000, 2000, 0, 50]]));
   });
 });
 
@@ -364,6 +381,37 @@ describe('schemas', () => {
     rejects(['moves', 3, 'id'], 'jab');
     rejects(['hurtboxes', 'crouching', 0, 'width'], 0);
     rejects(['hurtboxes', 'airborne'], undefined);
+  });
+
+  it('reject bad hitbox groups and damage, and a bad maxHealth', () => {
+    rejectsMove(['hitboxes', 0, 'boxes', 0, 'damage'], -1);
+    rejectsMove(['hitboxes', 0, 'boxes', 0, 'damage'], undefined);
+    rejectsMove(['hitboxes', 1, 'boxes', 1, 'damage'], 2.5);
+    rejectsMove(['hitboxes', 0, 'boxes', 0, 'group'], -1);
+    rejectsMove(['hitboxes', 1, 'boxes', 0, 'group'], undefined);
+    // Hurtboxes keep the plain box shape.
+    rejectsMove(['hurtboxes', 0, 'boxes', 0, 'damage'], 5, ['hurtboxes', 0, 'boxes', 0]);
+    const rejects = rejecter(fighterCombatDataSchema, FIXTURE_COMBAT_DATA);
+    rejects(['maxHealth'], 0);
+    rejects(['maxHealth'], -10);
+    rejects(['maxHealth'], undefined);
+  });
+
+  it('reject health out of 0..maxHealth and bad connected-group records', () => {
+    const slice = withActions(inMove(TWO_HIT, 6, [0, 1]), NEUTRAL);
+    expect(combatSliceSchema.parse(slice)).toEqual(slice);
+    const rejects = rejecter(combatSliceSchema, slice);
+    rejects([0, 'health'], -1);
+    rejects([1, 'health'], 1001);
+    rejects([1, 'health'], undefined);
+    rejects([0, 'action', 'connected'], [1, 0], [0, 'action', 'connected', 1]);
+    rejects([0, 'action', 'connected'], [0, 0], [0, 'action', 'connected', 1]);
+    rejects([0, 'action', 'connected'], [0, 2], [0, 'action', 'connected', 1]);
+    rejects([0, 'action', 'connected'], [-1], [0, 'action', 'connected', 0]);
+    rejects([0, 'action', 'connected'], undefined);
+    // The boundaries themselves are fine.
+    expect(issuePath(combatSliceSchema, slice, [1, 'health'], 1000)).toBeUndefined();
+    expect(issuePath(combatSliceSchema, slice, [1, 'health'], 0)).toBeUndefined();
   });
 
   it('reject an action naming an unknown move or a frame past its end', () => {
