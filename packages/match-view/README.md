@@ -2,7 +2,7 @@
 
 **Layer:** `presentation` · **May depend on:** `renderer`, `skeleton-renderer`, `arena`, `effects`,
 `camera` (the systems it composes), `simulation`, `movement`, `animation`, `rig` (types only),
-`combat` and `movement` (the box queries `combatBoxes`, `pushboxOf`), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay);
+`combat` (with `movement`, the box queries `combatBoxes`, `pushboxOf`), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay);
 `./testing` also uses `audio`, `commands` and the other packages' `./testing` fixtures.
 
 The match as it is shown: the one composition of the M1 presentation systems, used by

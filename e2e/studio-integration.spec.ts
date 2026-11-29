@@ -236,13 +236,29 @@ test('the combat boxes toggle draws the pushboxes over the match and they follow
   const pushboxes = (not: boolean) =>
     RESTING_PUSHBOX_EDGES.map((point) => ({ point, colour: PUSHBOX, not }));
 
+  const background = () =>
+    toggle.evaluate(
+      (element: unknown) =>
+        (
+          globalThis as unknown as {
+            getComputedStyle(element: unknown): { backgroundColor: string };
+          }
+        ).getComputedStyle(element).backgroundColor,
+    );
+
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expectColours(page, pushboxes(true));
+  const unpressed = await background();
   // Keyboard-operable: focus and Space.
   await toggle.focus();
   await page.keyboard.press('Space');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expectColours(page, pushboxes(false));
+  // The pressed state is visible, not only announced.
+  await expect.poll(background).not.toBe(unpressed);
+  await toggle
+    .locator('..')
+    .screenshot({ path: testInfo.outputPath('integration-lab-boxes-toggle-pressed.png') });
   await canvas.screenshot({ path: testInfo.outputPath('integration-lab-boxes-standing.png') });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');

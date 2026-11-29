@@ -293,7 +293,7 @@ export function IntegrationLab() {
         {button('Play replay', hasReplay, (actions) => actions.playReplay())}
         <button
           type="button"
-          className={buttonClass}
+          className={`${buttonClass} aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700`}
           aria-pressed={boxes}
           disabled={!ready}
           onClick={run('Combat boxes', (actions) => {
@@ -368,7 +368,8 @@ export function IntegrationLab() {
         keeps the recording; Play replay re-simulates it from frame 0 and must end on the recorded
         frame and hash. After a playback has ended, Play and Step start it again from frame 0. Audio
         plays after the first key or pointer press. Combat boxes draws each fighter's pushbox
-        (grey), hurtboxes (blue) and active hitboxes (red) from the simulation over the match.
+        (grey), hurtboxes (blue) and active hitboxes (red) from the simulation over the match; the
+        placeholder fighters carry no combat data yet, so only their pushboxes show.
       </p>
       {error && (
         <p role="alert" className="text-red-400">
