@@ -50,8 +50,9 @@ interface Effect {
 
 /**
  * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter (a `hit` at its contact point). Effects age only by `advance`. Mount it with
- * `ArenaRenderer.register`. Throws naming the field for invalid definitions or mapping.
+ * identity, at the event's fighter (a `hit` at its contact point). Effects age only by
+ * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
+ * definitions or mapping.
  */
 export function createEffectsRenderable(options: EffectsRenderableOptions): EffectsRenderable {
   const definitions = parseEffectDefinitions(options.definitions);
