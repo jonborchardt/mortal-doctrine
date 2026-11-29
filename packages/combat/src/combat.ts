@@ -235,9 +235,6 @@ const comboSchema = z
   })
   .readonly();
 
-/** Stuns of the opponent during which a combo lives on. */
-const COMBO_STUNS: readonly string[] = ['hitstun', 'air', 'landing'];
-
 const fighterCombatSchema = z
   .strictObject({
     data: fighterCombatDataSchema,
@@ -332,7 +329,10 @@ export const combatSliceSchema = z
       [1, p1, p0],
     ] as const) {
       const { action } = defender;
-      if (attacker.combo && !(action.kind === 'stun' && COMBO_STUNS.includes(action.stun))) {
+      if (
+        attacker.combo &&
+        !(action.kind === 'stun' && ['hitstun', 'air', 'landing'].includes(action.stun))
+      ) {
         ctx.addIssue({
           code: 'custom',
           path: [player, 'combo'],
