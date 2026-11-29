@@ -113,6 +113,35 @@ M2 combat work on the simulation side is not blocked by any of these. #222 shoul
 land before the M2 sandbox draws hits on two mannequins. The game screen already runs the
 composition (#224, `@mortal-doctrine/match-view`) in the Training Hall (#233).
 
+## M3 planning input: character artwork
+
+Intent recorded for M3 planning. Nothing here is implemented, specified or scheduled yet, and no
+assets exist. It should inform the eventual art production guidelines, asset specifications and
+character authoring workflow.
+
+Character artwork is designed for modular 2D skeletal animation and ragdoll movement: texture
+atlases of independently articulated body parts, not complete character poses or frame-by-frame
+sprite sheets. The artwork must be drawn for skeletal manipulation:
+
+- Separate sprites for each articulated body segment.
+- Enough overlap at joints that no gap shows during rotation.
+- Joint geometry that keeps anatomy believable across a wide range of motion.
+- Support for rotation, scaling, skewing and deformation where appropriate.
+- Appropriate pivot points, layering and draw order.
+- Independent clothing, hair, armor, weapons and accessories where necessary.
+- Alternative sprites for a body part where one texture cannot convincingly cover the required
+  range of motion or perspective.
+
+The goal is visually cohesive characters that look natural in both authored skeletal animations
+and physics-driven ragdoll movement, not disconnected paper cutouts.
+
+Visual references:
+
+- <https://www.google.com/search?q=2D+character+cutout+sprite+sheet&udm=2>
+- <https://www.google.com/search?q=2D+skeletal+animation+body+parts&udm=2>
+- <https://www.google.com/search?q=2D+puppet+animation+character+breakdown&udm=2>
+- <https://beastgumstudio.itch.io/boxers2dpack-vol1>
+
 ## Architectural decisions carried into M1
 
 - **Input:** device capture (M1.02, presentation) is separate from command recognition (M1.03,
