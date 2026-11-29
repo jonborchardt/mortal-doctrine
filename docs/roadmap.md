@@ -2,16 +2,16 @@
 
 Directional; refined as subsystems mature. Work is tracked as orch tickets, not in this file.
 
-| Milestone                                              | Goal                                                                                                |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.** |
-| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab.      |
-| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins.   |
-| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.         |
-| **M4** — First playable game                           | Two complete fighters, one arena, match flow.                                                       |
-| **M5** — Six-character roster                          | Four more fighters; balance tooling.                                                                |
-| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                          |
-| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                             |
+| Milestone                                              | Goal                                                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.**      |
+| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.** |
+| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins.        |
+| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.              |
+| **M4** — First playable game                           | Two complete fighters, one arena, match flow.                                                            |
+| **M5** — Six-character roster                          | Four more fighters; balance tooling.                                                                     |
+| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                               |
+| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                                  |
 
 ## M1 backlog
 
@@ -45,6 +45,31 @@ it, so none becomes ready until it merges. M1.17 is nonblocking technical debt.
 
 **Parallel waves** (after M1.01 merges): {02, 03, 04, 05, 07, 14, 15, 17} → {06, 11, 13} →
 {08, 10, 12} → {09, 16} → 18. Critical path: 04 → 06 → 08 → 09, and 06 + 07 → 10 → 16.
+
+## M2 backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1. This table only maps planning ids to tickets.
+
+**M2.01 (#241) is the foundation gate:** no other M2 ticket starts before it merges.
+
+| ID    | orch | Ticket                                                                 | Priority | Depends on       | Layer(s)                                      |
+| ----- | ---- | ---------------------------------------------------------------------- | -------- | ---------------- | --------------------------------------------- |
+| M2.01 | #241 | Combat state, move data and action state machine                       | P1       | —                | simulation (+ studio)                         |
+| M2.02 | #242 | Hit detection, attack resolution and damage                            | P1       | 01               | simulation                                    |
+| M2.03 | #243 | Hit reactions: hitstop, hitstun, pushback and air hits                 | P1       | 02               | simulation                                    |
+| M2.04 | #244 | Blocking: guard levels, blockstun and block pushback                   | P1       | 03               | simulation                                    |
+| M2.05 | #245 | Input buffering and cancels                                            | P1       | 03               | simulation                                    |
+| M2.06 | #246 | Combo tracking, damage scaling and juggle limit                        | P2       | 03               | simulation                                    |
+| M2.07 | #247 | Combat debug overlay: hitboxes, hurtboxes and pushboxes over the match | P2       | 01               | presentation                                  |
+| M2.08 | #248 | Mannequin move set and combat animation                                | P1       | 04, 05, 07       | presentation fixtures (+ simulation fixtures) |
+| M2.09 | #249 | Combat presentation: hit and block effects, sounds and camera shake    | P2       | 04               | presentation                                  |
+| M2.10 | #250 | Combat HUD: health bars and combo readout                              | P2       | 06               | presentation                                  |
+| M2.11 | #251 | Combat sandbox: playable two-mannequin playground                      | P1       | 08, 09, 10, #202 | application                                   |
+| M2.12 | #252 | Training tools: dummy behaviours, recording and frame-data readouts    | P2       | 11               | application                                   |
+| M2.13 | #253 | M2 combat integration and acceptance                                   | P1       | 01–12            | application                                   |
+
+Order: 01 → 02 → 03 → {04, 05, 06} → 08 → 11 → 12 → 13, with 07 after 01, 09 after 04 and 10 after 06.
 
 ## M2 readiness
 

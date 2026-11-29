@@ -52,6 +52,13 @@ Every simulation-layer subsystem must show:
   and each one by name), `MOTION_CASES` with `spanned` for window boundary tables, `mirror`,
   `COMMAND_SCRIPTS` / `commandCycleScript` (inputs for both players), and the
   `startRun` / `advanceRun` recognizer harness.
+- Combat fixtures (`@mortal-doctrine/combat/testing`): one-button commands (`FIXTURE_COMMANDS`:
+  `PUNCH`, `KICK`, `HEAVY`), six placeholder moves covering the three stances, zero startup,
+  several hitbox ranges and hurtbox overrides (`FIXTURE_COMBAT_DATA`: `JAB`, `FLICK`, `TWO_HIT`,
+  `SWEEP`, `AIR_KICK`, `AIR_JAB`), `COMBAT_SCENARIOS` (one scripted start per move, with the frame
+  its command fires on) and `COMBAT_LAB_ARENA`, `combatCycleScript` (inputs for both players
+  that start every move, for long runs) and `mirrorBoxes` for symmetry tests. Frame tables and
+  box rectangles in the combat tests are literals worked out by hand from the fixture data.
 - Camera fixtures (`@mortal-doctrine/camera/testing`): `FIXTURE_CAMERA_CONFIG`, a placeholder
   960×540 framing whose visual bounds reach 4000 sub-units beyond each wall of the default arena,
   with `land` and `wall-contact` shakes.

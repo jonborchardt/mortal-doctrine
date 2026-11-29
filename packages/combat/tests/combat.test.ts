@@ -1,0 +1,378 @@
+// The combat package on its own: schemas, the two updates, the box query and the cross-check.
+// Timing, locks, events and determinism through `step` are in packages/simulation/tests.
+import { commandListSchema } from '@mortal-doctrine/commands';
+import { describe, expect, it } from 'vitest';
+import {
+  combatBoxes,
+  combatSliceSchema,
+  DEFAULT_FIGHTER_COMBAT_DATA,
+  fighterCombatDataSchema,
+  initialCombat,
+  lockedFighters,
+  moveFrames,
+  movePhase,
+  moveSchema,
+  unknownMoveCommands,
+  updateCombatActions,
+  updateCombatLanding,
+  type CombatAction,
+  type CombatFighter,
+  type CombatSlice,
+  type FighterCombatData,
+  type Move,
+} from '../src/index';
+import {
+  AIR_JAB,
+  AIR_KICK,
+  COMBAT_SCENARIOS,
+  FIXTURE_COMBAT_DATA,
+  FIXTURE_COMMANDS,
+  FLICK,
+  JAB,
+  mirrorBoxes,
+  SWEEP,
+  TWO_HIT,
+} from '../src/testing';
+
+const DATA = [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA] as const;
+
+const standing = (x: number, facing: 1 | -1): CombatFighter => ({
+  x,
+  y: 0,
+  grounded: true,
+  crouching: false,
+  facing,
+});
+/** Player 0 at x 24000 facing right, player 1 at x 72000 facing left. */
+const FIGHTERS = [standing(24_000, 1), standing(72_000, -1)] as const;
+
+const withActions = (p0: CombatAction, p1: CombatAction): CombatSlice => [
+  { data: FIXTURE_COMBAT_DATA, action: p0 },
+  { data: FIXTURE_COMBAT_DATA, action: p1 },
+];
+const inMove = (move: Move, frame: number): CombatAction => ({
+  kind: 'move',
+  move: move.id,
+  frame,
+});
+const NEUTRAL: CombatAction = { kind: 'neutral' };
+
+describe('fixtures', () => {
+  it('are valid data, and every scenario names a fixture move', () => {
+    expect(fighterCombatDataSchema.parse(FIXTURE_COMBAT_DATA)).toEqual(FIXTURE_COMBAT_DATA);
+    expect(fighterCombatDataSchema.parse(DEFAULT_FIGHTER_COMBAT_DATA)).toEqual({
+      moves: [],
+      hurtboxes: { standing: [], crouching: [], airborne: [] },
+    });
+    expect(commandListSchema.parse(FIXTURE_COMMANDS)).toEqual(FIXTURE_COMMANDS);
+    expect(COMBAT_SCENARIOS.map((scenario) => scenario.move)).toEqual(FIXTURE_COMBAT_DATA.moves);
+    expect(combatSliceSchema.parse(initialCombat(DATA))).toEqual(withActions(NEUTRAL, NEUTRAL));
+    expect(initialCombat()[1]).toEqual({ data: DEFAULT_FIGHTER_COMBAT_DATA, action: NEUTRAL });
+  });
+});
+
+describe('movePhase and moveFrames', () => {
+  // One letter per move frame: Startup, Active, Recovery.
+  const TABLES: [id: string, move: Move, table: string][] = [
+    ['jab', JAB, 'SSSAARRRR'],
+    ['flick', FLICK, 'AAARR'],
+    ['two-hit', TWO_HIT, 'SSAAAAARRR'],
+    ['sweep', SWEEP, 'SSSSSAAARRRRRRRR'],
+    ['air-jab', AIR_JAB, 'SSAARR'],
+    ['air-kick', AIR_KICK, `SSSSAAAAAA${'R'.repeat(50)}`],
+  ];
+
+  it.each(TABLES)('%s follows its frame table', (_id, move, table) => {
+    expect(moveFrames(move)).toBe(table.length);
+    const letters = Array.from({ length: table.length }, (_, frame) =>
+      movePhase(move, frame).charAt(0).toUpperCase(),
+    );
+    expect(letters.join('')).toBe(table);
+  });
+});
+
+describe('updateCombatActions', () => {
+  const run = (slice: CombatSlice, commands: [player: 0 | 1, command: string][], frame = 7) =>
+    updateCombatActions(slice, {
+      frame,
+      fighters: FIGHTERS,
+      commands: commands.map(([player, command]) => ({ player, command })),
+    });
+
+  it('starts the first matching move per player and emits frozen events in player order', () => {
+    const { slice, events } = run(initialCombat(DATA), [
+      [0, 'kick'],
+      [0, 'punch'],
+      [1, 'heavy'],
+    ]);
+    expect(slice.map((fighter) => fighter.action)).toEqual([inMove(JAB, 0), inMove(TWO_HIT, 0)]);
+    expect(events).toEqual([
+      { type: 'move-start', frame: 7, player: 0, move: 'jab' },
+      { type: 'move-start', frame: 7, player: 1, move: 'two-hit' },
+    ]);
+    expect(events.every((event) => Object.isFrozen(event))).toBe(true);
+    expect(lockedFighters(slice)).toEqual([true, true]);
+    expect(lockedFighters(initialCombat(DATA))).toEqual([false, false]);
+  });
+
+  it('advances a running move, ignores commands during it and ends it after its last frame', () => {
+    const middle = run(withActions(inMove(JAB, 3), NEUTRAL), [[0, 'kick']]);
+    expect(middle.slice[0].action).toEqual(inMove(JAB, 4));
+    expect(middle.events).toEqual([]);
+
+    const last = run(withActions(inMove(JAB, 8), inMove(FLICK, 4)), []);
+    expect(last.slice.map((fighter) => fighter.action)).toEqual([NEUTRAL, NEUTRAL]);
+    expect(last.events).toEqual([
+      { type: 'move-end', frame: 7, player: 0, move: 'jab', reason: 'completed' },
+      { type: 'move-end', frame: 7, player: 1, move: 'flick', reason: 'completed' },
+    ]);
+
+    // The tick a move ends can start the next: move-end, then move-start.
+    const chained = run(withActions(inMove(JAB, 8), NEUTRAL), [[0, 'kick']]);
+    expect(chained.slice[0].action).toEqual(inMove(FLICK, 0));
+    expect(chained.events).toEqual([
+      { type: 'move-end', frame: 7, player: 0, move: 'jab', reason: 'completed' },
+      { type: 'move-start', frame: 7, player: 0, move: 'flick' },
+    ]);
+  });
+
+  it('selects by the start-of-tick stance and does not mutate its input', () => {
+    const slice = initialCombat(DATA);
+    const before = JSON.stringify(slice);
+    const stances: [Partial<CombatFighter>, string, string | null][] = [
+      [{}, 'punch', 'jab'],
+      [{ crouching: true }, 'punch', 'sweep'],
+      [{ grounded: false, y: 5000 }, 'punch', 'air-jab'],
+      [{ grounded: false, y: 5000 }, 'kick', 'air-kick'],
+      [{ crouching: true }, 'kick', null],
+      [{ crouching: true }, 'heavy', null],
+    ];
+    for (const [change, command, expected] of stances) {
+      const { events } = updateCombatActions(slice, {
+        frame: 0,
+        fighters: [{ ...FIGHTERS[0], ...change }, FIGHTERS[1]],
+        commands: [{ player: 0, command }],
+      });
+      expect(events.map((event) => event.move)).toEqual(expected === null ? [] : [expected]);
+    }
+    expect(JSON.stringify(slice)).toBe(before);
+  });
+});
+
+describe('updateCombatLanding', () => {
+  it('ends only airborne moves of grounded fighters, with reason landed', () => {
+    const airborne = { ...FIGHTERS[0], grounded: false, y: 800 };
+    const slice = withActions(inMove(AIR_KICK, 20), inMove(JAB, 2));
+    expect(updateCombatLanding(slice, { frame: 3, fighters: [airborne, FIGHTERS[1]] })).toEqual({
+      slice,
+      events: [],
+    });
+    const landed = updateCombatLanding(slice, { frame: 3, fighters: FIGHTERS });
+    expect(landed.slice.map((fighter) => fighter.action)).toEqual([NEUTRAL, inMove(JAB, 2)]);
+    expect(landed.events).toEqual([
+      { type: 'move-end', frame: 3, player: 0, move: 'air-kick', reason: 'landed' },
+    ]);
+    expect(Object.isFrozen(landed.events[0])).toBe(true);
+  });
+});
+
+describe('combatBoxes', () => {
+  // World rectangles [x (left), y (bottom), width, height] for player 0 (x 24000, facing 1)
+  // and player 1 (x 72000, facing -1), worked out by hand from the fixture data:
+  // facing 1: x = 24000 + box.x; facing -1: x = 72000 - box.x - box.width.
+  type Rect = [x: number, y: number, width: number, height: number];
+  const rects = (list: readonly Rect[]) =>
+    list.map(([x, y, width, height]) => ({ x, y, width, height }));
+  const STAND: [Rect, Rect] = [
+    [22_000, 0, 5000, 12_000],
+    [69_000, 0, 5000, 12_000],
+  ];
+  const OVERRIDE: [Rect, Rect] = [
+    [22_500, 0, 6500, 11_000],
+    [67_000, 0, 6500, 11_000],
+  ];
+  const HIT_A: [Rect, Rect] = [
+    [27_000, 9000, 4000, 2000],
+    [65_000, 9000, 4000, 2000],
+  ];
+  const HIT_B: [Rect, Rect] = [
+    [27_000, 5000, 6000, 3000],
+    [63_000, 5000, 6000, 3000],
+  ];
+  const HIT_C: [Rect, Rect] = [
+    [23_000, 12_000, 2000, 1500],
+    [71_000, 12_000, 2000, 1500],
+  ];
+  /** Per two-hit frame: [hurtboxes, hitboxes], each entry a [player 0, player 1] pair. */
+  const TWO_HIT_FRAMES: [hurt: [Rect, Rect][], hit: [Rect, Rect][]][] = [
+    [[STAND], []],
+    [[OVERRIDE], []],
+    [[OVERRIDE], [HIT_A]],
+    [[OVERRIDE], [HIT_A]],
+    [[OVERRIDE], []], // the gap between the two hitbox ranges
+    [[STAND], [HIT_B, HIT_C]],
+    [[STAND], [HIT_B, HIT_C]],
+    [[STAND], []],
+    [[], []], // the empty override: no hurtboxes
+    [[STAND], []],
+  ];
+
+  it('returns the literal rectangles on every frame of two-hit, for both facings', () => {
+    expect(TWO_HIT_FRAMES).toHaveLength(moveFrames(TWO_HIT));
+    TWO_HIT_FRAMES.forEach(([hurt, hit], frame) => {
+      const action = inMove(TWO_HIT, frame);
+      const boxes = combatBoxes(withActions(action, action), FIGHTERS);
+      for (const player of [0, 1] as const) {
+        expect(boxes[player], `frame ${frame} player ${player}`).toEqual({
+          hurtboxes: rects(hurt.map((pair) => pair[player])),
+          hitboxes: rects(hit.map((pair) => pair[player])),
+        });
+      }
+    });
+  });
+
+  it('returns the default hurtboxes of the stance and no hitboxes when neutral', () => {
+    const neutral = withActions(NEUTRAL, NEUTRAL);
+    expect(combatBoxes(neutral, FIGHTERS)).toEqual([
+      { hurtboxes: rects([STAND[0]]), hitboxes: [] },
+      { hurtboxes: rects([STAND[1]]), hitboxes: [] },
+    ]);
+    const crouching = [
+      { ...FIGHTERS[0], crouching: true },
+      { ...FIGHTERS[1], crouching: true },
+    ] as const;
+    expect(combatBoxes(neutral, crouching)).toEqual([
+      { hurtboxes: rects([[21_500, 0, 6000, 7000]]), hitboxes: [] },
+      { hurtboxes: rects([[68_500, 0, 6000, 7000]]), hitboxes: [] },
+    ]);
+    const airborne = [
+      { ...FIGHTERS[0], grounded: false, y: 5000 },
+      { ...FIGHTERS[1], grounded: false, y: 300 },
+    ] as const;
+    expect(combatBoxes(neutral, airborne)).toEqual([
+      { hurtboxes: rects([[22_500, 6000, 4000, 8000]]), hitboxes: [] },
+      { hurtboxes: rects([[69_500, 1300, 4000, 8000]]), hitboxes: [] },
+    ]);
+    // A move without an override keeps the stance default; fighter y offsets the hitbox.
+    const kicking = combatBoxes(withActions(inMove(AIR_KICK, 4), inMove(AIR_KICK, 3)), airborne);
+    expect(kicking).toEqual([
+      {
+        hurtboxes: rects([[22_500, 6000, 4000, 8000]]),
+        hitboxes: rects([[25_000, 3500, 4500, 3000]]),
+      },
+      { hurtboxes: rects([[69_500, 1300, 4000, 8000]]), hitboxes: [] },
+    ]);
+  });
+
+  it('mirrorBoxes maps one facing onto the other in a 96000 arena', () => {
+    const action = inMove(TWO_HIT, 5);
+    const boxes = combatBoxes(withActions(action, action), FIGHTERS);
+    // The fixture fighters are mirror images of each other, so mirroring swaps their boxes.
+    expect(mirrorBoxes(boxes, 96_000)).toEqual([boxes[1], boxes[0]]);
+  });
+
+  it('stays exact beyond int32', () => {
+    const far = { ...FIGHTERS[0], x: 2_147_483_647 };
+    const [boxes] = combatBoxes(withActions(inMove(JAB, 3), NEUTRAL), [far, FIGHTERS[1]]);
+    expect(boxes.hitboxes).toEqual(rects([[2_147_486_647, 8000, 5000, 2000]]));
+  });
+});
+
+describe('unknownMoveCommands', () => {
+  it('lists moves whose command is not defined, in player then move order', () => {
+    const ids = FIXTURE_COMMANDS.map((command) => command.id);
+    expect(unknownMoveCommands(DATA, ids)).toEqual([]);
+    expect(unknownMoveCommands(DATA, ['punch', 'heavy'])).toEqual([
+      { player: 0, move: 1, command: 'kick' },
+      { player: 0, move: 4, command: 'kick' },
+      { player: 1, move: 1, command: 'kick' },
+      { player: 1, move: 4, command: 'kick' },
+    ]);
+    const second: FighterCombatData = {
+      ...FIXTURE_COMBAT_DATA,
+      moves: [{ ...JAB, command: 'missing' }, FLICK],
+    };
+    expect(unknownMoveCommands([FIXTURE_COMBAT_DATA, second], ids)).toEqual([
+      { player: 1, move: 0, command: 'missing' },
+    ]);
+    expect(unknownMoveCommands([second, DEFAULT_FIGHTER_COMBAT_DATA], [])).toEqual([
+      { player: 0, move: 0, command: 'missing' },
+      { player: 0, move: 1, command: 'kick' },
+    ]);
+  });
+});
+
+describe('schemas', () => {
+  /** The first issue path after setting `path` to `value` in a copy of `source`. */
+  const issuePath = (
+    schema: typeof moveSchema | typeof fighterCombatDataSchema | typeof combatSliceSchema,
+    source: unknown,
+    path: (string | number)[],
+    value: unknown,
+  ) => {
+    const copy = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
+    let node = copy;
+    for (const key of path.slice(0, -1)) node = node[key] as Record<string, unknown>;
+    node[path.at(-1) ?? ''] = value;
+    return schema.safeParse(copy).error?.issues[0]?.path;
+  };
+  /** Asserts that setting `path` to `value` in `source` is rejected at `failing`. */
+  const rejecter =
+    (schema: Parameters<typeof issuePath>[0], source: unknown) =>
+    (path: (string | number)[], value: unknown, failing = path) =>
+      expect(issuePath(schema, source, path, value), path.join('.')).toEqual(failing);
+  const rejectsMove = rejecter(moveSchema, TWO_HIT);
+
+  it('reject bad frame counts, stances, keys and boxes, naming the path', () => {
+    const rejects = rejectsMove;
+    rejects(['startup'], 1.5);
+    rejects(['startup'], -1);
+    rejects(['recovery'], 2 ** 31);
+    rejects(['active'], 0);
+    rejects(['stance'], 'prone');
+    rejects(['id'], '');
+    rejects(['command'], '');
+    rejects(['damage'], 10, []);
+    rejects(['hitboxes', 0, 'boxes', 0, 'width'], 0);
+    rejects(['hurtboxes', 0, 'boxes', 0, 'height'], -5);
+    rejects(['hurtboxes', 0, 'boxes', 0, 'x'], 0.5);
+    rejects(['hitboxes', 0, 'boxes', 0, 'depth'], 1, ['hitboxes', 0, 'boxes', 0]);
+    // The total must be an int32 too.
+    expect(issuePath(moveSchema, { ...TWO_HIT, hitboxes: [] }, ['startup'], 2 ** 31 - 1)).toEqual([
+      'recovery',
+    ]);
+  });
+
+  it('reject ranges that are reversed, overlapping, out of the move or out of the active window', () => {
+    const rejects = rejectsMove;
+    // Hurtbox overrides are at 1..4 and 8..8; hitboxes at 2..3 and 5..6; active is 2..6 of 10.
+    rejects(['hurtboxes', 0, 'from'], 5, ['hurtboxes', 0, 'to']);
+    rejects(['hurtboxes', 1, 'from'], 4);
+    rejects(['hurtboxes', 1, 'to'], 10);
+    rejects(['hitboxes', 1, 'from'], 3);
+    rejects(['hitboxes', 0, 'from'], 1);
+    rejects(['hitboxes', 1, 'to'], 7);
+    rejects(['hitboxes', 0, 'boxes'], []);
+    // The boundaries themselves are fine.
+    expect(issuePath(moveSchema, TWO_HIT, ['hurtboxes', 1, 'to'], 9)).toBeUndefined();
+    expect(issuePath(moveSchema, TWO_HIT, ['hitboxes', 0, 'to'], 4)).toBeUndefined();
+    expect(issuePath(moveSchema, TWO_HIT, ['hurtboxes', 0, 'from'], 0)).toBeUndefined();
+  });
+
+  it('reject duplicate move ids and bad default hurtboxes', () => {
+    const rejects = rejecter(fighterCombatDataSchema, FIXTURE_COMBAT_DATA);
+    rejects(['moves', 3, 'id'], 'jab');
+    rejects(['hurtboxes', 'crouching', 0, 'width'], 0);
+    rejects(['hurtboxes', 'airborne'], undefined);
+  });
+
+  it('reject an action naming an unknown move or a frame past its end', () => {
+    const slice = withActions(inMove(JAB, 8), NEUTRAL);
+    expect(combatSliceSchema.parse(slice)).toEqual(slice);
+    const rejects = rejecter(combatSliceSchema, slice);
+    rejects([0, 'action', 'frame'], 9);
+    rejects([0, 'action', 'frame'], -1);
+    rejects([0, 'action', 'move'], 'uppercut');
+    rejects([1, 'action', 'kind'], 'stunned');
+  });
+});
