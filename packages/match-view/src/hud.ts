@@ -69,8 +69,9 @@ export function createHud(viewportWidth: number): Hud {
         rect(1).stroke({ width: 2, color: COLOURS.frame });
         const text = combos[player]!;
         text.visible = combo !== null;
+        // Labelled with the attacker, so the readout says whose combo it is.
         if (combo)
-          text.text = `${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'} · ${combo.damage}`;
+          text.text = `P${player + 1} · ${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'} · ${combo.damage} damage`;
       });
     },
     destroy() {

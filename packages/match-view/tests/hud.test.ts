@@ -325,7 +325,7 @@ describe('createHud', () => {
         ['stroke', 'rect', 500, 20, 400, 18],
       ],
       texts: [
-        { text: '3 hits · 220', visible: true, x: 60, y: 48, anchor: 0 },
+        { text: 'P1 · 3 hits · 220 damage', visible: true, x: 60, y: 48, anchor: 0 },
         { text: '', visible: false, x: 900, y: 48, anchor: 1 },
       ],
       origin: [0, 0, 1, 0, 0],
@@ -336,6 +336,23 @@ describe('createHud', () => {
       expect(parts(hud).texts[0].visible, `frame ${frame}`).toBe(hud.view![0].combo !== null);
     }
     expect(parts(hud).texts[0].visible).toBe(false);
+    hud.destroy();
+  });
+
+  it('labels each readout with its attacker: a singular hit, and player 2 on the right', () => {
+    const hud = createHud(960);
+    // One hit in, on frame 36.
+    const one = frameAt(36, VIEW);
+    hud.update(one);
+    expect(parts(hud).texts[0].text).toBe('P1 · 1 hit · 30 damage');
+    // The same fight with the players' combat slices swapped: the combo is player 2's.
+    const { state } = frameAt(60, VIEW);
+    const combat = [state.combat[1], state.combat[0]] as const;
+    hud.update({ ...one, state: { ...state, combat }, events: [] });
+    expect(drawn(hud).texts).toEqual([
+      { text: 'P1 · 1 hit · 30 damage', visible: false, x: 60, y: 48, anchor: 0 },
+      { text: 'P2 · 3 hits · 220 damage', visible: true, x: 900, y: 48, anchor: 1 },
+    ]);
     hud.destroy();
   });
 
@@ -350,7 +367,7 @@ describe('createHud', () => {
       return result;
     });
     expect(results[0]!.rects).toHaveLength(8);
-    expect(results[0]!.texts[0]).toMatchObject({ text: '3 hits · 220', visible: true });
+    expect(results[0]!.texts[0]).toMatchObject({ text: 'P1 · 3 hits · 220 damage', visible: true });
     expect(results[1]).toEqual(results[0]);
   });
 

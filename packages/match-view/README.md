@@ -86,7 +86,7 @@ toggles it.
 
 **Combat HUD.** `createHud(viewportWidth)` draws, on the `overlay` layer and in screen space (it ignores
 `frame.view`, so pan and zoom do not move it), a health bar per player with a trailing "recent
-damage" segment behind it, and a combo readout (`3 hits · 220`) under the attacker's bar. It reads
+damage" segment behind it, and a combo readout (`P1 · 3 hits · 220 damage`) under the attacker's bar. It reads
 the drawn snapshot and the frame's events only, through `hudStep`, and writes nothing back. The
 caller registers it, after the box overlay so it draws on top; `mountMatchStage` does not. The
 bars span `viewportWidth` (the stage's `viewport.width`, logical pixels), less a margin and a gap at the centre. The renderer's destroy destroys its container

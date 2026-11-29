@@ -39,6 +39,14 @@ interface HudPlayerMemory {
   readonly ended: (HudCombo & { readonly frame: number }) | null;
 }
 
+/** Whether `event` lowers `player`'s health: a `hit` or `block` on that player. */
+function damages(
+  event: SimulationEvent,
+  player: 0 | 1,
+): event is Extract<SimulationEvent, { type: 'hit' | 'block' }> {
+  return (event.type === 'hit' || event.type === 'block') && event.defender === player;
+}
+
 /** The trail at `frame`: held for `H` frames, then draining linearly down to `health`. */
 function trailAt(trail: HudPlayerMemory['trail'], health: number, frame: number): number {
   if (!trail) return health;
@@ -71,15 +79,9 @@ export function hudStep(
     // no previous draw it is rebuilt backward from the drawn health.
     let running =
       before?.health ??
-      events.reduce(
-        (sum, event) =>
-          (event.type === 'hit' || event.type === 'block') && event.defender === player
-            ? sum + event.damage
-            : sum,
-        health,
-      );
+      events.reduce((sum, event) => (damages(event, player) ? sum + event.damage : sum), health);
     for (const event of events) {
-      if ((event.type === 'hit' || event.type === 'block') && event.defender === player) {
+      if (damages(event, player)) {
         trail = { held: trailAt(trail, running / data.maxHealth, event.frame), frame: event.frame };
         running = Math.max(0, running - event.damage);
       } else if (event.type === 'combo-end' && event.attacker === player) {

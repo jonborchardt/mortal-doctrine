@@ -358,8 +358,8 @@ export function IntegrationLab() {
         {readout('HUD P1 trail', 'hud-p1-trail')}
         {readout('HUD P2 trail', 'hud-p2-trail')}
         {readout('HUD P1 combo hits', 'hud-p1-combo-hits')}
-        {readout('HUD P1 combo damage', 'hud-p1-combo-damage')}
         {readout('HUD P2 combo hits', 'hud-p2-combo-hits')}
+        {readout('HUD P1 combo damage', 'hud-p1-combo-damage')}
         {readout('HUD P2 combo damage', 'hud-p2-combo-damage')}
         {readout('Active effects', 'effects-active')}
         {readout('Effects spawned', 'effects-spawned')}
