@@ -1,7 +1,13 @@
 // Hit reactions through `step`: hitstop and hitstun frame tables, frame advantage, pushback
 // mid-screen and in both corners, air hits, interrupts, mirror symmetry, determinism, restore and
 // validation. The pure phases are tested in packages/combat/tests/reactions.test.ts.
-import { LANDING_RECOVERY, moveFrames, type HitEvent, type Move } from '@mortal-doctrine/combat';
+import {
+  LANDING_RECOVERY,
+  moveFrames,
+  type BlockEvent,
+  type HitEvent,
+  type Move,
+} from '@mortal-doctrine/combat';
 import {
   combatBrawlScript,
   FIXTURE_COMBAT_DATA,
@@ -83,7 +89,9 @@ const ofType = <T extends SimulationEvent['type']>(events: readonly SimulationEv
 const names = (events: readonly SimulationEvent[]) =>
   events.flatMap((event) => {
     if (event.type === 'command') return [];
-    if (event.type === 'hit') return [`hit P${event.attacker + 1}>P${event.defender + 1}`];
+    if (event.type === 'hit' || event.type === 'block') {
+      return [`${event.type} P${event.attacker + 1}>P${event.defender + 1}`];
+    }
     const detail = 'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
     return [`${event.type} P${event.player + 1}${detail}`];
   });
@@ -559,8 +567,8 @@ describe('mirror symmetry', () => {
   };
   const swapPlayer = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);
   const mirrorOf = (event: SimulationEvent): SimulationEvent => {
-    if (event.type === 'hit') {
-      const mirrored: HitEvent = {
+    if (event.type === 'hit' || event.type === 'block') {
+      const mirrored: HitEvent | BlockEvent = {
         ...event,
         attacker: swapPlayer(event.attacker),
         defender: swapPlayer(event.defender),

@@ -148,15 +148,16 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
 
 ### Combat
 
-**Implemented (M2.01 to M2.03, `@mortal-doctrine/combat`; data format, frame tables, the box
-query, the hit rules and the hit reactions are in its README).** Each fighter has combat data
+**Implemented (M2.01 to M2.04, `@mortal-doctrine/combat`; data format, frame tables, the box
+query, the hit rules, the hit reactions and blocking are in its README).** Each fighter has combat data
 (`maxHealth`, a move list and default hurtboxes per stance,
 `createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter and an
 action: neutral, a move with its frame counter and the hit groups that already hit, or a stun
-(`hitstun`, `air` or `landing`) with its remaining frames and a not-yet-applied velocity. Each
-hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`, `pushback` and
-`launch`. Blocking, buffering and cancels, combo counting and scaling, knockdown and KO are
-later tickets.
+(`hitstun`, `blockstun`, `air` or `landing`) with its remaining frames and a not-yet-applied
+velocity. Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
+`pushback` and `launch`; and for a block its guard `level` (`high`, `mid`, `low`), `blockstun`,
+`blockPushback` and `chip` (default 0). Buffering and cancels, combo counting and scaling,
+knockdown and KO are later tickets.
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -164,11 +165,23 @@ later tickets.
   `completed`). Then a neutral fighter (also one whose move just ended) runs move selection.
 - **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
   who is grounded becomes neutral (`move-end`, `landed`).
-- **Phase 6, combat hits.** From the slice after phase 5 and the end-of-tick `fighters`: per
+- **Phase 6, combat hits.** From the slice after phase 5, the end-of-tick `fighters` and this
+  tick's validated `inputs` (only for the guard): per
   attacker, each hit group of the active hitboxes that has not hit yet in this move instance hits
   if one of its boxes strictly overlaps (touching is not overlap, the pushbox rule) one of the
   defender's hurtboxes. All hits are found before any is applied, so a trade applies both hits
   whatever the order; `health` drops by the damage and clamps at 0 (nothing else happens at 0).
+- **Blocking (M2.04).** A hit is blocked when, on the hit tick, the defender is grounded, neutral
+  or in `blockstun`, and holds back: its raw input has the bit pointing away from the attacker
+  (from the attacker's `x` towards its own; away from its facing on equal `x`) and not the other
+  one. So a cross-up is blocked by holding away from the attacker, not away from the facing.
+  The defender's end-of-tick `crouching` flag is the guard height: standing guard stops `high`
+  and `mid`, crouching guard `mid` and `low`. A blocked hit emits `block` (the `hit` fields, with
+  `damage` holding the `chip`) instead of `hit`, costs `chip` health and puts the defender in
+  `blockstun` (`blockstun` frames, pending `blockPushback`), which counts down, locks and is
+  `pushed` exactly like `hitstun`; hitstop and the attacker's `connected` record are as for a
+  hit. With several hits on one tick, any unblocked one gives the hit reaction of the first
+  unblocked hit. Block advantage is `blockstun − (T − 1 − k)`.
 - **Timing.** A command firing on frame F gives the action `{ move, frame: k }` in the state
   after tick `F + k` for `k = 0..T−1` and neutral after tick `F + T`. Movement is locked on
   exactly ticks `F..F+T−1`, and a new move can start on tick `F + T`. An airborne move cut short
@@ -201,7 +214,7 @@ later tickets.
   it: `frozen` (hitstop: movement returns the fighters unchanged), `velocity` (on tick `U`, the
   defender's `pushback` as `vx` away from the attacker, or the `launch` for an airborne
   defender; movement applies it in place of its velocity rule on that tick) and `pushed` (the
-  fighter is in hitstun: what the wall clamp removes from its step moves the other fighter the
+  fighter is in hitstun or blockstun: what the wall clamp removes from its step moves the other fighter the
   opposite way, so in the corner the attacker is pushed back instead). The pushback distance is
   `v + (v − f) + (v − 2f) + …` for speed `v` and the defender's `groundFriction` `f`.
 - **Cross-slice check.** Every move's `command` must be the id of a command definition. The rule
@@ -341,11 +354,20 @@ type SimulationEvent =
       readonly contact: { readonly x: number; readonly y: number }; // integer intersection centre
     } // the tick whose resulting boxes first overlap, once per hit group and move instance
   | {
+      readonly type: 'block';
+      readonly frame: number;
+      readonly attacker: 0 | 1;
+      readonly defender: 0 | 1;
+      readonly move: string;
+      readonly damage: number; // the hitbox's chip
+      readonly contact: { readonly x: number; readonly y: number };
+    } // in place of `hit` when the defender blocks it
+  | {
       readonly type: 'stun-start';
       readonly frame: number;
       readonly player: 0 | 1;
-      readonly kind: 'hitstun' | 'air' | 'landing';
-    } // the hit tick (hitstun, air) or the landing tick of an air-stunned fighter
+      readonly kind: 'hitstun' | 'blockstun' | 'air' | 'landing';
+    } // the hit or block tick (hitstun, blockstun, air) or the landing tick of an air-stunned fighter
   | {
       readonly type: 'stun-end';
       readonly frame: number;
@@ -363,10 +385,10 @@ type SimulationEvent =
 - Combat events come from three phases. Order within a frame: `command` events; combat actions
   by player, within a player `move-end` (`completed`) or `stun-end`, then `move-start`; movement
   events; combat landing `move-end` (`landed`) or `stun-start` (`landing`) by player; combat
-  hits: every `hit` by attacker, within an attacker by the data position of each hit group's
-  first active box, then per fighter that was hit, by player, `move-end` (`interrupted`) and
-  `stun-start`. So `land` precedes `move-end` `landed`, and a `hit` precedes the `move-end` and
-  `stun-start` it causes.
+  hits: every `hit` or `block` by attacker, within an attacker by the data position of each hit
+  group's first active box, then per fighter that was hit or blocked, by player, `move-end`
+  (`interrupted`) and `stun-start`. So `land` precedes `move-end` `landed`, and a `hit` or
+  `block` precedes the `move-end` and `stun-start` it causes.
 - The array (and each event) is new and frozen every step. Nothing a consumer does with it can
   affect the simulation: the only inputs to `step` are state and `FrameInputs`.
 - The runner's `advance` returns `{ ticks, events }` with events in tick order; `stepOnce`

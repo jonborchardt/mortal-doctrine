@@ -3,6 +3,7 @@ import {
   combatBoxes,
   moveFrames,
   movePhase,
+  type BlockEvent,
   type HitEvent,
   type WorldBox,
 } from '@mortal-doctrine/combat';
@@ -14,7 +15,7 @@ import {
   type CombatScenario,
 } from '@mortal-doctrine/combat/testing';
 import { pushboxOf } from '@mortal-doctrine/movement';
-import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
+import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/sim-core';
 import {
   createSimulationRunner,
   type SimulationEvent,
@@ -43,14 +44,23 @@ const VIEW_BACKGROUND = '#171717';
 // 13.8:1 against the view background.
 const HIT_COLOR = '#ffe14d';
 
+/** P2's guard: `none` plays the scenario; `stand` holds back, `crouch` down-back, every tick. */
+type Guard = 'none' | 'stand' | 'crouch';
+const GUARDS: readonly Guard[] = ['none', 'stand', 'crouch'];
+type Contact = HitEvent | BlockEvent;
+
 interface Session {
   runner: SimulationRunner;
   scenario: CombatScenario;
+  guard: Guard;
   /** Bumped by every load, so the loop redraws even when the frame number is unchanged. */
   loads: number;
-  /** The `hit` events of the latest batch of ticks that had any; kept until the next hit or load. */
-  hits: readonly HitEvent[];
-  /** The latest hit's attacker and the frame each fighter could act again (`null`: not yet). */
+  /**
+   * The `hit` and `block` events of the latest batch of ticks that had any; kept until the next
+   * hit, block or load.
+   */
+  contacts: readonly Contact[];
+  /** The latest hit's or block's attacker and the frame each fighter could act again (`null`: not yet). */
   exchange: { attacker: 0 | 1; free: [number | null, number | null] } | null;
 }
 
@@ -63,6 +73,7 @@ export function CombatLab() {
   const sessionRef = useRef<Session | null>(null);
   const [paused, setPaused] = useState(true);
   const [scenarioId, setScenarioId] = useState(DEFAULT_SCENARIO.id);
+  const [guard, setGuard] = useState<Guard>('none');
 
   useEffect(() => {
     const root = rootRef.current;
@@ -72,8 +83,9 @@ export function CombatLab() {
     const session: Session = {
       runner: createRunner(),
       scenario: DEFAULT_SCENARIO,
+      guard: 'none',
       loads: 0,
-      hits: [],
+      contacts: [],
       exchange: null,
     };
     sessionRef.current = session;
@@ -96,7 +108,7 @@ export function CombatLab() {
       const { runner, scenario } = session;
       const { ticks, events } = runner.advance(
         last === undefined ? 0 : now - last,
-        scenario.inputs,
+        guardedInputs(session),
       );
       if (ticks > 0) keepEvents(session, events);
       last = now;
@@ -113,11 +125,12 @@ export function CombatLab() {
         write('phase', current < 0 ? 'neutral' : movePhase(scenario.move, current));
         write('p1-health', healthText(state, 0));
         write('p2-health', healthText(state, 1));
-        write('hit', session.hits.length ? session.hits.map(hitText).join('; ') : 'none');
+        write('hit', contactsText(session.contacts, 'hit'));
+        write('block', contactsText(session.contacts, 'block'));
         write('p2-stun', stunText(state, 1));
         write('hitstop', String(state.combat[0].hitstop));
         write('advantage', advantageText(session));
-        const boxes = drawBoxes(state, session.hits);
+        const boxes = drawBoxes(state, session.contacts);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
         timeline.replaceChildren(...drawTimeline(scenario, current));
@@ -138,10 +151,11 @@ export function CombatLab() {
     action(session);
     setPaused(session.runner.paused);
     setScenarioId(session.scenario.id);
+    setGuard(session.guard);
   };
   const load = (session: Session) => {
     session.runner = createRunner();
-    session.hits = [];
+    session.contacts = [];
     session.exchange = null;
     session.loads += 1;
   };
@@ -152,11 +166,16 @@ export function CombatLab() {
     });
   const stepTick = () =>
     control((session) => {
-      keepEvents(session, session.runner.stepOnce(session.scenario.inputs));
+      keepEvents(session, session.runner.stepOnce(guardedInputs(session)));
     });
   const chooseScenario = (id: string) =>
     control((session) => {
       session.scenario = COMBAT_SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO;
+      load(session);
+    });
+  const chooseGuard = (value: Guard) =>
+    control((session) => {
+      session.guard = value;
       load(session);
     });
 
@@ -184,6 +203,21 @@ export function CombatLab() {
             {COMBAT_SCENARIOS.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm text-neutral-400">
+          P2 guard{' '}
+          <select
+            aria-label="P2 guard"
+            className="rounded bg-neutral-800 px-2 py-1 text-sm text-neutral-100"
+            value={guard}
+            onChange={(event) => chooseGuard(event.target.value as Guard)}
+          >
+            {GUARDS.map((option) => (
+              <option key={option} value={option}>
+                {option}
               </option>
             ))}
           </select>
@@ -255,6 +289,10 @@ export function CombatLab() {
           <dt>Last hit</dt>
           <dd className="text-neutral-100" data-testid="combat-hit" data-readout="hit" />
         </div>
+        <div className="flex gap-2">
+          <dt>Last block</dt>
+          <dd className="text-neutral-100" data-testid="combat-block" data-readout="block" />
+        </div>
       </dl>
       <dl
         id="combat-reaction"
@@ -302,11 +340,14 @@ export function CombatLab() {
         Player 1 plays the selected fixture move through production <code>step</code>. Boxes come
         from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code> (push), drawn in world
         units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit
-        arena. Player 2 stands still. When a hit registers, its contact point is marked with a cross
-        labelled HIT and the Last hit readout names its frame; both stay until the next hit. P2 stun
-        shows the stun state and the frames it has left, Hitstop left the frozen ticks still to
-        come, and Frame advantage the measured result of the latest hit: the frame the defender
-        could act again minus the frame the attacker could (shown once both have happened).
+        arena. Player 2 stands still; with P2 guard <code>stand</code> it holds back (right) and
+        with <code>crouch</code> down-back on every tick. When a hit registers, its contact point is
+        marked with a cross labelled HIT and the Last hit readout names its frame; a blocked hit is
+        labelled BLOCK with its chip damage and named by Last block. Both stay until the next hit or
+        block. P2 stun shows the stun state and the frames it has left, Hitstop left the frozen
+        ticks still to come, and Frame advantage the measured result of the latest hit or block: the
+        frame the defender could act again minus the frame the attacker could (shown once both have
+        happened).
       </p>
     </section>
   );
@@ -373,15 +414,34 @@ function drawBox(
 }
 
 /**
- * Keeps every `hit` of a batch of ticks (Play may run several per animation frame), if any, and
- * measures the frame advantage: each hit starts a new exchange, and the first `move-end` (not
- * interrupted) or `stun-end` of each fighter after it is the frame that fighter can act again.
+ * The scenario's inputs with P2's guard applied: P2's left, right and down bits replaced by
+ * right (`stand`) or right and down (`crouch`). Right is back: P2 starts on the right in every
+ * lab scenario. P1's frame never changes.
+ */
+function guardedInputs({ scenario, guard }: Session): (frame: number) => FrameInputs {
+  if (guard === 'none') return scenario.inputs;
+  const { LEFT, RIGHT, DOWN } = InputBit;
+  const held = guard === 'stand' ? RIGHT : RIGHT | DOWN;
+  return (frame) => {
+    const [p1, p2] = scenario.inputs(frame);
+    return [p1, (p2 & ~(LEFT | RIGHT | DOWN)) | held];
+  };
+}
+
+const isContact = (event: SimulationEvent): event is Contact =>
+  event.type === 'hit' || event.type === 'block';
+
+/**
+ * Keeps every `hit` and `block` of a batch of ticks (Play may run several per animation frame),
+ * if any, and measures the frame advantage: each hit or block starts a new exchange, and the
+ * first `move-end` (not interrupted) or `stun-end` of each fighter after it is the frame that
+ * fighter can act again.
  */
 function keepEvents(session: Session, events: readonly SimulationEvent[]): void {
-  const hits = events.filter((event): event is HitEvent => event.type === 'hit');
-  if (hits.length) session.hits = hits;
+  const contacts = events.filter(isContact);
+  if (contacts.length) session.contacts = contacts;
   for (const event of events) {
-    if (event.type === 'hit') {
+    if (isContact(event)) {
       session.exchange = { attacker: event.attacker, free: [null, null] };
     } else if (
       session.exchange &&
@@ -413,12 +473,21 @@ function healthText(state: SimulationState, player: 0 | 1): string {
   return `${fighter.health} / ${fighter.data.maxHealth}`;
 }
 
-function hitText(hit: HitEvent): string {
-  return `frame ${hit.frame}: P${hit.attacker + 1} ${hit.move} hits P${hit.defender + 1} for ${hit.damage}`;
+/** The latest batch's events of `type`, or `none`. */
+function contactsText(contacts: readonly Contact[], type: Contact['type']): string {
+  const shown = contacts.filter((contact) => contact.type === type);
+  if (!shown.length) return 'none';
+  return shown
+    .map(({ frame, attacker, move, defender, damage }) =>
+      type === 'hit'
+        ? `frame ${frame}: P${attacker + 1} ${move} hits P${defender + 1} for ${damage}`
+        : `frame ${frame}: P${defender + 1} blocks P${attacker + 1} ${move}, chip ${damage}`,
+    )
+    .join('; ');
 }
 
-/** A cross at the contact point, labelled, so the hit is not shown by colour only. */
-function drawContact(hit: HitEvent): [mark: SVGElement, label: SVGElement] {
+/** A cross at the contact point, labelled, so the hit or block is not shown by colour only. */
+function drawContact(hit: Contact): [mark: SVGElement, label: SVGElement] {
   const x = hit.contact.x / SUBUNITS_PER_UNIT;
   const y = -hit.contact.y / SUBUNITS_PER_UNIT;
   const mark = svg('path', {
@@ -437,14 +506,14 @@ function drawContact(hit: HitEvent): [mark: SVGElement, label: SVGElement] {
     'stroke-linejoin': 'round',
     'paint-order': 'stroke',
   });
-  label.textContent = `HIT ${hit.damage}`;
+  label.textContent = `${hit.type === 'hit' ? 'HIT' : 'BLOCK'} ${hit.damage}`;
   return [mark, label];
 }
 
 /** Every box's rectangle, then every label on top, and the number of active hitboxes. */
 function drawBoxes(
   state: SimulationState,
-  hits: readonly HitEvent[],
+  contacts: readonly Contact[],
 ): { elements: SVGElement[]; hitboxes: number } {
   const boxes = combatBoxes(state.combat, state.fighters);
   const drawn = PLAYERS.flatMap((player) => {
@@ -459,7 +528,7 @@ function drawBoxes(
       ...boxes[player].hitboxes.map((box) => drawBox(box, 'hitbox', player, 'above')),
     ];
   });
-  drawn.push(...hits.map(drawContact));
+  drawn.push(...contacts.map(drawContact));
   return {
     elements: [...drawn.map(([rect]) => rect), ...drawn.map(([, label]) => label)],
     hitboxes: boxes[0].hitboxes.length + boxes[1].hitboxes.length,
