@@ -404,7 +404,7 @@ test('chain: a buffered heavy and a special cancel the previous move; the timeli
   const move = page.getByTestId('combat-p1-move');
   const light = page.getByTestId('combat-timeline').getByRole('listitem');
   const heavy = page.getByTestId('combat-timeline-1').getByRole('listitem');
-  await expect(page.getByRole('group', { name: 'Buffer and cancels' })).toContainText('P1 buffer');
+  await expect(page.getByRole('region', { name: 'Buffer and cancels' })).toContainText('P1 buffer');
   await expect(sequence).toHaveText('none');
   await expect(buffer).toHaveText('none');
   // The light (3 / 2 / 6) cancels on hit on move frames 4..7: labelled in text and attribute.
@@ -472,4 +472,49 @@ test('chain: a buffered heavy and a special cancel the previous move; the timeli
   await expect(sequence).toHaveText('none');
   await expect(buffer).toHaveText('none');
   await expect(page.getByTestId('combat-timeline-1')).toHaveCount(0);
+});
+
+test('a command buffered in hitstun is marked on the timeline by its frame and comes out', async ({
+  page,
+}, testInfo) => {
+  await page.goto(COMBAT_LAB);
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('chain-stun');
+  await expectNeutralAtFrameZero(page);
+  const buffer = page.getByTestId('combat-p1-buffer');
+  const move = page.getByTestId('combat-p1-move');
+  const stunRow = page.getByTestId('combat-timeline-stun');
+  await expect(stunRow).toHaveCount(0);
+
+  // P2's light hits P1 on frame 33; P1 is in hitstun on frames 37..48 and presses on frame 46.
+  await stepTo(page, 46);
+  await expect(page.getByTestId('combat-hit')).toHaveText('frame 33: P2 light hits P1 for 30');
+  await expect(buffer).toHaveText('none');
+  await expect(stunRow).toHaveCount(0);
+  await stepTo(page, 47);
+  await expect(move).toHaveText('neutral');
+  await expect(buffer).toHaveText('punch (5 left)');
+  await expect(stunRow.getByRole('listitem')).toHaveText(['46buf']);
+  await expect(stunRow.getByRole('listitem')).toHaveAttribute('data-buffered', 'punch');
+  await expect(stunRow.getByRole('listitem')).toHaveAttribute(
+    'title',
+    'frame 46: command punch entered the buffer during hitstun',
+  );
+  await stepTo(page, 49);
+  await expect(buffer).toHaveText('punch (3 left)');
+  await expect(move).toHaveText('neutral');
+  await page.screenshot({
+    path: testInfo.outputPath('combat-lab-chain-stun-buffered-frame-49.png'),
+    fullPage: true,
+  });
+
+  // Frame 49 is the tick the hitstun ends: the buffered light starts, exactly once.
+  await stepTo(page, 50);
+  await expect(move).toHaveText('light');
+  await expect(page.getByTestId('combat-p1-move-frame')).toHaveText('0');
+  await expect(buffer).toHaveText('none');
+  await expect(page.getByTestId('combat-p1-sequence')).toHaveText('light (running)');
+  await expect(stunRow.getByRole('listitem')).toHaveText(['46buf']);
+
+  await button(page, 'Reset').click();
+  await expect(stunRow).toHaveCount(0);
 });

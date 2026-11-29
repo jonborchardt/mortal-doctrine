@@ -540,6 +540,22 @@ export function combatChainScript(frame: number): FrameInputs {
   return [p0, 0];
 }
 
+/**
+ * A Combat Lab scenario in which player 0 buffers a command while stunned (`CHAIN_COMMANDS`,
+ * `CHAIN_COMBAT_DATA`, `COMBAT_LAB_ARENA`): player 1 walks in and hits with its light on frame
+ * 33; player 0 is in hitstun on frames 37..48 and presses A1 on frame 46, so its own light waits
+ * in the buffer and starts on frame 49, the tick the stun ends.
+ */
+export const CHAIN_STUN_SCENARIO: CombatScenario = {
+  id: 'chain-stun',
+  name: 'Buffer in hitstun: light pressed on frame 46, starts on 49',
+  move: CHAIN_LIGHT,
+  start: 49,
+  inputs: (frame) => [frame === 46 ? A1 : 0, frame < 28 ? LEFT : frame === 30 ? A1 : 0],
+  commands: CHAIN_COMMANDS,
+  data: CHAIN_COMBAT_DATA,
+};
+
 /** The Combat Lab's chain scenario: the first loop of `combatChainScript`, then nothing. */
 export const CHAIN_SCENARIO: CombatScenario = {
   id: 'chain',

@@ -854,7 +854,7 @@ export function updateCombatHits(
       return { ...fighter, action: stun };
     }
     if (action.kind !== 'move' || hits[player].length === 0) return fighter;
-    const ascending = (groups: number[]) => groups.sort((a, b) => a - b);
+    const sortGroups = (groups: number[]) => groups.sort((a, b) => a - b);
     const connected = [...action.connected, ...hits[player].map(({ group }) => group)];
     const blocked = [
       ...action.blocked,
@@ -862,7 +862,7 @@ export function updateCombatHits(
     ];
     return {
       ...fighter,
-      action: { ...action, connected: ascending(connected), blocked: ascending(blocked) },
+      action: { ...action, connected: sortGroups(connected), blocked: sortGroups(blocked) },
     };
   };
   return { slice: [apply(0), apply(1)], events };

@@ -617,7 +617,8 @@ standing punch, 3 / 2 / 6, 30 damage), `CHAIN_HEAVY` (`heavy`, 4 / 3 / 12, 70 da
 cancels; `CHAIN_COMBAT_DATA` (those three, `buffer: 5`); `combatChainScript` (a 120-frame loop
 for `COMBAT_LAB_ARENA`: player 0 walks in and plays the chain against a standing player 1); and
 `CHAIN_SCENARIO`, the Combat Lab scenario that plays its first loop (a `CombatScenario` may
-carry its own `commands` and `data`).
+carry its own `commands` and `data`), and `CHAIN_STUN_SCENARIO`, in which player 1 hits player 0
+and player 0 buffers its light during the hitstun (pressed on frame 46, out on 49).
 
 Reaction data of the fixture hitboxes:
 
@@ -660,7 +661,8 @@ player 2 hold back or down-back on every tick, and a Last block readout names ea
 chain scenario plays `CHAIN_SCENARIO`: a P1 sequence readout lists the moves player 1 started
 with how each ended, a P1 buffer readout shows the buffered commands and their frames left, and
 the timeline has one row per move, with cancel windows labelled by condition and the cancelled
-frame and the frame a command was buffered on marked.
+frame and the frame a command was buffered on marked; a command buffered while player 1 is
+stunned (`CHAIN_STUN_SCENARIO`) is marked in a last row by its frame number.
 
 ## Tests
 

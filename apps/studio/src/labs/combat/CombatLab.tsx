@@ -11,6 +11,7 @@ import {
 } from '@mortal-doctrine/combat';
 import {
   CHAIN_SCENARIO,
+  CHAIN_STUN_SCENARIO,
   COMBAT_LAB_ARENA,
   COMBAT_SCENARIOS,
   FIXTURE_COMBAT_DATA,
@@ -59,8 +60,15 @@ interface SequenceEntry {
   reason: MoveEndEvent['reason'] | null;
   /** The move frame it would have shown on the tick it was cancelled. */
   cancelledAt: number | null;
-  /** Move frames shown while a command entered the buffer, with that command's id. */
-  readonly buffered: Map<number, string>;
+  /** Move frames shown while commands entered the buffer, with those commands' ids. */
+  readonly buffered: Map<number, string[]>;
+}
+/** A command player 1 buffered while not in a move (stunned), for the timeline's last row. */
+interface StunBuffered {
+  readonly frame: number;
+  readonly command: string;
+  /** What player 1 was in: the stun kind. */
+  readonly during: string;
 }
 // Timeline text for a cancel window's condition; the full word is in the cell's title.
 const CANCEL_LABELS = { hit: 'hit', block: 'blk', either: 'h/b', always: 'any' } as const;
@@ -80,11 +88,17 @@ interface Session {
   exchange: { attacker: 0 | 1; free: [number | null, number | null] } | null;
   /** The moves player 1 started since the last load, in order. */
   sequence: SequenceEntry[];
+  /** Commands buffered while player 1 was not in a move, since the last load. */
+  stunBuffered: StunBuffered[];
   /** The state before each tick of the batch being run, by frame (filled by `inputsOf`). */
   before: Map<number, SimulationState>;
 }
 
-const SCENARIOS: readonly CombatScenario[] = [...COMBAT_SCENARIOS, CHAIN_SCENARIO];
+const SCENARIOS: readonly CombatScenario[] = [
+  ...COMBAT_SCENARIOS,
+  CHAIN_SCENARIO,
+  CHAIN_STUN_SCENARIO,
+];
 const DEFAULT_SCENARIO = SCENARIOS[0] as CombatScenario;
 
 export function CombatLab() {
@@ -109,6 +123,7 @@ export function CombatLab() {
       contacts: [],
       exchange: null,
       sequence: [],
+      stunBuffered: [],
       before: new Map(),
     };
     sessionRef.current = session;
@@ -167,7 +182,10 @@ export function CombatLab() {
         const boxes = drawBoxes(state, session.contacts);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
-        timeline.replaceChildren(...drawTimelines(scenario, session.sequence, current));
+        timeline.replaceChildren(
+          ...drawTimelines(scenario, session.sequence, current),
+          ...drawStunBuffered(session.stunBuffered),
+        );
       }
       request = requestAnimationFrame(loop);
     });
@@ -192,6 +210,7 @@ export function CombatLab() {
     session.contacts = [];
     session.exchange = null;
     session.sequence = [];
+    session.stunBuffered = [];
     session.before.clear();
     session.loads += 1;
   };
@@ -353,32 +372,30 @@ export function CombatLab() {
           />
         </div>
       </dl>
-      <dl
-        id="combat-chain"
-        role="group"
-        aria-label="Buffer and cancels"
-        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
-      >
-        <div className="flex gap-2">
-          <dt>P1 sequence</dt>
-          <dd
-            className="text-neutral-100"
-            data-testid="combat-p1-sequence"
-            data-readout="sequence"
-          />
-        </div>
-        <div className="flex gap-2">
-          <dt>P1 buffer</dt>
-          <dd className="text-neutral-100" data-testid="combat-p1-buffer" data-readout="buffer" />
-        </div>
-      </dl>
+      <section aria-label="Buffer and cancels">
+        <dl id="combat-chain" className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400">
+          <div className="flex gap-2">
+            <dt>P1 sequence</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-p1-sequence"
+              data-readout="sequence"
+            />
+          </div>
+          <div className="flex gap-2">
+            <dt>P1 buffer</dt>
+            <dd className="text-neutral-100" data-testid="combat-p1-buffer" data-readout="buffer" />
+          </div>
+        </dl>
+      </section>
       <section aria-label="Phase timeline" className="font-mono text-xs">
         <h2 className="mb-1 text-sm text-neutral-400">
           Phase timeline of {scenario.move.id}: one cell per move frame (S startup, A active, R
-          recovery); the current frame is outlined and marked ▲. A cancel window is labelled with
-          its condition (hit, blk block, h/b either, any always), the frame a move was cancelled on
-          with cxl, and the frame shown when a command entered the buffer with buf. Each move P1
-          starts gets its own row.
+          recovery); the current frame is outlined and marked ▲. Each move P1 starts gets its own
+          row. Marks under a cell: a cancel window&apos;s condition (hit, blk = block, h/b = either,
+          any = always), cxl = the move was cancelled on this frame, buf = a command entered the
+          buffer while this frame showed. Commands buffered while P1 was stunned are listed by frame
+          number in a last row, no move.
         </h2>
         <div ref={timelineRef} className="space-y-1" />
       </section>
@@ -525,11 +542,19 @@ function keepEvents(session: Session, events: readonly SimulationEvent[]): void 
         if (event.reason === 'cancelled' && prior?.kind === 'move') {
           last.cancelledAt = prior.frame + 1;
         }
-      } else if (event.type === 'command' && last) {
+      } else if (event.type === 'command') {
         // The state after the command's tick: the next tick's `before`, or the current state.
         const { action, buffered } = (before.get(event.frame + 1) ?? runner.state).combat[0];
-        if (action.kind === 'move' && buffered.some((entry) => entry.command === event.command)) {
-          last.buffered.set(action.frame, event.command);
+        if (!buffered.some((entry) => entry.command === event.command)) {
+          // Used or dropped on its own tick: nothing to mark.
+        } else if (action.kind === 'move' && last) {
+          last.buffered.set(action.frame, [
+            ...(last.buffered.get(action.frame) ?? []),
+            event.command,
+          ]);
+        } else {
+          const during = action.kind === 'stun' ? action.stun : action.kind;
+          session.stunBuffered.push({ frame: event.frame, command: event.command, during });
         }
       }
     }
@@ -676,7 +701,7 @@ function drawTimeline(
     /** A second line of text under the phase letter, so no mark is shown by colour only. */
     const mark = (text: string, title: string) => {
       const line = document.createElement('span');
-      line.className = 'block text-[9px] leading-tight';
+      line.className = 'block text-[10px] leading-tight';
       line.textContent = text;
       cell.append(line);
       cell.title += `; ${title}`;
@@ -692,11 +717,44 @@ function drawTimeline(
       cell.dataset.cancelled = 'true';
       mark('cxl', 'cancelled here');
     }
-    const command = buffered.get(frame);
-    if (command !== undefined) {
-      cell.dataset.buffered = command;
-      mark('buf', `command ${command} entered the buffer`);
+    const commands = buffered.get(frame);
+    if (commands) {
+      cell.dataset.buffered = commands.join(' ');
+      mark('buf', `command ${commands.join(', ')} entered the buffer`);
     }
     return cell;
   });
+}
+
+/**
+ * The row `combat-timeline-stun`, if any command was buffered while player 1 was not in a move:
+ * one cell per command, showing the frame it was recognised on and the same `buf` mark.
+ */
+function drawStunBuffered(entries: readonly StunBuffered[]): HTMLElement[] {
+  if (entries.length === 0) return [];
+  const label = document.createElement('span');
+  label.className = 'text-neutral-400';
+  label.textContent = 'no move';
+  const list = document.createElement('ol');
+  list.dataset.testid = 'combat-timeline-stun';
+  list.setAttribute('aria-label', 'Commands buffered while P1 was not in a move');
+  list.className = 'flex flex-wrap items-start gap-0.5';
+  list.replaceChildren(
+    ...entries.map(({ frame, command, during }) => {
+      const cell = document.createElement('li');
+      cell.dataset.buffered = command;
+      cell.className =
+        'min-w-6 rounded-sm bg-neutral-700 px-0.5 py-0.5 text-center text-neutral-100';
+      cell.title = `frame ${frame}: command ${command} entered the buffer during ${during}`;
+      cell.textContent = String(frame);
+      const line = document.createElement('span');
+      line.className = 'block text-[10px] leading-tight';
+      line.textContent = 'buf';
+      cell.append(line);
+      return cell;
+    }),
+  );
+  const element = document.createElement('div');
+  element.replaceChildren(label, list);
+  return [element];
 }
