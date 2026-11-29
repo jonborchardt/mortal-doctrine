@@ -2,7 +2,7 @@
 // multi-hit move, block pushback mid-screen and in the corner, mirror symmetry, determinism,
 // restore mid-blockstun and validation. The pure guard rules are in
 // packages/combat/tests/blocking.test.ts.
-import { moveFrames, type BlockEvent, type HitEvent, type Move } from '@mortal-doctrine/combat';
+import { moveFrames, type Move } from '@mortal-doctrine/combat';
 import {
   combatBlockScript,
   FIXTURE_COMBAT_DATA,
@@ -69,15 +69,14 @@ function at(x0: number, x1: number): SimulationState {
   };
 }
 
-/** Player 0 presses `button` on frame 0 (the sweep: down first); player 1 holds `guard`. */
+/** Player 0 presses `button` on frame 0; player 1 holds `guard`. */
 const attack =
   (button: number, guard: number): InputProvider =>
-  (frame) => {
-    if (button === SWEEP_INPUT) return [frame === 1 ? DOWN | A1 : frame < 20 ? DOWN : 0, guard];
-    return [frame === 0 ? button : 0, guard];
-  };
-/** Stands for the sweep in `attack`: crouch on frame 0, crouching punch on frame 1. */
-const SWEEP_INPUT = -1;
+  (frame) => [frame === 0 ? button : 0, guard];
+/** Player 0 crouches on frame 0 and sweeps on frame 1; player 1 holds `guard`. */
+const sweepAttack =
+  (guard: number): InputProvider =>
+  (frame) => [frame === 1 ? DOWN | A1 : frame < 20 ? DOWN : 0, guard];
 
 const ofType = <T extends SimulationEvent['type']>(events: readonly SimulationEvent[], type: T) =>
   events.filter((event): event is Extract<SimulationEvent, { type: T }> => event.type === type);
@@ -169,15 +168,15 @@ describe('blockstun', () => {
   };
 
   it.each([
-    // [move, the range blocked last, its move frame k, block advantage, start, guard]
-    ['jab', JAB, 0, 3, -1, at(RIGHT_WALL - 6000, RIGHT_WALL), A1, STAND_GUARD], // 4 − (9 − 1 − 3)
-    ['flick', FLICK, 0, 0, -2, at(40_000, 46_000), A2, CROUCH_GUARD], // 2 − (5 − 1 − 0)
-    ['two-hit', TWO_HIT, 1, 5, 2, at(RIGHT_WALL - 6000, RIGHT_WALL), A3, STAND_GUARD], // 6 − 4
-    ['sweep', SWEEP, 0, 5, -4, at(40_000, 46_000), SWEEP_INPUT, CROUCH_GUARD], // 6 − (16 − 1 − 5)
+    // [move, the range blocked last, its move frame k, block advantage, start, inputs]
+    ['jab', JAB, 0, 3, -1, at(RIGHT_WALL - 6000, RIGHT_WALL), attack(A1, STAND_GUARD)], // 4 − (9 − 1 − 3)
+    ['flick', FLICK, 0, 0, -2, at(40_000, 46_000), attack(A2, CROUCH_GUARD)], // 2 − (5 − 1 − 0)
+    ['two-hit', TWO_HIT, 1, 5, 2, at(RIGHT_WALL - 6000, RIGHT_WALL), attack(A3, STAND_GUARD)], // 6 − 4
+    ['sweep', SWEEP, 0, 5, -4, at(40_000, 46_000), sweepAttack(CROUCH_GUARD)], // 6 − (16 − 1 − 5)
   ] as const)(
     '%s on block → advantage blockstun − (T − 1 − k)',
-    (_id, move, range, k, expected, start, button, guard) => {
-      expect(measure(trace(start, attack(button, guard), 50))).toBe(expected);
+    (_id, move, range, k, expected, start, inputs) => {
+      expect(measure(trace(start, inputs, 50))).toBe(expected);
       expect(formula(move, range, k)).toBe(expected);
     },
   );
@@ -207,8 +206,8 @@ describe('a blocked multi-hit move', () => {
 
 describe('block pushback', () => {
   /** Both x displacements after the attack, at rest, and the block count. */
-  const displacement = (x0: number, x1: number, button: number, guard: number) => {
-    const ticks = trace(at(x0, x1), attack(button, guard), 50);
+  const displacement = (x0: number, x1: number, inputs: InputProvider) => {
+    const ticks = trace(at(x0, x1), inputs, 50);
     const end = stateAt(ticks, 49);
     expect(end.fighters.map((fighter) => fighter.vx)).toEqual([0, 0]);
     expect(end.combat.map((fighter) => fighter.action.kind)).toEqual(['neutral', 'neutral']);
@@ -220,20 +219,22 @@ describe('block pushback', () => {
 
   // Crouching guard, so the defender never walks; ground friction 400.
   it.each([
-    ['flick, block pushback 300: 300', A2, 300],
-    ['sweep, block pushback 1000: 1000 + 600 + 200', SWEEP_INPUT, 1800],
+    ['flick, block pushback 300: 300', attack(A2, CROUCH_GUARD), 300],
+    ['sweep, block pushback 1000: 1000 + 600 + 200', sweepAttack(CROUCH_GUARD), 1800],
     // Group 0 passes over a crouching fighter; group 1: 1200 + 800 + 400.
-    ['two-hit, block pushback 1200: 1200 + 800 + 400', A3, 2400],
-  ])('mid-screen: %s moves the defender only', (_name, button, distance) => {
-    expect(displacement(40_000, 46_000, button, CROUCH_GUARD)).toEqual([0, distance]);
+    ['two-hit, block pushback 1200: 1200 + 800 + 400', attack(A3, CROUCH_GUARD), 2400],
+  ])('mid-screen: %s moves the defender only', (_name, inputs, distance) => {
+    expect(displacement(40_000, 46_000, inputs)).toEqual([0, distance]);
   });
 
   it('corner: the wall’s share moves the attacker, under the M2.03 rule', () => {
     // Pinned: the attacker takes all of the jab's 800 + 400.
-    expect(displacement(RIGHT_WALL - 6000, RIGHT_WALL, A1, STAND_GUARD)).toEqual([-1200, 0]);
+    expect(displacement(RIGHT_WALL - 6000, RIGHT_WALL, attack(A1, STAND_GUARD))).toEqual([
+      -1200, 0,
+    ]);
     // The sweep against a crouching defender 500 from the wall: 500 / 500 on the first step,
     // then 600 + 200 to the attacker.
-    expect(displacement(RIGHT_WALL - 6500, RIGHT_WALL - 500, SWEEP_INPUT, CROUCH_GUARD)).toEqual([
+    expect(displacement(RIGHT_WALL - 6500, RIGHT_WALL - 500, sweepAttack(CROUCH_GUARD))).toEqual([
       -1300, 500,
     ]);
   });
@@ -248,13 +249,12 @@ describe('mirror symmetry', () => {
   /** Every fixture intersection here has an even `l + r`: contact x → W − x (combat README). */
   const mirrorOf = (event: SimulationEvent): SimulationEvent => {
     if (event.type === 'hit' || event.type === 'block') {
-      const mirrored: HitEvent | BlockEvent = {
+      return {
         ...event,
         attacker: swapPlayer(event.attacker),
         defender: swapPlayer(event.defender),
         contact: { x: WIDTH - event.contact.x, y: event.contact.y },
       };
-      return mirrored;
     }
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
@@ -268,12 +268,12 @@ describe('mirror symmetry', () => {
       attack(A1, RIGHT),
       20,
     ],
-    ['a crouching block mid-screen', at(40_000, 46_000), attack(SWEEP_INPUT, CROUCH_GUARD), 30],
+    ['a crouching block mid-screen', at(40_000, 46_000), sweepAttack(CROUCH_GUARD), 30],
     ['the two-hit blocked twice', at(RIGHT_WALL - 6000, RIGHT_WALL), attack(A3, RIGHT), 30],
     [
       'a crouching block 500 from the wall',
       at(RIGHT_WALL - 6500, RIGHT_WALL - 500),
-      attack(SWEEP_INPUT, CROUCH_GUARD),
+      sweepAttack(CROUCH_GUARD),
       30,
     ],
     ['the block script', createInitialState(OPTIONS), combatBlockScript, 720],

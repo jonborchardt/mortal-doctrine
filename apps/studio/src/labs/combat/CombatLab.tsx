@@ -428,6 +428,9 @@ function guardedInputs({ scenario, guard }: Session): (frame: number) => FrameIn
   };
 }
 
+const isContact = (event: SimulationEvent): event is Contact =>
+  event.type === 'hit' || event.type === 'block';
+
 /**
  * Keeps every `hit` and `block` of a batch of ticks (Play may run several per animation frame),
  * if any, and measures the frame advantage: each hit or block starts a new exchange, and the
@@ -435,12 +438,10 @@ function guardedInputs({ scenario, guard }: Session): (frame: number) => FrameIn
  * fighter can act again.
  */
 function keepEvents(session: Session, events: readonly SimulationEvent[]): void {
-  const contacts = events.filter(
-    (event): event is Contact => event.type === 'hit' || event.type === 'block',
-  );
+  const contacts = events.filter(isContact);
   if (contacts.length) session.contacts = contacts;
   for (const event of events) {
-    if (event.type === 'hit' || event.type === 'block') {
+    if (isContact(event)) {
       session.exchange = { attacker: event.attacker, free: [null, null] };
     } else if (
       session.exchange &&
