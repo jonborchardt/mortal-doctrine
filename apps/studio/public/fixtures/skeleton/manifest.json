@@ -19,6 +19,10 @@
     "thigh-left-plain": "textures/thigh-left-plain@2x.png",
     "shin-left-plain": "textures/shin-left-plain@2x.png",
     "thigh-right-plain": "textures/thigh-right-plain@2x.png",
-    "shin-right-plain": "textures/shin-right-plain@2x.png"
+    "shin-right-plain": "textures/shin-right-plain@2x.png",
+    "upper-arm-left-plain": "textures/upper-arm-left-plain@2x.png",
+    "forearm-left-plain": "textures/forearm-left-plain@2x.png",
+    "upper-arm-right-plain": "textures/upper-arm-right-plain@2x.png",
+    "forearm-right-plain": "textures/forearm-right-plain@2x.png"
   }
 }
