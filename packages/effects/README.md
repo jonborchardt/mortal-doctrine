@@ -26,7 +26,7 @@ other than `type`, rollback, wiring into `apps/game` (M1.18).
 | `effects.active`                                                                   | Diagnostics: `{ id, key, ageMs, lifetimeMs }` per active effect, oldest first.                                              |
 | `effects.destroy()`                                                                | Destroys every effect's display objects and the container. Idempotent; the renderer calls it on unregister.                 |
 | `KEY_WINDOW_FRAMES`                                                                | 600: spawned-event keys older than this many frames before the newest snapshot frame are forgotten.                         |
-| `CORE_EFFECTS`, `CORE_MAPPING`, `FIXTURE_EVENTS`, `TWIN_LAND_EVENTS` (`./testing`) | Core placeholder effects, a mapping for every current event type, and representative events (including two identical ones). |
+| `CORE_EFFECTS`, `CORE_MAPPING`, `FIXTURE_EVENTS`, `TWIN_LAND_EVENTS` (`./testing`) | Core placeholder effects, a mapping for every event type with an anchor, and representative events (two of them identical). |
 
 Errors name the offending field: `0.id: must be "core/<name>" or "<character>/<name>" in
 kebab-case`, `2.id: duplicate effect id "core/land-ring"`, `1.lifetimeMs: …`,
@@ -46,8 +46,9 @@ units: logical pixels at view scale 1).
 ## Rules
 
 **Position.** An effect spawns at the event's `player` fighter position in the snapshot drawn
-with it, plus the mapping's `offset` (sub-units). Events without a `player` (combat `hit`) spawn
-nothing yet.
+with it, plus the mapping's `offset` (sub-units). A combat `hit` spawns at its `contact` point
+plus the `offset`, whatever the fighters' positions. Other events without a `player` (`block`,
+`combo`, `combo-end`) spawn nothing.
 It stays at that world position and follows the view (camera) on every drawn frame. In a
 multi-tick batch, an earlier tick's event uses the latest snapshot position.
 
@@ -81,7 +82,7 @@ renderer.onFrame((elapsedMs) => {
 
 ## Integration points
 
-- **Consumes** `RenderFrame` (`state.fighters[player]`, `events`, `view`) from
-  `@mortal-doctrine/renderer`, and display time from the host.
+- **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including `hit.contact`,
+  `view`) from `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
 - **Used by** the Studio Effects Lab (`/labs/effects`). Not wired into `apps/game` yet.

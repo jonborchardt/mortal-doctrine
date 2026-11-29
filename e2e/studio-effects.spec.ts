@@ -65,6 +65,10 @@ test('fire, re-feed, pause and step, restore, expire and reset', async ({ page }
     'core/dust-burst 33.3 / 900 ms',
   ]);
   await expectColours(page, [{ point: LAND_RING_POINT, colour: LAND_RING }]);
+  // A hit spawns its mapped effect (at its contact point) once.
+  await button(page, 'Fire hit (P1 on P2)').click();
+  await expect(readout(page, 'count')).toHaveText('3');
+  await expect(activeItems(page).nth(2)).toHaveText('core/command-flash 0.0 / 400 ms');
   // Review evidence: paused with both effects mid-lifetime.
   await page.screenshot({ path: testInfo.outputPath('effects-lab-paused-mid-lifetime.png') });
 

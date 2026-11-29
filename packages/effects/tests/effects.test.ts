@@ -93,6 +93,71 @@ describe('spawning', () => {
   });
 });
 
+describe('hit effects', () => {
+  const { contact } = FIXTURE_EVENTS.hit;
+  const at = (effects: EffectsRenderable, index = 0) => effects.container.children[index];
+
+  it('spawns a mapped hit at its contact point, through the view', () => {
+    const effects = create();
+    feed(effects, 11, [FIXTURE_EVENTS.hit]);
+    expect(ids(effects)).toEqual([CORE_MAPPING.hit!.effect]);
+    expect(at(effects)?.position).toMatchObject(worldToScreen(VIEW, contact.x, contact.y));
+    expect(at(effects)?.scale.x).toBe(VIEW.scale);
+  });
+
+  it('adds the mapping offset to the contact point', () => {
+    const effects = createEffectsRenderable({
+      definitions: CORE_EFFECTS,
+      mapping: { hit: { effect: 'core/dust-burst', offset: { x: -300, y: 1200 } } },
+    });
+    feed(effects, 11, [FIXTURE_EVENTS.hit]);
+    expect(at(effects)?.position).toMatchObject(
+      worldToScreen(VIEW, contact.x - 300, contact.y + 1200),
+    );
+  });
+
+  it('does not depend on fighter positions', () => {
+    const moved = create();
+    feed(moved, 11, [FIXTURE_EVENTS.hit]);
+    const initial = create();
+    initial.update({
+      state: { ...INITIAL, frame: 11 },
+      previous: undefined,
+      alpha: 0,
+      events: [FIXTURE_EVENTS.hit],
+      view: VIEW,
+    });
+    expect(at(initial)?.position).toMatchObject({ x: at(moved)!.x, y: at(moved)!.y });
+  });
+
+  it('spawns each hit identity once, again after a backwards frame or clear()', () => {
+    const effects = create();
+    feed(effects, 11, [FIXTURE_EVENTS.hit]);
+    feed(effects, 11, [FIXTURE_EVENTS.hit]);
+    feed(effects, 14, [FIXTURE_EVENTS.hit]);
+    expect(effects.active).toHaveLength(1);
+    feed(effects, 10, []);
+    expect(effects.active).toEqual([]);
+    feed(effects, 11, [FIXTURE_EVENTS.hit]);
+    feed(effects, 12, [FIXTURE_EVENTS.hit]);
+    expect(effects.active).toHaveLength(1);
+    effects.clear();
+    feed(effects, 12, [FIXTURE_EVENTS.hit]);
+    feed(effects, 13, [FIXTURE_EVENTS.hit]);
+    expect(effects.active).toHaveLength(1);
+  });
+
+  it('still spawns nothing for a mapped block', () => {
+    const effects = createEffectsRenderable({
+      definitions: CORE_EFFECTS,
+      mapping: { ...CORE_MAPPING, block: { effect: 'core/dust-burst' } },
+    });
+    feed(effects, 11, [{ ...FIXTURE_EVENTS.hit, type: 'block' }]);
+    expect(effects.active).toEqual([]);
+    expect(effects.container.children).toHaveLength(0);
+  });
+});
+
 describe('idempotence', () => {
   it('spawns each event identity once, clears on a backwards frame or clear(), then respawns once', () => {
     const effects = create();
