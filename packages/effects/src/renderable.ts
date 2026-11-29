@@ -50,7 +50,7 @@ interface Effect {
 
 /**
  * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter (a `hit` at its contact point). Effects age only by
+ * identity, at the event's fighter (a `hit` or `block` at its contact point). Effects age only by
  * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
  * definitions or mapping.
  */
@@ -129,8 +129,10 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       const occurrences = new Map<string, number>();
       for (const event of events) {
         const target = mapping[event.type];
-        // `hit` anchors to its contact point; other events without a `player` spawn nothing.
-        if (!target || (event.type !== 'hit' && !('player' in event))) continue;
+        // `hit` and `block` anchor to their contact point; other events without a `player`
+        // spawn nothing.
+        const atContact = event.type === 'hit' || event.type === 'block';
+        if (!target || (!atContact && !('player' in event))) continue;
         const fields = event as unknown as Readonly<Record<string, unknown>>;
         const base = JSON.stringify(
           Object.keys(fields)
@@ -142,7 +144,7 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        const anchor = event.type === 'hit' ? event.contact : state.fighters[event.player];
+        const anchor = atContact ? event.contact : state.fighters[event.player];
         const definition = byId.get(target.effect)!;
         spawn(
           definition,

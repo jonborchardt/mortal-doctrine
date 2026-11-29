@@ -440,7 +440,9 @@ export function IntegrationLab() {
           The HUD over the match shows both health bars and each attacker&apos;s combo (hits and
           damage). The red segment behind a bar is recent damage: it holds for 30 frames after the
           last hit, then drains. A combo readout stays for 60 frames after the combo ends. The HUD
-          readouts above are the values it draws, as fractions of full health.
+          readouts above are the values it draws, as fractions of full health. A hit shows an orange
+          spark at the contact point, plays a low tone and shakes the camera; a block shows a pale
+          blue flash, plays a short high tone and shakes less.
         </p>
         <p>
           Reset returns to the seeded fixture, paused at frame 0. Record restarts from the fixture,
