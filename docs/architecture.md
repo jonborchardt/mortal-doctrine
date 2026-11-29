@@ -174,9 +174,9 @@ KO and the combo HUD are later tickets.
   move, and a fighter still in a move whose new frame lies in a cancel window whose condition
   holds starts the first matching cancel target instead (`move-end` `cancelled`, then
   `move-start`, on the tick the old move would have shown that frame). A start empties the
-  buffer. Otherwise buffered commands age by one tick (they last `buffer` unfrozen ticks) and a
-  fighter in a move or stun buffers this tick's commands; on a frozen tick commands are only
-  recorded. A stun that runs out ends (`stun-end`) and ends the opponent's combo with it
+  buffer. Otherwise buffered commands age by one tick (they last `buffer` unfrozen ticks) and
+  this tick's commands are buffered, also by a neutral fighter for whose stance no move fits
+  them; on a frozen tick commands are only recorded. A stun that runs out ends (`stun-end`) and ends the opponent's combo with it
   (`combo-end` directly after, with the final totals).
 - **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
   who is grounded becomes neutral (`move-end`, `landed`).

@@ -51,7 +51,8 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   // 3. Combat actions: running moves advance or complete and stuns count down or end. Then this
   //    tick's commands plus the buffered ones select a move for the start-of-tick stance: any
   //    move for a neutral fighter, a cancel target for a fighter in an open cancel window.
-  //    Fighters that cannot act buffer this tick's commands.
+  //    A fighter that starts no move (in a move or stun, or neutral with no move for its stance)
+  //    buffers this tick's commands.
   const actions = updateCombatActions(state.combat, {
     frame,
     fighters: state.fighters,

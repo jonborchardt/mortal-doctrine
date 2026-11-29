@@ -543,7 +543,8 @@ function cancelHolds(
  * fighter still in a move does the same among the targets of that move's cancels whose window
  * covers the new move frame and whose condition holds (`move-end` `cancelled`, then
  * `move-start`). Starting a move empties the buffer. Otherwise the buffered commands age by one
- * tick, and a fighter in a move or stun buffers this tick's commands. Pure.
+ * tick and this tick's commands enter the buffer, whatever the fighter is doing (a neutral
+ * fighter's command that fits no move in its stance can start one on a later tick). Pure.
  */
 export function updateCombatActions(
   slice: CombatSlice,
@@ -656,15 +657,14 @@ export function updateCombatActions(
         };
       }
     }
-    // Nothing started: the buffered commands age, and a fighter that cannot act keeps this
-    // tick's commands.
+    // Nothing started: the buffered commands age, and this tick's commands enter the buffer.
     const aged = buffered.flatMap((entry) =>
       entry.frames > 1 ? [{ ...entry, frames: entry.frames - 1 }] : [],
     );
     return {
       ...slice[player],
       action,
-      buffered: action.kind === 'neutral' ? aged : record(aged, fired, data.buffer),
+      buffered: record(aged, fired, data.buffer),
     };
   };
   const advanced = [advance(0), advance(1)] as const;
