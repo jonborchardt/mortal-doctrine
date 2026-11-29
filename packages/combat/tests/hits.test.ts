@@ -6,9 +6,11 @@ import {
   DEFAULT_FIGHTER_COMBAT_DATA,
   updateCombatHits,
   type CombatAction,
+  type CombatEvent,
   type CombatFighter,
   type CombatSlice,
   type FighterCombatData,
+  type HitEvent,
   type Move,
 } from '../src/index';
 
@@ -32,6 +34,10 @@ const box = (x: number, y: number, group = 0, damage = 100): HitboxData => ({
   height: 1000,
   group,
   damage,
+  hitstop: 0,
+  hitstun: 0,
+  pushback: 0,
+  launch: { vx: 0, vy: 0 },
 });
 
 /** Standing hurtbox: world x 49500..50500, y 0..2000 for the defender at x 50000 facing left. */
@@ -63,14 +69,19 @@ const standing = (x: number, facing: 1 | -1): CombatFighter => ({
 /** The attacker at x 0 facing right (hitbox data is world space), the defender at x 50000. */
 const FIGHTERS = [standing(0, 1), standing(50_000, -1)] as const;
 
+/** The `hit` events (the reaction events that follow them are in tests/reactions.test.ts). */
+const hitsOf = (events: readonly CombatEvent[]) =>
+  events.filter((event): event is HitEvent => event.type === 'hit');
+
 /** Player 0 attacks with `move`; player 1 stands with `DEFENDER` data. */
 const attack = (move: Move, options: { connected?: number[]; health?: number } = {}) => {
   const slice: CombatSlice = [
-    { data: attackerData(move), action: inMove(move, options.connected), health: 1000 },
-    { data: DEFENDER, action: NEUTRAL, health: options.health ?? 1000 },
+    { data: attackerData(move), action: inMove(move, options.connected), health: 1000, hitstop: 0 },
+    { data: DEFENDER, action: NEUTRAL, health: options.health ?? 1000, hitstop: 0 },
   ];
   expect(combatSliceSchema.parse(slice)).toEqual(slice);
-  return { slice, result: updateCombatHits(slice, { frame: 41, fighters: FIGHTERS }) };
+  const result = updateCombatHits(slice, { frame: 41, fighters: FIGHTERS });
+  return { slice, result, hits: hitsOf(result.events) };
 };
 
 describe('overlap boundary', () => {
@@ -93,15 +104,16 @@ describe('overlap boundary', () => {
   );
 
   it.each(TABLE)('%s, %s: hit %s', (_edge, _kind, [x, y], hit) => {
-    const { result } = attack(probe([box(x, y)]));
-    expect(result.events.length).toBe(hit ? 1 : 0);
+    const { result, hits } = attack(probe([box(x, y)]));
+    expect(hits.length).toBe(hit ? 1 : 0);
+    if (!hit) expect(result.events).toEqual([]);
     expect(result.slice[1].health).toBe(hit ? 900 : 1000);
   });
 
   it('one sub-unit of overlap hits at the centre of the 1-wide intersection, floored', () => {
-    const { result } = attack(probe([box(48_501, 500)]));
+    const { hits } = attack(probe([box(48_501, 500)]));
     // Intersection x 49500..49501, y 500..1500.
-    expect(result.events[0]?.contact).toEqual({ x: 49_500, y: 1000 });
+    expect(hits[0]?.contact).toEqual({ x: 49_500, y: 1000 });
   });
 });
 
@@ -116,31 +128,31 @@ describe('groups and damage', () => {
 
   it('two groups overlapping on one frame hit once each, in first-box data order', () => {
     const move = probe([box(OVER, 500, 3, 70), box(OVER, 0, 1, 20), box(OVER, 900, 3, 5)]);
-    const { result } = attack(move);
-    expect(result.events.map((event) => [event.damage, event.contact])).toEqual([
+    const { result, hits } = attack(move);
+    expect(hits.map((event) => [event.damage, event.contact])).toEqual([
       [70, { x: 50_000, y: 1000 }],
       [20, { x: 50_000, y: 500 }],
     ]);
     expect(result.slice[1].health).toBe(910);
     expect(result.slice[0].action).toEqual(inMove(move, [1, 3]));
     // Only the group not yet connected hits.
-    const again = attack(move, { connected: [3] }).result;
-    expect(again.events.map((event) => event.damage)).toEqual([20]);
-    expect(again.slice[0].action).toEqual(inMove(move, [1, 3]));
+    const again = attack(move, { connected: [3] });
+    expect(again.hits.map((event) => event.damage)).toEqual([20]);
+    expect(again.result.slice[0].action).toEqual(inMove(move, [1, 3]));
   });
 
   it('within one group the first overlapping box in data order sets damage and contact', () => {
-    const both = attack(probe([box(OVER, 500, 0, 100), box(OVER, 0, 0, 40)])).result;
-    expect(both.events.map((event) => [event.damage, event.contact])).toEqual([
+    const both = attack(probe([box(OVER, 500, 0, 100), box(OVER, 0, 0, 40)]));
+    expect(both.hits.map((event) => [event.damage, event.contact])).toEqual([
       [100, { x: 50_000, y: 1000 }],
     ]);
-    expect(both.slice[1].health).toBe(900);
+    expect(both.result.slice[1].health).toBe(900);
     // The sweetspot misses: the later box's damage applies.
-    const later = attack(probe([box(0, 500, 0, 100), box(OVER, 0, 0, 40)])).result;
-    expect(later.events.map((event) => [event.damage, event.contact])).toEqual([
+    const later = attack(probe([box(0, 500, 0, 100), box(OVER, 0, 0, 40)]));
+    expect(later.hits.map((event) => [event.damage, event.contact])).toEqual([
       [40, { x: 50_000, y: 500 }],
     ]);
-    expect(later.slice[1].health).toBe(960);
+    expect(later.result.slice[1].health).toBe(960);
   });
 });
 
@@ -157,8 +169,8 @@ describe('whiffs', () => {
     ]) {
       const action = defender.moves.length > 0 ? inMove(defender.moves[0] as Move) : NEUTRAL;
       const slice: CombatSlice = [
-        { data: attackerData(overlapping), action: inMove(overlapping), health: 1000 },
-        { data: defender, action, health: defender.maxHealth },
+        { data: attackerData(overlapping), action: inMove(overlapping), health: 1000, hitstop: 0 },
+        { data: defender, action, health: defender.maxHealth, hitstop: 0 },
       ];
       expect(updateCombatHits(slice, { frame: 0, fighters: FIGHTERS })).toEqual({
         slice,
@@ -169,8 +181,8 @@ describe('whiffs', () => {
 
   it('a neutral fighter never hits', () => {
     const slice: CombatSlice = [
-      { data: DEFENDER, action: NEUTRAL, health: 1000 },
-      { data: DEFENDER, action: NEUTRAL, health: 1000 },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
     ];
     expect(updateCombatHits(slice, { frame: 0, fighters: FIGHTERS }).events).toEqual([]);
   });
@@ -181,11 +193,22 @@ describe('trades and health', () => {
   const jabLike = (damage: number) => probe([box(200, 500, 0, damage)]);
   const trade = (p0: Move, p1: Move, health: [number, number] = [1000, 1000]) => {
     const slice: CombatSlice = [
-      { data: { ...attackerData(p0), maxHealth: 1000 }, action: inMove(p0), health: health[0] },
-      { data: { ...attackerData(p1), maxHealth: 1000 }, action: inMove(p1), health: health[1] },
+      {
+        data: { ...attackerData(p0), maxHealth: 1000 },
+        action: inMove(p0),
+        health: health[0],
+        hitstop: 0,
+      },
+      {
+        data: { ...attackerData(p1), maxHealth: 1000 },
+        action: inMove(p1),
+        health: health[1],
+        hitstop: 0,
+      },
     ];
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;
-    return updateCombatHits(slice, { frame: 9, fighters });
+    const result = updateCombatHits(slice, { frame: 9, fighters });
+    return { slice: result.slice, events: hitsOf(result.events) };
   };
 
   it('both take damage on the same tick; player 0’s hit comes first', () => {
@@ -218,20 +241,20 @@ describe('trades and health', () => {
 
   it('does not mutate its input', () => {
     const slice: CombatSlice = [
-      { data: attackerData(jabLike(5)), action: inMove(jabLike(5)), health: 1000 },
-      { data: DEFENDER, action: NEUTRAL, health: 1000 },
+      { data: attackerData(jabLike(5)), action: inMove(jabLike(5)), health: 1000, hitstop: 0 },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
     ];
     const before = JSON.stringify(slice);
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;
-    expect(updateCombatHits(slice, { frame: 0, fighters }).events).toHaveLength(1);
+    expect(hitsOf(updateCombatHits(slice, { frame: 0, fighters }).events)).toHaveLength(1);
     expect(JSON.stringify(slice)).toBe(before);
   });
 });
 
 describe('hit event', () => {
   it('is frozen, stamped with the frame and carries exactly the documented fields', () => {
-    const { result } = attack(probe([box(49_000, 1500, 0, 25)]));
-    const [event] = result.events;
+    const { hits } = attack(probe([box(49_000, 1500, 0, 25)]));
+    const [event] = hits;
     expect(event).toEqual({
       type: 'hit',
       frame: 41,

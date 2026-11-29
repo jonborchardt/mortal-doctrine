@@ -197,8 +197,12 @@ test('jab after walking in: P2 health drops by 50 on the hit frame, marked once'
   });
 
   // Still overlapping on the second active frame, but the group already hit: no new hit, the
-  // readout and marker keep showing frame 33's.
+  // readout and marker keep showing frame 33's. The jab's hitstop (3) holds the first active
+  // frame on frames 34..36, so the second active frame shows after 38 steps.
   await stepTo(page, 35);
+  await expect(page.getByTestId('combat-p1-move-frame')).toHaveText('3');
+  await stepTo(page, 38);
+  await expect(page.getByTestId('combat-p1-move-frame')).toHaveText('4');
   await expect(boxes(page, 'hitbox')).toHaveCount(1);
   await expect(p2Health).toHaveText('950 / 1000');
   await expect(hit).toHaveText('frame 33: P1 jab hits P2 for 50');
@@ -231,11 +235,12 @@ test('review evidence: two-hit after walking in hits on both groups', async ({
   await page.getByRole('combobox', { name: 'Move' }).selectOption('two-hit-close');
   const p2Health = page.getByTestId('combat-p2-health');
   const hit = page.getByTestId('combat-hit');
-  // Command on frame 30: group 0 hits on frame 32 (33 steps), group 1 on frame 35 (36 steps).
+  // Command on frame 30: group 0 hits on frame 32 (33 steps); its hitstop (2) delays move frame
+  // 5, so group 1 hits on frame 37 (38 steps).
   const shots: [steps: number, health: string, hitText: string][] = [
     [33, '960 / 1000', 'frame 32: P1 two-hit hits P2 for 40'],
-    [34, '960 / 1000', 'frame 32: P1 two-hit hits P2 for 40'],
-    [36, '900 / 1000', 'frame 35: P1 two-hit hits P2 for 60'],
+    [36, '960 / 1000', 'frame 32: P1 two-hit hits P2 for 40'],
+    [38, '900 / 1000', 'frame 37: P1 two-hit hits P2 for 60'],
   ];
   for (const [steps, health, hitText] of shots) {
     await stepTo(page, steps);
@@ -246,4 +251,90 @@ test('review evidence: two-hit after walking in hits on both groups', async ({
       fullPage: true,
     });
   }
+});
+
+test('jab after walking in: P2 is stunned, both freeze for the hitstop, advantage is +3', async ({
+  page,
+}, testInfo) => {
+  await page.goto(COMBAT_LAB);
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-close');
+  await expectNeutralAtFrameZero(page);
+  const stun = page.getByTestId('combat-p2-stun');
+  const hitstop = page.getByTestId('combat-hitstop');
+  const advantage = page.getByTestId('combat-advantage');
+  const moveFrame = page.getByTestId('combat-p1-move-frame');
+  const p2Pushbox = boxes(page, 'pushbox').and(page.locator('[data-player="2"]'));
+  await expect(page.getByRole('group', { name: 'Hit reaction' })).toContainText('P2 stun');
+  await expect(stun).toHaveText('none');
+  await expect(hitstop).toHaveText('0');
+  await expect(advantage).toHaveText('-');
+
+  // The hit registers on frame 33 (34 steps): hitstun 8 and hitstop 3 from the jab's data.
+  await stepTo(page, 33);
+  await expect(stun).toHaveText('none');
+  await stepTo(page, 34);
+  await expect(page.getByTestId('combat-hit')).toHaveText('frame 33: P1 jab hits P2 for 50');
+  await expect(stun).toHaveText('hitstun 8');
+  await expect(hitstop).toHaveText('3');
+  await expect(moveFrame).toHaveText('3');
+  // World units: P2 at x 300, pushbox 60 wide.
+  await expect(p2Pushbox).toHaveAttribute('x', '270');
+
+  // Frozen for three frames: the move frame, the stun counter and P2's position hold.
+  await stepTo(page, 37);
+  await expect(hitstop).toHaveText('0');
+  await expect(moveFrame).toHaveText('3');
+  await expect(stun).toHaveText('hitstun 8');
+  await expect(p2Pushbox).toHaveAttribute('x', '270');
+
+  // Unfrozen: the stun counts down and the pushback (1000 + 600 + 200 sub-units) slides P2.
+  await stepTo(page, 38);
+  await expect(moveFrame).toHaveText('4');
+  await expect(stun).toHaveText('hitstun 7');
+  await expect(p2Pushbox).toHaveAttribute('x', '280');
+  await stepTo(page, 41);
+  await expect(p2Pushbox).toHaveAttribute('x', '288');
+  await expect(advantage).toHaveText('-');
+  await page.screenshot({
+    path: testInfo.outputPath('combat-lab-jab-close-pushback-frame-41.png'),
+    fullPage: true,
+  });
+
+  // P1's jab ends on frame 42, P2's stun on frame 45: hitstun 8 − (9 − 1 − 3) = +3.
+  await stepTo(page, 43);
+  await expect(page.getByTestId('combat-p1-move')).toHaveText('neutral');
+  await expect(stun).toHaveText('hitstun 2');
+  await expect(advantage).toHaveText('-');
+  await stepTo(page, 46);
+  await expect(stun).toHaveText('none');
+  await expect(advantage).toHaveText('+3');
+  await expect(p2Pushbox).toHaveAttribute('x', '288');
+
+  await button(page, 'Reset').click();
+  await expect(advantage).toHaveText('-');
+  await expect(stun).toHaveText('none');
+});
+
+test('review evidence: jab in the corner pushes P1 back instead of P2', async ({
+  page,
+}, testInfo) => {
+  await page.goto(COMBAT_LAB);
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-corner');
+  await expectNeutralAtFrameZero(page);
+  const pushbox = (player: 1 | 2) =>
+    boxes(page, 'pushbox').and(page.locator(`[data-player="${player}"]`));
+  await button(page, 'Play').click();
+  // P1 walks P2 into the right wall, jabs on frame 80 and hits on frame 83.
+  await expect(page.getByTestId('combat-hit')).toHaveText('frame 83: P1 jab hits P2 for 50');
+  await expect(page.getByTestId('combat-advantage')).toHaveText('+3');
+  await button(page, 'Pause').click();
+  // World units, pushboxes 60 wide: P2 is still at the wall (x 370), P1 went from x 310 to 292,
+  // the jab's full 18 units of pushback.
+  await expect(pushbox(2)).toHaveAttribute('x', '340');
+  await expect(pushbox(1)).toHaveAttribute('x', '262');
+  await expect(page.getByTestId('combat-p2-health')).toHaveText('950 / 1000');
+  await page.screenshot({
+    path: testInfo.outputPath('combat-lab-jab-corner-pushback.png'),
+    fullPage: true,
+  });
 });

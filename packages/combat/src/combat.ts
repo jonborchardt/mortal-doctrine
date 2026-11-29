@@ -2,6 +2,9 @@ import { int32Schema, type SimulationEventEnvelope } from '@mortal-doctrine/sim-
 import { z } from 'zod';
 
 const frameCount = int32Schema.nonnegative();
+
+/** Frames without control after a fighter hit in the air lands. */
+export const LANDING_RECOVERY = 6;
 const positive = int32Schema.positive();
 
 /**
@@ -12,12 +15,24 @@ const boxShape = { x: int32Schema, y: int32Schema, width: positive, height: posi
 const boxSchema = z.strictObject(boxShape).readonly();
 const boxListSchema = z.array(boxSchema).readonly();
 
-/** A box that hits: `group` is its hit group, `damage` what a hit by this box deals. */
+/** Sub-units/frame; `vx` is away from the attacker, `vy` > 0 is up. */
+const velocitySchema = z.strictObject({ vx: int32Schema, vy: int32Schema }).readonly();
+
+/**
+ * A box that hits: `group` is its hit group, `damage` what a hit by this box deals. The rest is
+ * the reaction to that hit: `hitstop` frames both fighters freeze, `hitstun` frames a grounded
+ * defender is stunned, `pushback` its initial speed away from the attacker, and `launch` the
+ * velocity an airborne defender gets instead.
+ */
 const hitboxSchema = z
   .strictObject({
     ...boxShape,
     group: int32Schema.nonnegative(),
     damage: int32Schema.nonnegative(),
+    hitstop: frameCount,
+    hitstun: frameCount,
+    pushback: int32Schema.nonnegative(),
+    launch: velocitySchema,
   })
   .readonly();
 
@@ -121,6 +136,27 @@ const actionSchema = z.discriminatedUnion('kind', [
       connected: z.array(int32Schema.nonnegative()).readonly(),
     })
     .readonly(),
+  z
+    .strictObject({
+      kind: z.literal('stun'),
+      /** `hitstun`: grounded; `air`: falling until it lands; `landing`: recovery after that. */
+      stun: z.enum(['hitstun', 'air', 'landing']),
+      /** Unfrozen ticks of stun still to come (always 0 for `air`, which ends by landing). */
+      frames: frameCount,
+      /** Not applied yet: goes to movement on the first unfrozen tick, away from the attacker. */
+      velocity: velocitySchema.nullable(),
+    })
+    .superRefine((action, ctx) => {
+      const max = { hitstun: undefined, air: 0, landing: LANDING_RECOVERY }[action.stun];
+      if (max !== undefined && action.frames > max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['frames'],
+          message: `must be at most ${max} for ${action.stun} stun`,
+        });
+      }
+    })
+    .readonly(),
 ]);
 
 const fighterCombatSchema = z
@@ -128,6 +164,8 @@ const fighterCombatSchema = z
     data: fighterCombatDataSchema,
     action: actionSchema,
     health: int32Schema.nonnegative(),
+    /** Frozen ticks still to come; the same for both fighters. */
+    hitstop: frameCount,
   })
   .superRefine(({ data, action, health }, ctx) => {
     if (health > data.maxHealth) {
@@ -166,11 +204,23 @@ const fighterCombatSchema = z
   })
   .readonly();
 
-export const combatSliceSchema = z.tuple([fighterCombatSchema, fighterCombatSchema]).readonly();
+export const combatSliceSchema = z
+  .tuple([fighterCombatSchema, fighterCombatSchema])
+  .superRefine(([p0, p1], ctx) => {
+    if (p0.hitstop !== p1.hitstop) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [1, 'hitstop'],
+        message: `must equal player 0's hitstop (${p0.hitstop})`,
+      });
+    }
+  })
+  .readonly();
 
 type Box = z.infer<typeof boxSchema>;
 type Hitbox = z.infer<typeof hitboxSchema>;
 type Stance = z.infer<typeof stanceSchema>;
+type Velocity = z.infer<typeof velocitySchema>;
 export type Move = z.infer<typeof moveSchema>;
 export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
 export type CombatAction = z.infer<typeof actionSchema>;
@@ -192,8 +242,11 @@ export interface MoveStartEvent extends SimulationEventEnvelope<'move-start'> {
 export interface MoveEndEvent extends SimulationEventEnvelope<'move-end'> {
   readonly player: 0 | 1;
   readonly move: string;
-  /** `completed`: the last frame ran. `landed`: an airborne move's fighter touched the ground. */
-  readonly reason: 'completed' | 'landed';
+  /**
+   * `completed`: the last frame ran. `landed`: an airborne move's fighter touched the ground.
+   * `interrupted`: the fighter was hit.
+   */
+  readonly reason: 'completed' | 'landed' | 'interrupted';
 }
 /** An active hitbox of `attacker`'s move overlapped a hurtbox of `defender` (phase 6). */
 export interface HitEvent extends SimulationEventEnvelope<'hit'> {
@@ -206,7 +259,16 @@ export interface HitEvent extends SimulationEventEnvelope<'hit'> {
   /** Centre of the chosen hitbox/hurtbox intersection, floored on both axes. */
   readonly contact: { readonly x: number; readonly y: number };
 }
-export type CombatEvent = MoveStartEvent | MoveEndEvent | HitEvent;
+/** A stun state began: `hitstun` (hit on the ground), `air` (hit in the air) or `landing`. */
+export interface StunStartEvent extends SimulationEventEnvelope<'stun-start'> {
+  readonly player: 0 | 1;
+  readonly kind: 'hitstun' | 'air' | 'landing';
+}
+/** Control returned: the fighter is neutral again and may start a move on this tick. */
+export interface StunEndEvent extends SimulationEventEnvelope<'stun-end'> {
+  readonly player: 0 | 1;
+}
+export type CombatEvent = MoveStartEvent | MoveEndEvent | HitEvent | StunStartEvent | StunEndEvent;
 
 /** What combat reads of a fighter (a structural subset of movement's `FighterState`). */
 export interface CombatFighter {
@@ -250,8 +312,8 @@ export function initialCombat(
   ],
 ): CombatSlice {
   return [
-    { data: data[0], action: NEUTRAL, health: data[0].maxHealth },
-    { data: data[1], action: NEUTRAL, health: data[1].maxHealth },
+    { data: data[0], action: NEUTRAL, health: data[0].maxHealth, hitstop: 0 },
+    { data: data[1], action: NEUTRAL, health: data[1].maxHealth, hitstop: 0 },
   ];
 }
 
@@ -273,10 +335,12 @@ function replaceActions(
 }
 
 /**
- * Phase "combat actions", before movement. Per player: a running move advances one frame and
- * ends (`move-end` `completed`) when it runs out; then a neutral fighter (also one whose move
- * just ended) starts the first move in move-list order whose `command` fired for that player
- * this tick and whose `stance` is the fighter's start-of-tick stance. Pure.
+ * Phase "combat actions", before movement. Nothing happens during hitstop. Otherwise, per
+ * player: a running move advances one frame and ends (`move-end` `completed`) when it runs out;
+ * a `hitstun` or `landing` stun counts down and ends (`stun-end`) when it has run out; then a
+ * neutral fighter (also one whose move or stun just ended) starts the first move in move-list
+ * order whose `command` fired for that player this tick and whose `stance` is the fighter's
+ * start-of-tick stance. Pure.
  */
 export function updateCombatActions(
   slice: CombatSlice,
@@ -289,6 +353,7 @@ export function updateCombatActions(
   },
 ): CombatUpdate {
   const { frame, fighters, commands } = context;
+  if (slice[0].hitstop > 0) return { slice, events: [] };
   const events: CombatEvent[] = [];
   const advance = (player: 0 | 1): CombatAction => {
     const { data } = slice[player];
@@ -310,6 +375,15 @@ export function updateCombatActions(
         );
         action = NEUTRAL;
       }
+    } else if (action.kind === 'stun') {
+      if (action.stun !== 'air' && action.frames === 0) {
+        events.push(Object.freeze({ type: 'stun-end', frame, player }));
+        action = NEUTRAL;
+      } else {
+        // The pending velocity goes to movement on this tick (`reactionMovement`).
+        const frames = Math.max(0, action.frames - 1);
+        action = { ...action, frames, velocity: null };
+      }
     }
     if (action.kind === 'neutral') {
       const stance = stanceOf(fighters[player]);
@@ -330,7 +404,9 @@ export function updateCombatActions(
 
 /**
  * Phase "combat landing", after movement: a fighter in an `airborne` move who is grounded at the
- * end of the tick becomes neutral (`move-end` `landed`). Pure.
+ * end of the tick becomes neutral (`move-end` `landed`), and one in `air` stun enters `landing`
+ * stun for `LANDING_RECOVERY` frames (`stun-start` `landing`). Nothing happens during hitstop.
+ * Pure.
  */
 export function updateCombatLanding(
   slice: CombatSlice,
@@ -341,10 +417,15 @@ export function updateCombatLanding(
   },
 ): CombatUpdate {
   const { frame, fighters } = context;
+  if (slice[0].hitstop > 0) return { slice, events: [] };
   const events: CombatEvent[] = [];
   const land = (player: 0 | 1): CombatAction => {
     const { action } = slice[player];
     const move = currentMove(slice[player]);
+    if (action.kind === 'stun' && action.stun === 'air' && fighters[player].grounded) {
+      events.push(Object.freeze({ type: 'stun-start', frame, player, kind: 'landing' }));
+      return { kind: 'stun', stun: 'landing', frames: LANDING_RECOVERY, velocity: null };
+    }
     if (action.kind !== 'move' || move?.stance !== 'airborne' || !fighters[player].grounded) {
       return action;
     }
@@ -356,9 +437,40 @@ export function updateCombatLanding(
   return { slice: replaceActions(slice, [land(0), land(1)]), events };
 }
 
-/** Per fighter: is it in a move (and so not controllable by movement input)? */
+/** Per fighter: is it in a move or stunned (and so not controllable by movement input)? */
 export function lockedFighters(slice: CombatSlice): readonly [boolean, boolean] {
-  return [slice[0].action.kind === 'move', slice[1].action.kind === 'move'];
+  return [slice[0].action.kind !== 'neutral', slice[1].action.kind !== 'neutral'];
+}
+
+/**
+ * What the hit reactions in the start-of-tick `slice` ask of movement on this tick: `frozen`
+ * during hitstop; otherwise per fighter the pending stun `velocity` in world space (`vx` points
+ * the way the opponent faces) and `pushed` for a fighter in `hitstun` that lasts through this
+ * tick.
+ */
+export function reactionMovement(
+  slice: CombatSlice,
+  fighters: Fighters,
+): {
+  readonly frozen: boolean;
+  readonly velocity: readonly [Velocity | null, Velocity | null];
+  readonly pushed: readonly [boolean, boolean];
+} {
+  const frozen = slice[0].hitstop > 0;
+  const stunOf = (player: 0 | 1) => {
+    const { action } = slice[player];
+    return !frozen && action.kind === 'stun' ? action : undefined;
+  };
+  const velocityOf = (player: 0 | 1): Velocity | null => {
+    const velocity = stunOf(player)?.velocity;
+    if (!velocity) return null;
+    return { vx: fighters[player === 0 ? 1 : 0].facing * velocity.vx, vy: velocity.vy };
+  };
+  const pushedOf = (player: 0 | 1) => {
+    const stun = stunOf(player);
+    return stun?.stun === 'hitstun' && stun.frames > 0;
+  };
+  return { frozen, velocity: [velocityOf(0), velocityOf(1)], pushed: [pushedOf(0), pushedOf(1)] };
 }
 
 /** A world-space rectangle: `x` is the left edge, `y` the bottom edge (+y up). */
@@ -368,11 +480,8 @@ export interface WorldBox {
   readonly width: number;
   readonly height: number;
 }
-/** A world-space hitbox with its hit `group` and `damage` from the move data. */
-export interface WorldHitbox extends WorldBox {
-  readonly group: number;
-  readonly damage: number;
-}
+/** A world-space hitbox with the rest of its move data (`group`, `damage`, the reaction). */
+export type WorldHitbox = WorldBox & Omit<Hitbox, keyof WorldBox>;
 export interface FighterBoxes {
   readonly hurtboxes: readonly WorldBox[];
   /** In data order. */
@@ -431,7 +540,12 @@ function contactOf(a: WorldBox, b: WorldBox): HitEvent['contact'] {
  * overlapping pair (hitboxes, then hurtboxes, in data order) gives `damage` and `contact`. All
  * hits are found before any is applied, so trades do not depend on order. Each defender's
  * `health` then drops by the damage, clamped at 0, and each attacker's action records the groups
- * that hit. Events by attacker, then by the data position of each group's first active box. Pure.
+ * that hit. A fighter that was hit reacts to the first hit it took (event order): its move ends
+ * (`move-end` `interrupted`) and it enters `hitstun`, or `air` stun when airborne
+ * (`stun-start`); both fighters get the largest `hitstop` of the tick's hits. During hitstop
+ * nothing is tested and the hitstop counts down instead. Events: `hit` by attacker, then by the
+ * data position of each group's first active box; then per hit fighter in player order
+ * `move-end`, `stun-start`. Pure.
  */
 export function updateCombatHits(
   slice: CombatSlice,
@@ -440,11 +554,21 @@ export function updateCombatHits(
     /** End-of-tick fighters. */
     readonly fighters: Fighters;
   },
-): CombatUpdate<HitEvent> {
+): CombatUpdate {
   const { frame, fighters } = context;
+  if (slice[0].hitstop > 0) {
+    const hitstop = slice[0].hitstop - 1;
+    return {
+      slice: [
+        { ...slice[0], hitstop },
+        { ...slice[1], hitstop },
+      ],
+      events: [],
+    };
+  }
   const boxes = combatBoxes(slice, fighters);
-  /** The groups that hit and their events, in event order. */
-  const hitsBy = (attacker: 0 | 1): { group: number; event: HitEvent }[] => {
+  /** The groups that hit, their hitboxes and their events, in event order. */
+  const hitsBy = (attacker: 0 | 1): { group: number; hitbox: WorldHitbox; event: HitEvent }[] => {
     const { action } = slice[attacker];
     if (action.kind !== 'move') return [];
     const defender = attacker === 0 ? 1 : 0;
@@ -466,30 +590,54 @@ export function updateCombatHits(
           damage: hitbox.damage,
           contact: contactOf(hitbox, hurtbox),
         });
-        return [{ group, event }];
+        return [{ group, hitbox, event }];
       }
       return [];
     });
   };
   const hits = [hitsBy(0), hitsBy(1)] as const;
   if (hits[0].length === 0 && hits[1].length === 0) return { slice, events: [] };
+  const all = [...hits[0], ...hits[1]];
+  const events: CombatEvent[] = all.map(({ event }) => event);
+  const hitstop = Math.max(...all.map(({ hitbox }) => hitbox.hitstop));
   const apply = (player: 0 | 1): CombatSlice[number] => {
-    const fighter = slice[player];
-    const taken = hits[player === 0 ? 1 : 0].reduce((sum, { event }) => sum + event.damage, 0);
-    const health = Math.max(0, fighter.health - taken);
-    const { action } = fighter;
-    if (action.kind !== 'move' || hits[player].length === 0) return { ...fighter, health };
-    const connected = [...action.connected, ...hits[player].map(({ group }) => group)];
-    return {
-      ...fighter,
-      health,
-      action: { ...action, connected: connected.sort((a, b) => a - b) },
+    const taken = hits[player === 0 ? 1 : 0];
+    const damage = taken.reduce((sum, { event }) => sum + event.damage, 0);
+    const fighter = {
+      ...slice[player],
+      health: Math.max(0, slice[player].health - damage),
+      hitstop,
     };
+    const { action } = fighter;
+    const reaction = taken[0]?.hitbox;
+    if (reaction) {
+      if (action.kind === 'move') {
+        events.push(
+          Object.freeze({
+            type: 'move-end',
+            frame,
+            player,
+            move: action.move,
+            reason: 'interrupted',
+          }),
+        );
+      }
+      const stun: CombatAction & { kind: 'stun' } = fighters[player].grounded
+        ? {
+            kind: 'stun',
+            stun: 'hitstun',
+            frames: reaction.hitstun,
+            velocity: { vx: reaction.pushback, vy: 0 },
+          }
+        : { kind: 'stun', stun: 'air', frames: 0, velocity: reaction.launch };
+      events.push(Object.freeze({ type: 'stun-start', frame, player, kind: stun.stun }));
+      return { ...fighter, action: stun };
+    }
+    if (action.kind !== 'move' || hits[player].length === 0) return fighter;
+    const connected = [...action.connected, ...hits[player].map(({ group }) => group)];
+    return { ...fighter, action: { ...action, connected: connected.sort((a, b) => a - b) } };
   };
-  return {
-    slice: [apply(0), apply(1)],
-    events: [...hits[0], ...hits[1]].map(({ event }) => event),
-  };
+  return { slice: [apply(0), apply(1)], events };
 }
 
 /**

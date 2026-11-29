@@ -13,6 +13,14 @@ const press = (id: string, button: 'A1' | 'A2' | 'A3'): CommandDefinition => ({
   maxFrames: 1,
 });
 
+/** A hitbox's reaction fields: hitstop, hitstun, pushback speed and the launch velocity. */
+const reaction = (hitstop: number, hitstun: number, pushback: number, vx: number, vy: number) => ({
+  hitstop,
+  hitstun,
+  pushback,
+  launch: { vx, vy },
+});
+
 export const PUNCH = press('punch', 'A1');
 export const KICK = press('kick', 'A2');
 export const HEAVY = press('heavy', 'A3');
@@ -31,7 +39,17 @@ export const JAB: Move = {
     {
       from: 3,
       to: 4,
-      boxes: [{ x: 3000, y: 8000, width: 5000, height: 2000, group: 0, damage: 50 }],
+      boxes: [
+        {
+          x: 3000,
+          y: 8000,
+          width: 5000,
+          height: 2000,
+          group: 0,
+          damage: 50,
+          ...reaction(3, 8, 1000, 300, 800),
+        },
+      ],
     },
   ],
   hurtboxes: [],
@@ -49,7 +67,17 @@ export const FLICK: Move = {
     {
       from: 0,
       to: 2,
-      boxes: [{ x: 3000, y: 6000, width: 3000, height: 2000, group: 0, damage: 30 }],
+      boxes: [
+        {
+          x: 3000,
+          y: 6000,
+          width: 3000,
+          height: 2000,
+          group: 0,
+          damage: 30,
+          ...reaction(2, 3, 400, 200, 500),
+        },
+      ],
     },
   ],
   hurtboxes: [],
@@ -72,14 +100,40 @@ export const TWO_HIT: Move = {
     {
       from: 2,
       to: 3,
-      boxes: [{ x: 3000, y: 9000, width: 4000, height: 2000, group: 0, damage: 40 }],
+      boxes: [
+        {
+          x: 3000,
+          y: 9000,
+          width: 4000,
+          height: 2000,
+          group: 0,
+          damage: 40,
+          ...reaction(2, 5, 800, 200, 600),
+        },
+      ],
     },
     {
       from: 5,
       to: 6,
       boxes: [
-        { x: 3000, y: 5000, width: 6000, height: 3000, group: 1, damage: 60 },
-        { x: -1000, y: 12_000, width: 2000, height: 1500, group: 1, damage: 30 },
+        {
+          x: 3000,
+          y: 5000,
+          width: 6000,
+          height: 3000,
+          group: 1,
+          damage: 60,
+          ...reaction(4, 12, 1600, 500, 1000),
+        },
+        {
+          x: -1000,
+          y: 12_000,
+          width: 2000,
+          height: 1500,
+          group: 1,
+          damage: 30,
+          ...reaction(4, 9, 1000, 300, 700),
+        },
       ],
     },
   ],
@@ -98,7 +152,21 @@ export const SWEEP: Move = {
   active: 3,
   recovery: 8,
   hitboxes: [
-    { from: 5, to: 7, boxes: [{ x: 3000, y: 0, width: 7000, height: 2500, group: 0, damage: 70 }] },
+    {
+      from: 5,
+      to: 7,
+      boxes: [
+        {
+          x: 3000,
+          y: 0,
+          width: 7000,
+          height: 2500,
+          group: 0,
+          damage: 70,
+          ...reaction(4, 14, 1200, 400, 1200),
+        },
+      ],
+    },
   ],
   hurtboxes: [{ from: 5, to: 7, boxes: [{ x: -3000, y: 0, width: 9000, height: 5000 }] }],
 };
@@ -115,7 +183,17 @@ export const AIR_KICK: Move = {
     {
       from: 4,
       to: 9,
-      boxes: [{ x: 1000, y: -1500, width: 4500, height: 3000, group: 0, damage: 80 }],
+      boxes: [
+        {
+          x: 1000,
+          y: -1500,
+          width: 4500,
+          height: 3000,
+          group: 0,
+          damage: 80,
+          ...reaction(3, 10, 800, 400, 600),
+        },
+      ],
     },
   ],
   hurtboxes: [],
@@ -133,7 +211,17 @@ export const AIR_JAB: Move = {
     {
       from: 2,
       to: 3,
-      boxes: [{ x: 2000, y: 4000, width: 4000, height: 2000, group: 0, damage: 40 }],
+      boxes: [
+        {
+          x: 2000,
+          y: 4000,
+          width: 4000,
+          height: 2000,
+          group: 0,
+          damage: 40,
+          ...reaction(2, 7, 600, 300, 900),
+        },
+      ],
     },
   ],
   hurtboxes: [],
@@ -183,6 +271,8 @@ export const COMBAT_LAB_ARENA = { width: 40_000 } as const;
  * the command fires on frame `start`, so the state after `start + k + 1` ticks shows move frame
  * `k`. Player 2 stands still. The first six start 20000 sub-units apart and whiff; the two
  * `-close` ones walk in first and connect: the jab once (50), the two-hit twice (40, then 60).
+ * `jab-corner` walks on for 75 frames, which pushes player 2 against the right wall, and then
+ * jabs: the pushback moves player 1 instead.
  */
 export const COMBAT_SCENARIOS: readonly CombatScenario[] = [
   scenario(JAB, 'Jab (standing, 3 / 2 / 4)', 2, (f) => (f === 2 ? A1 : 0)),
@@ -197,6 +287,13 @@ export const COMBAT_SCENARIOS: readonly CombatScenario[] = [
   scenario(AIR_JAB, 'Air jab (airborne, 2 / 2 / 2)', 10, (f) => (f === 0 ? UP : f === 10 ? A1 : 0)),
   scenario(JAB, 'Jab, after walking in (hits once)', 30, walkIn(A1), 'jab-close'),
   scenario(TWO_HIT, 'Two-hit, after walking in (hits twice)', 30, walkIn(A3), 'two-hit-close'),
+  scenario(
+    JAB,
+    'Jab, after pushing player 2 into the corner (pushback moves player 1)',
+    80,
+    (f) => (f < 75 ? RIGHT : f === 80 ? A1 : 0),
+    'jab-corner',
+  ),
 ];
 
 /** One player's 240-frame loop: walks, every fixture move in every stance, and two jumps. */
@@ -236,21 +333,24 @@ export function mirrorBoxes(
   return [flip(boxes[0]), flip(boxes[1])];
 }
 
-/** One player's 120-frame brawl loop: walk in, jab, two-hit, flick, step back. */
-function brawlFrame(frame: number): InputFrame {
+/**
+ * One player's 120-frame brawl loop: walks toward the opponent (right) whenever no button is
+ * pressed, jabs on frame 90 and starts its two-hit on frame `heavy`.
+ */
+function brawlFrame(frame: number, heavy: number, flick: number): InputFrame {
   const c = frame % 120;
-  if (c < 70) return RIGHT;
-  if (c === 75) return A1; // jab
-  if (c === 87) return A3; // two-hit
-  if (c === 100) return A2; // flick
-  if (c >= 110) return LEFT;
-  return 0;
+  if (c === heavy) return A3; // two-hit
+  if (c === 90) return A1; // jab
+  if (c === flick) return A2; // flick
+  return RIGHT;
 }
 
 /**
- * Repeating script in which the fighters meet and hit each other, trades included: player 0
- * plays the brawl loop, player 1 the same loop 11 frames ahead with left and right swapped.
+ * Repeating script in which the fighters meet and hit each other: player 0's flick (frame 20 of
+ * each 120-frame loop, from the second loop on) and two-hit (frame 62, both hits), a trade of
+ * jabs (both press on frame 90), then player 1's two-hit (frame 108, both hits). Hitstop,
+ * hitstun, pushback and re-hits during stun all occur; neither fighter leaves the ground.
  */
 export function combatBrawlScript(frame: number): FrameInputs {
-  return [brawlFrame(frame), mirror(brawlFrame(frame + 11))];
+  return [brawlFrame(frame, 62, 20), mirror(brawlFrame(frame, 108, -1))];
 }
