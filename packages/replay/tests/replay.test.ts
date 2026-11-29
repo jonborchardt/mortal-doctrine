@@ -1,5 +1,6 @@
 import { DEFAULT_FIGHTER_COMBAT_DATA, type FighterCombatData } from '@mortal-doctrine/combat';
 import {
+  combatBlockScript,
   combatBrawlScript,
   combatCycleScript,
   FIXTURE_COMBAT_DATA,
@@ -1047,6 +1048,35 @@ describe('a session with hits', () => {
       events.some((event) => event.type === 'move-end' && event.reason === 'interrupted'),
     ).toBe(true);
     expect(runner.state.combat.map((fighter) => fighter.health)).toEqual([0, 0]);
+
+    const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));
+    const played: SimulationEvent[] = [];
+    let result;
+    while ((result = player.stepOnce())) played.push(...result.events);
+    expect(player.desync).toBeNull();
+    expect(serializeState(player.state)).toBe(serializeState(runner.state));
+    expect(played).toEqual(events);
+  });
+});
+
+describe('a session with blocks', () => {
+  it('records and plays back blocks, blockstun and chip without a desync', () => {
+    const options = {
+      commands: FIXTURE_COMMANDS,
+      combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
+    } satisfies InitialStateOptions;
+    const runner = createSimulationRunner(options);
+    const recorder = createReplayRecorder({ options, getState: () => runner.state });
+    const provider = recorder.provider(combatBlockScript);
+    const events: SimulationEvent[] = [];
+    for (let i = 0; i < 1080; i++) events.push(...runner.stepOnce(provider));
+    // Not vacuous: blocks with chip, blockstun, and hits.
+    const blocks = events.filter((event) => event.type === 'block');
+    expect(blocks.some((event) => event.damage > 0)).toBe(true);
+    expect(events.some((event) => event.type === 'stun-start' && event.kind === 'blockstun')).toBe(
+      true,
+    );
+    expect(events.some((event) => event.type === 'hit')).toBe(true);
 
     const player = createReplayPlayer(deserializeReplay(serializeReplay(recorder.finish())));
     const played: SimulationEvent[] = [];

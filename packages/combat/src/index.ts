@@ -14,6 +14,7 @@ export {
   updateCombatActions,
   updateCombatHits,
   updateCombatLanding,
+  type BlockEvent,
   type CombatAction,
   type CombatEvent,
   type CombatFighter,

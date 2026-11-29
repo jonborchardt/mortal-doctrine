@@ -71,7 +71,11 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   // 6. Combat hits: active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
   //    all hits are found first, then damage, stun and hitstop are applied (trades are
   //    order-independent).
-  const combat = updateCombatHits(landing.slice, { frame, fighters: fighters.slice });
+  const combat = updateCombatHits(landing.slice, {
+    frame,
+    fighters: fighters.slice,
+    inputs: validInputs,
+  });
   // 7. Collect events in phase order (each phase already orders by player, then emission).
   const events: readonly SimulationEvent[] = Object.freeze([
     ...input.events,

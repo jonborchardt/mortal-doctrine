@@ -21,6 +21,19 @@ const reaction = (hitstop: number, hitstun: number, pushback: number, vx: number
   launch: { vx, vy },
 });
 
+/** A hitbox's block fields: guard level, blockstun, block pushback speed and chip damage. */
+const guard = (
+  level: 'high' | 'mid' | 'low',
+  blockstun: number,
+  blockPushback: number,
+  chip: number,
+) => ({
+  level,
+  blockstun,
+  blockPushback,
+  chip,
+});
+
 export const PUNCH = press('punch', 'A1');
 export const KICK = press('kick', 'A2');
 export const HEAVY = press('heavy', 'A3');
@@ -48,6 +61,7 @@ export const JAB: Move = {
           group: 0,
           damage: 50,
           ...reaction(3, 8, 1000, 300, 800),
+          ...guard('mid', 4, 800, 5),
         },
       ],
     },
@@ -76,6 +90,7 @@ export const FLICK: Move = {
           group: 0,
           damage: 30,
           ...reaction(2, 3, 400, 200, 500),
+          ...guard('mid', 2, 300, 0),
         },
       ],
     },
@@ -109,6 +124,7 @@ export const TWO_HIT: Move = {
           group: 0,
           damage: 40,
           ...reaction(2, 5, 800, 200, 600),
+          ...guard('mid', 4, 600, 4),
         },
       ],
     },
@@ -124,6 +140,7 @@ export const TWO_HIT: Move = {
           group: 1,
           damage: 60,
           ...reaction(4, 12, 1600, 500, 1000),
+          ...guard('mid', 6, 1200, 6),
         },
         {
           x: -1000,
@@ -133,6 +150,7 @@ export const TWO_HIT: Move = {
           group: 1,
           damage: 30,
           ...reaction(4, 9, 1000, 300, 700),
+          ...guard('high', 5, 800, 3),
         },
       ],
     },
@@ -164,6 +182,7 @@ export const SWEEP: Move = {
           group: 0,
           damage: 70,
           ...reaction(4, 14, 1200, 400, 1200),
+          ...guard('low', 6, 1000, 7),
         },
       ],
     },
@@ -192,6 +211,7 @@ export const AIR_KICK: Move = {
           group: 0,
           damage: 80,
           ...reaction(3, 10, 800, 400, 600),
+          ...guard('high', 8, 600, 8),
         },
       ],
     },
@@ -220,6 +240,7 @@ export const AIR_JAB: Move = {
           group: 0,
           damage: 40,
           ...reaction(2, 7, 600, 300, 900),
+          ...guard('high', 5, 400, 4),
         },
       ],
     },
@@ -269,8 +290,9 @@ export const COMBAT_LAB_ARENA = { width: 40_000 } as const;
 /**
  * One scripted start per fixture move for player 1 (`FIXTURE_COMMANDS`, `FIXTURE_COMBAT_DATA`):
  * the command fires on frame `start`, so the state after `start + k + 1` ticks shows move frame
- * `k`. Player 2 stands still. The first six start 20000 sub-units apart and whiff; the two
- * `-close` ones walk in first and connect: the jab once (50), the two-hit twice (40, then 60).
+ * `k`. Player 2 stands still. The first six start 20000 sub-units apart and whiff; the three
+ * `-close` ones walk in first and connect: the jab once (50), the two-hit twice (40, then 60)
+ * and the sweep, a low, once (70; it crouches on frames 28 and 29 first).
  * `jab-corner` walks on for 75 frames, which pushes player 2 against the right wall, and then
  * jabs: the pushback moves player 1 instead.
  */
@@ -287,6 +309,13 @@ export const COMBAT_SCENARIOS: readonly CombatScenario[] = [
   scenario(AIR_JAB, 'Air jab (airborne, 2 / 2 / 2)', 10, (f) => (f === 0 ? UP : f === 10 ? A1 : 0)),
   scenario(JAB, 'Jab, after walking in (hits once)', 30, walkIn(A1), 'jab-close'),
   scenario(TWO_HIT, 'Two-hit, after walking in (hits twice)', 30, walkIn(A3), 'two-hit-close'),
+  scenario(
+    SWEEP,
+    'Sweep, after walking in (hits low once)',
+    30,
+    (f) => (f < 28 ? RIGHT : f === 30 ? DOWN | A1 : f < 47 ? DOWN : 0),
+    'sweep-close',
+  ),
   scenario(
     JAB,
     'Jab, after pushing player 2 into the corner (pushback moves player 1)',
@@ -353,4 +382,16 @@ function brawlFrame(frame: number, heavy: number, flick: number): InputFrame {
  */
 export function combatBrawlScript(frame: number): FrameInputs {
   return [brawlFrame(frame, 62, 20), mirror(brawlFrame(frame, 108, -1))];
+}
+
+/**
+ * `combatBrawlScript` with player 1 guarding (back is `RIGHT`: it starts on the right). In each
+ * 360-frame loop it holds down-back, a crouching guard, on frames 0..119, back, a standing guard,
+ * on frames 120..239, and plays its brawl part on frames 240..359. Blocks, blockstun, block
+ * pushback, chip and hits all occur.
+ */
+export function combatBlockScript(frame: number): FrameInputs {
+  const [p0, p1] = combatBrawlScript(frame);
+  const c = frame % 360;
+  return [p0, c < 120 ? RIGHT | DOWN : c < 240 ? RIGHT : p1];
 }

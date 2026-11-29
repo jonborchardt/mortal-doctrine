@@ -178,6 +178,7 @@ describe('whiffs', () => {
     const expected: Record<string, string[]> = {
       'jab-close': ['33 P1:50'],
       'two-hit-close': ['32 P1:40', '37 P1:60'],
+      'sweep-close': ['35 P1:70'],
       'jab-corner': ['83 P1:50'],
     };
     for (const [id, table] of Object.entries(expected)) {

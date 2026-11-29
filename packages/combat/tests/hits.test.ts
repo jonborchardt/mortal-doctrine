@@ -15,6 +15,8 @@ import {
 } from '../src/index';
 
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
+/** Nobody holds a direction: no hit is blocked. */
+const NO_INPUT = [0, 0] as const;
 
 /** A one-frame move (0 / 1 / 0) with `boxes` on its only frame. */
 const probe = (boxes: HitboxData[], hurtboxes: Move['hurtboxes'] = []): Move => ({
@@ -38,6 +40,10 @@ const box = (x: number, y: number, group = 0, damage = 100): HitboxData => ({
   hitstun: 0,
   pushback: 0,
   launch: { vx: 0, vy: 0 },
+  level: 'mid',
+  blockstun: 0,
+  blockPushback: 0,
+  chip: 0,
 });
 
 /** Standing hurtbox: world x 49500..50500, y 0..2000 for the defender at x 50000 facing left. */
@@ -80,7 +86,7 @@ const attack = (move: Move, options: { connected?: number[]; health?: number } =
     { data: DEFENDER, action: NEUTRAL, health: options.health ?? 1000, hitstop: 0 },
   ];
   expect(combatSliceSchema.parse(slice)).toEqual(slice);
-  const result = updateCombatHits(slice, { frame: 41, fighters: FIGHTERS });
+  const result = updateCombatHits(slice, { inputs: NO_INPUT, frame: 41, fighters: FIGHTERS });
   return { slice, result, hits: hitsOf(result.events) };
 };
 
@@ -172,7 +178,7 @@ describe('whiffs', () => {
         { data: attackerData(overlapping), action: inMove(overlapping), health: 1000, hitstop: 0 },
         { data: defender, action, health: defender.maxHealth, hitstop: 0 },
       ];
-      expect(updateCombatHits(slice, { frame: 0, fighters: FIGHTERS })).toEqual({
+      expect(updateCombatHits(slice, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS })).toEqual({
         slice,
         events: [],
       });
@@ -184,7 +190,9 @@ describe('whiffs', () => {
       { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
       { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
     ];
-    expect(updateCombatHits(slice, { frame: 0, fighters: FIGHTERS }).events).toEqual([]);
+    expect(
+      updateCombatHits(slice, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS }).events,
+    ).toEqual([]);
   });
 });
 
@@ -207,7 +215,7 @@ describe('trades and health', () => {
       },
     ];
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;
-    const result = updateCombatHits(slice, { frame: 9, fighters });
+    const result = updateCombatHits(slice, { inputs: NO_INPUT, frame: 9, fighters });
     return { slice: result.slice, events: hitsOf(result.events) };
   };
 
@@ -246,7 +254,9 @@ describe('trades and health', () => {
     ];
     const before = JSON.stringify(slice);
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;
-    expect(hitsOf(updateCombatHits(slice, { frame: 0, fighters }).events)).toHaveLength(1);
+    expect(
+      hitsOf(updateCombatHits(slice, { inputs: NO_INPUT, frame: 0, fighters }).events),
+    ).toHaveLength(1);
     expect(JSON.stringify(slice)).toBe(before);
   });
 });
