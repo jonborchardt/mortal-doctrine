@@ -1,4 +1,12 @@
+import { DEFAULT_FIGHTER_COMBAT_DATA, type FighterCombatData } from '@mortal-doctrine/combat';
+import {
+  combatCycleScript,
+  FIXTURE_COMBAT_DATA,
+  FIXTURE_COMMANDS,
+} from '@mortal-doctrine/combat/testing';
 import { commandCycleScript, GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
+import { DEFAULT_ARENA_RULES, DEFAULT_MOVEMENT_PARAMETERS } from '@mortal-doctrine/movement';
+import { RAMPED_MOVEMENT_PARAMETERS } from '@mortal-doctrine/movement/testing';
 import { InputBit, TICK_MS, type FrameInputs } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -24,6 +32,15 @@ import {
 } from '../src/index';
 
 const MATCH_TICKS = 99 * 60;
+
+const DEFAULT_COMBAT = [DEFAULT_FIGHTER_COMBAT_DATA, DEFAULT_FIGHTER_COMBAT_DATA] as const;
+
+/** What the recorder stores for a session created without `movement`, `arena` and `combat`. */
+const DEFAULT_MOVEMENT_AND_ARENA = {
+  movement: [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
+  arena: DEFAULT_ARENA_RULES,
+  combat: DEFAULT_COMBAT,
+};
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {
@@ -222,7 +239,11 @@ describe('recorder', () => {
     expect(replay.inputs).toHaveLength(241);
     expect(replay.inputs.length).toBeGreaterThan(runner.state.input.capacity);
     expect(replay.inputs).toEqual(returned);
-    expect(replay.options).toEqual({ ...SEEDED_OPTIONS, commands: [] });
+    expect(replay.options).toEqual({
+      ...SEEDED_OPTIONS,
+      commands: [],
+      ...DEFAULT_MOVEMENT_AND_ARENA,
+    });
     expect(replaySchema.parse(replay)).toEqual(replay);
   });
 
@@ -257,6 +278,12 @@ describe('recorder', () => {
       seed: 0,
       historyCapacity: DEFAULT_HISTORY_CAPACITY,
       commands: [],
+      movement: [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
+      arena: DEFAULT_ARENA_RULES,
+      combat: [
+        { moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
+        { moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } },
+      ],
     });
     expect(replay.checksumInterval).toBe(60);
   });
@@ -395,7 +422,7 @@ describe('a session with command definitions', () => {
   };
 
   it('records the definitions and plays back identically on every frame', () => {
-    expect(replay.options).toEqual(COMMAND_OPTIONS);
+    expect(replay.options).toEqual({ ...COMMAND_OPTIONS, ...DEFAULT_MOVEMENT_AND_ARENA });
     // Not vacuous: commands were recognized and the definitions are in the state.
     expect(events.some((event) => event.type === 'command')).toBe(true);
     expect(deserializeState(live[TICKS]!).commands.definitions).toEqual(GENERIC_COMMANDS);
@@ -469,6 +496,297 @@ describe('a session with command definitions', () => {
     // GENERIC_COMMANDS[3] is the spin: a 30-frame window, more than 20 frames of history.
     expect(() => deserializeReplay(without((options) => (options.historyCapacity = 20)))).toThrow(
       /replay\.options\.commands\.3: needs 30 history frames, more than historyCapacity 20/,
+    );
+  });
+});
+
+describe('a session with movement parameters and arena rules', () => {
+  const { LEFT, RIGHT, UP } = InputBit;
+  const OPTIONS = {
+    seed: 0x9e37_79b9,
+    historyCapacity: 30,
+    commands: [],
+    movement: [RAMPED_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
+    arena: { width: 80_000, maxSeparation: 50_000 },
+    // No moves: what the recorder stores for a session created without `combat`.
+    combat: DEFAULT_COMBAT,
+  } satisfies InitialStateOptions;
+  // Player one jumps forward every 50 frames and walks back in between; player two walks to the
+  // right wall, so the pushboxes, the separation limit and the arena width all matter.
+  const script: InputProvider = (frame) => [frame % 50 === 0 ? UP | RIGHT : LEFT, RIGHT];
+  // Checksums at 60, 120 and 150.
+  const TICKS = 150;
+  let replay: Replay;
+  let live: string[];
+  let events: SimulationEvent[];
+  beforeAll(() => {
+    const runner = createSimulationRunner(OPTIONS);
+    const recorder = createReplayRecorder({ options: OPTIONS, getState: () => runner.state });
+    const provider = recorder.provider(script);
+    live = [serializeState(runner.state)];
+    events = [];
+    for (let i = 0; i < TICKS; i++) {
+      events.push(...runner.stepOnce(provider));
+      live.push(serializeState(runner.state));
+    }
+    replay = deepFreeze(recorder.finish());
+  });
+  const importing = (mutate: (options: Record<string, unknown>) => void) => () => {
+    const json = asJson(replay);
+    mutate(json.options);
+    return deserializeReplay(JSON.stringify(json));
+  };
+
+  it('records the options and plays back identically on every frame', () => {
+    expect(replay.options).toEqual(OPTIONS);
+    // Not vacuous: the session jumped, landed and reached a wall.
+    for (const type of ['jump', 'land', 'wall-contact'])
+      expect(events.some((event) => event.type === type)).toBe(true);
+    expect(replay.checksums.map((checksum) => checksum.frame)).toEqual([60, 120, TICKS]);
+
+    const imported = deserializeReplay(serializeReplay(replay));
+    expect(imported).toEqual(replay);
+    const player = createReplayPlayer(imported);
+    for (let frame = 0; frame <= TICKS; frame++) {
+      expect(player.frame).toBe(frame);
+      expect(serializeState(player.state)).toBe(live[frame]);
+      expect(player.stepOnce() !== null).toBe(frame < TICKS);
+    }
+    expect(player.desync).toBeNull();
+  });
+
+  it('seeks forwards and backwards to the live state and steps on from there', () => {
+    const player = createReplayPlayer(deserializeReplay(serializeReplay(replay)));
+    for (const frame of [70, TICKS, 45, 0, 119, TICKS, 0]) {
+      player.seek(frame);
+      expect(serializeState(player.state)).toBe(live[frame]);
+      for (let next = frame + 1; next <= Math.min(frame + 20, TICKS); next++) {
+        expect(player.stepOnce()).not.toBeNull();
+        expect(serializeState(player.state)).toBe(live[next]);
+      }
+      expect(player.desync).toBeNull();
+    }
+  });
+
+  it.each(['movement', 'arena'] as const)(
+    'reports a desync at the first checksum when %s falls back to the default',
+    (key) => {
+      const stripped = importing((options) => delete options[key])();
+      expect(stripped.options).toEqual({ ...OPTIONS, [key]: DEFAULT_MOVEMENT_AND_ARENA[key] });
+      const player = createReplayPlayer(stripped);
+      player.seek(TICKS);
+      expect(player.frame).toBe(60);
+      expect(player.desync?.frame).toBe(60);
+      expect(player.desync?.actual.stateHash).not.toBe(player.desync?.expected.stateHash);
+    },
+  );
+
+  it('stores copies, so later changes to the caller objects do not reach the replay', () => {
+    const options = JSON.parse(JSON.stringify(OPTIONS)) as typeof OPTIONS;
+    const runner = createSimulationRunner(options);
+    const recorder = createReplayRecorder({ options, getState: () => runner.state });
+    Object.assign(options.movement[0], { walkForwardSpeed: 1 });
+    Object.assign(options.movement[0].pushboxes.standing, { width: 2 });
+    Object.assign(options.movement, { 1: RAMPED_MOVEMENT_PARAMETERS });
+    Object.assign(options.arena, { width: 1, maxSeparation: 1 });
+    expect(recorder.finish().options).toEqual(OPTIONS);
+  });
+
+  it('refuses to record when the options omit the session movement or arena', () => {
+    const runner = createSimulationRunner(OPTIONS);
+    const { movement, arena, ...rest } = OPTIONS;
+    for (const options of [rest, { ...rest, movement }, { ...rest, arena }]) {
+      expect(() => createReplayRecorder({ options, getState: () => runner.state })).toThrow(
+        'Replay recording must start from createInitialState(options)',
+      );
+    }
+  });
+
+  it('rejects malformed movement and arena on import, naming the path', () => {
+    const [ramped, standard] = OPTIONS.movement;
+    const movement = (value: unknown) => importing((options) => (options.movement = value));
+    expect(movement([{ ...ramped, walkForwardSpeed: 0 }, standard])).toThrow(
+      /Invalid replay: replay\.options\.movement\.0\.walkForwardSpeed: /,
+    );
+    const odd = { ...standard.pushboxes, airborne: { width: 4001, height: 8000 } };
+    expect(movement([ramped, { ...standard, pushboxes: odd }])).toThrow(
+      /replay\.options\.movement\.1\.pushboxes\.airborne\.width: must be even/,
+    );
+    expect(movement([ramped, { ...standard, gravity: undefined }])).toThrow(
+      /replay\.options\.movement\.1\.gravity: /,
+    );
+    // Not a 2-tuple.
+    expect(movement([ramped])).toThrow(/replay\.options\.movement/);
+    expect(movement([ramped, standard, standard])).toThrow(/replay\.options\.movement/);
+    expect(movement('fast')).toThrow(/replay\.options\.movement: /);
+
+    const arena = (value: unknown) => importing((options) => (options.arena = value));
+    expect(arena({ width: 0 })).toThrow(/replay\.options\.arena\.width: /);
+    expect(arena({ width: 80_000.5 })).toThrow(/replay\.options\.arena\.width: /);
+    expect(arena({})).toThrow(/replay\.options\.arena\.width: /);
+    expect(arena({ width: 80_000, maxSeparation: 80_001 })).toThrow(
+      /replay\.options\.arena\.maxSeparation: must be at most the arena width 80000/,
+    );
+    // Combinations `createInitialState` rejects: the widest pushboxes are 8000 and 6000 wide.
+    expect(arena({ width: 13_998 })).toThrow(
+      /replay\.options\.arena: .*arena\.width: must be at least 14000/,
+    );
+    expect(arena({ width: 80_000, maxSeparation: 7000 })).toThrow(
+      /replay\.options\.arena: .*arena\.maxSeparation: must be greater than 7000/,
+    );
+    expect(arena({ width: 14_000, maxSeparation: 7001 })).not.toThrow();
+  });
+});
+
+describe('a session with combat options', () => {
+  const OPTIONS = {
+    seed: 0x9e37_79b9,
+    historyCapacity: 30,
+    commands: FIXTURE_COMMANDS,
+    movement: [DEFAULT_MOVEMENT_PARAMETERS, RAMPED_MOVEMENT_PARAMETERS],
+    arena: DEFAULT_ARENA_RULES,
+    combat: [FIXTURE_COMBAT_DATA, { ...FIXTURE_COMBAT_DATA, moves: [] }],
+  } satisfies InitialStateOptions;
+  // Fifteen 240-frame loops of the combat script; a checksum every 60 frames.
+  const TICKS = 3600;
+  let replay: Replay;
+  let finalState: string;
+  let events: SimulationEvent[];
+  beforeAll(() => {
+    const runner = createSimulationRunner(OPTIONS);
+    const recorder = createReplayRecorder({ options: OPTIONS, getState: () => runner.state });
+    const provider = recorder.provider(combatCycleScript);
+    events = [];
+    for (let i = 0; i < TICKS; i++) events.push(...runner.stepOnce(provider));
+    finalState = serializeState(runner.state);
+    replay = deepFreeze(recorder.finish());
+  });
+  const importing = (mutate: (options: Record<string, unknown>) => void) => () => {
+    const json = asJson(replay);
+    mutate(json.options);
+    return deserializeReplay(JSON.stringify(json));
+  };
+  const combat = (value: unknown) => importing((options) => (options.combat = value));
+  /** Player 0's data with one move changed. */
+  const withMove = (index: number, change: object): FighterCombatData => ({
+    ...FIXTURE_COMBAT_DATA,
+    moves: FIXTURE_COMBAT_DATA.moves.map((move, i) =>
+      i === index ? { ...move, ...change } : move,
+    ),
+  });
+
+  it('records the options and plays to the end with the live hash, also after export', () => {
+    expect(replay.options).toEqual(OPTIONS);
+    // Not vacuous: moves in all three stances started, and ended both ways.
+    const started = events.flatMap((event) => (event.type === 'move-start' ? [event.move] : []));
+    expect([...new Set(started)].sort()).toEqual(
+      ['air-jab', 'air-kick', 'flick', 'jab', 'sweep', 'two-hit'].sort(),
+    );
+    const reasons = events.flatMap((event) => (event.type === 'move-end' ? [event.reason] : []));
+    expect([...new Set(reasons)].sort()).toEqual(['completed', 'landed']);
+    expect(events.every((event) => event.player === 0 || event.type !== 'move-start')).toBe(true);
+
+    const imported = deserializeReplay(serializeReplay(replay));
+    expect(imported).toEqual(replay);
+    for (const source of [replay, imported]) {
+      const player = createReplayPlayer(source);
+      const played: SimulationEvent[] = [];
+      let result;
+      while ((result = player.stepOnce())) played.push(...result.events);
+      expect(player.frame).toBe(TICKS);
+      expect(player.desync).toBeNull();
+      expect(serializeState(player.state)).toBe(finalState);
+      expect(hashState(player.state)).toBe(replay.checksums.at(-1)?.stateHash);
+      expect(played).toEqual(events);
+    }
+  });
+
+  it('reports a desync at the first checksum when combat falls back to the default', () => {
+    // The moves' commands stay defined, so only the missing moves differ.
+    const stripped = importing((options) => delete options.combat)();
+    expect(stripped.options).toEqual({ ...OPTIONS, combat: DEFAULT_COMBAT });
+    const player = createReplayPlayer(stripped);
+    player.seek(TICKS);
+    expect(player.frame).toBe(60);
+    expect(player.desync?.frame).toBe(60);
+    expect(player.desync?.actual.stateHash).not.toBe(player.desync?.expected.stateHash);
+  });
+
+  it('stores copies, so later changes to the caller objects do not reach the replay', () => {
+    const options = JSON.parse(JSON.stringify(OPTIONS)) as typeof OPTIONS;
+    const runner = createSimulationRunner(options);
+    const recorder = createReplayRecorder({ options, getState: () => runner.state });
+    const stored = recorder.finish().options.combat;
+    expect(stored).toEqual(OPTIONS.combat);
+    expect(stored).not.toBe(options.combat);
+    expect(stored[0]).not.toBe(options.combat[0]);
+    expect(stored[0].moves[0]).not.toBe(options.combat[0].moves[0]);
+    Object.assign(options.combat[0].moves[0] ?? {}, { startup: 99 });
+    Object.assign(options.combat[0].hurtboxes, { standing: [] });
+    Object.assign(options.combat, { 1: FIXTURE_COMBAT_DATA });
+    expect(stored).toEqual(OPTIONS.combat);
+  });
+
+  it('refuses to record when the options omit the session combat data', () => {
+    const runner = createSimulationRunner(OPTIONS);
+    const { combat: recorded, ...rest } = OPTIONS;
+    expect(() => createReplayRecorder({ options: rest, getState: () => runner.state })).toThrow(
+      'Replay recording must start from createInitialState(options)',
+    );
+    expect(() =>
+      createReplayRecorder({
+        options: { ...rest, combat: [recorded[0], recorded[0]] },
+        getState: () => runner.state,
+      }),
+    ).toThrow('Replay recording must start from createInitialState(options)');
+  });
+
+  it('rejects malformed combat data on import, naming the path', () => {
+    const [first, second] = OPTIONS.combat;
+    expect(combat('none')).toThrow(/Invalid replay: replay\.options\.combat: /);
+    expect(combat([first])).toThrow(/replay\.options\.combat/);
+    expect(combat([first, second, second])).toThrow(/replay\.options\.combat/);
+    expect(combat([withMove(1, { startup: 1.5 }), second])).toThrow(
+      /replay\.options\.combat\.0\.moves\.1\.startup: /,
+    );
+    expect(combat([withMove(0, { active: 0 }), second])).toThrow(
+      /replay\.options\.combat\.0\.moves\.0\.active: /,
+    );
+    expect(combat([withMove(2, { id: 'jab' }), second])).toThrow(
+      /replay\.options\.combat\.0\.moves\.2\.id: duplicate id "jab"/,
+    );
+    expect(combat([first, { ...second, hurtboxes: { standing: [], crouching: [] } }])).toThrow(
+      /replay\.options\.combat\.1\.hurtboxes\.airborne: /,
+    );
+    expect(combat([first, { ...second, extra: true }])).toThrow(/replay\.options\.combat\.1: /);
+  });
+
+  it('rejects a move whose command is not among options.commands, never blaming the arena', () => {
+    const failing = (attempt: () => unknown): string => {
+      try {
+        attempt();
+      } catch (cause) {
+        return cause instanceof Error ? cause.message : String(cause);
+      }
+      throw new Error('expected the import to throw');
+    };
+    const renamed = failing(combat([withMove(0, { command: 'taunt' }), OPTIONS.combat[1]]));
+    expect(renamed).toContain('replay.options.combat.0.moves.0.command: unknown command "taunt"');
+    expect(renamed).not.toContain('options.arena');
+
+    const second = failing(combat([OPTIONS.combat[0], withMove(3, { command: 'taunt' })]));
+    expect(second).toContain('replay.options.combat.1.moves.3.command');
+    expect(second).not.toContain('options.arena');
+
+    // Dropping the definitions leaves every move without its command: one issue per move.
+    const dropped = failing(importing((options) => delete options.commands));
+    for (let move = 0; move < FIXTURE_COMBAT_DATA.moves.length; move++) {
+      expect(dropped).toContain(`replay.options.combat.0.moves.${move}.command`);
+    }
+    expect(dropped).not.toContain('options.arena');
+    // An arena that is too small is still reported under the arena.
+    expect(importing((options) => (options.arena = { width: 12_000 }))).toThrow(
+      /replay\.options\.arena: .*arena\.width: must be at least 14000/,
     );
   });
 });
@@ -552,12 +870,19 @@ describe('deserializeReplay', () => {
     return expect(() => deserializeReplay(JSON.stringify(json)));
   };
 
-  it('reads a replay exported without options.commands as having none', () => {
+  it('reads a replay exported without options.commands, movement, arena and combat as the defaults', () => {
     const json = asJson(replay);
     delete json.options.commands;
+    delete json.options.movement;
+    delete json.options.arena;
+    delete json.options.combat;
     expect(json.options).toEqual(SEEDED_OPTIONS);
     const imported = deserializeReplay(JSON.stringify(json));
-    expect(imported.options).toEqual({ ...SEEDED_OPTIONS, commands: [] });
+    expect(imported.options).toEqual({
+      ...SEEDED_OPTIONS,
+      commands: [],
+      ...DEFAULT_MOVEMENT_AND_ARENA,
+    });
     expect(imported).toEqual(replay);
     const player = createReplayPlayer(imported);
     player.seek(player.length);
@@ -675,7 +1000,8 @@ describe('hashState', () => {
 
   it('matches the pinned value, so a change to state serialization is noticed', () => {
     // Re-pinned for M1.05: state gained `arena` and the full fighter movement state.
-    expect(hashState(initial)).toBe('ed5125eb');
-    expect(hashState(later)).toBe('3861d9dc');
+    // Re-pinned for M2.01: state gained the `combat` slice (per-fighter data and action).
+    expect(hashState(initial)).toBe('85c354f7');
+    expect(hashState(later)).toBe('d73cbc8a');
   });
 });

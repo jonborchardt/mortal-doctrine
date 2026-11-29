@@ -1,6 +1,17 @@
+import {
+  DEFAULT_FIGHTER_COMBAT_DATA,
+  fighterCombatDataSchema,
+  unknownMoveCommands,
+} from '@mortal-doctrine/combat';
 import { commandListSchema, requiredHistory } from '@mortal-doctrine/commands';
+import {
+  arenaRulesSchema,
+  DEFAULT_ARENA_RULES,
+  DEFAULT_MOVEMENT_PARAMETERS,
+  movementParametersSchema,
+} from '@mortal-doctrine/movement';
 import { frameInputsSchema } from '@mortal-doctrine/sim-core';
-import { MAX_HISTORY_CAPACITY } from '@mortal-doctrine/simulation';
+import { createInitialState, MAX_HISTORY_CAPACITY } from '@mortal-doctrine/simulation';
 import { z } from 'zod';
 
 export const REPLAY_VERSION = 1;
@@ -16,6 +27,26 @@ const checksumSchema = z
   })
   .readonly();
 
+/** Movement parameters for player 0 and player 1. */
+export const movementPairSchema = z
+  .tuple([movementParametersSchema, movementParametersSchema])
+  .readonly();
+
+export const DEFAULT_MOVEMENT_PAIR = [
+  DEFAULT_MOVEMENT_PARAMETERS,
+  DEFAULT_MOVEMENT_PARAMETERS,
+] as const;
+
+/** Combat data for player 0 and player 1. */
+export const combatPairSchema = z
+  .tuple([fighterCombatDataSchema, fighterCombatDataSchema])
+  .readonly();
+
+export const DEFAULT_COMBAT_PAIR = [
+  DEFAULT_FIGHTER_COMBAT_DATA,
+  DEFAULT_FIGHTER_COMBAT_DATA,
+] as const;
+
 export const replaySchema = z
   .object({
     replayVersion: z.literal(REPLAY_VERSION),
@@ -26,6 +57,10 @@ export const replaySchema = z
         historyCapacity: z.int().min(1).max(MAX_HISTORY_CAPACITY),
         /** Missing on import (replays exported before commands were recorded) reads as none. */
         commands: commandListSchema.default([]),
+        /** Missing on import (replays exported before they were recorded) read as the defaults. */
+        movement: movementPairSchema.default(DEFAULT_MOVEMENT_PAIR),
+        arena: arenaRulesSchema.default(DEFAULT_ARENA_RULES),
+        combat: combatPairSchema.default(DEFAULT_COMBAT_PAIR),
       })
       .readonly(),
     checksumInterval: z.int().min(1),
@@ -35,9 +70,11 @@ export const replaySchema = z
   })
   .superRefine((replay, ctx) => {
     const { checksums, inputs, options } = replay;
+    let commandsFit = true;
     options.commands.forEach((definition, index) => {
       const needed = requiredHistory(definition);
       if (needed > options.historyCapacity) {
+        commandsFit = false;
         ctx.addIssue({
           code: 'custom',
           path: ['options', 'commands', index],
@@ -45,6 +82,33 @@ export const replaySchema = z
         });
       }
     });
+    // The combat rule the state schema also applies; reported here so that it is never blamed
+    // on the arena below.
+    const unknown = unknownMoveCommands(
+      options.combat,
+      options.commands.map((definition) => definition.id),
+    );
+    for (const { player, move, command } of unknown) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options', 'combat', player, 'moves', move, 'command'],
+        message: `unknown command "${command}"`,
+      });
+    }
+    if (commandsFit && unknown.length === 0) {
+      // Every field is valid on its own here, the commands fit the history and every move names
+      // a defined command, so what `createInitialState` still rejects is an arena that does not
+      // fit the fighters' pushboxes. The simulation's own validation is reused rather than copied.
+      try {
+        createInitialState(options);
+      } catch (cause) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['options', 'arena'],
+          message: cause instanceof Error ? cause.message : String(cause),
+        });
+      }
+    }
     const issue = (index: number, message: string) =>
       ctx.addIssue({ code: 'custom', path: ['checksums', index, 'frame'], message });
     checksums.forEach(({ frame }, index) => {

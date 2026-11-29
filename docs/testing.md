@@ -52,6 +52,13 @@ Every simulation-layer subsystem must show:
   and each one by name), `MOTION_CASES` with `spanned` for window boundary tables, `mirror`,
   `COMMAND_SCRIPTS` / `commandCycleScript` (inputs for both players), and the
   `startRun` / `advanceRun` recognizer harness.
+- Combat fixtures (`@mortal-doctrine/combat/testing`): one-button commands (`FIXTURE_COMMANDS`:
+  `PUNCH`, `KICK`, `HEAVY`), six placeholder moves covering the three stances, zero startup,
+  several hitbox ranges and hurtbox overrides (`FIXTURE_COMBAT_DATA`: `JAB`, `FLICK`, `TWO_HIT`,
+  `SWEEP`, `AIR_KICK`, `AIR_JAB`), `COMBAT_SCENARIOS` (one scripted start per move, with the frame
+  its command fires on) and `COMBAT_LAB_ARENA`, `combatCycleScript` (inputs for both players
+  that start every move, for long runs) and `mirrorBoxes` for symmetry tests. Frame tables and
+  box rectangles in the combat tests are literals worked out by hand from the fixture data.
 - Camera fixtures (`@mortal-doctrine/camera/testing`): `FIXTURE_CAMERA_CONFIG`, a placeholder
   960×540 framing whose visual bounds reach 4000 sub-units beyond each wall of the default arena,
   with `land` and `wall-contact` shakes.
@@ -71,7 +78,17 @@ Every simulation-layer subsystem must show:
 - Assert behavior, not existence: counters advance, Step adds exactly one frame, keys move x.
 - Wait with auto-retrying assertions (`expect(...).toHaveText`, `expect.poll`). Never
   `waitForTimeout`.
-- Labs are tested by loading their URL directly.
+- The canvas colour poll (`expectColours` in `e2e/canvas.ts`) has a 15 s budget: on a starved
+  runner one screenshot-and-decode sample can take longer than the default 5 s `expect` budget.
+- Labs are tested by loading their URL directly. The Studio dev server pre-transforms every lab
+  component at start (`server.warmup` in `apps/studio/vite.config.ts`), so a lab's first visit
+  does not spend the assertion budget on on-demand transforms of its lazy chunk. Playwright waits
+  on the dev-only `/__studio-ready` path, which answers once warmup has finished, so the first
+  Studio test does not pay the cold start (ticket 0208).
+- Playwright runs one worker per four hardware threads, at most 3 and at least 1, because each
+  worker renders WebGL in software (SwiftShader); the default of half the threads starved tests
+  into timeouts (ticket 0213). The measurements are in the comment above `workers` in
+  `playwright.config.ts`.
 
 ## Visual evidence
 

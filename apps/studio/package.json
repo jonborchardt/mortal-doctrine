@@ -18,6 +18,7 @@
     "@mortal-doctrine/arena": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
+    "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",
     "@mortal-doctrine/effects": "workspace:*",
     "@mortal-doctrine/input": "workspace:*",

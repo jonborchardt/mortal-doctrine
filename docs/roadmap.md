@@ -2,16 +2,16 @@
 
 Directional; refined as subsystems mature. Work is tracked as orch tickets, not in this file.
 
-| Milestone                                              | Goal                                                                                                |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.** |
-| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab.      |
-| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins.   |
-| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.         |
-| **M4** — First playable game                           | Two complete fighters, one arena, match flow.                                                       |
-| **M5** — Six-character roster                          | Four more fighters; balance tooling.                                                                |
-| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                          |
-| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                             |
+| Milestone                                              | Goal                                                                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.**      |
+| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.** |
+| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins.        |
+| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.              |
+| **M4** — First playable game                           | Two complete fighters, one arena, match flow.                                                            |
+| **M5** — Six-character roster                          | Four more fighters; balance tooling.                                                                     |
+| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                               |
+| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                                  |
 
 ## M1 backlog
 
@@ -46,6 +46,31 @@ it, so none becomes ready until it merges. M1.17 is nonblocking technical debt.
 **Parallel waves** (after M1.01 merges): {02, 03, 04, 05, 07, 14, 15, 17} → {06, 11, 13} →
 {08, 10, 12} → {09, 16} → 18. Critical path: 04 → 06 → 08 → 09, and 06 + 07 → 10 → 16.
 
+## M2 backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1. This table only maps planning ids to tickets.
+
+**M2.01 (#241) is the foundation gate:** no other M2 ticket starts before it merges.
+
+| ID    | orch | Ticket                                                                 | Priority | Depends on       | Layer(s)                                      |
+| ----- | ---- | ---------------------------------------------------------------------- | -------- | ---------------- | --------------------------------------------- |
+| M2.01 | #241 | Combat state, move data and action state machine                       | P1       | —                | simulation (+ studio)                         |
+| M2.02 | #242 | Hit detection, attack resolution and damage                            | P1       | 01               | simulation                                    |
+| M2.03 | #243 | Hit reactions: hitstop, hitstun, pushback and air hits                 | P1       | 02               | simulation                                    |
+| M2.04 | #244 | Blocking: guard levels, blockstun and block pushback                   | P1       | 03               | simulation                                    |
+| M2.05 | #245 | Input buffering and cancels                                            | P1       | 03               | simulation                                    |
+| M2.06 | #246 | Combo tracking, damage scaling and juggle limit                        | P2       | 03               | simulation                                    |
+| M2.07 | #247 | Combat debug overlay: hitboxes, hurtboxes and pushboxes over the match | P2       | 01               | presentation                                  |
+| M2.08 | #248 | Mannequin move set and combat animation                                | P1       | 04, 05, 07       | presentation fixtures (+ simulation fixtures) |
+| M2.09 | #249 | Combat presentation: hit and block effects, sounds and camera shake    | P2       | 04               | presentation                                  |
+| M2.10 | #250 | Combat HUD: health bars and combo readout                              | P2       | 06               | presentation                                  |
+| M2.11 | #251 | Combat sandbox: playable two-mannequin playground                      | P1       | 08, 09, 10, #202 | application                                   |
+| M2.12 | #252 | Training tools: dummy behaviours, recording and frame-data readouts    | P2       | 11               | application                                   |
+| M2.13 | #253 | M2 combat integration and acceptance                                   | P1       | 01–12            | application                                   |
+
+Order: 01 → 02 → 03 → {04, 05, 06} → 08 → 11 → 12 → 13, with 07 after 01, 09 after 04 and 10 after 06.
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the
@@ -68,7 +93,7 @@ composed session from its production package. A gap names the ticket that closes
 | Arena and parallax (M1.12)              | done   | The game draws `arena-training-hall` through the camera; the labs draw the placeholder  |
 | Visual effects (M1.13)                  | done   | Spawned once per event, live and in playback                                            |
 | Audio (M1.14)                           | done   | Cues trigger once per event; `clear()` restarts a timeline on one player                |
-| Replay (M1.15)                          | gap    | Records and replays without desync; the player returns each tick's events. Options #216 |
+| Replay (M1.15)                          | done   | Records and replays without desync, with every `createInitialState` option (#216)       |
 | Mesh deformation and skinning (M1.16)   | done   | Not part of the composition; covered by the Skeleton Lab                                |
 | Arena consistency (gameplay vs. visual) | done   | `integration-arena.test.ts` (placeholder); `arena-training-hall` tests                  |
 | Determinism (soak, restore)             | done   | `integration-soak.test.ts`: 36,037 frames, 24 seeded restores, equal hashes and events  |
@@ -81,8 +106,8 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 - **#222** Texture manifests: share one loaded manifest between several renderables. The lab
   hands one mannequin a non-releasing copy of the other's textures.
 - **#219** Animation Lab: draw with the Pixi skeletal renderer (deferred from M1.18).
-- **#216** (filed earlier) Replay: sessions created with `movement` or `arena` options cannot
-  be recorded, so the lab's session uses the default movement parameters and arena.
+- **#216** (closed) Replay records and plays sessions created with `movement` or `arena`
+  options. The lab's session still uses the default movement parameters and arena.
 
 M2 combat work on the simulation side is not blocked by any of these. #222 should
 land before the M2 sandbox draws hits on two mannequins. The game screen already runs the

@@ -1,6 +1,6 @@
 # @mortal-doctrine/replay
 
-**Layer:** `simulation` · **May depend on:** `commands`, `sim-core`, `simulation`, `zod`.
+**Layer:** `simulation` · **May depend on:** `combat`, `commands`, `movement`, `sim-core`, `simulation`, `zod`.
 
 Records a simulation session as its seeded initial-state options plus the complete per-tick
 `FrameInputs` stream, and plays it back by re-simulating. Periodic checksums of the live session
@@ -18,7 +18,7 @@ as a desync at the first checksum.
 ```ts
 {
   replayVersion: 1,
-  options: { seed, historyCapacity, commands }, // createInitialState options, always explicit
+  options: { seed, historyCapacity, commands, movement, arena, combat }, // createInitialState options, always explicit
   checksumInterval: 60,                         // ticks between checksums
   inputs: [[p1, p2], ...],                      // inputs[f] is what tick f was stepped with
   checksums: [{ frame, stateHash, inputsHash }, ...],
@@ -28,8 +28,30 @@ as a desync at the first checksum.
 `options.commands` is the session's command definitions (`@mortal-doctrine/commands`), `[]` when
 it has none. The recorder always writes it; on import a missing `commands` is read as `[]`, so
 version 1 replays exported before it existed still play. Import rejects a definition that needs
-more history than `historyCapacity`. The `movement` and `arena` options of `createInitialState`
-are not recorded yet: the recorder throws for a session created with either.
+more history than `historyCapacity`.
+
+`options.movement` is the `[player 0, player 1]` movement parameters and `options.arena` the
+arena rules (`@mortal-doctrine/movement`). The recorder always writes both, as validated copies
+of the caller's values, or `[DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS]` and
+`DEFAULT_ARENA_RULES` for a session created without them. On import a missing `movement` or
+`arena` is read as that default: version 1 replays exported before they existed were necessarily
+recorded with the defaults, so they still play. Import rejects malformed values, and an arena
+that `createInitialState` would reject for these fighters (narrower than their widest pushboxes
+side by side, or a `maxSeparation` that forces them to overlap), naming a path under
+`replay.options.movement` or `replay.options.arena`.
+
+`options.combat` is the `[player 0, player 1]` fighter combat data (`@mortal-doctrine/combat`:
+moves and default hurtboxes). The recorder always writes it, as a validated copy of the caller's
+value or `[DEFAULT_FIGHTER_COMBAT_DATA, DEFAULT_FIGHTER_COMBAT_DATA]` (no moves) for a session
+created without it, so `Replay['options'].combat` is required in the type while
+`ReplayRecorderConfig.options.combat` stays optional. On import a missing `combat` is read as
+that default (replays exported before it existed had no moves). Import rejects malformed data
+naming a path under `replay.options.combat`, and a move whose `command` is not the id of one of
+`options.commands` as `replay.options.combat.<player>.moves.<move>.command: unknown command "…"`
+(the same rule the simulation applies, from `combat`'s `unknownMoveCommands`). That failure is
+never reported under `options.arena`. Other combinations only `createInitialState` rejects are
+still reported under `replay.options.arena`, so a future cross-slice rule needs its own check
+here.
 
 A checksum at `frame` describes the session after `inputs[0..frame)`: `stateHash` is
 `hashState` of the live state at that frame and `inputsHash` a running digest of those inputs.
@@ -66,7 +88,7 @@ const replay = recorder.finish();
 Call protocol:
 
 - `createReplayRecorder` throws unless `getState()` is currently `createInitialState(options)`.
-  Missing options are stored as explicit defaults.
+  Missing options are stored as explicit defaults, `movement`, `arena` and `combat` included.
 - The wrapped provider must be called once per tick, in order, with the frame the state is at
   (which is what the runner does). For frame `f` it throws "non-contiguous" unless
   `f === recorder.length === getState().frame`; calls `inner(f)` once and validates the result;

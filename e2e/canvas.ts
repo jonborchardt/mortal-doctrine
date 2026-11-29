@@ -51,6 +51,15 @@ async function sampleCanvas(page: Page, points: readonly Point[]): Promise<Rgb[]
   );
 }
 
+/**
+ * Budget for the whole colour poll. One sample (attribute read, element screenshot with its
+ * stability wait, PNG sent into the page and decoded there) took over 5 s on a starved runner
+ * (ticket 0232: orch run 467, 3 workers on SwiftShader), so the default 5 s `expect` budget ended
+ * before the first sample returned. 15 s covers several such samples and leaves the two-load
+ * game test (about 15 s per cold load there) inside its 30 s test timeout in passing runs.
+ */
+export const COLOUR_POLL_TIMEOUT_MS = 15_000;
+
 const near = (actual: Rgb, expected: Rgb) =>
   actual.every((channel, index) => Math.abs(channel - (expected[index] ?? 0)) <= 24);
 
@@ -60,14 +69,17 @@ export async function expectColours(
   checks: readonly { point: Point; colour: Rgb; not?: boolean }[],
 ) {
   await expect
-    .poll(async () => {
-      const colours = await sampleCanvas(
-        page,
-        checks.map(({ point }) => point),
-      );
-      return checks.map(
-        ({ colour, not = false }, index) => near(colours[index] ?? [0, 0, 0], colour) !== not,
-      );
-    })
+    .poll(
+      async () => {
+        const colours = await sampleCanvas(
+          page,
+          checks.map(({ point }) => point),
+        );
+        return checks.map(
+          ({ colour, not = false }, index) => near(colours[index] ?? [0, 0, 0], colour) !== not,
+        );
+      },
+      { timeout: COLOUR_POLL_TIMEOUT_MS },
+    )
     .toEqual(checks.map(() => true));
 }

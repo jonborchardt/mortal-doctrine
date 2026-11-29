@@ -29,7 +29,7 @@ future milestones, not yet built). Decision records live in [decisions/](decisio
 | #   | Layer          | Contains                                                        | Today                                                                                         |
 | --- | -------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | 1   | `foundation`   | math primitives, narrowly scoped shared contracts               | `sim-core`, `math`                                                                            |
-| 2   | `simulation`   | headless gameplay: state, stepping, movement, collision, combat | `simulation`, `commands`, `movement`, `replay`                                                |
+| 2   | `simulation`   | headless gameplay: state, stepping, movement, collision, combat | `simulation`, `commands`, `movement`, `combat`, `replay`                                      |
 | 3   | `animation`    | presentation-independent skeleton and animation evaluation      | `rig`, `animation`                                                                            |
 | 4   | `presentation` | rendering, effects, camera, audio, browser device adapters      | `renderer`, `skeleton-renderer`, `input`, `camera`, `arena`, `effects`, `audio`, `match-view` |
 | 5   | `content`      | `characters/*`, `arenas/*`                                      | —                                                                                             |
@@ -124,23 +124,60 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   restored. There is no migration framework until a real migration exists.
 - State is typed `readonly` and treated as immutable: `step` returns a new state. Presentation
   receives the same object as a read-only snapshot.
-- Ownership: `SimulationState` is `{ frame, rng, input, arena, fighters, commands }`. Each slice
-  has one owning module (`packages/simulation/src/rng.ts`, `input.ts`; the `commands` slice is
-  owned by `@mortal-doctrine/commands`; `fighters` and the `arena` rules schema by
-  `@mortal-doctrine/movement`) exporting its Zod schema,
+- Ownership: `SimulationState` is `{ frame, rng, input, arena, fighters, commands, combat }`.
+  Each slice has one owning module (`packages/simulation/src/rng.ts`, `input.ts`; the `commands`
+  slice is owned by `@mortal-doctrine/commands`; `fighters` and the `arena` rules schema by
+  `@mortal-doctrine/movement`; `combat` by `@mortal-doctrine/combat`) exporting its Zod schema,
   its initial value and a pure `(slice, readonlyContext) → { slice, events }` update. No module
   reads or writes another's slice except through the read-only context `step` passes it (the
   processed `frame`, the raw `FrameInputs` and read-only views of other slices). There is no
   registration mechanism or mutation hook: adding a subsystem means one explicit call in `step`
   and one slice in the schema.
 - **Phase order** (also written in `step.ts`): (1) input history append, (2) command
-  recognition (stored start-of-tick facing), (3) movement (walk, crouch, jump, gravity and
-  landing, wall clamp, optional max separation, pushbox separation, facing; rules in the
-  `movement` README), (4) collect events; then `frame + 1`. The `rng` slice has no phase yet
+  recognition (stored start-of-tick facing), (3) combat actions, (4) movement (walk, crouch,
+  jump, gravity and landing, wall clamp, optional max separation, pushbox separation, facing;
+  rules in the `movement` README), (5) combat landing, (6) collect events; then `frame + 1`.
+  Combat has two phases because a move must lock movement before it runs and must see where the
+  fighter ended up afterwards (see Combat below). The `rng` slice has no phase yet
   (no gameplay draws), so `step` leaves it unchanged. The `arena` rules are read-only during a
   run; `createInitialState` and `deserializeState` check them against both fighters' pushboxes
   (width ≥ the two widest pushbox widths; `maxSeparation` above the two widest half-widths and
   ≤ width).
+
+### Combat
+
+**Implemented (M2.01, `@mortal-doctrine/combat`; data format, frame tables and the box query are
+in its README).** Each fighter has combat data (a move list and default hurtboxes per stance,
+`createInitialState({ combat: [p0, p1] })`) and an action: neutral, or a move with its frame
+counter. Hit detection, damage, stun, blocking and cancels are later M2 tickets.
+
+- **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
+  this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
+  move's total `T = startup + active + recovery` the action becomes neutral (`move-end`,
+  `completed`). Then a neutral fighter (also one whose move just ended) runs move selection.
+- **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
+  who is grounded becomes neutral (`move-end`, `landed`).
+- **Timing.** A command firing on frame F gives the action `{ move, frame: k }` in the state
+  after tick `F + k` for `k = 0..T−1` and neutral after tick `F + T`. Movement is locked on
+  exactly ticks `F..F+T−1`, and a new move can start on tick `F + T`. An airborne move cut short
+  by landing is neutral from the landing tick on.
+- **Move selection.** The stance comes from the start-of-tick fighter (not grounded: airborne;
+  else the `crouching` flag; else standing). The first move in **move-list order** whose
+  `command` fired for that player this tick and whose `stance` matches starts. Command-definition
+  order does not matter, nothing is consumed, and moves start only from neutral. Selection never
+  looks ahead at movement: a fighter airborne at the start of tick L who lands during L starts
+  its airborne move and phase 5 ends it in the same tick, so frame L carries `move-start`,
+  `land` and `move-end` `landed` and the state after it is neutral.
+- **Movement lock.** `step` derives `locked: [boolean, boolean]` (the action is a move after
+  phase 3) with combat's `lockedFighters` and passes it in `MovementContext`: this is how
+  movement learns that a fighter is not controllable, and neither slice reads or writes the
+  other. A locked grounded fighter does not jump or walk, keeps `crouching` and decelerates by
+  `groundFriction`; a locked airborne fighter integrates as usual; a locked fighter keeps its
+  facing. Walls, max separation and pushbox separation are unchanged.
+- **Cross-slice check.** Every move's `command` must be the id of a command definition. The rule
+  is one function in `combat` (`unknownMoveCommands`) called by the state schema (path
+  `state.combat.<player>.data.moves.<move>.command`) and by the replay schema
+  (`replay.options.combat.<player>.moves.<move>.command`).
 
 ### Time
 
@@ -250,7 +287,20 @@ type SimulationEvent =
       readonly frame: number;
       readonly player: 0 | 1;
       readonly side: 'left' | 'right';
-    }; // a pushbox edge is at a wall at the end of the tick and was not at its start
+    } // a pushbox edge is at a wall at the end of the tick and was not at its start
+  | {
+      readonly type: 'move-start';
+      readonly frame: number;
+      readonly player: 0 | 1;
+      readonly move: string; // the move's id
+    } // the tick the move's command fired
+  | {
+      readonly type: 'move-end';
+      readonly frame: number;
+      readonly player: 0 | 1;
+      readonly move: string;
+      readonly reason: 'completed' | 'landed';
+    }; // the tick after the move's last frame, or the landing tick of an airborne move
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -260,6 +310,9 @@ type SimulationEvent =
   commands within a player in definition list order (the documented command priority; nothing
   is consumed or suppressed), movement events within a player as `jump`, `land`,
   `wall-contact`.
+- Combat events come from two phases. Order within a frame: `command` events; combat actions by
+  player, within a player `move-end` (`completed`) then `move-start`; movement events; combat
+  landing `move-end` (`landed`) by player. So `land` precedes `move-end` `landed`.
 - The array (and each event) is new and frozen every step. Nothing a consumer does with it can
   affect the simulation: the only inputs to `step` are state and `FrameInputs`.
 - The runner's `advance` returns `{ ticks, events }` with events in tick order; `stepOnce`
@@ -358,13 +411,16 @@ deformation by linear blend skinning (`animation`), drawn as Pixi meshes by `ske
 
 Each lab is a folder `apps/studio/src/labs/<id>/` with a `lab.ts` exporting a typed
 `LabDefinition`; discovery is automatic (`import.meta.glob`). Every lab has the stable URL
-`/labs/<id>`. The Simulation, Input, Command, Movement, Replay, Skeleton, Animation, Pose
+`/labs/<id>`. The Simulation, Input, Command, Movement, Combat, Replay, Skeleton, Animation, Pose
 Constraints, Camera and Arena Labs exist. See [development.md](development.md#adding-a-studio-lab).
 
 ## Deferred functionality (explicit non-goals of M0)
 
-Combat, hitboxes, combos, special moves, skeletal animation, characters,
+Hit resolution (damage, stun, blocking), combos, special moves, skeletal animation, characters,
 arenas, effects, audio, AI, menus, settings, persistence, networking, rollback.
+
+Move execution with hitbox and hurtbox data exists since M2.01; hits do not resolve yet.
+
 (The seeded RNG, simulation events, gamepad input, replays, opt-in render interpolation,
 movement with jumping and pushbox collision, skeletal animation, the camera, the arena parallax engine (placeholder fixture only) and the effects engine (placeholder effects only) now exist;
 see above.)
