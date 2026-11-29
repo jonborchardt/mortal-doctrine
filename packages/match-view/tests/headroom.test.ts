@@ -37,8 +37,8 @@ describe('placeholder camera headroom', () => {
     // Walk together first, so the jump starts from the closest zoom.
     for (let frame = 0; frame < 200; frame++) {
       const jumping = frame >= 120;
-      const idle = (frame === 132 && attack) || [0, 0];
-      const tick = step(state, jumping ? (frame === 120 ? inputs : idle) : [RIGHT, LEFT]);
+      const airborne = (frame === 132 && attack) || [0, 0];
+      const tick = step(state, jumping ? (frame === 120 ? inputs : airborne) : [RIGHT, LEFT]);
       state = tick.state;
       const { steady } = presenter.present(state, [tick]);
       const visible = visibleSpan(steady, viewport.width);

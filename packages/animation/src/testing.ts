@@ -649,6 +649,7 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
   }),
 };
 
+/** Spine and head thrown back by `lean` degrees, easing upright over the 20 frames. */
 const recoil = (lean: number) => ({
   spine: { rotation: [key(0, lean, SMOOTH), key(20, 0)] },
   head: { rotation: [key(0, lean, SMOOTH), key(20, 0)] },

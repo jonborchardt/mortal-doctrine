@@ -188,6 +188,53 @@ describe('fixture move set', () => {
     expect(ticks[54]!.state.combat[1].health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - damage);
   });
 
+  describe('special from neutral', () => {
+    /**
+     * The move player 0 starts: down and down-forward for `each` ticks each, then forward (held
+     * on if `hold`, else for one tick), and A2 pressed `delay` ticks after the first forward
+     * tick.
+     */
+    const started = (each: number, delay: number, hold: boolean) => {
+      const press = 2 * each + delay;
+      const inputs = (f: number) => {
+        const forward = hold || f === 2 * each ? RIGHT : 0;
+        const direction = f < each ? DOWN : f < 2 * each ? DOWN | RIGHT : forward;
+        return direction | (f === press ? A2 : 0);
+      };
+      const starts = trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], press + 2)
+        .flatMap(({ events }) => typed(events, 'move-start'))
+        .map((event) => 'move' in event && event.move);
+      return starts[0] ?? 'none';
+    };
+
+    // The motion's 12 frames run from the last down tick to the button: a roll of N ticks per
+    // direction leaves 10 - N ticks after the first forward tick.
+    it.each([
+      { each: 1, last: 9 },
+      { each: 2, last: 8 },
+      { each: 3, last: 7 },
+      { each: 4, last: 6 },
+    ])(
+      'a $each-tick roll starts it with the button 1 to $last ticks after forward',
+      ({ each, last }) => {
+        for (const hold of [true, false]) {
+          const table = Array.from({ length: 13 }, (_, delay) => started(each, delay, hold));
+          // With the forward itself: the fighter is still crouching from the down-forward at the
+          // start of that tick, so no standing move starts, and a neutral fighter does not
+          // buffer (ticket 0303).
+          expect(table[0], `hold ${hold}`).toBe('none');
+          expect(table.slice(1, last + 1), `hold ${hold}`).toEqual(
+            Array.from({ length: last }, () => 'special'),
+          );
+          // Too late for the motion: the button alone is the overhead.
+          expect(table.slice(last + 1), `hold ${hold}`).toEqual(
+            Array.from({ length: 12 - last }, () => 'overhead'),
+          );
+        }
+      },
+    );
+  });
+
   describe('guard levels', () => {
     const scriptOf = (id: string) => MOVES.find((move) => move.id === id)!.inputs;
     /** Jumps on frame 0 and attacks on the way down, low enough to reach a crouching fighter. */

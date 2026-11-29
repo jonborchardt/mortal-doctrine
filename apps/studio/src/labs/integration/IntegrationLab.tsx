@@ -339,8 +339,8 @@ export function IntegrationLab() {
         {readout('P1 state', 'p1-state')}
         {readout('P2 state', 'p2-state')}
         {readout('P1 clip', 'p1-clip')}
-        {readout('P2 clip', 'p2-clip')}
         {readout('P1 clip frame', 'p1-clip-frame')}
+        {readout('P2 clip', 'p2-clip')}
         {readout('P2 clip frame', 'p2-clip-frame')}
         {readout('Active effects', 'effects-active')}
         {readout('Effects spawned', 'effects-spawned')}
@@ -368,28 +368,53 @@ export function IntegrationLab() {
         data-readout="cue-log"
         className="min-h-20 font-mono text-xs text-neutral-400"
       />
-      <p className="text-sm text-neutral-400">
-        Every M1 system from its production package, and the M2 combat on top: device capture,
-        command recognition, combat and movement through <code>step</code>, two mannequin rigs posed
-        by placeholder clips and drawn by the skeletal renderer, the camera, the placeholder arena,
-        and effects and audio driven by simulation events. Player 1: A / D or ← → to walk, W or ↑ to
-        jump, S or ↓ to crouch, U I O J K L for buttons. Player 2: numpad 4 / 6 / 8 / 5 and digits 1
-        to 6, or the first gamepad. Both mannequins carry the fixture move set and strike with a
-        staff: U (P2: 1) is the light, or the low while crouching; I (2) the overhead, or the
-        jumping attack in the air; O (3) the heavy; down, down-forward, forward, then I one tick
-        after standing up, the special. Light cancels into heavy and special on hit, heavy into
-        special on hit or block; hold back to guard (down-back against the low; the overhead and the
-        jumping attack must be guarded standing). The clip readouts name the clip each fighter is
-        drawn in and the clip frame: a move's clip follows the move's own frame and a stun's the
-        frames left, so both hold during hitstop. Reset returns to the seeded fixture, paused at
-        frame 0. Record restarts from the fixture, discards any earlier recording and records live
-        input (Reset is unavailable meanwhile); Stop keeps the recording; Play replay re-simulates
-        it from frame 0 and must end on the recorded frame and hash. After a playback has ended,
-        Play and Step start it again from frame 0. Audio plays after the first key or pointer press.
-        Combat boxes draws each fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes
-        (red) from the simulation over the match: step through a move with it on to compare the
-        authored boxes with the pose.
-      </p>
+      <div className="space-y-2 text-sm text-neutral-400">
+        <p>
+          Every M1 system from its production package, and the M2 combat on top: device capture,
+          command recognition, combat and movement through <code>step</code>, two mannequin rigs
+          posed by placeholder clips and drawn by the skeletal renderer, the camera, the placeholder
+          arena, and effects and audio driven by simulation events. Player 1: A / D or ← → to walk,
+          W or ↑ to jump, S or ↓ to crouch, U I O J K L for buttons. Player 2: numpad 4 / 6 / 8 / 5
+          and digits 1 to 6, or the first gamepad.
+        </p>
+        <p>
+          Both mannequins carry the fixture move set and strike with a staff (P2 keys in brackets):
+        </p>
+        <ul className="list-disc pl-5">
+          <li>U (1): light; while crouching, the low.</li>
+          <li>I (2): overhead; in the air, the jumping attack.</li>
+          <li>O (3): heavy.</li>
+          <li>
+            Special: roll down, down-forward, forward, then press I (2) just after reaching forward.
+            The button must come within 12 frames (0.2 s) of leaving down. I pressed together with
+            forward does nothing, and I pressed too late is the overhead.
+          </li>
+          <li>
+            Light cancels into heavy and special on hit, heavy into special on hit or block (the
+            special&apos;s button then needs no delay).
+          </li>
+          <li>
+            Hold back to guard. The low must be guarded crouching (down-back); the overhead and the
+            jumping attack standing.
+          </li>
+        </ul>
+        <p>
+          The clip readouts name the clip each fighter is drawn in and the clip frame. In a move,
+          the clip frame is the move&apos;s own frame, counted from 0 on the tick the move starts;
+          in a stun it rises to the clip&apos;s end as the stun runs out. Both hold during hitstop.
+          The frame data of each move (startup, active, recovery, hitbox) is in the move set table
+          of <code>packages/combat/README.md</code>. Combat boxes draws each fighter&apos;s pushbox
+          (grey), hurtboxes (blue) and active hitboxes (red) from the simulation over the match:
+          step through a move with it on to compare the authored boxes with the pose.
+        </p>
+        <p>
+          Reset returns to the seeded fixture, paused at frame 0. Record restarts from the fixture,
+          discards any earlier recording and records live input (Reset is unavailable meanwhile);
+          Stop keeps the recording; Play replay re-simulates it from frame 0 and must end on the
+          recorded frame and hash. After a playback has ended, Play and Step start it again from
+          frame 0. Audio plays after the first key or pointer press.
+        </p>
+      </div>
       {error && (
         <p role="alert" className="text-red-400">
           Integration failed: {error}

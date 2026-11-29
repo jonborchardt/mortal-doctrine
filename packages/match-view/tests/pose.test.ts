@@ -1,7 +1,7 @@
 // The placeholder match's pose mapping: the fixture data it rests on, a clip for every combat
 // state, and the hold during hitstop. Replay and restore equivalence of the poses is in
 // `apps/studio/tests/integration-poses.test.ts`.
-import { loadClip, sample } from '@mortal-doctrine/animation';
+import { loadClip, sample, type AnimatedPose } from '@mortal-doctrine/animation';
 import { MOVE_CLIPS } from '@mortal-doctrine/animation/testing';
 import { fighterCombatDataSchema, moveFrames, type CombatAction } from '@mortal-doctrine/combat';
 import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
@@ -164,7 +164,7 @@ describe('hitstop', () => {
     { name: 'an air hit', script: airFight, stun: 'air' },
   ])('holds both poses through the freeze of $name', ({ script, stun }) => {
     let state = INITIAL;
-    let held: unknown;
+    let held: AnimatedPose[] | undefined;
     let frozen = 0;
     for (let frame = 0; frame < 160; frame++) {
       const before = state;
