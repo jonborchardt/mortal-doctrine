@@ -16,6 +16,7 @@ const FIRE: Record<Fixture, string> = {
   jump: 'Fire jump (P2)',
   wallContact: 'Fire wall-contact (P2)',
   command: 'Fire command (P1)',
+  hit: 'Fire hit (P1 on P2)',
 };
 const INITIAL = createInitialState();
 

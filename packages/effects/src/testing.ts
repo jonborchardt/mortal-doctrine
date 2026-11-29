@@ -18,12 +18,16 @@ export const CORE_EFFECTS: readonly EffectDefinition[] = [
   },
 ];
 
-/** Every current simulation event type. Offsets in sub-units above the fighter's feet. */
+/**
+ * Every current simulation event type that spawns an effect. Offsets in sub-units above the
+ * fighter's feet, or from the contact point for `hit`.
+ */
 export const CORE_MAPPING: EffectMapping = {
   land: { effect: 'core/land-ring' },
   jump: { effect: 'core/dust-burst' },
   'wall-contact': { effect: 'core/dust-burst', offset: { x: 0, y: 7000 } },
   command: { effect: 'core/command-flash', offset: { x: 0, y: 12_000 } },
+  hit: { effect: 'core/command-flash' },
 };
 
 /** One representative event per type, all on frame 10. */
@@ -32,6 +36,16 @@ export const FIXTURE_EVENTS = {
   jump: { type: 'jump', frame: 10, player: 1 },
   wallContact: { type: 'wall-contact', frame: 10, player: 1, side: 'right' },
   command: { type: 'command', frame: 10, player: 0, command: 'quarter-circle' },
+  // Between the fighters, above their feet: away from both fighter positions.
+  hit: {
+    type: 'hit',
+    frame: 10,
+    attacker: 0,
+    defender: 1,
+    move: 'jab',
+    damage: 40,
+    contact: { x: 48_000, y: 10_000 },
+  },
 } as const satisfies Record<string, SimulationEvent>;
 
 /** Two identical same-frame events: two distinct identities, so two effects. */

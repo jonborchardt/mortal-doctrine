@@ -50,8 +50,9 @@ interface Effect {
 
 /**
  * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter. Effects age only by `advance`. Mount it with
- * `ArenaRenderer.register`. Throws naming the field for invalid definitions or mapping.
+ * identity, at the event's fighter (a `hit` at its contact point). Effects age only by
+ * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
+ * definitions or mapping.
  */
 export function createEffectsRenderable(options: EffectsRenderableOptions): EffectsRenderable {
   const definitions = parseEffectDefinitions(options.definitions);
@@ -128,8 +129,8 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       const occurrences = new Map<string, number>();
       for (const event of events) {
         const target = mapping[event.type];
-        // Events without a `player` (combat `hit`) have no fighter to anchor to: not spawned yet.
-        if (!target || !('player' in event)) continue;
+        // `hit` anchors to its contact point; other events without a `player` spawn nothing.
+        if (!target || (event.type !== 'hit' && !('player' in event))) continue;
         const fields = event as unknown as Readonly<Record<string, unknown>>;
         const base = JSON.stringify(
           Object.keys(fields)
@@ -141,13 +142,13 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        const fighter = state.fighters[event.player];
+        const anchor = event.type === 'hit' ? event.contact : state.fighters[event.player];
         const definition = byId.get(target.effect)!;
         spawn(
           definition,
           key,
-          fighter.x + (target.offset?.x ?? 0),
-          fighter.y + (target.offset?.y ?? 0),
+          anchor.x + (target.offset?.x ?? 0),
+          anchor.y + (target.offset?.y ?? 0),
         );
       }
       for (const effect of effects) place(effect);
