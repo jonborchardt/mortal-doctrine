@@ -566,3 +566,132 @@ export const CHAIN_SCENARIO: CombatScenario = {
   commands: CHAIN_COMMANDS,
   data: CHAIN_COMBAT_DATA,
 };
+
+/**
+ * Crouching `punch`: 5 / 3 / 8 (16 frames), a `low` along the ground, 40 damage. Slower than the
+ * light; a standing guard does not stop it.
+ */
+export const MOVE_SET_LOW: Move = {
+  id: 'low',
+  command: 'punch',
+  stance: 'crouching',
+  startup: 5,
+  active: 3,
+  recovery: 8,
+  hitboxes: [
+    {
+      from: 5,
+      to: 7,
+      boxes: [
+        {
+          x: 3000,
+          y: 500,
+          width: 6000,
+          height: 2500,
+          group: 0,
+          damage: 40,
+          ...reaction(4, 14, 600, 300, 800),
+          ...guard('low', 8, 600, 3),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
+/**
+ * Airborne `kick`: 5 / 10 / 10 (25 frames, so an early one completes in the air), a `high` below
+ * and in front of the fighter, 60 damage. A crouching guard does not stop it.
+ */
+export const MOVE_SET_JUMP_ATTACK: Move = {
+  id: 'jump-attack',
+  command: 'kick',
+  stance: 'airborne',
+  startup: 5,
+  active: 10,
+  recovery: 10,
+  hitboxes: [
+    {
+      from: 5,
+      to: 14,
+      boxes: [
+        {
+          x: 3000,
+          y: 3500,
+          width: 3500,
+          height: 6500,
+          group: 0,
+          damage: 60,
+          ...reaction(4, 16, 500, 300, 600),
+          ...guard('high', 10, 500, 4),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
+/**
+ * Standing `kick`: 12 / 3 / 15 (30 frames), a `high` chop, 80 damage. The slowest startup of the
+ * set; a crouching guard does not stop it.
+ */
+export const MOVE_SET_OVERHEAD: Move = {
+  id: 'overhead',
+  command: 'kick',
+  stance: 'standing',
+  startup: 12,
+  active: 3,
+  recovery: 15,
+  hitboxes: [
+    {
+      from: 12,
+      to: 14,
+      boxes: [
+        {
+          x: 5500,
+          y: 7500,
+          width: 5000,
+          height: 5000,
+          group: 0,
+          damage: 80,
+          ...reaction(5, 18, 800, 400, 900),
+          ...guard('high', 10, 800, 6),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
+/**
+ * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy` and the `special` motion
+ * (quarter-circle forward + A2, which also fires `kick`).
+ */
+export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [...FIXTURE_COMMANDS, SPECIAL];
+
+/**
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): six moves, a 5-frame buffer and
+ * hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105 crouching). `light`, `heavy` and
+ * `special` are the chain fixture's moves, so light → heavy → special cancels. `special` comes
+ * before `overhead`, so its motion wins over the `kick` it also fires.
+ */
+export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
+  maxHealth: 1000,
+  buffer: 5,
+  moves: [
+    CHAIN_SPECIAL,
+    CHAIN_HEAVY,
+    CHAIN_LIGHT,
+    MOVE_SET_LOW,
+    MOVE_SET_JUMP_ATTACK,
+    MOVE_SET_OVERHEAD,
+  ],
+  hurtboxes: {
+    standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],
+    crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
+    airborne: [{ x: -1200, y: 2000, width: 2400, height: 15_500 }],
+  },
+};

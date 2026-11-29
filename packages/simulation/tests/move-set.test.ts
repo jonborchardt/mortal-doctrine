@@ -1,0 +1,270 @@
+// The fixture move set through `step`: each move's frame table and its hit and block results, the
+// light → heavy → special chain as one combo, and the guard levels.
+import { combatBoxes, moveFrames } from '@mortal-doctrine/combat';
+import {
+  COMBAT_LAB_ARENA,
+  combatChainScript,
+  MOVE_SET_COMBAT_DATA,
+  MOVE_SET_COMMANDS,
+} from '@mortal-doctrine/combat/testing';
+import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
+import { describe, expect, it } from 'vitest';
+import {
+  createInitialState,
+  step,
+  type InitialStateOptions,
+  type SimulationEvent,
+  type SimulationState,
+} from '../src/index';
+import type { InputProvider } from '../src/runner';
+
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
+/** Player 1 stands on the right: back is RIGHT, and at the right wall holding it moves nothing. */
+const STAND_GUARD = RIGHT;
+const CROUCH_GUARD = RIGHT | DOWN;
+
+const OPTIONS = {
+  commands: MOVE_SET_COMMANDS,
+  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+} satisfies InitialStateOptions;
+
+interface Tick {
+  readonly state: SimulationState;
+  readonly events: readonly SimulationEvent[];
+}
+
+function trace(state: SimulationState, script: InputProvider, count: number): Tick[] {
+  const ticks: Tick[] = [];
+  for (let i = 0; i < count; i++) {
+    const result = step(state, script(state.frame));
+    state = result.state;
+    ticks.push(result);
+  }
+  return ticks;
+}
+
+/** Player 1 against the right wall and player 0 7000 sub-units away: in reach of every move. */
+function close(): SimulationState {
+  const initial = createInitialState(OPTIONS);
+  const [p0, p1] = initial.fighters;
+  return {
+    ...initial,
+    fighters: [
+      { ...p0, x: 86_000 },
+      { ...p1, x: 93_000 },
+    ],
+  };
+}
+
+/**
+ * Player 0's inputs for each move from its command in its stance, and the tick the move starts
+ * on. The low crouches first, the jumping attack jumps first, and the special's button follows
+ * its motion one tick after the first forward tick.
+ */
+const MOVES: readonly { id: string; start: number; inputs: (frame: number) => InputFrame }[] = [
+  { id: 'light', start: 0, inputs: (f) => (f === 0 ? A1 : 0) },
+  { id: 'heavy', start: 0, inputs: (f) => (f === 0 ? A3 : 0) },
+  { id: 'low', start: 1, inputs: (f) => (f === 1 ? DOWN | A1 : f < 20 ? DOWN : 0) },
+  { id: 'jump-attack', start: 1, inputs: (f) => (f === 0 ? UP : f === 1 ? A2 : 0) },
+  { id: 'overhead', start: 0, inputs: (f) => (f === 0 ? A2 : 0) },
+  {
+    id: 'special',
+    start: 3,
+    inputs: (f) => [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A2][f] ?? 0,
+  },
+];
+
+const moveOf = (id: string) => {
+  const move = MOVE_SET_COMBAT_DATA.moves.find((candidate) => candidate.id === id);
+  if (!move) throw new Error(`No move ${id}`);
+  return move;
+};
+const boxOf = (id: string) => {
+  const box = moveOf(id).hitboxes[0]?.boxes[0];
+  if (!box) throw new Error(`No hitbox for ${id}`);
+  return box;
+};
+const typed = (events: readonly SimulationEvent[], ...types: string[]) =>
+  events.filter((event) => types.includes(event.type));
+
+describe('fixture move set', () => {
+  it('has a script for exactly the six moves', () => {
+    expect(MOVES.map(({ id }) => id).sort()).toEqual(
+      MOVE_SET_COMBAT_DATA.moves.map(({ id }) => id).sort(),
+    );
+    expect(MOVES).toHaveLength(6);
+  });
+
+  describe.each(MOVES)('$id', ({ id, start, inputs }) => {
+    const move = moveOf(id);
+    const box = boxOf(id);
+    const total = moveFrames(move);
+    const firstActive = start + move.startup;
+
+    it('starts from its command and runs its startup, active and recovery frames', () => {
+      // At the initial distance: nothing connects, so no hitstop stretches the table.
+      const ticks = trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], start + total + 2);
+      const moveEvents = ticks.map(({ events }) => typed(events, 'move-start', 'move-end'));
+      expect(moveEvents.flat()).toEqual([
+        { type: 'move-start', frame: start, player: 0, move: id },
+        { type: 'move-end', frame: start + total, player: 0, move: id, reason: 'completed' },
+      ]);
+      const active: number[] = [];
+      ticks.forEach(({ state }, tick) => {
+        const { action } = state.combat[0];
+        const k = tick - start;
+        if (k < 0 || k >= total) expect(action.kind, `tick ${tick}`).toBe('neutral');
+        else expect(action, `tick ${tick}`).toMatchObject({ kind: 'move', move: id, frame: k });
+        if (combatBoxes(state.combat, state.fighters)[0].hitboxes.length > 0) active.push(tick);
+      });
+      // The hitbox is out on exactly the active frames.
+      expect(active).toEqual(Array.from({ length: move.active }, (_, i) => firstActive + i));
+    });
+
+    it('hits an unguarded defender on its first active frame with its authored reaction', () => {
+      const ticks = trace(close(), (f) => [inputs(f), 0], firstActive + 1);
+      expect(ticks.flatMap(({ events }) => typed(events, 'hit', 'block'))).toEqual([
+        expect.objectContaining({
+          type: 'hit',
+          frame: firstActive,
+          attacker: 0,
+          defender: 1,
+          move: id,
+          damage: box.damage,
+        }),
+      ]);
+      const [attacker, defender] = ticks[firstActive]!.state.combat;
+      expect(attacker.action).toMatchObject({ kind: 'move', frame: move.startup, connected: [0] });
+      expect(defender.action).toMatchObject({ kind: 'stun', stun: 'hitstun', frames: box.hitstun });
+      expect(defender.health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - box.damage);
+      expect(defender.hitstop).toBe(box.hitstop);
+    });
+
+    it('is blocked by the guard for its level with its authored blockstun and chip', () => {
+      const guard = box.level === 'low' ? CROUCH_GUARD : STAND_GUARD;
+      const ticks = trace(close(), (f) => [inputs(f), guard], firstActive + 1);
+      expect(ticks.flatMap(({ events }) => typed(events, 'hit', 'block'))).toEqual([
+        expect.objectContaining({ type: 'block', frame: firstActive, move: id, damage: box.chip }),
+      ]);
+      const defender = ticks[firstActive]!.state.combat[1];
+      expect(defender.action).toMatchObject({
+        kind: 'stun',
+        stun: 'blockstun',
+        frames: box.blockstun,
+      });
+      expect(defender.health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - box.chip);
+    });
+  });
+
+  it('chains light → heavy → special into one combo on a standing defender', () => {
+    // The chain fixture's script: walk in, light on 30, heavy buffered in its hitstop, then the
+    // special's motion. Player 1 gives no input.
+    const initial = createInitialState({ ...OPTIONS, arena: COMBAT_LAB_ARENA });
+    const ticks = trace(initial, combatChainScript, 90);
+    const hits = ticks.flatMap(({ events }) => typed(events, 'hit', 'block'));
+    expect(hits.map((event) => [event.type, 'move' in event && event.move, event.frame])).toEqual([
+      ['hit', 'light', 33],
+      ['hit', 'heavy', 41],
+      ['hit', 'special', 54],
+    ]);
+    expect(
+      ticks.flatMap(({ events }) => typed(events, 'move-start', 'move-end')).slice(0, 5),
+    ).toEqual([
+      { type: 'move-start', frame: 30, player: 0, move: 'light' },
+      { type: 'move-end', frame: 37, player: 0, move: 'light', reason: 'cancelled' },
+      { type: 'move-start', frame: 37, player: 0, move: 'heavy' },
+      { type: 'move-end', frame: 48, player: 0, move: 'heavy', reason: 'cancelled' },
+      { type: 'move-start', frame: 48, player: 0, move: 'special' },
+    ]);
+    // Uninterrupted: from the light's hit to the special's, the defender never leaves hitstun.
+    for (let tick = 33; tick <= 54; tick++) {
+      expect(ticks[tick]!.state.combat[1].action, `tick ${tick}`).toMatchObject({
+        kind: 'stun',
+        stun: 'hitstun',
+      });
+    }
+    expect(ticks.slice(33, 55).flatMap(({ events }) => typed(events, 'stun-end'))).toEqual([]);
+    const damage = ['light', 'heavy', 'special'].reduce((sum, id) => sum + boxOf(id).damage, 0);
+    expect(ticks[54]!.state.combat[1].health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - damage);
+  });
+
+  describe('special from neutral', () => {
+    /**
+     * The move player 0 starts: down and down-forward for `each` ticks each, then forward (held
+     * on if `hold`, else for one tick), and A2 pressed `delay` ticks after the first forward
+     * tick.
+     */
+    const started = (each: number, delay: number, hold: boolean) => {
+      const press = 2 * each + delay;
+      const inputs = (f: number) => {
+        const forward = hold || f === 2 * each ? RIGHT : 0;
+        const direction = f < each ? DOWN : f < 2 * each ? DOWN | RIGHT : forward;
+        return direction | (f === press ? A2 : 0);
+      };
+      return trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], press + 2)
+        .flatMap(({ events }) => events)
+        .find((event) => event.type === 'move-start')?.move;
+    };
+
+    // The motion's 12 frames run from the last down tick to the button: a roll of N ticks per
+    // direction leaves 10 - N ticks after the first forward tick.
+    it.each([
+      { each: 1, last: 9 },
+      { each: 2, last: 8 },
+      { each: 3, last: 7 },
+      { each: 4, last: 6 },
+    ])(
+      'a $each-tick roll starts it with the button 1 to $last ticks after forward',
+      ({ each, last }) => {
+        for (const hold of [true, false]) {
+          const table = Array.from({ length: 13 }, (_, delay) => started(each, delay, hold));
+          // With the forward itself: the fighter is still crouching from the down-forward at the
+          // start of that tick, so no standing move starts, and a neutral fighter does not
+          // buffer (ticket 0303).
+          expect(table[0], `hold ${hold}`).toBeUndefined();
+          expect(table.slice(1, last + 1), `hold ${hold}`).toEqual(
+            Array.from({ length: last }, () => 'special'),
+          );
+          // Too late for the motion: the button alone is the overhead.
+          expect(table.slice(last + 1), `hold ${hold}`).toEqual(
+            Array.from({ length: 12 - last }, () => 'overhead'),
+          );
+        }
+      },
+    );
+
+    it('is the mirrored motion for player 1, who faces left: forward is LEFT', () => {
+      const motion = [DOWN, DOWN | LEFT, LEFT, LEFT | A2];
+      const events = trace(createInitialState(OPTIONS), (f) => [0, motion[f] ?? 0], 4).flatMap(
+        (tick) => tick.events,
+      );
+      expect(typed(events, 'move-start')).toEqual([
+        { type: 'move-start', frame: 3, player: 1, move: 'special' },
+      ]);
+    });
+  });
+
+  describe('guard levels', () => {
+    const scriptOf = (id: string) => MOVES.find((move) => move.id === id)!.inputs;
+    /** Jumps on frame 0 and attacks on the way down, low enough to reach a crouching fighter. */
+    const jumpIn = (f: number) => (f === 0 ? UP : f === 28 ? A2 : 0);
+    /** The first hit or block of player 0's attack against player 1 holding `guard`. */
+    const outcome = (inputs: (frame: number) => InputFrame, guard: InputFrame) =>
+      trace(close(), (f) => [inputs(f), guard], 45)
+        .flatMap(({ events }) => typed(events, 'hit', 'block'))
+        .map((event) => [event.type, 'move' in event && event.move])[0];
+
+    it('the crouching low hits a standing guard and is blocked by a crouching guard', () => {
+      expect(outcome(scriptOf('low'), STAND_GUARD)).toEqual(['hit', 'low']);
+      expect(outcome(scriptOf('low'), CROUCH_GUARD)).toEqual(['block', 'low']);
+    });
+
+    it.each([
+      { name: 'overhead', inputs: scriptOf('overhead'), id: 'overhead' },
+      { name: 'jumping attack', inputs: jumpIn, id: 'jump-attack' },
+    ])('the $name hits a crouching guard and is blocked by a standing guard', ({ inputs, id }) => {
+      expect(outcome(inputs, CROUCH_GUARD)).toEqual(['hit', id]);
+      expect(outcome(inputs, STAND_GUARD)).toEqual(['block', id]);
+    });
+  });
+});

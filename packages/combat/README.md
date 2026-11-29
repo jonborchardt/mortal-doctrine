@@ -635,6 +635,38 @@ Reaction data of the fixture hitboxes:
 | chain light       | 3         | 12        | 400        | 300, 800              | mid     | 8           | 400             | 2      |
 | chain heavy       | 5         | 16        | 600        | 400, 900              | mid     | 10          | 600             | 5      |
 | chain special     | 6         | 20        | 1500       | 600, 1200             | mid     | 12          | 1000            | 15     |
+| low               | 4         | 14        | 600        | 300, 800              | low     | 8           | 600             | 3      |
+| jump-attack       | 4         | 16        | 500        | 300, 600              | high    | 10          | 500             | 4      |
+| overhead          | 5         | 18        | 800        | 400, 900              | high    | 10          | 800             | 6      |
+
+### The move set
+
+`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`) is the small,
+complete move set the placeholder match is played with (`@mortal-doctrine/match-view/testing`,
+the Integration Lab): six moves, `buffer: 5`, `maxHealth` 1000. `light`, `heavy` and `special`
+are `CHAIN_LIGHT`, `CHAIN_HEAVY` and `CHAIN_SPECIAL` unchanged, so the chain is the cancel route
+light → heavy → special and not a seventh move; `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
+`MOVE_SET_OVERHEAD` are new. Move-list order is special, heavy, light, low, jump-attack,
+overhead: the special's command also fires `kick`, and the earlier move wins. All values are
+authored placeholders, chosen so each move has one job:
+
+| Move (`id`)   | Command, stance                  | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height) | Why                                                                                          |
+| ------------- | -------------------------------- | ----------------- | ------ | ----- | ------ | -------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
+| `light`       | `punch` (A1), standing           | 3 / 2 / 6 (11)    | 30     | mid   | +5     | +1       | 3000, 8000, 5000, 2000       | Fastest move and the chain starter: safe, low damage, cancels on hit into heavy and special. |
+| `heavy`       | `heavy` (A3), standing           | 4 / 3 / 12 (19)   | 70     | mid   | +2     | −4       | 3000, 6000, 7000, 3000       | More reach and damage, punishable on block unless cancelled into special (hit or block).     |
+| `low`         | `punch` (A1), crouching          | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500        | Beats a standing guard; slower and weaker than the light, so guarding low is not free.       |
+| `jump-attack` | `kick` (A2), airborne            | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500       | Beats a crouching guard from the air; long active window, reaches below the feet.            |
+| `overhead`    | `kick` (A2), standing            | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000       | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming.      |
+| `special`     | `special` (↓ ↘ → + A2), standing | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000       | The chain ender: most reach and damage, never safe on its own.                               |
+
+On hit and on block are the frame advantage of a hit on the first active frame:
+`hitstun − (T − 1 − k)` and `blockstun − (T − 1 − k)` with `T` the total and `k` the startup
+(see Hitstun and frame advantage). The jumping attack's depends on when it lands. Boxes are in
+sub-units from the fighter origin, facing right; each one lies over the staff in the move's
+clip on its first active frame (`MOVE_CLIPS` in `@mortal-doctrine/animation/testing`, checked by
+eye with the combat boxes overlay of the Integration Lab). The hurtboxes are the mannequin's:
+standing 4000 × 17500, crouching 4000 × 10500, both centred on the origin, airborne 2400 ×
+15500 from 2000 up.
 
 ## Usage
 
@@ -693,4 +725,6 @@ and cancels (the buffer boundary in all four situations, the chain as a true com
 frame tables, a command during hitstop, a cancel on block, mirror symmetry, 3,600-frame
 determinism, restore with a buffered command, inside a cancel window and with a `blocked`
 record, validation) in `packages/simulation/tests/buffer-cancels.test.ts`; replay coverage,
-including a hitting session and the chain, in `packages/replay/tests`.
+including a hitting session and the chain, in `packages/replay/tests`. The move set through
+`step` (each move's frame table, hit and block results, the chain as one combo, the guard levels)
+is in `packages/simulation/tests/move-set.test.ts`.

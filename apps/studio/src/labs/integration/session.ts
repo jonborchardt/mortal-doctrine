@@ -21,9 +21,14 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 
-const { LEFT, RIGHT, UP, DOWN, A1, A2 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
 const SEGMENT_FRAMES = 12;
-/** One held input per segment; the quarter circle is spelled out over a segment's frames. */
+/**
+ * One held input per segment; the motions are spelled out over a segment's frames. The buttons
+ * are the fixture move set's: A1 light (low when crouching), A2 overhead (jumping attack in the
+ * air), A3 heavy, and a quarter circle with A2 one frame after the first forward frame, the special
+ * for a fighter facing right.
+ */
 const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [
   0,
   LEFT,
@@ -36,6 +41,10 @@ const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [
   DOWN,
   A2,
   (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 6 ? RIGHT | A1 : RIGHT),
+  A1,
+  A3,
+  (phase) => (phase === 3 ? DOWN | A1 : DOWN),
+  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 7 ? RIGHT | A2 : RIGHT),
 ];
 
 /** FNV-1a with a final avalanche, over numbers. Audio and effects keep the same mix private. */
@@ -48,7 +57,7 @@ function mix(...values: number[]): number {
 }
 
 /**
- * Seeded inputs for both players: walks, jumps, crouches, button presses and quarter circles in
+ * Seeded inputs for both players: walks, jumps, crouches, attacks and quarter circles in
  * 12-frame segments. A pure function of the seed and the frame, so a restored run can ask for
  * any frame's inputs again.
  */

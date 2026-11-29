@@ -558,3 +558,143 @@ export const INVALID_MESHES: readonly {
     message: 'has no triangles',
   },
 ];
+
+// Combat clips for `MANNEQUIN_RIG`, facing right (+x). The mannequin strikes with the staff in
+// its right hand: with the spine upright, `upper-arm-right` -90 points forward and -180 down.
+const STAFF = { 'held-right': [{ frame: 0, attachment: 'staff' }] };
+const ANGRY = { face: [{ frame: 0, attachment: 'face-angry' }] };
+const CROUCHED = { scale: [key(0, { x: 1, y: 0.6 })] };
+const at = (x: number, y: number) => ({ x, y });
+
+/**
+ * One clip per move of the combat fixtures' move set, by move id, each as long as its move. The
+ * strike pose is reached on the move's first active frame and held through the active frames.
+ */
+export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
+  /** 3 / 2 / 6: a poke at hip height. Active: the staff lies from (25, 90) to (81, 90). */
+  light: defineClip('light', 11, {
+    bones: {
+      'upper-arm-right': { rotation: [key(0, -195), key(3, -165), key(4, -165), key(11, -150)] },
+      'hand-right': { rotation: [key(0, 105), key(3, 75), key(4, 75), key(11, 60)] },
+    },
+    attachments: STAFF,
+  }),
+  /** 4 / 3 / 12: a leaning thrust at thigh height. Active: about (40, 78) to (96, 78). */
+  heavy: defineClip('heavy', 19, {
+    bones: {
+      hips: {
+        translation: [key(0, at(0, 90)), key(4, at(0, 85)), key(6, at(0, 85)), key(19, at(0, 90))],
+      },
+      spine: { rotation: [key(0, 10), key(4, -25), key(6, -25), key(19, 0)] },
+      'upper-arm-right': { rotation: [key(0, -200), key(4, -139), key(6, -139), key(19, -150)] },
+      'hand-right': { rotation: [key(0, 100), key(4, 74), key(6, 74), key(19, 60)] },
+    },
+    attachments: STAFF,
+  }),
+  /** 6 / 3 / 20: a lunge. Active: about (62, 69) to (118, 69), the face angry throughout. */
+  special: defineClip('special', 29, {
+    bones: {
+      hips: {
+        translation: [
+          key(0, at(-10, 88)),
+          key(6, at(25, 80)),
+          key(8, at(25, 80)),
+          key(29, at(0, 90)),
+        ],
+      },
+      spine: { rotation: [key(0, 15), key(6, -30), key(8, -30), key(29, 0)] },
+      'upper-arm-right': { rotation: [key(0, -210), key(6, -140), key(8, -140), key(29, -150)] },
+      'hand-right': { rotation: [key(0, 105), key(6, 80), key(8, 80), key(29, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
+  /** 5 / 3 / 8, crouched: a sweep along the ground. Active: about (34, 22) to (89, 17). */
+  low: defineClip('low', 16, {
+    bones: {
+      root: CROUCHED,
+      hips: {
+        translation: [key(0, at(0, 90)), key(5, at(0, 60)), key(7, at(0, 60)), key(16, at(0, 90))],
+      },
+      spine: { rotation: [key(0, 0), key(5, -50), key(7, -50), key(16, 0)] },
+      'upper-arm-right': { rotation: [key(0, -160), key(5, -130), key(7, -130), key(16, -150)] },
+      'hand-right': { rotation: [key(0, 60), key(5, 80), key(7, 80), key(16, 60)] },
+    },
+    attachments: STAFF,
+  }),
+  /**
+   * 5 / 10 / 10, from the raised staff of the airborne pose: the staff swings forward and down.
+   * Active: about (39, 96) to (58, 43).
+   */
+  'jump-attack': defineClip('jump-attack', 25, {
+    bones: {
+      'upper-arm-right': { rotation: [key(0, 0), key(5, -150), key(14, -150), key(25, -120)] },
+      'forearm-right': { rotation: [key(0, 45), key(5, 0)] },
+      'hand-right': { rotation: [key(0, 0), key(5, -10)] },
+      head: { scale: [key(0, { x: 1.2, y: 1.2 })] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
+  /**
+   * 12 / 3 / 15: the staff rises over the head, then chops down. Active: about (63, 121) to
+   * (102, 82).
+   */
+  overhead: defineClip('overhead', 30, {
+    bones: {
+      'upper-arm-right': {
+        rotation: [key(0, -90), key(8, 20, SMOOTH), key(12, -115), key(14, -115), key(30, -120)],
+      },
+      'hand-right': { rotation: [key(0, 0), key(8, 0), key(12, -20), key(14, -20), key(30, 0)] },
+    },
+    attachments: STAFF,
+  }),
+};
+
+/** Spine and head thrown back by `lean` degrees, easing upright over the 20 frames. */
+const recoil = (lean: number) => ({
+  spine: { rotation: [key(0, lean, SMOOTH), key(20, 0)] },
+  head: { rotation: [key(0, lean, SMOOTH), key(20, 0)] },
+});
+/** The staff held upright in front of the body. */
+const GUARD = {
+  spine: { rotation: [key(0, 10, SMOOTH), key(12, 0)] },
+  'upper-arm-right': { rotation: [key(0, -120)] },
+  'hand-right': { rotation: [key(0, 120)] },
+};
+
+/**
+ * Stun clips for `MANNEQUIN_RIG`. A stun counts down, so each is sampled at
+ * `duration - frames left`: it starts at the reaction pose and ends at the stance, and a short
+ * stun shows only its end. The hitstuns lean back from the hit, the blockstuns hold the staff
+ * upright in front of the body, the landing rises from a squat.
+ */
+export const HITSTUN_STANDING: ClipData = defineClip('hitstun-standing', 20, {
+  bones: recoil(30),
+  attachments: ANGRY,
+});
+export const HITSTUN_CROUCHING: ClipData = defineClip('hitstun-crouching', 20, {
+  bones: { root: CROUCHED, ...recoil(30) },
+  attachments: ANGRY,
+});
+/** One held pose: an air stun has no frame count and ends by landing. */
+export const HITSTUN_AIR: ClipData = defineClip('hitstun-air', 1, {
+  bones: {
+    spine: { rotation: [key(0, 40)] },
+    head: { rotation: [key(0, 30)] },
+  },
+  attachments: ANGRY,
+});
+export const BLOCKSTUN_STANDING: ClipData = defineClip('blockstun-standing', 12, {
+  bones: GUARD,
+  attachments: STAFF,
+});
+export const BLOCKSTUN_CROUCHING: ClipData = defineClip('blockstun-crouching', 12, {
+  bones: { root: CROUCHED, ...GUARD },
+  attachments: STAFF,
+});
+/** 6 frames, as long as the landing recovery (`LANDING_RECOVERY` in combat). */
+export const LANDING: ClipData = defineClip('landing', 6, {
+  bones: {
+    hips: { translation: [key(0, at(0, 70), SMOOTH), key(6, at(0, 90))] },
+    spine: { rotation: [key(0, -20, SMOOTH), key(6, 0)] },
+  },
+});

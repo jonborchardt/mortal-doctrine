@@ -291,3 +291,145 @@ test('the combat boxes toggle draws the pushboxes over the match and they follow
   await expect(readout(page, 'frame')).toHaveText('20');
   await expect(canvas).toHaveCount(1);
 });
+
+/** Runs one paused tick and waits for its drawn frame. */
+async function stepTo(page: Page, frame: number) {
+  await button(page, 'Step').click();
+  await expect(readout(page, 'frame')).toHaveText(String(frame));
+}
+
+test('a move shows its clip on the move frame, and the idle clip again when it ends', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openLab(page);
+  await expect(readout(page, 'p1-clip')).toHaveText('idle');
+  await expect(readout(page, 'p1-clip-frame')).toHaveText('0');
+
+  // Paused: U is sampled by the first step, which starts the light (3 / 2 / 6) on move frame 0.
+  await page.keyboard.down('KeyU');
+  for (let tick = 1; tick <= 6; tick++) {
+    await stepTo(page, tick);
+    await expect(readout(page, 'p1-clip')).toHaveText('light');
+    await expect(readout(page, 'p1-clip-frame')).toHaveText(String(tick - 1));
+  }
+  await page.keyboard.up('KeyU');
+  // Mid-move, in recovery: the movement state is still the standing fighter's, and player two
+  // was given no input.
+  await expect(readout(page, 'p1-state')).toHaveText('idle');
+  await expect(readout(page, 'p2-clip')).toHaveText('idle');
+  await page
+    .getByTestId('arena')
+    .locator('canvas')
+    .screenshot({ path: testInfo.outputPath('integration-move-light-frame-5.png') });
+
+  // The light is 11 frames long: move frame 10 on tick 11, neutral on tick 12.
+  for (let tick = 7; tick <= 11; tick++) await stepTo(page, tick);
+  await expect(readout(page, 'p1-clip')).toHaveText('light');
+  await expect(readout(page, 'p1-clip-frame')).toHaveText('10');
+  await stepTo(page, 12);
+  await expect(readout(page, 'p1-clip')).toHaveText('idle');
+  await expect(readout(page, 'p1-clip-frame')).toHaveText('0');
+});
+
+// The overlay's hitbox outline colour (`BOX_COLOURS.hitbox`).
+const HITBOX: Rgb = [0xff, 0x7a, 0x66];
+// The fixture move set (`MOVE_SET_COMBAT_DATA` in `@mortal-doctrine/combat/testing`), for player
+// one on the keyboard. `keys`: the keys held on each tick up to the one the move starts on (the
+// low crouches first, the jumping attack jumps first, the special's button follows its motion
+// one tick after the first forward tick, inside the motion's 12 frames). `startup`: the first active move frame. `box`: the
+// hitbox on that frame, in sub-units from the fighter's origin, facing right.
+const MOVES = [
+  {
+    id: 'light',
+    keys: [['KeyU']],
+    startup: 3,
+    box: { x: 3000, y: 8000, width: 5000, height: 2000 },
+  },
+  {
+    id: 'heavy',
+    keys: [['KeyO']],
+    startup: 4,
+    box: { x: 3000, y: 6000, width: 7000, height: 3000 },
+  },
+  {
+    id: 'low',
+    keys: [['KeyS'], ['KeyS', 'KeyU']],
+    startup: 5,
+    box: { x: 3000, y: 500, width: 6000, height: 2500 },
+  },
+  {
+    id: 'jump-attack',
+    keys: [['KeyW'], ['KeyI']],
+    startup: 5,
+    box: { x: 3000, y: 3500, width: 3500, height: 6500 },
+  },
+  {
+    id: 'overhead',
+    keys: [['KeyI']],
+    startup: 12,
+    box: { x: 5500, y: 7500, width: 5000, height: 5000 },
+  },
+  {
+    id: 'special',
+    keys: [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyI']],
+    startup: 6,
+    box: { x: 3000, y: 5000, width: 9000, height: 4000 },
+  },
+];
+
+test('every move draws its hitbox over the striking staff on its first active frame', async ({
+  page,
+}, testInfo) => {
+  // About fifty single steps of the whole composition, each waiting for its drawn frame.
+  test.setTimeout(120_000);
+  await openLab(page);
+  const canvas = page.getByTestId('arena').locator('canvas');
+  const toggle = page.getByRole('button', { name: 'Combat boxes' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  for (const { id, keys, startup, box } of MOVES) {
+    // Paused on frame 0 of the fixture. Each tick samples the keys held for it.
+    let tick = 0;
+    let held: string[] = [];
+    for (const next of keys) {
+      for (const key of held) if (!next.includes(key)) await page.keyboard.up(key);
+      for (const key of next) if (!held.includes(key)) await page.keyboard.down(key);
+      held = next;
+      await stepTo(page, ++tick);
+    }
+    await expect(readout(page, 'p1-clip'), id).toHaveText(id);
+    await expect(readout(page, 'p1-clip-frame'), id).toHaveText('0');
+    for (const key of held) await page.keyboard.up(key);
+    for (let frame = 1; frame <= startup; frame++) await stepTo(page, ++tick);
+    // The first active frame, by the clip readout.
+    await expect(readout(page, 'p1-clip'), id).toHaveText(id);
+    await expect(readout(page, 'p1-clip-frame'), id).toHaveText(String(startup));
+
+    // The hitbox through the camera's current view, as the airborne pushbox above: the middle
+    // of its far (right) edge and of its top edge.
+    const left = await numberOf(page, 'camera-left')();
+    const right = await numberOf(page, 'camera-right')();
+    const scale = (960 * 100) / (right - left);
+    const x = await numberOf(page, 'p1-x')();
+    const y = await numberOf(page, 'p1-y')();
+    const toScreen = (dx: number, dy: number) => ({
+      x: ((x + dx - left) / 100) * scale,
+      y: 460 - ((y + dy) / 100) * scale,
+    });
+    await expectColours(page, [
+      { point: toScreen(box.x + box.width, box.y + box.height / 2), colour: HITBOX },
+      { point: toScreen(box.x + box.width / 2, box.y + box.height), colour: HITBOX },
+    ]);
+    // Review evidence: the red hitbox over the staff.
+    await canvas.screenshot({
+      path: testInfo.outputPath(`integration-move-${id}-first-active.png`),
+    });
+
+    await button(page, 'Reset').click();
+    await expect(readout(page, 'frame')).toHaveText('0');
+    await expect(readout(page, 'p1-clip')).toHaveText('idle');
+  }
+  await expect(canvas).toHaveCount(1);
+});

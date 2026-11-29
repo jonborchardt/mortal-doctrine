@@ -42,6 +42,7 @@ math: never feed them into simulation state.
 | `MAX_INFLUENCES`, `WEIGHT_TOLERANCE`       | `4` bones per vertex; weights must sum to 1 within `1e-6`                                        |
 | `Mesh`                                     | Runtime mesh type, bound to the rig it was loaded for                                            |
 | `@mortal-doctrine/animation/testing`       | `WALK_CYCLE`, `RAISE_STAFF` (mannequin), `WING_FLAP` (non-humanoid), `INVALID_CLIPS`, `SMOOTH`   |
+| `@mortal-doctrine/animation/testing`       | Combat clips (mannequin): `MOVE_CLIPS` (by move id), `HITSTUN_*`, `BLOCKSTUN_*`, `LANDING`       |
 | `@mortal-doctrine/animation/testing`       | Constraints: `MANNEQUIN_REACH` (mannequin), `OFFSET_CHAIN_RIG`, `INVALID_CONSTRAINTS`            |
 | `@mortal-doctrine/animation/testing`       | Meshes: `LIMB_RIG` (two bones), `LIMB_MESH` (quad strip across the joint), `INVALID_MESHES`      |
 
