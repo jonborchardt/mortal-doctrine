@@ -1,8 +1,7 @@
 import { int32Schema, type SimulationEventEnvelope } from '@mortal-doctrine/sim-core';
 import { z } from 'zod';
 
-const nonNegative = int32Schema.nonnegative();
-const frameCount = nonNegative;
+const frameCount = int32Schema.nonnegative();
 const positive = int32Schema.positive();
 
 /**
@@ -21,8 +20,8 @@ const hitboxSchema = z
     y: int32Schema,
     width: positive,
     height: positive,
-    group: nonNegative,
-    damage: nonNegative,
+    group: int32Schema.nonnegative(),
+    damage: int32Schema.nonnegative(),
   })
   .readonly();
 
@@ -123,13 +122,17 @@ const actionSchema = z.discriminatedUnion('kind', [
       move: z.string(),
       frame: frameCount,
       /** Hit groups of this move instance that have already hit, ascending and unique. */
-      connected: z.array(nonNegative).readonly(),
+      connected: z.array(int32Schema.nonnegative()).readonly(),
     })
     .readonly(),
 ]);
 
 const fighterCombatSchema = z
-  .strictObject({ data: fighterCombatDataSchema, action: actionSchema, health: nonNegative })
+  .strictObject({
+    data: fighterCombatDataSchema,
+    action: actionSchema,
+    health: int32Schema.nonnegative(),
+  })
   .superRefine(({ data, action, health }, ctx) => {
     if (health > data.maxHealth) {
       ctx.addIssue({
