@@ -9,7 +9,7 @@ The match as it is shown: the one composition of the M1 presentation systems, us
 `apps/game` and by the Studio Integration Lab (`/labs/integration`, this package's lab). It fixes
 the order of a display frame: per-tick capture → `step` → camera and audio per tick → one draw
 through the camera's view. It names no rig, arena, cue or effect: callers pass them in. The
-placeholder match (mannequins with a drawn lower body, placeholder arena, tone cues) is the
+placeholder match (mannequins with drawn limbs, placeholder arena, tone cues) is the
 `./testing` fixture.
 
 **Non-goals:** owning the simulation runner, input capture or the audio player (the app creates
@@ -173,8 +173,10 @@ mount.dispose();
   the poses is in `apps/studio/tests/integration-poses.test.ts`.
 - `tests/grounded.test.ts` keeps the placeholder mannequin standing on its origin (the pushbox
   bottom), standing and crouching: the fixture's rig (`STAGE.rig`) is the rig package's mannequin
-  plus a lower-body extension (hips and legs, drawn behind the body), whose lowest drawn point is
-  the feet and whose highest is still the bare mannequin's head.
+  plus a limb extension (arms, hips and legs, drawn behind the body), whose lowest drawn point is
+  the feet and whose highest is still the bare mannequin's head. `tests/limbs.test.ts` checks a
+  slot on every arm and leg bone and that, in every move clip, the right forearm ends where the
+  held staff begins.
 - `tests/combat-presentation.test.ts` covers the placeholder combat presentation with a real
   hit and a real block: the mappings are valid and keep the inherited entries, one spark and one
   cue each (different ids and sounds), the hit shaking harder than the block and both settling
