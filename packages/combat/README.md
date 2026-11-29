@@ -15,10 +15,10 @@ pushed back, and an airborne defender is launched, falls and recovers on landing
 reactions). A grounded defender holding back blocks a hit of the right height instead: it takes
 chip damage and blockstun and is pushed back (see Blocking). A command recognised while the
 fighter cannot use it (in a move or stun, or no move fits its stance) waits in a short
-per-fighter buffer, and a move can be cancelled into another
-inside a data-defined window (see Buffer and cancels). Consecutive unblocked hits on a defender
-who has not recovered form a combo, tracked per attacker: later hits can deal scaled-down damage
-and an airborne defender can only be hit a limited number of times (see Combos).
+per-fighter buffer, and a move can be cancelled into another inside a data-defined window (see
+Buffer and cancels). Consecutive unblocked hits on a defender who has not recovered form a combo,
+tracked per attacker: later hits can deal scaled-down damage and an airborne defender can only be
+hit a limited number of times (see Combos).
 
 **Non-goals (later M2 tickets):** air blocking, proximity guard, guard break and parries (not
 planned yet); kara cancels, negative edge and plinking; per-move scaling modifiers, juggle

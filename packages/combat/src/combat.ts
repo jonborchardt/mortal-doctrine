@@ -136,7 +136,7 @@ export const fighterCombatDataSchema = z
   .strictObject({
     /** The health a fighter starts with; positive. */
     maxHealth: positive,
-    /** Unfrozen ticks a command recognised while the fighter cannot act is kept; 0 = none. */
+    /** Unfrozen ticks a command recognised but used by no move this tick is kept; 0 = none. */
     buffer: frameCount,
     /** In priority order: the first matching move starts. Ids are unique. */
     moves: z.array(moveSchema).readonly(),
