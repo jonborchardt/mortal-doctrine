@@ -64,6 +64,9 @@ const names = (events: readonly SimulationEvent[]) =>
     if (event.type === 'hit' || event.type === 'block') {
       return [`${event.frame} ${event.type} P${event.attacker + 1} ${event.move}`];
     }
+    if (event.type === 'combo' || event.type === 'combo-end') {
+      return [`${event.frame} ${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`];
+    }
     const detail = [
       'move' in event ? event.move : '',
       'reason' in event ? event.reason : '',
@@ -210,17 +213,21 @@ describe('the chain: light → heavy → special', () => {
       '30 move-start P1 light',
       '33 hit P1 light',
       '33 stun-start P2 hitstun',
+      '33 combo P1 1 30',
       // The heavy was pressed on tick 34, in the light's hitstop, and waited in the buffer.
       '37 move-end P1 light cancelled',
       '37 move-start P1 heavy',
       '41 hit P1 heavy',
       '41 stun-start P2 hitstun',
+      '41 combo P1 2 100',
       // The special's motion ends on tick 48, inside the heavy's window.
       '48 move-end P1 heavy cancelled',
       '48 move-start P1 special',
       '54 hit P1 special',
       '54 stun-start P2 hitstun',
+      '54 combo P1 3 220',
       '81 stun-end P2',
+      '81 combo-end P1 3 220',
       '83 move-end P1 special completed',
     ]);
     expect(events.filter((event) => event.type === 'hit')).toHaveLength(3);
@@ -351,6 +358,13 @@ describe('mirror symmetry', () => {
         attacker: swapPlayer(event.attacker),
         defender: swapPlayer(event.defender),
         contact: { x: width - event.contact.x, y: event.contact.y },
+      };
+    }
+    if (event.type === 'combo' || event.type === 'combo-end') {
+      return {
+        ...event,
+        attacker: swapPlayer(event.attacker),
+        defender: swapPlayer(event.defender),
       };
     }
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };

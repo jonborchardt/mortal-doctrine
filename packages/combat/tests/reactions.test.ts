@@ -48,8 +48,8 @@ const stun = (
 ): CombatAction => ({ kind: 'stun', stun: kind, frames, velocity });
 const slice = (p0: CombatAction, p1: CombatAction, hitstop = 0): CombatSlice => {
   const value: CombatSlice = [
-    { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop, buffered: [] },
-    { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop, buffered: [] },
+    { data: FIXTURE_COMBAT_DATA, action: p0, health: 1000, hitstop, buffered: [], combo: null },
+    { data: FIXTURE_COMBAT_DATA, action: p1, health: 1000, hitstop, buffered: [], combo: null },
   ];
   expect(combatSliceSchema.parse(value)).toEqual(value);
   return value;
@@ -59,7 +59,9 @@ const types = (events: readonly CombatEvent[]) =>
   events.map((event) =>
     event.type === 'hit' || event.type === 'block'
       ? `${event.type} P${event.attacker + 1}`
-      : `${event.type} P${event.player + 1}${'reason' in event ? ` ${event.reason}` : ''}${'kind' in event ? ` ${event.kind}` : ''}`,
+      : event.type === 'combo' || event.type === 'combo-end'
+        ? `${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`
+        : `${event.type} P${event.player + 1}${'reason' in event ? ` ${event.reason}` : ''}${'kind' in event ? ` ${event.kind}` : ''}`,
   );
 
 /** The three combat phases of one tick with the fighters standing still. */
@@ -85,7 +87,12 @@ describe('the reaction to a hit', () => {
     const before = slice(inMove(JAB, 3), NEUTRAL);
     const result = updateCombatHits(before, { inputs: NO_INPUT, frame: 20, fighters: FIGHTERS });
     expect(result.slice).toEqual([
-      { ...before[0], action: inMove(JAB, 3, [0]), hitstop: 3 },
+      {
+        ...before[0],
+        action: inMove(JAB, 3, [0]),
+        hitstop: 3,
+        combo: { hits: 1, damage: 50, airHits: 0 },
+      },
       {
         ...before[1],
         health: 950,
@@ -96,9 +103,10 @@ describe('the reaction to a hit', () => {
     expect(combatSliceSchema.parse(result.slice)).toEqual(result.slice);
     expect(result.events.slice(1)).toEqual([
       { type: 'stun-start', frame: 20, player: 1, kind: 'hitstun' },
+      { type: 'combo', frame: 20, attacker: 0, defender: 1, hits: 1, damage: 50 },
     ]);
     expect(result.events.every((event) => Object.isFrozen(event))).toBe(true);
-    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 hitstun']);
+    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 hitstun', 'combo P1 1 50']);
     expect(lockedFighters(result.slice)).toEqual([true, true]);
   });
 
@@ -112,7 +120,7 @@ describe('the reaction to a hit', () => {
     });
     expect(result.slice[1].action).toEqual(stun('air', 0, { vx: 300, vy: 800 }));
     expect(result.slice.map((fighter) => fighter.hitstop)).toEqual([3, 3]);
-    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 air']);
+    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 air', 'combo P1 1 50']);
   });
 
   it.each([
@@ -136,6 +144,10 @@ describe('the reaction to a hit', () => {
         : []),
       { type: 'move-end', frame: 9, player: 1, move: 'jab', reason: 'interrupted' },
       { type: 'stun-start', frame: 9, player: 1, kind: 'hitstun' },
+      { type: 'combo', frame: 9, attacker: 0, defender: 1, hits: 1, damage: 50 },
+      ...(trade
+        ? [{ type: 'combo', frame: 9, attacker: 1, defender: 0, hits: 1, damage: 50 }]
+        : []),
     ]);
     expect(types(result.events).slice(0, trade ? 2 : 1)).toEqual(
       trade ? ['hit P1', 'hit P2'] : ['hit P1'],
@@ -157,6 +169,8 @@ describe('the reaction to a hit', () => {
       'stun-start P1 hitstun',
       'move-end P2 interrupted',
       'stun-start P2 hitstun',
+      'combo P1 1 50',
+      'combo P2 1 40',
     ]);
     expect(actions(result.slice)).toEqual([
       stun('hitstun', 5, { vx: 800, vy: 0 }),
@@ -192,11 +206,16 @@ describe('the reaction to a hit', () => {
     };
     const data = { ...FIXTURE_COMBAT_DATA, moves: [both] };
     const before: CombatSlice = [
-      { data, action: inMove(both, 2), health: 1000, hitstop: 0, buffered: [] },
-      { data, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
+      { data, action: inMove(both, 2), health: 1000, hitstop: 0, buffered: [], combo: null },
+      { data, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [], combo: null },
     ];
     const result = updateCombatHits(before, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS });
-    expect(types(result.events)).toEqual(['hit P1', 'hit P1', 'stun-start P2 hitstun']);
+    expect(types(result.events)).toEqual([
+      'hit P1',
+      'hit P1',
+      'stun-start P2 hitstun',
+      'combo P1 2 100',
+    ]);
     expect(result.slice[1].action).toEqual(stun('hitstun', 5, { vx: 800, vy: 0 }));
     expect(result.slice.map((fighter) => [fighter.health, fighter.hitstop])).toEqual([
       [1000, 6],
@@ -208,20 +227,20 @@ describe('the reaction to a hit', () => {
     // Two-hit group 1 (hitstun 12, pushback 1600) on a defender still stunned by group 0.
     const before = slice(inMove(TWO_HIT, 5, [0]), stun('hitstun', 2));
     const result = updateCombatHits(before, { inputs: NO_INPUT, frame: 30, fighters: FIGHTERS });
-    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 hitstun']);
+    expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 hitstun', 'combo P1 1 60']);
     expect(result.slice[1].action).toEqual(stun('hitstun', 12, { vx: 1600, vy: 0 }));
     // Landing recovery is grounded: a hit there is a new hitstun; in the air it is a new launch.
     const landing = updateCombatHits(
       slice(inMove(TWO_HIT, 5, [0]), stun('landing', LANDING_RECOVERY)),
       { inputs: NO_INPUT, frame: 30, fighters: FIGHTERS },
     );
-    expect(types(landing.events)).toEqual(['hit P1', 'stun-start P2 hitstun']);
+    expect(types(landing.events)).toEqual(['hit P1', 'stun-start P2 hitstun', 'combo P1 1 60']);
     const falling = updateCombatHits(slice(inMove(TWO_HIT, 5, [0]), stun('air', 0)), {
       inputs: NO_INPUT,
       frame: 30,
       fighters: [FIGHTERS[0], AIRBORNE],
     });
-    expect(types(falling.events)).toEqual(['hit P1', 'stun-start P2 air']);
+    expect(types(falling.events)).toEqual(['hit P1', 'stun-start P2 air', 'combo P1 1 60']);
     expect(falling.slice[1].action).toEqual(stun('air', 0, { vx: 500, vy: 1000 }));
   });
 });

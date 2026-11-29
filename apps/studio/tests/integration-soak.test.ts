@@ -60,6 +60,8 @@ it(
     const types = new Set(events.flat().map((event) => event.type));
     expect([...types].sort()).toEqual([
       'block',
+      'combo',
+      'combo-end',
       'command',
       'hit',
       'jump',

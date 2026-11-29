@@ -27,8 +27,8 @@ const slice = (
 ): CombatSlice => {
   const data = { ...FIXTURE_COMBAT_DATA, buffer };
   const value: CombatSlice = [
-    { data, action, health: 1000, hitstop, buffered },
-    { data, action: NEUTRAL, health: 1000, hitstop, buffered: [] },
+    { data, action, health: 1000, hitstop, buffered, combo: null },
+    { data, action: NEUTRAL, health: 1000, hitstop, buffered: [], combo: null },
   ];
   expect(combatSliceSchema.parse(value)).toEqual(value);
   return value;
