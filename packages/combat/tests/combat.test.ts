@@ -76,6 +76,7 @@ describe('fixtures', () => {
     expect(COMBAT_SCENARIOS.slice(6).map((s) => [s.id, s.move.id])).toEqual([
       ['jab-close', 'jab'],
       ['two-hit-close', 'two-hit'],
+      ['sweep-close', 'sweep'],
       ['jab-corner', 'jab'],
     ]);
     expect(combatSliceSchema.parse(initialCombat(DATA))).toEqual(withActions(NEUTRAL, NEUTRAL));
@@ -200,14 +201,62 @@ describe('combatBoxes', () => {
   // and player 1 (x 72000, facing -1), worked out by hand from the fixture data:
   // facing 1: x = 24000 + box.x; facing -1: x = 72000 - box.x - box.width.
   // Hitboxes also carry [group, damage] and the reaction data of the fixture box with that
-  // damage (the two-hit boxes, then the jab and the air kick): hitstop, hitstun, pushback and launch.
+  // damage (the two-hit boxes, then the jab and the air kick): hitstop, hitstun, pushback, launch
+  // and the block data.
   type Rect = [x: number, y: number, width: number, height: number, ...hit: [number, number] | []];
   const REACTIONS: Record<number, object> = {
-    40: { hitstop: 2, hitstun: 5, pushback: 800, launch: { vx: 200, vy: 600 } },
-    60: { hitstop: 4, hitstun: 12, pushback: 1600, launch: { vx: 500, vy: 1000 } },
-    30: { hitstop: 4, hitstun: 9, pushback: 1000, launch: { vx: 300, vy: 700 } },
-    50: { hitstop: 3, hitstun: 8, pushback: 1000, launch: { vx: 300, vy: 800 } }, // jab
-    80: { hitstop: 3, hitstun: 10, pushback: 800, launch: { vx: 400, vy: 600 } }, // air kick
+    40: {
+      hitstop: 2,
+      hitstun: 5,
+      pushback: 800,
+      launch: { vx: 200, vy: 600 },
+      level: 'mid',
+      blockstun: 4,
+      blockPushback: 600,
+      chip: 4,
+    },
+    60: {
+      hitstop: 4,
+      hitstun: 12,
+      pushback: 1600,
+      launch: { vx: 500, vy: 1000 },
+      level: 'mid',
+      blockstun: 6,
+      blockPushback: 1200,
+      chip: 6,
+    },
+    30: {
+      hitstop: 4,
+      hitstun: 9,
+      pushback: 1000,
+      launch: { vx: 300, vy: 700 },
+      level: 'high',
+      blockstun: 5,
+      blockPushback: 800,
+      chip: 3,
+    },
+    // jab
+    50: {
+      hitstop: 3,
+      hitstun: 8,
+      pushback: 1000,
+      launch: { vx: 300, vy: 800 },
+      level: 'mid',
+      blockstun: 4,
+      blockPushback: 800,
+      chip: 5,
+    },
+    // air kick
+    80: {
+      hitstop: 3,
+      hitstun: 10,
+      pushback: 800,
+      launch: { vx: 400, vy: 600 },
+      level: 'high',
+      blockstun: 8,
+      blockPushback: 600,
+      chip: 8,
+    },
   };
   const rects = (list: readonly Rect[]) =>
     list.map(([x, y, width, height, group, damage]) =>

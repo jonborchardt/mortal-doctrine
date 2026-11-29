@@ -338,3 +338,57 @@ test('review evidence: jab in the corner pushes P1 back instead of P2', async ({
     fullPage: true,
   });
 });
+
+test('a P2 guard blocks: standing against the jab in the corner, crouching against the sweep', async ({
+  page,
+}, testInfo) => {
+  await page.goto(COMBAT_LAB);
+  const guard = page.getByRole('combobox', { name: 'P2 guard' });
+  await expect(guard).toHaveValue('none');
+  const block = page.getByTestId('combat-block');
+  const hit = page.getByTestId('combat-hit');
+  const health = page.getByTestId('combat-p2-health');
+  const advantage = page.getByTestId('combat-advantage');
+
+  // Standing guard: P2 holds back (right) from frame 0, so it waits at the right wall.
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-corner');
+  await guard.selectOption('stand');
+  await expectNeutralAtFrameZero(page);
+  await expect(block).toHaveText('none');
+  await stepTo(page, 84);
+  await expect(block).toHaveText('frame 83: P2 blocks P1 jab, chip 5');
+  await expect(hit).toHaveText('none');
+  await expect(health).toHaveText('995 / 1000');
+  await expect(page.getByTestId('combat-p2-stun')).toHaveText('blockstun 4');
+  await expect(page.getByTestId('combat-view').getByText('BLOCK 5')).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('combat-lab-jab-corner-blocked.png'),
+    fullPage: true,
+  });
+  // Block advantage: blockstun 4 − (9 − 1 − 3) = −1.
+  await button(page, 'Play').click();
+  await expect(advantage).toHaveText('-1');
+  await button(page, 'Pause').click();
+  await expect(health).toHaveText('995 / 1000');
+
+  // Crouching guard against the low sweep: blocked, chip 7.
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('sweep-close');
+  await expect(guard).toHaveValue('stand');
+  await guard.selectOption('crouch');
+  await expectNeutralAtFrameZero(page);
+  await button(page, 'Play').click();
+  await expect(block).toHaveText('frame 35: P2 blocks P1 sweep, chip 7');
+  // blockstun 6 − (16 − 1 − 5) = −4.
+  await expect(advantage).toHaveText('-4');
+  await button(page, 'Pause').click();
+  await expect(hit).toHaveText('none');
+  await expect(health).toHaveText('993 / 1000');
+
+  // No guard: the same sweep hits for its full damage.
+  await guard.selectOption('none');
+  await expectNeutralAtFrameZero(page);
+  await button(page, 'Play').click();
+  await expect(hit).toHaveText('frame 35: P1 sweep hits P2 for 70');
+  await expect(block).toHaveText('none');
+  await expect(health).toHaveText('930 / 1000');
+});

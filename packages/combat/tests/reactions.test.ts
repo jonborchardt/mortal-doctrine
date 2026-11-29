@@ -30,6 +30,9 @@ const standing = (x: number, facing: 1 | -1): CombatFighter => ({
 const FIGHTERS = [standing(40_000, 1), standing(48_000, -1)] as const;
 const AIRBORNE = { ...FIGHTERS[1], y: 4000, grounded: false };
 
+/** Nobody holds a direction: no hit is blocked. */
+const NO_INPUT = [0, 0] as const;
+
 const NEUTRAL: CombatAction = { kind: 'neutral' };
 const inMove = (move: Move, frame: number, connected: readonly number[] = []): CombatAction => ({
   kind: 'move',
@@ -53,8 +56,8 @@ const slice = (p0: CombatAction, p1: CombatAction, hitstop = 0): CombatSlice => 
 const actions = (value: CombatSlice) => value.map((fighter) => fighter.action);
 const types = (events: readonly CombatEvent[]) =>
   events.map((event) =>
-    event.type === 'hit'
-      ? `hit P${event.attacker + 1}`
+    event.type === 'hit' || event.type === 'block'
+      ? `${event.type} P${event.attacker + 1}`
       : `${event.type} P${event.player + 1}${'reason' in event ? ` ${event.reason}` : ''}${'kind' in event ? ` ${event.kind}` : ''}`,
   );
 
@@ -71,7 +74,7 @@ function tick(
     commands: commands.map(([player, command]) => ({ player, command })),
   });
   const second = updateCombatLanding(first.slice, { frame, fighters });
-  const third = updateCombatHits(second.slice, { frame, fighters });
+  const third = updateCombatHits(second.slice, { inputs: NO_INPUT, frame, fighters });
   return { slice: third.slice, events: [...first.events, ...second.events, ...third.events] };
 }
 
@@ -79,7 +82,7 @@ describe('the reaction to a hit', () => {
   it('a grounded defender enters hitstun with the hitbox’s data; both get its hitstop', () => {
     // Jab move frame 3 is active; its box: hitstop 3, hitstun 8, pushback 1000.
     const before = slice(inMove(JAB, 3), NEUTRAL);
-    const result = updateCombatHits(before, { frame: 20, fighters: FIGHTERS });
+    const result = updateCombatHits(before, { inputs: NO_INPUT, frame: 20, fighters: FIGHTERS });
     expect(result.slice).toEqual([
       { ...before[0], action: inMove(JAB, 3, [0]), hitstop: 3 },
       {
@@ -101,7 +104,11 @@ describe('the reaction to a hit', () => {
   it('an airborne defender enters air stun with the launch instead', () => {
     // The jab box (world y 8000..10000) overlaps the airborne hurtbox at y 4000 (5000..13000).
     const before = slice(inMove(JAB, 3), NEUTRAL);
-    const result = updateCombatHits(before, { frame: 20, fighters: [FIGHTERS[0], AIRBORNE] });
+    const result = updateCombatHits(before, {
+      inputs: NO_INPUT,
+      frame: 20,
+      fighters: [FIGHTERS[0], AIRBORNE],
+    });
     expect(result.slice[1].action).toEqual(stun('air', 0, { vx: 300, vy: 800 }));
     expect(result.slice.map((fighter) => fighter.hitstop)).toEqual([3, 3]);
     expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 air']);
@@ -113,7 +120,11 @@ describe('the reaction to a hit', () => {
     ['recovery', inMove(JAB, 6)],
   ])('a hit during the defender’s %s ends its move: hit, move-end, stun-start', (_phase, p1) => {
     // Player 1's own jab hits too while it is active (move frame 3): then it is a trade.
-    const result = updateCombatHits(slice(inMove(JAB, 3), p1), { frame: 9, fighters: FIGHTERS });
+    const result = updateCombatHits(slice(inMove(JAB, 3), p1), {
+      inputs: NO_INPUT,
+      frame: 9,
+      fighters: FIGHTERS,
+    });
     const trade = p1.kind === 'move' && p1.frame === 3;
     expect(result.events.filter((event) => event.type !== 'hit')).toEqual([
       ...(trade
@@ -134,6 +145,7 @@ describe('the reaction to a hit', () => {
   it('a trade stuns both, each by the other’s hitbox, and both freeze for the larger hitstop', () => {
     // Jab (hitstop 3, hitstun 8, pushback 1000) against two-hit group 0 (2, 5, 800).
     const result = updateCombatHits(slice(inMove(JAB, 3), inMove(TWO_HIT, 2)), {
+      inputs: NO_INPUT,
       frame: 4,
       fighters: FIGHTERS,
     });
@@ -155,6 +167,7 @@ describe('the reaction to a hit', () => {
     ]);
     // Swapping the fighters' moves swaps the result.
     const swapped = updateCombatHits(slice(inMove(TWO_HIT, 2), inMove(JAB, 3)), {
+      inputs: NO_INPUT,
       frame: 4,
       fighters: FIGHTERS,
     });
@@ -181,7 +194,7 @@ describe('the reaction to a hit', () => {
       { data, action: inMove(both, 2), health: 1000, hitstop: 0 },
       { data, action: NEUTRAL, health: 1000, hitstop: 0 },
     ];
-    const result = updateCombatHits(before, { frame: 0, fighters: FIGHTERS });
+    const result = updateCombatHits(before, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS });
     expect(types(result.events)).toEqual(['hit P1', 'hit P1', 'stun-start P2 hitstun']);
     expect(result.slice[1].action).toEqual(stun('hitstun', 5, { vx: 800, vy: 0 }));
     expect(result.slice.map((fighter) => [fighter.health, fighter.hitstop])).toEqual([
@@ -193,16 +206,17 @@ describe('the reaction to a hit', () => {
   it('a hit on a stunned defender restarts the stun with stun-start only', () => {
     // Two-hit group 1 (hitstun 12, pushback 1600) on a defender still stunned by group 0.
     const before = slice(inMove(TWO_HIT, 5, [0]), stun('hitstun', 2));
-    const result = updateCombatHits(before, { frame: 30, fighters: FIGHTERS });
+    const result = updateCombatHits(before, { inputs: NO_INPUT, frame: 30, fighters: FIGHTERS });
     expect(types(result.events)).toEqual(['hit P1', 'stun-start P2 hitstun']);
     expect(result.slice[1].action).toEqual(stun('hitstun', 12, { vx: 1600, vy: 0 }));
     // Landing recovery is grounded: a hit there is a new hitstun; in the air it is a new launch.
     const landing = updateCombatHits(
       slice(inMove(TWO_HIT, 5, [0]), stun('landing', LANDING_RECOVERY)),
-      { frame: 30, fighters: FIGHTERS },
+      { inputs: NO_INPUT, frame: 30, fighters: FIGHTERS },
     );
     expect(types(landing.events)).toEqual(['hit P1', 'stun-start P2 hitstun']);
     const falling = updateCombatHits(slice(inMove(TWO_HIT, 5, [0]), stun('air', 0)), {
+      inputs: NO_INPUT,
       frame: 30,
       fighters: [FIGHTERS[0], AIRBORNE],
     });
@@ -221,7 +235,11 @@ function at(move: Move, range: number, index: number) {
 describe('hitstop', () => {
   it('freezes both actions for exactly `hitstop` ticks; commands start nothing', () => {
     // After the hit tick H = 20 (jab, hitstop 3): frozen on ticks 21, 22, 23; tick 24 advances.
-    const hit = updateCombatHits(slice(inMove(JAB, 3), NEUTRAL), { frame: 20, fighters: FIGHTERS });
+    const hit = updateCombatHits(slice(inMove(JAB, 3), NEUTRAL), {
+      inputs: NO_INPUT,
+      frame: 20,
+      fighters: FIGHTERS,
+    });
     let current = hit.slice;
     const table: [frame: number, hitstop: number, p0: number, p1: number, events: string[]][] = [];
     for (let frame = 21; frame <= 25; frame++) {
@@ -268,7 +286,11 @@ describe('hitstop', () => {
       events: [],
     });
     const overlapping = slice(inMove(JAB, 4), NEUTRAL, 2);
-    const counted = updateCombatHits(overlapping, { frame: 5, fighters: FIGHTERS });
+    const counted = updateCombatHits(overlapping, {
+      inputs: NO_INPUT,
+      frame: 5,
+      fighters: FIGHTERS,
+    });
     expect(counted.events).toEqual([]);
     expect(counted.slice).toEqual(overlapping.map((fighter) => ({ ...fighter, hitstop: 1 })));
     // The frozen tick over, the next one does all three.
