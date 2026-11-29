@@ -26,7 +26,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - run: pnpm exec playwright install --with-deps chromium
+      # --with-deps only on Linux (apt packages, ~11 s). On Windows it installs the Media
+      # Foundation feature, ~3 min of a 203 s step (run 46161755688), which the suite does not use.
+      - run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
       - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@v7
