@@ -32,7 +32,7 @@ it(
       expect(optimizer?.scanProcessing, 'dependency scan still running at ready').toBeUndefined();
       const discovered = Object.values(optimizer?.metadata.discovered ?? {});
       expect(
-        discovered.filter((dep) => dep.processing).map((dep) => dep.id),
+        discovered.filter((dep) => dep.processing !== undefined).map((dep) => dep.id),
         'dependencies still processing at ready',
       ).toEqual([]);
       expect(Object.keys(optimizer?.metadata.optimized ?? {})).toEqual(
