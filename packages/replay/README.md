@@ -1,6 +1,6 @@
 # @mortal-doctrine/replay
 
-**Layer:** `simulation` · **May depend on:** `commands`, `movement`, `sim-core`, `simulation`, `zod`.
+**Layer:** `simulation` · **May depend on:** `combat`, `commands`, `movement`, `sim-core`, `simulation`, `zod`.
 
 Records a simulation session as its seeded initial-state options plus the complete per-tick
 `FrameInputs` stream, and plays it back by re-simulating. Periodic checksums of the live session
@@ -18,7 +18,7 @@ as a desync at the first checksum.
 ```ts
 {
   replayVersion: 1,
-  options: { seed, historyCapacity, commands, movement, arena }, // createInitialState options, always explicit
+  options: { seed, historyCapacity, commands, movement, arena, combat }, // createInitialState options, always explicit
   checksumInterval: 60,                         // ticks between checksums
   inputs: [[p1, p2], ...],                      // inputs[f] is what tick f was stepped with
   checksums: [{ frame, stateHash, inputsHash }, ...],
@@ -39,6 +39,19 @@ recorded with the defaults, so they still play. Import rejects malformed values,
 that `createInitialState` would reject for these fighters (narrower than their widest pushboxes
 side by side, or a `maxSeparation` that forces them to overlap), naming a path under
 `replay.options.movement` or `replay.options.arena`.
+
+`options.combat` is the `[player 0, player 1]` fighter combat data (`@mortal-doctrine/combat`:
+moves and default hurtboxes). The recorder always writes it, as a validated copy of the caller's
+value or `[DEFAULT_FIGHTER_COMBAT_DATA, DEFAULT_FIGHTER_COMBAT_DATA]` (no moves) for a session
+created without it, so `Replay['options'].combat` is required in the type while
+`ReplayRecorderConfig.options.combat` stays optional. On import a missing `combat` is read as
+that default (replays exported before it existed had no moves). Import rejects malformed data
+naming a path under `replay.options.combat`, and a move whose `command` is not the id of one of
+`options.commands` as `replay.options.combat.<player>.moves.<move>.command: unknown command "…"`
+(the same rule the simulation applies, from `combat`'s `unknownMoveCommands`). That failure is
+never reported under `options.arena`. Other combinations only `createInitialState` rejects are
+still reported under `replay.options.arena`, so a future cross-slice rule needs its own check
+here.
 
 A checksum at `frame` describes the session after `inputs[0..frame)`: `stateHash` is
 `hashState` of the live state at that frame and `inputsHash` a running digest of those inputs.
@@ -75,7 +88,7 @@ const replay = recorder.finish();
 Call protocol:
 
 - `createReplayRecorder` throws unless `getState()` is currently `createInitialState(options)`.
-  Missing options are stored as explicit defaults, `movement` and `arena` included.
+  Missing options are stored as explicit defaults, `movement`, `arena` and `combat` included.
 - The wrapped provider must be called once per tick, in order, with the frame the state is at
   (which is what the runner does). For frame `f` it throws "non-contiguous" unless
   `f === recorder.length === getState().frame`; calls `inner(f)` once and validates the result;

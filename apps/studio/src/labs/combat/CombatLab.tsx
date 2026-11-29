@@ -1,0 +1,296 @@
+import { useEffect, useRef, useState } from 'react';
+import { combatBoxes, moveFrames, movePhase, type WorldBox } from '@mortal-doctrine/combat';
+import {
+  COMBAT_LAB_ARENA,
+  COMBAT_SCENARIOS,
+  FIXTURE_COMBAT_DATA,
+  FIXTURE_COMMANDS,
+  type CombatScenario,
+} from '@mortal-doctrine/combat/testing';
+import { pushboxOf } from '@mortal-doctrine/movement';
+import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
+import {
+  createSimulationRunner,
+  type SimulationRunner,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
+
+const PLAYERS = [0, 1] as const;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// View in world units, y up: ground at 0, room above for a jumping fighter's boxes.
+const VIEW_WIDTH = COMBAT_LAB_ARENA.width / SUBUNITS_PER_UNIT;
+const VIEW_HEIGHT = 320;
+const VIEW_BELOW = 24;
+
+type BoxKind = 'pushbox' | 'hurtbox' | 'hitbox';
+// Each kind has its own colour, dash pattern and text label, so it is not told by colour only.
+// All three measure at least 4.5:1 against the view background (#171717).
+const BOX_STYLES: Record<BoxKind, { label: string; color: string; dash?: string; fill: string }> = {
+  pushbox: { label: 'push', color: '#b8b0c8', dash: '4 3', fill: '0' },
+  hurtbox: { label: 'hurt', color: '#5aa9ff', fill: '0.18' },
+  hitbox: { label: 'hit', color: '#ff7a66', dash: '1.5 1.5', fill: '0.45' },
+};
+const PHASE_COLORS = { startup: '#8a6d1f', active: '#a33a2b', recovery: '#2f5f8a' } as const;
+
+interface Session {
+  runner: SimulationRunner;
+  scenario: CombatScenario;
+  /** Bumped by every load, so the loop redraws even when the frame number is unchanged. */
+  loads: number;
+}
+
+const DEFAULT_SCENARIO = COMBAT_SCENARIOS[0] as CombatScenario;
+
+export function CombatLab() {
+  const rootRef = useRef<HTMLElement>(null);
+  const boxesRef = useRef<SVGGElement>(null);
+  const timelineRef = useRef<HTMLOListElement>(null);
+  const sessionRef = useRef<Session | null>(null);
+  const [paused, setPaused] = useState(true);
+  const [scenarioId, setScenarioId] = useState(DEFAULT_SCENARIO.id);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const boxLayer = boxesRef.current;
+    const timeline = timelineRef.current;
+    if (!root || !boxLayer || !timeline) return;
+    const session: Session = { runner: createRunner(), scenario: DEFAULT_SCENARIO, loads: 0 };
+    sessionRef.current = session;
+    const readouts = new Map(
+      [...root.querySelectorAll<HTMLElement>('[data-readout]')].map((el) => [
+        el.dataset.readout,
+        el,
+      ]),
+    );
+    const write = (key: string, text: string) => {
+      const element = readouts.get(key);
+      if (element && element.textContent !== text) element.textContent = text;
+    };
+
+    // Per-frame work stays outside React; React only handles control clicks.
+    let last: number | undefined;
+    let shownFrame = -1;
+    let shownLoads = -1;
+    let request = requestAnimationFrame(function loop(now) {
+      const { runner, scenario } = session;
+      runner.advance(last === undefined ? 0 : now - last, scenario.inputs);
+      last = now;
+      const { state } = runner;
+      if (state.frame !== shownFrame || session.loads !== shownLoads) {
+        shownFrame = state.frame;
+        shownLoads = session.loads;
+        const { action } = state.combat[0];
+        const current = action.kind === 'move' && action.move === scenario.id ? action.frame : -1;
+        write('frame', String(state.frame));
+        write('move', action.kind === 'move' ? action.move : 'neutral');
+        write('move-frame', action.kind === 'move' ? String(action.frame) : '-');
+        write('phase', current < 0 ? 'neutral' : movePhase(scenario.move, current));
+        boxLayer.replaceChildren(...drawBoxes(state));
+        timeline.replaceChildren(...drawTimeline(scenario, current));
+      }
+      request = requestAnimationFrame(loop);
+    });
+
+    return () => {
+      cancelAnimationFrame(request);
+      sessionRef.current = null;
+    };
+  }, []);
+
+  // Event handlers only: refs must not be read during render.
+  const control = (action: (session: Session) => void) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    action(session);
+    setPaused(session.runner.paused);
+    setScenarioId(session.scenario.id);
+  };
+  const load = (session: Session) => {
+    session.runner = createRunner();
+    session.loads += 1;
+  };
+  const togglePause = () =>
+    control(({ runner }) => {
+      if (runner.paused) runner.resume();
+      else runner.pause();
+    });
+  const stepTick = () => control((session) => session.runner.stepOnce(session.scenario.inputs));
+  const chooseScenario = (id: string) =>
+    control((session) => {
+      session.scenario = COMBAT_SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO;
+      load(session);
+    });
+
+  const buttonClass =
+    'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
+  const scenario = COMBAT_SCENARIOS.find((s) => s.id === scenarioId) ?? DEFAULT_SCENARIO;
+
+  return (
+    <section ref={rootRef} className="space-y-4">
+      <header className="flex items-baseline gap-4">
+        <h1 className="text-xl font-semibold">Combat Lab</h1>
+        <span className="font-mono text-sm text-neutral-400">
+          Frame <span data-testid="combat-frame" data-readout="frame" />
+        </span>
+      </header>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm text-neutral-400">
+          Move{' '}
+          <select
+            aria-label="Move"
+            className="rounded bg-neutral-800 px-2 py-1 text-sm text-neutral-100"
+            value={scenarioId}
+            onChange={(event) => chooseScenario(event.target.value)}
+          >
+            {COMBAT_SCENARIOS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className={buttonClass} onClick={togglePause}>
+          {paused ? 'Play' : 'Pause'}
+        </button>
+        <button type="button" className={buttonClass} disabled={!paused} onClick={stepTick}>
+          Step
+        </button>
+        <button type="button" className={buttonClass} onClick={() => control(load)}>
+          Reset
+        </button>
+      </div>
+      <dl
+        id="combat-readouts"
+        aria-label="Player 1 action"
+        className="flex gap-6 font-mono text-sm text-neutral-400"
+      >
+        <div className="flex gap-2">
+          <dt>Move</dt>
+          <dd className="text-neutral-100" data-testid="combat-p1-move" data-readout="move" />
+        </div>
+        <div className="flex gap-2">
+          <dt>Move frame</dt>
+          <dd
+            className="text-neutral-100"
+            data-testid="combat-p1-move-frame"
+            data-readout="move-frame"
+          />
+        </div>
+        <div className="flex gap-2">
+          <dt>Phase</dt>
+          <dd className="text-neutral-100" data-testid="combat-p1-phase" data-readout="phase" />
+        </div>
+      </dl>
+      <section aria-label="Phase timeline" className="font-mono text-xs">
+        <h2 className="mb-1 text-sm text-neutral-400">
+          Phase timeline of {scenario.move.id}: one cell per move frame (S startup, A active, R
+          recovery); the current frame is outlined and marked ▲
+        </h2>
+        <ol ref={timelineRef} data-testid="combat-timeline" className="flex flex-wrap gap-0.5" />
+      </section>
+      <svg
+        data-testid="combat-view"
+        role="img"
+        aria-label="Both fighters' pushboxes, hurtboxes and hitboxes"
+        aria-describedby="combat-readouts"
+        className="w-full max-w-[720px] rounded bg-neutral-900"
+        viewBox={`0 ${-VIEW_HEIGHT} ${VIEW_WIDTH} ${VIEW_HEIGHT + VIEW_BELOW}`}
+      >
+        <line x1={0} y1={0} x2={VIEW_WIDTH} y2={0} stroke="#8a8398" strokeWidth={1} />
+        <g ref={boxesRef} fontFamily="monospace" fontSize={7} />
+      </svg>
+      <p className="text-sm text-neutral-400">
+        Player 1 plays the selected fixture move through production <code>step</code>: its command
+        fires on frame {scenario.start}, so the readout after {scenario.start + 1} steps shows move
+        frame 0. Boxes come from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code>{' '}
+        (push), drawn in world units (100 sub-units; y up, ground 0) in a 40000 sub-unit arena.
+        Player 2 stands still.
+      </p>
+    </section>
+  );
+}
+
+/** A fresh, paused session at frame 0 with the fixture commands and moves for both fighters. */
+function createRunner(): SimulationRunner {
+  const runner = createSimulationRunner({
+    commands: FIXTURE_COMMANDS,
+    combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
+    arena: COMBAT_LAB_ARENA,
+  });
+  runner.pause();
+  return runner;
+}
+
+function svg<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attributes: Record<string, string | number>,
+): SVGElementTagNameMap[K] {
+  const element = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
+  return element;
+}
+
+/** One labelled rectangle; `labelAt` is where its label sits relative to the box. */
+function drawBox(
+  box: WorldBox,
+  kind: BoxKind,
+  player: 0 | 1,
+  labelAt: 'above' | 'below',
+): SVGElement[] {
+  const style = BOX_STYLES[kind];
+  const x = box.x / SUBUNITS_PER_UNIT;
+  const top = -(box.y + box.height) / SUBUNITS_PER_UNIT;
+  const rect = svg('rect', {
+    'data-kind': kind,
+    'data-player': player + 1,
+    x,
+    y: top,
+    width: box.width / SUBUNITS_PER_UNIT,
+    height: box.height / SUBUNITS_PER_UNIT,
+    fill: style.color,
+    'fill-opacity': style.fill,
+    stroke: style.color,
+    'stroke-width': 1,
+    ...(style.dash ? { 'stroke-dasharray': style.dash } : {}),
+  });
+  const label = svg('text', {
+    x,
+    y: labelAt === 'above' ? top - 2 : -box.y / SUBUNITS_PER_UNIT + 8,
+    fill: style.color,
+  });
+  label.textContent = `P${player + 1} ${style.label}`;
+  return [rect, label];
+}
+
+function drawBoxes(state: SimulationState): SVGElement[] {
+  const boxes = combatBoxes(state.combat, state.fighters);
+  return PLAYERS.flatMap((player) => {
+    const fighter = state.fighters[player];
+    const { width, height } = pushboxOf(fighter);
+    const pushbox = { x: fighter.x - width / 2, y: fighter.y, width, height };
+    return [
+      // The pushbox label goes under the box, the others above theirs, so they do not collide.
+      ...drawBox(pushbox, 'pushbox', player, 'below'),
+      ...boxes[player].hurtboxes.flatMap((box) => drawBox(box, 'hurtbox', player, 'above')),
+      ...boxes[player].hitboxes.flatMap((box) => drawBox(box, 'hitbox', player, 'above')),
+    ];
+  });
+}
+
+function drawTimeline(scenario: CombatScenario, current: number): HTMLLIElement[] {
+  return Array.from({ length: moveFrames(scenario.move) }, (_, frame) => {
+    const phase = movePhase(scenario.move, frame);
+    const cell = document.createElement('li');
+    cell.dataset.phase = phase;
+    cell.className = 'w-6 rounded-sm py-0.5 text-center text-neutral-100';
+    cell.style.backgroundColor = PHASE_COLORS[phase];
+    cell.title = `frame ${frame}: ${phase}`;
+    cell.textContent = phase.charAt(0).toUpperCase();
+    if (frame === current) {
+      cell.setAttribute('aria-current', 'step');
+      cell.style.outline = '2px solid #ffffff';
+      cell.textContent += '▲';
+    }
+    return cell;
+  });
+}

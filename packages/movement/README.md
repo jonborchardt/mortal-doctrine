@@ -30,8 +30,8 @@ apart if smaller.
 
 ## Per-tick rule
 
-`updateMovement(slice, { frame, inputs, arena }) → { slice, events }`, per fighter, velocity
-first, then position. `d = resolveDirection(raw frame)`; forward/back are relative to
+`updateMovement(slice, { frame, inputs, arena, locked? }) → { slice, events }`, per fighter,
+velocity first, then position. `d = resolveDirection(raw frame)`; forward/back are relative to
 start-of-tick facing.
 
 1. **Velocity.** Airborne: input ignored, `vx` kept, `vy -= gravity`. Grounded + up (up + down
@@ -58,6 +58,18 @@ start-of-tick facing.
 7. **Facing.** Grounded fighters face the opponent by x; on equal x and while airborne facing is
    kept.
 
+**Locked fighters.** `locked?: [boolean, boolean]` in the context marks fighters that are not
+controllable this tick (`simulation` sets it for a fighter in a combat move); omitted means
+nobody. Movement does not know why. For a locked fighter:
+
+- grounded: rule 1 is replaced by `vx = decelerate(vx, groundFriction)`. No jump, no walk, and
+  `crouching` stays as it was whatever is held;
+- airborne: nothing changes (input is ignored in the air anyway);
+- rule 7 is skipped: the fighter keeps its facing, also when the opponent crosses over.
+
+Rules 2 to 6 (position, landing, walls, max separation, pushboxes) apply to locked fighters as
+to any other.
+
 **Events** (`MovementEvent`, frozen, `{ type, frame, player }`): `jump` on the take-off tick,
 `land` on the landing tick, `wall-contact` (`side: 'left' | 'right'`) on the tick a pushbox edge
 is at a wall at the end of the tick and was not at its start, whatever caused it. Order: player
@@ -78,7 +90,7 @@ an odd excess or overlap in full.
 | `DEFAULT_MOVEMENT_PARAMETERS`, `DEFAULT_ARENA_RULES`                         | Instant walk at 400 (acceleration = friction = 400), standing box 6000 wide; width 96000 |
 | `fighterStateSchema`, `FighterState`, `movementSliceSchema`, `MovementSlice` | The fighter and two-fighter slice schemas                                                |
 | `initialMovement(params, arena)`                                             | Initial slice (see State)                                                                |
-| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update                                                                 |
+| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update; `MovementContext` is `{ frame, inputs, arena, locked? }`       |
 | `pushboxOf(fighter)`, `widestPushboxWidth(params)`                           | The box in effect for a fighter's state; the widest of its three widths                  |
 | `MovementEvent`, `JumpEvent`, `LandEvent`, `WallContactEvent`, `Facing`      | Event and facing types                                                                   |
 
@@ -116,6 +128,6 @@ Games use it through `createInitialState({ movement, arena })` and `step` in
 
 `pnpm --filter @mortal-doctrine/movement test`: literal frame tables for walk forward/back,
 crouch and neutral/forward/back jumps with both parameter sets, the closed-form apex, a 658-frame
-no-drift run, and schema validation. Integration through `step` (facing, bounds, pushboxes,
+no-drift run, locked fighters, and schema validation. Integration through `step` (facing, bounds, pushboxes,
 separation, events, symmetry, determinism, validation) is in
 `packages/simulation/tests/movement.test.ts`.
