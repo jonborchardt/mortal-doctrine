@@ -111,6 +111,11 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   draws both pushboxes (resizing when crouching or airborne) and each fighter's trajectory;
   readouts show the frame and each fighter's x, y, vx, vy, facing and state, plus the movement
   event log. Play/Pause, Step and Reset; live input is not supported yet.
+- The Combat Lab (`/labs/combat`) plays one fixture move (`COMBAT_SCENARIOS`) for player 1
+  through production `step`, paused at frame 0. Readouts show the frame and player 1's move id,
+  move frame and phase; a timeline has one cell per move frame (S / A / R) with the current one
+  marked; an SVG view draws both fighters' hurtboxes and hitboxes (`combatBoxes`) and pushboxes
+  (`pushboxOf`) with text labels. Move select, Play/Pause, Step and Reset.
 - The Pose Constraints Lab (`/labs/pose-constraints`) runs the mannequin's rest pose through the
   production constraint stage (`MANNEQUIN_REACH`: two-bone IK on the right arm, an aim on the
   head, angle limits). Drag the target or type its position; a mix slider and a bend control

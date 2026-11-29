@@ -1,3 +1,8 @@
+import {
+  DEFAULT_FIGHTER_COMBAT_DATA,
+  fighterCombatDataSchema,
+  unknownMoveCommands,
+} from '@mortal-doctrine/combat';
 import { commandListSchema, requiredHistory } from '@mortal-doctrine/commands';
 import {
   arenaRulesSchema,
@@ -32,6 +37,16 @@ export const DEFAULT_MOVEMENT_PAIR = [
   DEFAULT_MOVEMENT_PARAMETERS,
 ] as const;
 
+/** Combat data for player 0 and player 1. */
+export const combatPairSchema = z
+  .tuple([fighterCombatDataSchema, fighterCombatDataSchema])
+  .readonly();
+
+export const DEFAULT_COMBAT_PAIR = [
+  DEFAULT_FIGHTER_COMBAT_DATA,
+  DEFAULT_FIGHTER_COMBAT_DATA,
+] as const;
+
 export const replaySchema = z
   .object({
     replayVersion: z.literal(REPLAY_VERSION),
@@ -45,6 +60,7 @@ export const replaySchema = z
         /** Missing on import (replays exported before they were recorded) read as the defaults. */
         movement: movementPairSchema.default(DEFAULT_MOVEMENT_PAIR),
         arena: arenaRulesSchema.default(DEFAULT_ARENA_RULES),
+        combat: combatPairSchema.default(DEFAULT_COMBAT_PAIR),
       })
       .readonly(),
     checksumInterval: z.int().min(1),
@@ -66,10 +82,23 @@ export const replaySchema = z
         });
       }
     });
-    if (commandsFit) {
-      // Every field is valid on its own here and the commands fit the history, so what
-      // `createInitialState` still rejects is an arena that does not fit the fighters' pushboxes.
-      // The simulation's own validation is reused rather than copied.
+    // The combat rule the state schema also applies; reported here so that it is never blamed
+    // on the arena below.
+    const unknown = unknownMoveCommands(
+      options.combat,
+      options.commands.map((definition) => definition.id),
+    );
+    for (const { player, move, command } of unknown) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options', 'combat', player, 'moves', move, 'command'],
+        message: `unknown command "${command}"`,
+      });
+    }
+    if (commandsFit && unknown.length === 0) {
+      // Every field is valid on its own here, the commands fit the history and every move names
+      // a defined command, so what `createInitialState` still rejects is an arena that does not
+      // fit the fighters' pushboxes. The simulation's own validation is reused rather than copied.
       try {
         createInitialState(options);
       } catch (cause) {

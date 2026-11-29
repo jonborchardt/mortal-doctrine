@@ -10,6 +10,8 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import {
+  combatPairSchema,
+  DEFAULT_COMBAT_PAIR,
   DEFAULT_MOVEMENT_PAIR,
   movementPairSchema,
   REPLAY_VERSION,
@@ -54,6 +56,7 @@ export function createReplayRecorder(config: ReplayRecorderConfig): ReplayRecord
     commands: parseCommandList(config.options?.commands ?? []),
     movement: movementPairSchema.parse(config.options?.movement ?? DEFAULT_MOVEMENT_PAIR),
     arena: arenaRulesSchema.parse(config.options?.arena ?? DEFAULT_ARENA_RULES),
+    combat: combatPairSchema.parse(config.options?.combat ?? DEFAULT_COMBAT_PAIR),
   };
   if (serializeState(getState()) !== serializeState(createInitialState(options))) {
     throw new Error('Replay recording must start from createInitialState(options)');
