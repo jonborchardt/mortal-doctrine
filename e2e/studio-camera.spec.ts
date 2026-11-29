@@ -183,6 +183,9 @@ test('review evidence: near framing at a bound with overlays, and a shake there'
   // The fighters stop at 87000 and 93000; the camera reaches the bound before they do.
   await expect(readout(page, 'midpoint')).toHaveText('90000', { timeout: 20_000 });
   await expect(readout(page, 'scale')).toHaveText('2.0000', { timeout: 20_000 });
+  // The fighters settle on the wall-contact snapshot, which starts an 8-frame shake; pausing
+  // inside it freezes the visible span off 52000. Wait for the shake to end first.
+  await expect(readout(page, 'shake')).toHaveText('0');
   await button(page, 'Pause').click();
   await expect(readout(page, 'left')).toHaveText('52000');
   await expect(readout(page, 'right')).toHaveText(String(BOUNDS.right));

@@ -448,6 +448,33 @@ describe('shake', () => {
     }
     expect(magnitude(camera.update(still(41)))).toBe(0);
   });
+
+  it('corner-push: the fighters settle at the wall mid-shake; the span is 52000 only at rest', () => {
+    // Pins the Camera Lab e2e wait: midpoint 90000 does not imply the wall-contact shake is over.
+    const scenario = MOVEMENT_SCENARIOS.find((s) => s.id === 'corner-push');
+    if (!scenario) throw new Error('No movement scenario corner-push');
+    const shots = film(scenario.inputs, scenario.frames);
+    const midpoint = ({ state }: (typeof shots)[number]) =>
+      (state.fighters[0].x + state.fighters[1].x) / 2;
+    const left = ({ output }: (typeof shots)[number]) => Math.round(span(output.view).left);
+
+    const settled = shots.findIndex((shot) => midpoint(shot) === 90_000);
+    expect(settled).toBeGreaterThan(0);
+    // (a) The old wait condition is already true on a shaken snapshot.
+    expect(magnitude(shots[settled]!.output)).toBeGreaterThan(0);
+
+    const start = shots.findIndex(({ output }) => magnitude(output) > 0);
+    expect(start).toBeLessThanOrEqual(settled);
+    const rest = shots.findIndex((shot, i) => i > start && magnitude(shot.output) === 0);
+    // (b) Mid-shake the visible span is off 52000; at age 6 it reads 51946, as in run 582.
+    expect(shots.slice(start, rest).some((shot) => left(shot) !== 52_000)).toBe(true);
+    expect(left(shots[start + 6]!)).toBe(51_946);
+    // (c) From rest to the end of the scenario: no shake, span exactly 52000 to 100000.
+    for (const { output } of shots.slice(rest)) {
+      expect(output.shake).toEqual({ x: 0, y: 0 });
+      expect(span(output.view)).toEqual({ left: 52_000, right: 100_000 });
+    }
+  });
 });
 
 describe('configuration', () => {
