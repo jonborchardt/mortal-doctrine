@@ -11,6 +11,7 @@ import {
 import {
   CAMERA_CONFIG,
   fighterActivity,
+  fighterClip,
   PRESENTATION,
   SEED,
   STAGE,
@@ -184,6 +185,12 @@ export function IntegrationLab() {
             write(`p${index + 1}-y`, String(fighter.y));
             write(`p${index + 1}-state`, fighterActivity(fighter));
           });
+          // The clip each fighter is drawn in: the pose mapping's own answer for this snapshot.
+          for (const player of [0, 1] as const) {
+            const { clip, frame } = fighterClip(state, player);
+            write(`p${player + 1}-clip`, clip.id);
+            write(`p${player + 1}-clip-frame`, String(frame));
+          }
           write('effects-active', String(effects.active.length));
           write('effects-spawned', String(spawned.size));
           write('effects-last', lastEffect);
@@ -331,6 +338,10 @@ export function IntegrationLab() {
         {readout('P2 y', 'p2-y')}
         {readout('P1 state', 'p1-state')}
         {readout('P2 state', 'p2-state')}
+        {readout('P1 clip', 'p1-clip')}
+        {readout('P1 clip frame', 'p1-clip-frame')}
+        {readout('P2 clip', 'p2-clip')}
+        {readout('P2 clip frame', 'p2-clip-frame')}
         {readout('Active effects', 'effects-active')}
         {readout('Effects spawned', 'effects-spawned')}
         {readout('Last effect', 'effects-last')}
@@ -357,20 +368,63 @@ export function IntegrationLab() {
         data-readout="cue-log"
         className="min-h-20 font-mono text-xs text-neutral-400"
       />
-      <p className="text-sm text-neutral-400">
-        Every M1 system from its production package: device capture, command recognition and
-        movement through <code>step</code>, two mannequin rigs posed by placeholder clips and drawn
-        by the skeletal renderer, the camera, the placeholder arena, and effects and audio driven by
-        simulation events. Player 1: A / D or ← → to walk, W or ↑ to jump, S or ↓ to crouch, U I O J
-        K L for buttons. Player 2: numpad 4 / 6 / 8 / 5 and digits 1 to 6, or the first gamepad.
-        Reset returns to the seeded fixture, paused at frame 0. Record restarts from the fixture,
-        discards any earlier recording and records live input (Reset is unavailable meanwhile); Stop
-        keeps the recording; Play replay re-simulates it from frame 0 and must end on the recorded
-        frame and hash. After a playback has ended, Play and Step start it again from frame 0. Audio
-        plays after the first key or pointer press. Combat boxes draws each fighter's pushbox
-        (grey), hurtboxes (blue) and active hitboxes (red) from the simulation over the match; the
-        placeholder fighters carry no combat data yet, so only their pushboxes show.
-      </p>
+      <div className="space-y-2 text-sm text-neutral-400">
+        <p>
+          Every M1 system from its production package, and the M2 combat on top: device capture,
+          command recognition, combat and movement through <code>step</code>, two mannequin rigs
+          posed by placeholder clips and drawn by the skeletal renderer, the camera, the placeholder
+          arena, and effects and audio driven by simulation events. Player 1: A / D or ← → to walk,
+          W or ↑ to jump, S or ↓ to crouch, U I O J K L for buttons. Player 2: numpad 4 / 6 / 8 / 5
+          and digits 1 to 6, or the first gamepad.
+        </p>
+        <p>
+          Both mannequins carry the fixture move set and strike with a staff (P2 keys in brackets):
+        </p>
+        <ul className="list-disc pl-5">
+          <li>U (1): light; while crouching, the low.</li>
+          <li>I (2): overhead; in the air, the jumping attack.</li>
+          <li>O (3): heavy.</li>
+          <li>
+            Special: roll down, down-forward, forward, then press the overhead button just after
+            reaching forward. Forward is toward the opponent, and down-forward is both keys held
+            together. From the starting sides, player 1 (facing right): S, then S + D, then D, then
+            I. Player 2 (facing left): numpad 5, then 5 + 4, then 4, then digit 2. After the
+            fighters have changed sides, use the other walk key (A for player 1, numpad 6 for player
+            2).
+          </li>
+          <li>
+            Special timing: the motion has 12 frames (0.2 s), counted from the last frame of down
+            alone up to and including the button. From neutral, the button pressed on the same frame
+            as the first forward does nothing, and pressed after the 12 frames it is the overhead.
+          </li>
+          <li>
+            Light cancels into heavy and special on hit, heavy into special on hit or block (the
+            special&apos;s button then needs no delay).
+          </li>
+          <li>
+            Hold back to guard. The low must be guarded crouching (down-back); the overhead and the
+            jumping attack standing.
+          </li>
+        </ul>
+        <p>
+          The clip readouts name the clip each fighter is drawn in and the clip frame. In a move,
+          the clip frame is the move&apos;s own frame, counted from 0 on the tick the move starts;
+          in hitstun, blockstun and landing recovery it rises to the clip&apos;s end as the stun
+          runs out, and an air hit holds frame 0 until the fighter lands. All of them hold during
+          hitstop. The frame data of each move (startup, active, recovery, hitbox) is in the move
+          set table of <code>packages/combat/README.md</code>. Combat boxes draws each
+          fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes (red) from the
+          simulation over the match: step through a move with it on to compare the authored boxes
+          with the pose.
+        </p>
+        <p>
+          Reset returns to the seeded fixture, paused at frame 0. Record restarts from the fixture,
+          discards any earlier recording and records live input (Reset is unavailable meanwhile);
+          Stop keeps the recording; Play replay re-simulates it from frame 0 and must end on the
+          recorded frame and hash. After a playback has ended, Play and Step start it again from
+          frame 0. Audio plays after the first key or pointer press.
+        </p>
+      </div>
       {error && (
         <p role="alert" className="text-red-400">
           Integration failed: {error}

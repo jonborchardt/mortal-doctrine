@@ -1,6 +1,5 @@
 import type { AnimatedPose } from '@mortal-doctrine/animation';
 import { createCamera, type CameraConfig, type CameraOutput } from '@mortal-doctrine/camera';
-import type { FighterState } from '@mortal-doctrine/movement';
 import type { View } from '@mortal-doctrine/renderer';
 import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 
@@ -23,8 +22,11 @@ export interface PresenterOptions {
   readonly camera: CameraConfig;
   /** The snapshot the timeline starts from: the camera rests there before the first tick. */
   readonly initial: SimulationState;
-  /** A fighter's pose for a snapshot. Must be a function of its arguments only. */
-  readonly pose: (fighter: FighterState, frame: number) => AnimatedPose;
+  /**
+   * The pose of fighter `player` in a snapshot: it sees the whole snapshot, so it can follow the
+   * combat action. Must be a function of its arguments only.
+   */
+  readonly pose: (state: SimulationState, player: 0 | 1) => AnimatedPose;
   /** Receives each tick's events once, in tick order. */
   readonly audio: { play(events: readonly SimulationEvent[]): void };
   /** Sets the view and the poses, then renders. */
@@ -48,12 +50,11 @@ export function createPresenter({ camera: config, initial, pose, audio, draw }: 
       }
       // The same frame again returns the camera's last output.
       const output = camera.update(state);
-      const [p1, p2] = state.fighters;
       draw({
         state,
         events: ticks.flatMap((tick) => tick.events),
         view: output.view,
-        poses: [pose(p1, state.frame), pose(p2, state.frame)],
+        poses: [pose(state, 0), pose(state, 1)],
       });
       return output;
     },

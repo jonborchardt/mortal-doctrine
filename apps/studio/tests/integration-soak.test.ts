@@ -55,9 +55,21 @@ it(
     const finalHash = hashes.at(-1);
     expect(session.recorded).toEqual({ frame: FRAMES, hash: finalHash });
 
-    // The script exercises every subsystem that emits events.
+    // The script exercises every subsystem that emits events: commands, movement and, with the
+    // fixture move set (ticket 0248), every combat event.
     const types = new Set(events.flat().map((event) => event.type));
-    expect([...types].sort()).toEqual(['command', 'jump', 'land', 'wall-contact']);
+    expect([...types].sort()).toEqual([
+      'block',
+      'command',
+      'hit',
+      'jump',
+      'land',
+      'move-end',
+      'move-start',
+      'stun-end',
+      'stun-start',
+      'wall-contact',
+    ]);
 
     // The same run again, serialized and restored at seeded random frames.
     const restores = restoreFrames(RESTORES);
