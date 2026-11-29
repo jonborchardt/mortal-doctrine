@@ -15,4 +15,5 @@ process.on('SIGTERM', () => {
   process.exit(143);
 });
 console.log(`pids ${process.ppid} ${process.pid} ${grandchild.pid}`);
-setInterval(() => {}, 1000);
+// A heartbeat, so a test can let time pass by counting ticks instead of sleeping.
+setInterval(() => console.log('tick'), 250);

@@ -56,8 +56,15 @@ function watchAncestors(): void {
     'for ($i = 0; $i -lt 32; $i++) {',
     '  $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p"',
     "  if ($i -and $o.CommandLine -and $o.CommandLine -notmatch 'pnpm') { break }",
-    // Gone already (killed before this lookup) counts as dead: print it so the poll sees it.
-    '  if ($i) { "$p" }; if (-not $o.CommandLine) { break }; $p = $o.ParentProcessId',
+    // No such process: normally part of the run, gone already (killed before this lookup), so it
+    // counts as dead: print it and the poll sees it. The exception is the parent of the shell that
+    // runs the `pnpm` shim, the top of the run: whatever started pnpm is not part of the run, and
+    // under Git Bash that MSYS shell always names a parent that no longer exists. Watching it
+    // would end every run at once. (`$i -gt 1`: the shell at 0 is the script's, started by pnpm.)
+    '  if (-not $o -and $i -gt 1 -and $shell) { break }',
+    '  if ($i) { "$p" }; if (-not $o.CommandLine) { break }',
+    "  $shell = $o.Name -match '^(cmd|sh|bash|dash|zsh|pwsh|powershell)\\.exe$'",
+    '  $p = $o.ParentProcessId',
     '}',
   ].join('\n');
   let listing: ChildProcess | undefined;
