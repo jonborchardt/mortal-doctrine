@@ -64,15 +64,44 @@ function createHeadless() {
   };
 }
 
-it('a recorded session replays with the same camera, effects, cues and poses', () => {
-  const session = createSession(scriptedInputs(SEED));
+type Session = ReturnType<typeof createSession>;
+
+/** Records `frames` frames of the session; returns what their presentation produced. */
+function recordRun(session: Session, frames: number) {
   session.record();
   const live = createHeadless();
-  for (let frame = 0; frame < FRAMES; frame++) {
+  for (let frame = 0; frame < frames; frame++) {
     const ticks = session.step();
     live.present(session.state, ticks);
   }
   session.stop();
+  return live;
+}
+
+/**
+ * Plays the recording back through the session, with a new presentation as the lab makes for a
+ * new timeline, and expects it to produce what the live run did. Returns that presentation.
+ */
+function playBack(session: Session, live: ReturnType<typeof createHeadless>) {
+  session.playReplay();
+  const playback = createHeadless();
+  while (!session.played) {
+    const ticks = session.step();
+    expect(ticks).toHaveLength(1);
+    playback.present(session.state, ticks);
+  }
+  expect(session.desync).toBeNull();
+  expect(session.played).toEqual(session.recorded);
+  expect(playback.cameras).toEqual(live.cameras);
+  expect(playback.spawned).toEqual(live.spawned);
+  expect(playback.cues).toEqual(live.cues);
+  expect(playback.poses).toEqual(live.poses);
+  return playback;
+}
+
+it('a recorded session replays with the same camera, effects, cues and poses', () => {
+  const session = createSession(scriptedInputs(SEED));
+  const live = recordRun(session, FRAMES);
   expect(session.recorded?.frame).toBe(FRAMES);
 
   // The run produced something to compare, and every effect and cue exactly once.
@@ -88,20 +117,7 @@ it('a recorded session replays with the same camera, effects, cues and poses', (
   expect(liveEffects.some((effect) => effect.startsWith('core/hit-spark '))).toBe(true);
   expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
 
-  // Playback through the session, with a new presentation as the lab makes for a new timeline.
-  session.playReplay();
-  const playback = createHeadless();
-  while (!session.played) {
-    const ticks = session.step();
-    expect(ticks).toHaveLength(1);
-    playback.present(session.state, ticks);
-  }
-  expect(session.desync).toBeNull();
-  expect(session.played).toEqual(session.recorded);
-  expect(playback.cameras).toEqual(live.cameras);
-  expect(playback.spawned).toEqual(live.spawned);
-  expect(playback.cues).toEqual(live.cues);
-  expect(playback.poses).toEqual(live.poses);
+  const playback = playBack(session, live);
 
   // A seek back inside the dedupe windows, then the player's own ticks into the same
   // presentation: the cleared effects come back once each and no cue plays again.
@@ -146,15 +162,8 @@ const guardThenHit: InputProvider = (frame) => {
 };
 
 it('a guarded and an unguarded strike replay with the same sparks, cues and shake', () => {
-  const frames = WALK_FRAMES + 120;
   const session = createSession(guardThenHit);
-  session.record();
-  const live = createHeadless();
-  for (let frame = 0; frame < frames; frame++) {
-    const ticks = session.step();
-    live.present(session.state, ticks);
-  }
-  session.stop();
+  const live = recordRun(session, WALK_FRAMES + 120);
 
   const ids = live.spawned.flat().map((effect) => effect.split(' ')[0]);
   expect(ids.filter((id) => id === 'core/block-spark')).toHaveLength(1);
@@ -166,16 +175,5 @@ it('a guarded and an unguarded strike replay with the same sparks, cues and shak
   expect(live.cues.flat().length).toBe(live.context.sources.length);
   expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
 
-  session.playReplay();
-  const playback = createHeadless();
-  while (!session.played) {
-    const ticks = session.step();
-    playback.present(session.state, ticks);
-  }
-  expect(session.desync).toBeNull();
-  expect(session.played).toEqual(session.recorded);
-  expect(playback.cameras).toEqual(live.cameras);
-  expect(playback.spawned).toEqual(live.spawned);
-  expect(playback.cues).toEqual(live.cues);
-  expect(playback.poses).toEqual(live.poses);
+  playBack(session, live);
 });

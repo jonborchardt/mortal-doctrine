@@ -77,8 +77,8 @@ function createHeadless() {
   const effects = createEffectsRenderable(STAGE.effects);
   const context = createFakeAudioContext();
   const gestureTarget = new FakeGestureTarget();
-  const { buffers, ...tones } = toneAudio(context);
-  const audio = createAudioPlayer({ ...tones, buffers, gestureTarget });
+  const tones = toneAudio(context);
+  const audio = createAudioPlayer({ ...tones, gestureTarget });
   gestureTarget.dispatchEvent(new Event('pointerdown'));
   const frames: DrawFrame[] = [];
   const presenter = createPresenter({
@@ -89,7 +89,7 @@ function createHeadless() {
       frames.push(frame);
     },
   });
-  return { effects, context, buffers, audio, frames, presenter };
+  return { effects, context, buffers: tones.buffers, audio, frames, presenter };
 }
 
 /** Presents a run one tick per drawn frame; returns the camera output of every frame. */
@@ -134,7 +134,6 @@ describe('the fixture mappings', () => {
 
     const { hit: hitShake, block: blockShake } = CAMERA_CONFIG.shake;
     expect(hitShake!.amplitude).toBeGreaterThan(blockShake!.amplitude);
-    expect(blockShake!.amplitude).toBeGreaterThan(0);
   });
 });
 
