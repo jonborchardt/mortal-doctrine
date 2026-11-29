@@ -136,9 +136,10 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
 - **Phase order** (also written in `step.ts`): (1) input history append, (2) command
   recognition (stored start-of-tick facing), (3) combat actions, (4) movement (walk, crouch,
   jump, gravity and landing, wall clamp, optional max separation, pushbox separation, facing;
-  rules in the `movement` README), (5) combat landing, (6) collect events; then `frame + 1`.
-  Combat has two phases because a move must lock movement before it runs and must see where the
-  fighter ended up afterwards (see Combat below). The `rng` slice has no phase yet
+  rules in the `movement` README), (5) combat landing, (6) combat hits, (7) collect events; then
+  `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
+  where the fighter ended up afterwards, and hits are tested on the boxes of the state after the
+  tick (see Combat below). The `rng` slice has no phase yet
   (no gameplay draws), so `step` leaves it unchanged. The `arena` rules are read-only during a
   run; `createInitialState` and `deserializeState` check them against both fighters' pushboxes
   (width ≥ the two widest pushbox widths; `maxSeparation` above the two widest half-widths and
@@ -146,10 +147,11 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
 
 ### Combat
 
-**Implemented (M2.01, `@mortal-doctrine/combat`; data format, frame tables and the box query are
-in its README).** Each fighter has combat data (a move list and default hurtboxes per stance,
-`createInitialState({ combat: [p0, p1] })`) and an action: neutral, or a move with its frame
-counter. Hit detection, damage, stun, blocking and cancels are later M2 tickets.
+**Implemented (M2.01 and M2.02, `@mortal-doctrine/combat`; data format, frame tables, the box
+query and the hit rules are in its README).** Each fighter has combat data (`maxHealth`, a move
+list and default hurtboxes per stance, `createInitialState({ combat: [p0, p1] })`), `health`, and
+an action: neutral, or a move with its frame counter and the hit groups that already hit. Stun,
+hitstop, pushback, blocking, cancels, combos and KO are later tickets.
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -157,6 +159,11 @@ counter. Hit detection, damage, stun, blocking and cancels are later M2 tickets.
   `completed`). Then a neutral fighter (also one whose move just ended) runs move selection.
 - **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
   who is grounded becomes neutral (`move-end`, `landed`).
+- **Phase 6, combat hits.** From the slice after phase 5 and the end-of-tick `fighters`: per
+  attacker, each hit group of the active hitboxes that has not hit yet in this move instance hits
+  if one of its boxes strictly overlaps (touching is not overlap, the pushbox rule) one of the
+  defender's hurtboxes. All hits are found before any is applied, so a trade applies both hits
+  whatever the order; `health` drops by the damage and clamps at 0 (nothing else happens at 0).
 - **Timing.** A command firing on frame F gives the action `{ move, frame: k }` in the state
   after tick `F + k` for `k = 0..T−1` and neutral after tick `F + T`. Movement is locked on
   exactly ticks `F..F+T−1`, and a new move can start on tick `F + T`. An airborne move cut short
@@ -300,7 +307,16 @@ type SimulationEvent =
       readonly player: 0 | 1;
       readonly move: string;
       readonly reason: 'completed' | 'landed';
-    }; // the tick after the move's last frame, or the landing tick of an airborne move
+    } // the tick after the move's last frame, or the landing tick of an airborne move
+  | {
+      readonly type: 'hit';
+      readonly frame: number;
+      readonly attacker: 0 | 1;
+      readonly defender: 0 | 1;
+      readonly move: string; // the attacker's move id
+      readonly damage: number; // the hitbox's damage, not the health lost
+      readonly contact: { readonly x: number; readonly y: number }; // integer intersection centre
+    }; // the tick whose resulting boxes first overlap, once per hit group and move instance
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -310,9 +326,11 @@ type SimulationEvent =
   commands within a player in definition list order (the documented command priority; nothing
   is consumed or suppressed), movement events within a player as `jump`, `land`,
   `wall-contact`.
-- Combat events come from two phases. Order within a frame: `command` events; combat actions by
-  player, within a player `move-end` (`completed`) then `move-start`; movement events; combat
-  landing `move-end` (`landed`) by player. So `land` precedes `move-end` `landed`.
+- Combat events come from three phases. Order within a frame: `command` events; combat actions
+  by player, within a player `move-end` (`completed`) then `move-start`; movement events; combat
+  landing `move-end` (`landed`) by player; combat hits `hit` by attacker, within an attacker by
+  the data position of each hit group's first active box. So `land` precedes `move-end`
+  `landed`, and `hit` is last.
 - The array (and each event) is new and frozen every step. Nothing a consumer does with it can
   affect the simulation: the only inputs to `step` are state and `FrameInputs`.
 - The runner's `advance` returns `{ ticks, events }` with events in tick order; `stepOnce`

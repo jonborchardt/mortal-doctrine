@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { combatBoxes, moveFrames, movePhase, type WorldBox } from '@mortal-doctrine/combat';
+import {
+  combatBoxes,
+  moveFrames,
+  movePhase,
+  type HitEvent,
+  type WorldBox,
+} from '@mortal-doctrine/combat';
 import {
   COMBAT_LAB_ARENA,
   COMBAT_SCENARIOS,
@@ -11,6 +17,7 @@ import { pushboxOf } from '@mortal-doctrine/movement';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 import {
   createSimulationRunner,
+  type SimulationEvent,
   type SimulationRunner,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
@@ -33,12 +40,16 @@ const BOX_STYLES: Record<BoxKind, { label: string; color: string; dash?: string;
 // Cell backgrounds under #f5f5f5 text: 5.48:1, 6.02:1 and 6.16:1 (WCAG 1.4.3 asks for 4.5:1).
 const PHASE_COLORS = { startup: '#7a6016', active: '#a33a2b', recovery: '#2f5f8a' } as const;
 const VIEW_BACKGROUND = '#171717';
+// 14.6:1 against the view background.
+const HIT_COLOR = '#ffe14d';
 
 interface Session {
   runner: SimulationRunner;
   scenario: CombatScenario;
   /** Bumped by every load, so the loop redraws even when the frame number is unchanged. */
   loads: number;
+  /** The `hit` events of the tick that produced the current state. */
+  hits: readonly HitEvent[];
 }
 
 const DEFAULT_SCENARIO = COMBAT_SCENARIOS[0] as CombatScenario;
@@ -56,7 +67,12 @@ export function CombatLab() {
     const boxLayer = boxesRef.current;
     const timeline = timelineRef.current;
     if (!root || !boxLayer || !timeline) return;
-    const session: Session = { runner: createRunner(), scenario: DEFAULT_SCENARIO, loads: 0 };
+    const session: Session = {
+      runner: createRunner(),
+      scenario: DEFAULT_SCENARIO,
+      loads: 0,
+      hits: [],
+    };
     sessionRef.current = session;
     const readouts = new Map(
       [...root.querySelectorAll<HTMLElement>('[data-readout]')].map((el) => [
@@ -75,19 +91,27 @@ export function CombatLab() {
     let shownLoads = -1;
     let request = requestAnimationFrame(function loop(now) {
       const { runner, scenario } = session;
-      runner.advance(last === undefined ? 0 : now - last, scenario.inputs);
+      const { ticks, events } = runner.advance(
+        last === undefined ? 0 : now - last,
+        scenario.inputs,
+      );
+      if (ticks > 0) session.hits = lastTickHits(events, runner.state);
       last = now;
       const { state } = runner;
       if (state.frame !== shownFrame || session.loads !== shownLoads) {
         shownFrame = state.frame;
         shownLoads = session.loads;
         const { action } = state.combat[0];
-        const current = action.kind === 'move' && action.move === scenario.id ? action.frame : -1;
+        const current =
+          action.kind === 'move' && action.move === scenario.move.id ? action.frame : -1;
         write('frame', String(state.frame));
         write('move', action.kind === 'move' ? action.move : 'neutral');
         write('move-frame', action.kind === 'move' ? String(action.frame) : '-');
         write('phase', current < 0 ? 'neutral' : movePhase(scenario.move, current));
-        const boxes = drawBoxes(state);
+        write('p1-health', healthText(state, 0));
+        write('p2-health', healthText(state, 1));
+        write('hit', session.hits.length ? session.hits.map(hitText).join('; ') : '-');
+        const boxes = drawBoxes(state, session.hits);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
         timeline.replaceChildren(...drawTimeline(scenario, current));
@@ -111,6 +135,7 @@ export function CombatLab() {
   };
   const load = (session: Session) => {
     session.runner = createRunner();
+    session.hits = [];
     session.loads += 1;
   };
   const togglePause = () =>
@@ -118,7 +143,11 @@ export function CombatLab() {
       if (runner.paused) runner.resume();
       else runner.pause();
     });
-  const stepTick = () => control((session) => session.runner.stepOnce(session.scenario.inputs));
+  const stepTick = () =>
+    control((session) => {
+      const events = session.runner.stepOnce(session.scenario.inputs);
+      session.hits = lastTickHits(events, session.runner.state);
+    });
   const chooseScenario = (id: string) =>
     control((session) => {
       session.scenario = COMBAT_SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO;
@@ -194,6 +223,32 @@ export function CombatLab() {
           <dd className="text-neutral-100" data-testid="combat-hitboxes" data-readout="hitboxes" />
         </div>
       </dl>
+      <dl
+        role="group"
+        aria-label="Health and hits"
+        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
+      >
+        <div className="flex gap-2">
+          <dt>P1 health</dt>
+          <dd
+            className="text-neutral-100"
+            data-testid="combat-p1-health"
+            data-readout="p1-health"
+          />
+        </div>
+        <div className="flex gap-2">
+          <dt>P2 health</dt>
+          <dd
+            className="text-neutral-100"
+            data-testid="combat-p2-health"
+            data-readout="p2-health"
+          />
+        </div>
+        <div className="flex gap-2">
+          <dt>Hit this frame</dt>
+          <dd className="text-neutral-100" data-testid="combat-hit" data-readout="hit" />
+        </div>
+      </dl>
       <section aria-label="Phase timeline" className="font-mono text-xs">
         <h2 className="mb-1 text-sm text-neutral-400">
           Phase timeline of {scenario.move.id}: one cell per move frame (S startup, A active, R
@@ -217,7 +272,8 @@ export function CombatLab() {
         Player 1 plays the selected fixture move through production <code>step</code>. Boxes come
         from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code> (push), drawn in world
         units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit
-        arena. Player 2 stands still.
+        arena. Player 2 stands still. On the frame a hit registers, the contact point is marked with
+        a cross labelled HIT and the readout names the frame.
       </p>
     </section>
   );
@@ -283,8 +339,51 @@ function drawBox(
   return [rect, label];
 }
 
+/** The `hit` events of the tick that produced `state` (the last tick of `events`). */
+function lastTickHits(events: readonly SimulationEvent[], state: SimulationState): HitEvent[] {
+  return events.filter(
+    (event): event is HitEvent => event.type === 'hit' && event.frame === state.frame - 1,
+  );
+}
+
+function healthText(state: SimulationState, player: 0 | 1): string {
+  const fighter = state.combat[player];
+  return `${fighter.health} / ${fighter.data.maxHealth}`;
+}
+
+function hitText(hit: HitEvent): string {
+  return `frame ${hit.frame}: P${hit.attacker + 1} ${hit.move} hits P${hit.defender + 1} for ${hit.damage}`;
+}
+
+/** A cross at the contact point, labelled, so the hit is not shown by colour only. */
+function drawContact(hit: HitEvent): [mark: SVGElement, label: SVGElement] {
+  const x = hit.contact.x / SUBUNITS_PER_UNIT;
+  const y = -hit.contact.y / SUBUNITS_PER_UNIT;
+  const mark = svg('path', {
+    'data-kind': 'contact',
+    'data-player': hit.attacker + 1,
+    d: `M ${x - 5} ${y - 5} L ${x + 5} ${y + 5} M ${x - 5} ${y + 5} L ${x + 5} ${y - 5}`,
+    stroke: HIT_COLOR,
+    'stroke-width': 2,
+  });
+  const label = svg('text', {
+    x: x + 6,
+    y: y - 6,
+    fill: HIT_COLOR,
+    stroke: VIEW_BACKGROUND,
+    'stroke-width': 3,
+    'stroke-linejoin': 'round',
+    'paint-order': 'stroke',
+  });
+  label.textContent = `HIT ${hit.damage}`;
+  return [mark, label];
+}
+
 /** Every box's rectangle, then every label on top, and the number of active hitboxes. */
-function drawBoxes(state: SimulationState): { elements: SVGElement[]; hitboxes: number } {
+function drawBoxes(
+  state: SimulationState,
+  hits: readonly HitEvent[],
+): { elements: SVGElement[]; hitboxes: number } {
   const boxes = combatBoxes(state.combat, state.fighters);
   const drawn = PLAYERS.flatMap((player) => {
     const fighter = state.fighters[player];
@@ -298,6 +397,7 @@ function drawBoxes(state: SimulationState): { elements: SVGElement[]; hitboxes: 
       ...boxes[player].hitboxes.map((box) => drawBox(box, 'hitbox', player, 'above')),
     ];
   });
+  drawn.push(...hits.map(drawContact));
   return {
     elements: [...drawn.map(([rect]) => rect), ...drawn.map(([, label]) => label)],
     hitboxes: boxes[0].hitboxes.length + boxes[1].hitboxes.length,

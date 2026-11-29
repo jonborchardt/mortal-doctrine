@@ -128,7 +128,12 @@ describe('frame tables', () => {
     for (let k = 0; k < total; k++) {
       const tick = ticks[start + k];
       expect(tick?.state.frame).toBe(start + k + 1);
-      expect(action(tick), `move frame ${k}`).toEqual({ kind: 'move', move: move.id, frame: k });
+      expect(action(tick), `move frame ${k}`).toEqual({
+        kind: 'move',
+        move: move.id,
+        frame: k,
+        connected: [],
+      });
       phases.push(movePhase(move, k).charAt(0).toUpperCase());
       // The hitboxes are out on exactly the active frames of these moves.
       const hitboxes = tick ? combatBoxes(tick.state.combat, tick.state.fighters)[0].hitboxes : [];
@@ -209,7 +214,12 @@ describe('movement lock', () => {
     const ticks = run((f) => (f < 2 ? DOWN : f === 2 ? DOWN | A1 : UP), 20);
     for (let frame = 2; frame <= 17; frame++) {
       expect(ticks[frame]?.state.fighters[0]).toMatchObject({ crouching: true, grounded: true });
-      expect(action(ticks[frame])).toEqual({ kind: 'move', move: 'sweep', frame: frame - 2 });
+      expect(action(ticks[frame])).toEqual({
+        kind: 'move',
+        move: 'sweep',
+        frame: frame - 2,
+        connected: [],
+      });
     }
     expect(ticks[18]?.events).toEqual([
       { type: 'move-end', frame: 18, player: 0, move: 'sweep', reason: 'completed' },
@@ -267,7 +277,12 @@ describe('movement lock', () => {
     expect(ticks.map(position)).toEqual(free.map(position));
     expect(position(ticks[19])).toEqual([34_000, 20_000, false]); // the apex, tick 20 of the jump
     for (let frame = 10; frame < 39; frame++) {
-      expect(action(ticks[frame])).toEqual({ kind: 'move', move: 'air-kick', frame: frame - 10 });
+      expect(action(ticks[frame])).toEqual({
+        kind: 'move',
+        move: 'air-kick',
+        frame: frame - 10,
+        connected: [],
+      });
     }
     expect(ticks[39]?.events).toEqual([
       { type: 'land', frame: 39, player: 0 },
@@ -280,7 +295,7 @@ describe('movement lock', () => {
   it('a short airborne move completes in the air', () => {
     const ticks = run(jumping(A1), 45);
     expect(ticks.map(position)).toEqual(run(jumping(0), 45).map(position));
-    expect(action(ticks[15])).toEqual({ kind: 'move', move: 'air-jab', frame: 5 });
+    expect(action(ticks[15])).toEqual({ kind: 'move', move: 'air-jab', frame: 5, connected: [] });
     expect(ticks[16]?.events).toEqual([
       { type: 'move-end', frame: 16, player: 0, move: 'air-jab', reason: 'completed' },
     ]);
@@ -346,9 +361,9 @@ describe('stance and priority', () => {
     // Jab on frame 2 runs ticks 2..10; kick on 5 is ignored, kick on 11 starts the flick.
     const ticks = run((f) => (f === 2 ? A1 : f === 5 || f === 11 ? A2 : 0), 14);
     expect(ticks[5]?.events).toEqual([{ type: 'command', frame: 5, player: 0, command: 'kick' }]);
-    expect(action(ticks[5])).toEqual({ kind: 'move', move: 'jab', frame: 3 });
-    expect(action(ticks[10])).toEqual({ kind: 'move', move: 'jab', frame: 8 });
-    expect(action(ticks[11])).toEqual({ kind: 'move', move: 'flick', frame: 0 });
+    expect(action(ticks[5])).toEqual({ kind: 'move', move: 'jab', frame: 3, connected: [] });
+    expect(action(ticks[10])).toEqual({ kind: 'move', move: 'jab', frame: 8, connected: [] });
+    expect(action(ticks[11])).toEqual({ kind: 'move', move: 'flick', frame: 0, connected: [] });
     expect(starts(ticks)).toEqual([
       [2, 'jab'],
       [11, 'flick'],
@@ -575,7 +590,12 @@ describe('combat validation', () => {
   it('rejects a serialized action naming an unknown move or a frame past the move', () => {
     const jabbing = run((f) => (f === 0 ? A1 : 0), 9).at(-1)?.state;
     if (!jabbing) throw new Error('no state');
-    expect(jabbing.combat[0].action).toEqual({ kind: 'move', move: 'jab', frame: 8 });
+    expect(jabbing.combat[0].action).toEqual({
+      kind: 'move',
+      move: 'jab',
+      frame: 8,
+      connected: [],
+    });
     expect(deserializeState(serializeState(jabbing))).toEqual(jabbing);
     const edited = (change: object) => {
       const json = JSON.parse(serializeState(jabbing)) as {
@@ -611,10 +631,14 @@ describe('combat validation', () => {
   });
 
   it('defaults to no moves and no hurtboxes, and accepts different data per player', () => {
-    const empty = { moves: [], hurtboxes: { standing: [], crouching: [], airborne: [] } };
+    const empty = {
+      maxHealth: 1000,
+      moves: [],
+      hurtboxes: { standing: [], crouching: [], airborne: [] },
+    };
     expect(createInitialState().combat).toEqual([
-      { data: empty, action: NEUTRAL },
-      { data: empty, action: NEUTRAL },
+      { data: empty, action: NEUTRAL, health: 1000 },
+      { data: empty, action: NEUTRAL, health: 1000 },
     ]);
     const lone: FighterCombatData = { ...FIXTURE_COMBAT_DATA, moves: [FLICK] };
     const mixed = createInitialState({ commands: [KICK], combat: [lone, empty] });
@@ -622,7 +646,12 @@ describe('combat validation', () => {
     expect(deserializeState(serializeState(mixed))).toEqual(mixed);
     // Player 1 has no moves: its commands fire and start nothing.
     const ticks = trace(mixed, () => [A2, A2], 2);
-    expect(ticks[0]?.events.map((event) => [event.type, event.player])).toEqual([
+    expect(
+      ticks[0]?.events.map((event) => [
+        event.type,
+        event.type === 'hit' ? event.attacker : event.player,
+      ]),
+    ).toEqual([
       ['command', 0],
       ['command', 1],
       ['move-start', 0],

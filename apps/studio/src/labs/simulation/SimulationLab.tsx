@@ -424,7 +424,7 @@ function formatEvent(event: SimulationEvent): string {
       : event.type === 'wall-contact'
         ? ` ${event.side}`
         : '';
-  return `frame ${event.frame}: ${event.type} P${event.player + 1}${detail}`;
+  return `frame ${event.frame}: ${event.type} P${(event.type === 'hit' ? event.attacker : event.player) + 1}${detail}`;
 }
 
 /** Pretty JSON with number arrays (input history) kept on one line. */
