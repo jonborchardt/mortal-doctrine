@@ -154,9 +154,9 @@ Both messages contain the unknown command id.
 
 | Export                                                                      | Purpose                                                           |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `boxSchema`, `moveSchema`, `stanceSchema`, `fighterCombatDataSchema`        | Zod schemas of the data (D1)                                      |
+| `moveSchema`, `fighterCombatDataSchema`                                     | Zod schemas of the data (D1)                                      |
 | `combatSliceSchema`, `CombatSlice`, `CombatAction`                          | The two-fighter slice and the action                              |
-| `Box`, `Move`, `Stance`, `FighterCombatData`, `MovePhase`                   | Data types                                                        |
+| `Move`, `FighterCombatData`, `MovePhase`                                    | Data types                                                        |
 | `DEFAULT_FIGHTER_COMBAT_DATA`                                               | No moves, no hurtboxes                                            |
 | `initialCombat(data?)`                                                      | Both fighters neutral with their data (default: the default data) |
 | `updateCombatActions(slice, { frame, fighters, commands })`                 | Phase 3: advance, complete, select. Pure, `{ slice, events }`     |

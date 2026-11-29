@@ -8,7 +8,7 @@ const positive = int32Schema.positive();
  * A rectangle relative to the fighter origin (bottom centre of the pushbox, +y up), authored
  * facing right: `x`/`y` are the offsets of its left and bottom edges.
  */
-export const boxSchema = z
+const boxSchema = z
   .strictObject({ x: int32Schema, y: int32Schema, width: positive, height: positive })
   .readonly();
 const boxListSchema = z.array(boxSchema).readonly();
@@ -19,7 +19,7 @@ const frameRangeSchema = z
   .readonly();
 const frameRangesSchema = z.array(frameRangeSchema).readonly();
 
-export const stanceSchema = z.enum(['standing', 'crouching', 'airborne']);
+const stanceSchema = z.enum(['standing', 'crouching', 'airborne']);
 
 export const moveSchema = z
   .strictObject({
@@ -124,8 +124,8 @@ const fighterCombatSchema = z
 
 export const combatSliceSchema = z.tuple([fighterCombatSchema, fighterCombatSchema]).readonly();
 
-export type Box = z.infer<typeof boxSchema>;
-export type Stance = z.infer<typeof stanceSchema>;
+type Box = z.infer<typeof boxSchema>;
+type Stance = z.infer<typeof stanceSchema>;
 export type Move = z.infer<typeof moveSchema>;
 export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
 export type CombatAction = z.infer<typeof actionSchema>;

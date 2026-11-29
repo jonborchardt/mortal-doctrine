@@ -1,6 +1,7 @@
 // Public test fixtures (`@mortal-doctrine/combat/testing`). Placeholder commands and moves only,
 // never a character's. For tests and labs; production code must not import this entry point.
 import type { CommandDefinition } from '@mortal-doctrine/commands';
+import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterBoxes, FighterCombatData, Move } from './combat';
 
@@ -178,9 +179,7 @@ function cycleFrame(frame: number): InputFrame {
  * ahead with left and right swapped.
  */
 export function combatCycleScript(frame: number): FrameInputs {
-  const other = cycleFrame(frame + 97);
-  const swapped = (other & LEFT ? RIGHT : 0) | (other & RIGHT ? LEFT : 0);
-  return [cycleFrame(frame), (other & ~(LEFT | RIGHT)) | swapped];
+  return [cycleFrame(frame), mirror(cycleFrame(frame + 97))];
 }
 
 /** `combatBoxes` output mirrored in an arena of `width`: `x → width − x − box width`. */
@@ -188,11 +187,11 @@ export function mirrorBoxes(
   boxes: readonly [FighterBoxes, FighterBoxes],
   width: number,
 ): [FighterBoxes, FighterBoxes] {
-  const mirror = (list: FighterBoxes['hurtboxes']) =>
+  const mirrorList = (list: FighterBoxes['hurtboxes']) =>
     list.map((box) => ({ ...box, x: width - box.x - box.width }));
   const flip = (own: FighterBoxes): FighterBoxes => ({
-    hurtboxes: mirror(own.hurtboxes),
-    hitboxes: mirror(own.hitboxes),
+    hurtboxes: mirrorList(own.hurtboxes),
+    hitboxes: mirrorList(own.hitboxes),
   });
   return [flip(boxes[0]), flip(boxes[1])];
 }

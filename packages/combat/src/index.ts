@@ -1,5 +1,4 @@
 export {
-  boxSchema,
   combatBoxes,
   combatSliceSchema,
   DEFAULT_FIGHTER_COMBAT_DATA,
@@ -9,11 +8,9 @@ export {
   moveFrames,
   movePhase,
   moveSchema,
-  stanceSchema,
   unknownMoveCommands,
   updateCombatActions,
   updateCombatLanding,
-  type Box,
   type CombatAction,
   type CombatEvent,
   type CombatFighter,
@@ -24,6 +21,5 @@ export {
   type MoveEndEvent,
   type MovePhase,
   type MoveStartEvent,
-  type Stance,
   type WorldBox,
 } from './combat';
