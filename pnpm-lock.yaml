@@ -514,6 +514,9 @@ importers:
       '@mortal-doctrine/camera':
         specifier: workspace:*
         version: link:../camera
+      '@mortal-doctrine/combat':
+        specifier: workspace:*
+        version: link:../combat
       '@mortal-doctrine/commands':
         specifier: workspace:*
         version: link:../commands
@@ -529,16 +532,19 @@ importers:
       '@mortal-doctrine/rig':
         specifier: workspace:*
         version: link:../rig
+      '@mortal-doctrine/sim-core':
+        specifier: workspace:*
+        version: link:../sim-core
       '@mortal-doctrine/simulation':
         specifier: workspace:*
         version: link:../simulation
       '@mortal-doctrine/skeleton-renderer':
         specifier: workspace:*
         version: link:../skeleton-renderer
+      pixi.js:
+        specifier: ^8.23.0
+        version: 8.23.0
     devDependencies:
-      '@mortal-doctrine/sim-core':
-        specifier: workspace:*
-        version: link:../sim-core
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))

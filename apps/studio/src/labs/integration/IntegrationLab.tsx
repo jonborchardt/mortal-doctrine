@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { createAudioPlayer } from '@mortal-doctrine/audio';
 import { visibleSpan } from '@mortal-doctrine/camera';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
-import { createPresenter, mountMatchStage, type Tick } from '@mortal-doctrine/match-view';
+import {
+  createBoxOverlay,
+  createPresenter,
+  mountMatchStage,
+  type Tick,
+} from '@mortal-doctrine/match-view';
 import {
   CAMERA_CONFIG,
   fighterActivity,
@@ -33,6 +38,8 @@ interface Actions {
   record(): void;
   stop(): void;
   playReplay(): void;
+  /** Shows or hides the combat debug overlay (hitboxes, hurtboxes, pushboxes). */
+  showBoxes(visible: boolean): void;
 }
 
 const formatFinal = (final: FinalFrame | null) => final?.hash ?? '—';
@@ -45,6 +52,7 @@ export function IntegrationLab() {
   const [controls, setControls] = useState(INITIAL_CONTROLS);
   const [alert, setAlert] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [boxes, setBoxes] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -59,6 +67,9 @@ export function IntegrationLab() {
         // Disposed just after the stage was built: nothing may be created that outlives teardown.
         if (!stage || disposed) return;
         const { renderer, effects } = stage;
+        // The production overlay, hidden until toggled; the renderer's destroy destroys it.
+        const overlay = createBoxOverlay();
+        renderer.register(overlay);
 
         const captures = [
           createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
@@ -119,6 +130,9 @@ export function IntegrationLab() {
           },
           stop: () => session.stop(),
           playReplay: replayFromStart,
+          showBoxes(visible) {
+            overlay.visible = visible;
+          },
         };
 
         const readouts = new Map(
@@ -277,6 +291,18 @@ export function IntegrationLab() {
           recording ? actions.stop() : actions.record(),
         )}
         {button('Play replay', hasReplay, (actions) => actions.playReplay())}
+        <button
+          type="button"
+          className={buttonClass}
+          aria-pressed={boxes}
+          disabled={!ready}
+          onClick={run('Combat boxes', (actions) => {
+            actions.showBoxes(!boxes);
+            setBoxes(!boxes);
+          })}
+        >
+          Combat boxes
+        </button>
       </div>
       {alert && (
         <p role="alert" className="text-sm text-red-400">
@@ -341,7 +367,8 @@ export function IntegrationLab() {
         discards any earlier recording and records live input (Reset is unavailable meanwhile); Stop
         keeps the recording; Play replay re-simulates it from frame 0 and must end on the recorded
         frame and hash. After a playback has ended, Play and Step start it again from frame 0. Audio
-        plays after the first key or pointer press.
+        plays after the first key or pointer press. Combat boxes draws each fighter's pushbox
+        (grey), hurtboxes (blue) and active hitboxes (red) from the simulation over the match.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

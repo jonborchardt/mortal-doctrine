@@ -475,8 +475,10 @@ Integration Lab share: `createTickSource` splits a runner advance into per-tick
 through the camera's view; `mountMatchStage` builds the Pixi stage (renderer, arena, two
 skeletons, effects) and queues mounts so a teardown and the next build never interleave. It names no rig,
 arena, cue or effect: the placeholder match is its `./testing` fixture. The game uses it for
-the fighters, commands, effects and audio, and the Training Hall for the arena. See the package
-README.
+the fighters, commands, effects and audio, and the Training Hall for the arena. Its combat debug
+overlay (`createBoxOverlay`, caller-registered on the `overlay` layer, hidden by default) draws each
+fighter's pushbox, hurtboxes and active hitboxes from the snapshot (`combatBoxes`, `pushboxOf`)
+through the camera's view; the Integration Lab toggles it. See the package README.
 
 The 960×540 viewport and the 2× texture resolution are **defaults, not architectural
 constraints**. No code may assume the logical viewport equals the arena width.
