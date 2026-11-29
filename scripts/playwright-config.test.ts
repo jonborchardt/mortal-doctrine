@@ -1,10 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 import config from '../playwright.config';
 
+// Ticket 0307: the real @playwright/test runtime is far too heavy and stateful for a unit-test
+// worker; this file only reads the config object, so a pass-through double stands in for it.
+vi.mock('@playwright/test', () => ({
+  defineConfig: <T>(value: T): T => value,
+  devices: {
+    'Desktop Chrome': { browserName: 'chromium', viewport: { width: 1280, height: 720 } },
+  },
+}));
+
 // Importing the config binds and releases two ephemeral ports; nothing is started.
 const scopes = [config, ...(config.projects ?? [])];
 
 describe('playwright.config.ts', () => {
+  // Ticket 0307: playwright-core's in-process connection sets process.__pw_initiator__ when the
+  // real @playwright/test entry loads; it must stay unset in this worker.
+  it('evaluates the config without loading the Playwright runtime', async () => {
+    const { default: loaded } = await import('../playwright.config');
+    expect(loaded.projects?.length).toBe(2);
+    expect(Reflect.get(process, '__pw_initiator__')).toBeUndefined();
+  });
+
   // Ticket 0227: trace screencasts loaded slow Windows runners; see playwright.config.ts.
   it('keeps failure traces but records no screencast', () => {
     for (const scope of scopes) {
