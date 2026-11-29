@@ -64,8 +64,8 @@ export function createHud(viewportWidth: number): Hud {
           return bars.rect(player === 0 ? outer : outer - width, BAR.y, width, BAR.height);
         };
         rect(1).fill(COLOURS.back);
-        if (trail > 0) rect(trail).fill(COLOURS.trail);
-        if (health > 0) rect(health).fill(COLOURS.health);
+        rect(trail).fill(COLOURS.trail);
+        rect(health).fill(COLOURS.health);
         rect(1).stroke({ width: 2, color: COLOURS.frame });
         const text = combos[player]!;
         text.visible = combo !== null;
