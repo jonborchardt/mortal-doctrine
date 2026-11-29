@@ -93,7 +93,7 @@ describe('createPresenter', () => {
     const drawn = calls.at(-1);
     if (drawn?.to !== 'draw') throw new Error('the last call was not the draw');
     expect(drawn.frame.poses).toEqual(
-      walking.fighters.map((fighter) => PRESENTATION.pose(fighter, walking.frame)),
+      ([0, 1] as const).map((player) => PRESENTATION.pose(walking, player)),
     );
     expect(drawn.frame.poses[0]).not.toEqual({});
   });

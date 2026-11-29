@@ -18,20 +18,21 @@ pose function is the caller's); HUD; content. It adds no options for the open en
 
 ## API
 
-| Export                                                            | Meaning                                                                                                                                                                                  |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTickSource(getState, inputs)`                              | Splits a runner batch into ticks. Give `source.inputs` to the runner; `source.run(() => runner.advance(ms, source.inputs).events)` returns `Tick[]`.                                     |
-| `Tick`                                                            | `{ state, events }`: the snapshot after one tick and the events it emitted (an event's `frame` is the frame its tick started from).                                                      |
-| `createPresenter({ camera, initial, pose, audio, draw })`         | One timeline's presentation. `present(state, ticks)` returns the camera output.                                                                                                          |
-| `DrawFrame`                                                       | What `draw` receives: `{ state, events, view, poses }`, with the events of every tick since the previous draw.                                                                           |
-| `mountMatchStage(host, options)`                                  | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                         |
-| `MatchStage`                                                      | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`. |
-| `createBoxOverlay()`                                              | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.           |
-| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, hurtboxes, then hitboxes.              |
-| `BOX_COLOURS`                                                     | The outline colours by kind: pushbox `#b8b0c8`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (the Combat Lab's hues).                                                                             |
-| `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`) | The placeholder match: seeded initial-state options with the generic commands, the parsed placeholder arena, the camera config bounded by it, with headroom for the airborne mannequin.  |
-| `fighterActivity`, `fighterPose` (`./testing`)                    | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`) and the state-to-clip pose mapping.                                                                                   |
-| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)       | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                        |
+| Export                                                            | Meaning                                                                                                                                                                                     |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTickSource(getState, inputs)`                              | Splits a runner batch into ticks. Give `source.inputs` to the runner; `source.run(() => runner.advance(ms, source.inputs).events)` returns `Tick[]`.                                        |
+| `Tick`                                                            | `{ state, events }`: the snapshot after one tick and the events it emitted (an event's `frame` is the frame its tick started from).                                                         |
+| `createPresenter({ camera, initial, pose, audio, draw })`         | One timeline's presentation. `present(state, ticks)` returns the camera output. `pose(state, player)` gives a fighter's pose for a snapshot.                                                |
+| `DrawFrame`                                                       | What `draw` receives: `{ state, events, view, poses }`, with the events of every tick since the previous draw.                                                                              |
+| `mountMatchStage(host, options)`                                  | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                            |
+| `MatchStage`                                                      | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.    |
+| `createBoxOverlay()`                                              | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.              |
+| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, hurtboxes, then hitboxes.                 |
+| `BOX_COLOURS`                                                     | The outline colours by kind: pushbox `#b8b0c8`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (the Combat Lab's hues).                                                                                |
+| `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`) | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config. |
+| `fighterActivity` (`./testing`)                                   | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                         |
+| `fighterClip`, `fighterPose` (`./testing`)                        | The placeholder pose mapping: `fighterClip(state, player)` is `{ clip, frame }`, `fighterPose(state, player)` that clip sampled there.                                                      |
+| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)       | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                           |
 
 ## Rules
 
@@ -41,6 +42,20 @@ sees every tick, so its output does not depend on how ticks are batched into dis
 The camera is first updated with `initial`, so its path does not depend on which snapshot is
 drawn first. `present(state, [])` redraws: the same frame again returns the camera's last
 output. A presenter is one timeline; create a new one when the simulation restarts.
+
+**Pose.** `pose(state, player)` receives the drawn snapshot and the player index (until ticket
+0248 it received the fighter's movement state and the frame), so a mapping can follow the
+fighter's combat action. It must be a function of its arguments only: the presenter calls it once
+per fighter per draw and keeps nothing between draws.
+
+**Placeholder pose mapping (`./testing`).** `fighterClip` is a pure function of the snapshot, not
+an animation state machine: in a move, the move's clip (`MOVE_CLIPS` of
+`@mortal-doctrine/animation/testing`, by move id, as long as the move) at the action's own
+`frame`; stunned, the stun's clip at `duration − frames left` (hitstun and blockstun by
+standing or crouching, the landing clip, one held pose for an air stun); neutral, the movement
+state (walk cycle on the simulation frame, raised staff in the air, crouch, idle). Move frames
+and stun counts do not change during hitstop and the walk cycle is held then, so both poses hold
+for as long as the simulation is frozen. A move without a clip throws.
 
 **Stage.** The renderer is created without placeholders. The arena renderable owns the arena
 manifest's textures. Both skeletons draw from one manifest, loaded once per skeleton: each
@@ -93,6 +108,11 @@ mount.dispose();
 
 - `tests/overlay.test.ts` covers the overlay's box tables (standing, crouching, airborne, a
   move's active frame; both facings), pan and zoom, the toggle and release.
+- `tests/pose.test.ts` covers the placeholder fixture (valid move set, unique command ids) and
+  the pose mapping: a clip for every move, as long as the move, every stun kind in every stance,
+  the movement states, and the hold through hitstop. `tests/headroom.test.ts` keeps the airborne
+  mannequin, jumping attack included, below the viewport top. Replay and restore equivalence of
+  the poses is in `apps/studio/tests/integration-poses.test.ts`.
 - Node tests (`tests/match-view.test.ts`) cover the presenter order, batch independence of the
   camera and the tick split. The stage needs WebGL: its build, release and remount are covered in
   the browser by `e2e/game.spec.ts` and `e2e/studio-integration.spec.ts`.

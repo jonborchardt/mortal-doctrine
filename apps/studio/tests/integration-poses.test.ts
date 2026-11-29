@@ -1,0 +1,101 @@
+import type { AnimatedPose } from '@mortal-doctrine/animation';
+import {
+  fighterClip,
+  fighterPose,
+  SEED,
+  SESSION_OPTIONS,
+} from '@mortal-doctrine/match-view/testing';
+import { createReplayPlayer } from '@mortal-doctrine/replay';
+import {
+  createInitialState,
+  deserializeState,
+  serializeState,
+  step,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
+import { expect, it } from 'vitest';
+import { createSession, scriptedInputs } from '../src/labs/integration/session';
+
+// 100 simulated seconds of the lab's scripted fight.
+const FRAMES = 6000;
+
+const posesOf = (state: SimulationState): [AnimatedPose, AnimatedPose] => [
+  fighterPose(state, 0),
+  fighterPose(state, 1),
+];
+
+// Four passes over the fight with deep comparisons: longer than Vitest's 5 s default on a loaded
+// runner.
+it(
+  'the poses of a scripted fight are the same live, replayed, restored and computed twice',
+  {
+    timeout: 60_000,
+  },
+  () => {
+    const script = scriptedInputs(SEED);
+    const session = createSession(script);
+    session.record();
+    const live: [AnimatedPose, AnimatedPose][] = [];
+    const clips = new Set<string>();
+    let frozen = 0;
+    for (let frame = 0; frame < FRAMES; frame++) {
+      session.step();
+      const { state } = session;
+      const poses = posesOf(state);
+      // The same snapshot twice and, every 25 frames, a copy of it through its serialized form.
+      expect(posesOf(state)).toEqual(poses);
+      if (frame % 25 === 0) expect(posesOf(deserializeState(serializeState(state)))).toEqual(poses);
+      live.push(poses);
+      for (const player of [0, 1] as const) clips.add(fighterClip(state, player).clip.id);
+      if (state.combat[0].hitstop > 0) frozen += 1;
+    }
+    session.stop();
+
+    // The fight showed every move, every hit reaction and every movement clip, and froze for
+    // hits. (Nothing is blocked in these 6000 frames; `packages/match-view/tests/pose.test.ts`
+    // covers the blockstun clips.)
+    expect([...clips].sort()).toEqual([
+      'crouch',
+      'heavy',
+      'hitstun-air',
+      'hitstun-crouching',
+      'hitstun-standing',
+      'idle',
+      'jump-attack',
+      'landing',
+      'light',
+      'low',
+      'overhead',
+      'raise-staff',
+      'special',
+      'walk-cycle',
+    ]);
+    expect(frozen).toBeGreaterThan(50);
+
+    // Replayed from the recording.
+    const replay = session.replay;
+    if (!replay) throw new Error('the session kept no recording');
+    const player = createReplayPlayer(replay);
+    const replayed: [AnimatedPose, AnimatedPose][] = [];
+    for (let tick = player.stepOnce(); tick; tick = player.stepOnce()) {
+      replayed.push(posesOf(tick.state));
+    }
+    expect(player.desync).toBeNull();
+    expect(replayed).toEqual(live);
+
+    // A seek into the middle of the match, then on from there.
+    const middle = FRAMES / 2;
+    player.seek(middle);
+    expect(posesOf(player.state)).toEqual(live[middle - 1]);
+
+    // Stepped directly and restored from its serialized form every 500 frames.
+    let state = createInitialState(SESSION_OPTIONS);
+    for (let frame = 0; frame < FRAMES; frame++) {
+      if (frame % 500 === 250) state = deserializeState(serializeState(state));
+      state = step(state, script(frame)).state;
+      if (JSON.stringify(posesOf(state)) !== JSON.stringify(live[frame])) {
+        expect(posesOf(state), `poses after tick ${frame}`).toEqual(live[frame]);
+      }
+    }
+  },
+);

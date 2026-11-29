@@ -11,6 +11,7 @@ import {
 import {
   CAMERA_CONFIG,
   fighterActivity,
+  fighterClip,
   PRESENTATION,
   SEED,
   STAGE,
@@ -184,6 +185,12 @@ export function IntegrationLab() {
             write(`p${index + 1}-y`, String(fighter.y));
             write(`p${index + 1}-state`, fighterActivity(fighter));
           });
+          // The clip each fighter is drawn in: the pose mapping's own answer for this snapshot.
+          for (const player of [0, 1] as const) {
+            const { clip, frame } = fighterClip(state, player);
+            write(`p${player + 1}-clip`, clip.id);
+            write(`p${player + 1}-clip-frame`, String(frame));
+          }
           write('effects-active', String(effects.active.length));
           write('effects-spawned', String(spawned.size));
           write('effects-last', lastEffect);
@@ -331,6 +338,10 @@ export function IntegrationLab() {
         {readout('P2 y', 'p2-y')}
         {readout('P1 state', 'p1-state')}
         {readout('P2 state', 'p2-state')}
+        {readout('P1 clip', 'p1-clip')}
+        {readout('P2 clip', 'p2-clip')}
+        {readout('P1 clip frame', 'p1-clip-frame')}
+        {readout('P2 clip frame', 'p2-clip-frame')}
         {readout('Active effects', 'effects-active')}
         {readout('Effects spawned', 'effects-spawned')}
         {readout('Last effect', 'effects-last')}
@@ -358,18 +369,26 @@ export function IntegrationLab() {
         className="min-h-20 font-mono text-xs text-neutral-400"
       />
       <p className="text-sm text-neutral-400">
-        Every M1 system from its production package: device capture, command recognition and
-        movement through <code>step</code>, two mannequin rigs posed by placeholder clips and drawn
-        by the skeletal renderer, the camera, the placeholder arena, and effects and audio driven by
-        simulation events. Player 1: A / D or ← → to walk, W or ↑ to jump, S or ↓ to crouch, U I O J
-        K L for buttons. Player 2: numpad 4 / 6 / 8 / 5 and digits 1 to 6, or the first gamepad.
-        Reset returns to the seeded fixture, paused at frame 0. Record restarts from the fixture,
-        discards any earlier recording and records live input (Reset is unavailable meanwhile); Stop
-        keeps the recording; Play replay re-simulates it from frame 0 and must end on the recorded
-        frame and hash. After a playback has ended, Play and Step start it again from frame 0. Audio
-        plays after the first key or pointer press. Combat boxes draws each fighter's pushbox
-        (grey), hurtboxes (blue) and active hitboxes (red) from the simulation over the match; the
-        placeholder fighters carry no combat data yet, so only their pushboxes show.
+        Every M1 system from its production package, and the M2 combat on top: device capture,
+        command recognition, combat and movement through <code>step</code>, two mannequin rigs posed
+        by placeholder clips and drawn by the skeletal renderer, the camera, the placeholder arena,
+        and effects and audio driven by simulation events. Player 1: A / D or ← → to walk, W or ↑ to
+        jump, S or ↓ to crouch, U I O J K L for buttons. Player 2: numpad 4 / 6 / 8 / 5 and digits 1
+        to 6, or the first gamepad. Both mannequins carry the fixture move set and strike with a
+        staff: U (P2: 1) is the light, or the low while crouching; I (2) the overhead, or the
+        jumping attack in the air; O (3) the heavy; down, down-forward, forward, then I one tick
+        after standing up, the special. Light cancels into heavy and special on hit, heavy into
+        special on hit or block; hold back to guard (down-back against the low; the overhead and the
+        jumping attack must be guarded standing). The clip readouts name the clip each fighter is
+        drawn in and the clip frame: a move's clip follows the move's own frame and a stun's the
+        frames left, so both hold during hitstop. Reset returns to the seeded fixture, paused at
+        frame 0. Record restarts from the fixture, discards any earlier recording and records live
+        input (Reset is unavailable meanwhile); Stop keeps the recording; Play replay re-simulates
+        it from frame 0 and must end on the recorded frame and hash. After a playback has ended,
+        Play and Step start it again from frame 0. Audio plays after the first key or pointer press.
+        Combat boxes draws each fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes
+        (red) from the simulation over the match: step through a move with it on to compare the
+        authored boxes with the pose.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

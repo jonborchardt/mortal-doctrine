@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createPresenter } from '../src/index';
 import { CAMERA_CONFIG, fighterPose, PRESENTATION, STAGE } from '../src/testing';
 
-const { LEFT, RIGHT, UP } = InputBit;
+const { LEFT, RIGHT, UP, A2 } = InputBit;
 // Floating-point slack, in pixels.
 const SLACK = 1e-6;
 const { bounds, maxVisibleWidth, viewport } = CAMERA_CONFIG;
@@ -17,12 +17,14 @@ describe('placeholder camera headroom', () => {
     expect(CAMERA_CONFIG.minVisibleWidth).toBe(48_000);
   });
 
-  it.each<{ name: string; inputs: FrameInputs }>([
+  it.each<{ name: string; inputs: FrameInputs; attack?: FrameInputs }>([
     { name: 'neutral jumps', inputs: [UP, UP] },
     // Toward each other: the closest framing a jump is seen at.
     { name: 'forward jumps', inputs: [UP | RIGHT, UP | LEFT] },
     { name: 'one neutral jump', inputs: [UP, 0] },
-  ])('keeps the airborne mannequins below the viewport top: $name', ({ inputs }) => {
+    // The jumping attack starts from the raised staff, 8 ticks before the apex.
+    { name: 'a jumping attack', inputs: [UP, 0], attack: [A2, 0] },
+  ])('keeps the airborne mannequins below the viewport top: $name', ({ inputs, attack }) => {
     const presenter = createPresenter({
       ...PRESENTATION,
       audio: { play: () => {} },
@@ -31,17 +33,21 @@ describe('placeholder camera headroom', () => {
     let state = PRESENTATION.initial;
     let highest = 0;
     let widest = 0;
+    let attacked = false;
     // Walk together first, so the jump starts from the closest zoom.
     for (let frame = 0; frame < 200; frame++) {
       const jumping = frame >= 120;
-      const tick = step(state, jumping ? (frame === 120 ? inputs : [0, 0]) : [RIGHT, LEFT]);
+      const idle = (frame === 132 && attack) || [0, 0];
+      const tick = step(state, jumping ? (frame === 120 ? inputs : idle) : [RIGHT, LEFT]);
       state = tick.state;
       const { steady } = presenter.present(state, [tick]);
       const visible = visibleSpan(steady, viewport.width);
       widest = Math.max(widest, visible.right - visible.left);
-      for (const fighter of state.fighters) {
+      attacked ||= state.combat[0].action.kind === 'move';
+      for (const player of [0, 1] as const) {
+        const fighter = state.fighters[player];
         highest = Math.max(highest, fighter.y);
-        const { anchors } = evaluate(STAGE.rig, fighterPose(fighter, state.frame));
+        const { anchors } = evaluate(STAGE.rig, fighterPose(state, player));
         for (const id of ['crown', 'grip-right']) {
           const anchor = anchors.find((a) => a.id === id);
           if (!anchor) throw new Error(`No anchor ${id}`);
@@ -51,6 +57,7 @@ describe('placeholder camera headroom', () => {
       }
     }
     // The run did jump, the view did widen for it, and the fit was not cut short by the limits.
+    expect(attacked).toBe(attack !== undefined);
     expect(highest).toBeGreaterThan(15_000);
     expect(widest).toBeGreaterThan(CAMERA_CONFIG.minVisibleWidth);
     expect(widest).toBeLessThan(Math.min(maxVisibleWidth, bounds.right - bounds.left));
