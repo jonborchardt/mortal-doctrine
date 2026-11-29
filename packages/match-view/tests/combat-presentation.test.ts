@@ -36,6 +36,10 @@ import {
 const { RIGHT, A1 } = InputBit;
 const HIT_SPARK = 'core/hit-spark';
 const BLOCK_SPARK = 'core/block-spark';
+// Frames per run: enough to walk in, strike and let the shake settle.
+const STRIKE_FRAMES = 240;
+// Player one stops walking and strikes once the fighters are closer than this (sub-units).
+const CLOSE_DISTANCE = 7000;
 
 /**
  * Player one walks in until the pushboxes touch, then presses the light once. With `guard`,
@@ -46,8 +50,8 @@ function strike(guard: boolean): Tick[] {
   let state = createInitialState(SESSION_OPTIONS);
   let pressed: number | undefined;
   let blocked = false;
-  for (let i = 0; i < 240; i++) {
-    const close = state.fighters[1].x - state.fighters[0].x < 7000;
+  for (let i = 0; i < STRIKE_FRAMES; i++) {
+    const close = state.fighters[1].x - state.fighters[0].x < CLOSE_DISTANCE;
     if (close && pressed === undefined) pressed = state.frame;
     const inputs: FrameInputs = [
       !close ? RIGHT : pressed === state.frame ? A1 : 0,
@@ -189,29 +193,29 @@ describe('hitstop', () => {
   it('holds the spark at the contact point while the view shakes, with no second effect or cue', () => {
     const ticks = strike(false);
     const hit = first(ticks, 'hit');
-    const replayed = createHeadless();
+    const live = createHeadless();
     const views = new Set<string>();
     let sparks: string[] | undefined;
     let sources: number | undefined;
     for (const tick of ticks) {
-      replayed.presenter.present(tick.state, [tick]);
+      live.presenter.present(tick.state, [tick]);
       if (tick.state.frame <= hit.frame || tick.state.combat[0].hitstop === 0) continue;
-      const frame = replayed.frames.at(-1)!;
-      const active = replayed.effects.active;
+      const frame = live.frames.at(-1)!;
+      const active = live.effects.active;
       const index = active.findIndex(({ id }) => id === HIT_SPARK);
       expect(active.filter(({ id }) => id === HIT_SPARK)).toHaveLength(1);
-      expect(replayed.effects.container.children[index]?.position).toMatchObject(
+      expect(live.effects.container.children[index]?.position).toMatchObject(
         worldToScreen(frame.view, hit.contact.x, hit.contact.y),
       );
       // Frozen: the same effects and the same sources as on the first frozen frame.
       views.add(JSON.stringify(frame.view));
       sparks ??= active.map(({ key }) => key);
-      sources ??= replayed.context.sources.length;
+      sources ??= live.context.sources.length;
       expect(active.map(({ key }) => key)).toEqual(sparks);
-      expect(replayed.context.sources.length).toBe(sources);
+      expect(live.context.sources.length).toBe(sources);
     }
     // Several frozen frames were drawn, through a view that moved.
     expect(views.size).toBeGreaterThan(2);
-    expect(replayed.audio.log.filter(({ cue }) => cue === 'hit')).toHaveLength(1);
+    expect(live.audio.log.filter(({ cue }) => cue === 'hit')).toHaveLength(1);
   });
 });

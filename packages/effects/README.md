@@ -82,7 +82,7 @@ renderer.onFrame((elapsedMs) => {
 
 ## Integration points
 
-- **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit` and `block`,
-  `view`) from `@mortal-doctrine/renderer`, and display time from the host.
+- **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit`
+  and `block`, `view`) from `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
 - **Used by** the Studio Effects Lab (`/labs/effects`). Not wired into `apps/game` yet.

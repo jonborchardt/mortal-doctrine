@@ -37,8 +37,7 @@ pose function is the caller's); round timer, names, portraits and meters in the 
 | `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                |
 | `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `fighterClip(state, player)` is `{ clip, frame }`, `fighterPose(state, player)` that clip sampled there.                                                                                                                                             |
 | `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                  |
-
-| `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`) | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them. |
+| `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`)                            | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them.                                                                                                             |
 
 ## Rules
 

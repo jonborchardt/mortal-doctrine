@@ -131,6 +131,8 @@ it('a recorded session replays with the same camera, effects, cues and poses', (
   expect(playback.cameras.at(-1)).toEqual(playback.cameras.at(-2));
 });
 
+// Long enough for the pushboxes to touch from the fixture's starting positions.
+const WALK_FRAMES = 150;
 /**
  * Player one walks in and strikes with the light every 40 frames, closing in again after the
  * first; player two guards the first (holds back, away from player one) and takes the rest. A
@@ -142,8 +144,6 @@ const guardThenHit: InputProvider = (frame) => {
   const one = since % 40 === 0 ? InputBit.A1 : since > 20 && since < 40 ? InputBit.RIGHT : 0;
   return [one, since < 6 ? InputBit.RIGHT : 0];
 };
-// Long enough for the pushboxes to touch from the fixture's starting positions.
-const WALK_FRAMES = 150;
 
 it('a guarded and an unguarded strike replay with the same sparks, cues and shake', () => {
   const frames = WALK_FRAMES + 120;

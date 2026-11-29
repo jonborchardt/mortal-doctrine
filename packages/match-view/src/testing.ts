@@ -28,9 +28,9 @@ import type { CameraConfig } from '@mortal-doctrine/camera';
 import { FIXTURE_CAMERA_CONFIG } from '@mortal-doctrine/camera/testing';
 import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
+import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
 import type { FighterState } from '@mortal-doctrine/movement';
-import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
 import { loadRig } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
