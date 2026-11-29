@@ -35,6 +35,13 @@ const BOTH_LEGS = [
   { point: { x: 140, y: 426 }, colour: LEG },
   { point: { x: 798, y: 426 }, colour: LEG },
 ];
+// The arms (ticket 0304), same colour: P1's T-pose upper arms, 25 world units either side of its
+// axis at 146 up (the shoulders), clear of the 12-unit-wide body: x = 150.9 -/+ 25 x 1.3714 =
+// 116.6 and 185.2, y = 460 - 146 x 1.3714 = 259.8.
+const P1_ARMS = [
+  { point: { x: 117, y: 260 }, colour: LEG },
+  { point: { x: 185, y: 260 }, colour: LEG },
+];
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const readout = (page: Page, key: string) => page.getByTestId(`integration-${key}`);
@@ -58,7 +65,9 @@ async function openLab(page: Page) {
   await expectFixture(page);
 }
 
-test('integration lab is listed under Analysis and loads the seeded fixture', async ({ page }) => {
+test('integration lab is listed under Analysis and loads the seeded fixture', async ({
+  page,
+}, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -78,6 +87,12 @@ test('integration lab is listed under Analysis and loads the seeded fixture', as
   await expectColours(page, BOTH_MANNEQUINS);
   // The drawn legs reach down from the body to the ground the pushbox stands on.
   await expectColours(page, BOTH_LEGS);
+  // The drawn arms reach out from the shoulders to the hands; the staff starts at the right one.
+  await expectColours(page, P1_ARMS);
+  await page
+    .getByTestId('arena')
+    .locator('canvas')
+    .screenshot({ path: testInfo.outputPath('integration-lab-resting-limbs.png') });
   await expect(readout(page, 'seed')).toHaveText('1180199');
   // The camera frames both fighters inside the arena's visual bounds.
   await expect.poll(numberOf(page, 'camera-left')).toBeGreaterThanOrEqual(-4000);

@@ -177,36 +177,48 @@ export const PRESENTATION = {
   pose: fighterPose,
 } as const satisfies Partial<PresenterOptions>;
 
-const LOWER_BONES = ['thigh-left', 'thigh-right', 'shin-left', 'shin-right', 'hips'];
+const LIMB_BONES = [
+  'upper-arm-left',
+  'forearm-left',
+  'upper-arm-right',
+  'forearm-right',
+  'thigh-left',
+  'thigh-right',
+  'shin-left',
+  'shin-right',
+  'hips',
+];
 
 /**
- * The mannequin's drawn lower body: one slot each on its hips, thighs and shins, behind the
- * body. Without it the lowest drawn part is the spine, 110 world units above the feet.
+ * The mannequin's drawn limbs: one slot each on its arms, hips, thighs and shins, behind the
+ * body. Without them the staff floats at the hand and the lowest drawn part is the spine, 110
+ * world units above the feet.
  */
-const LOWER_BODY: RigData = {
+const LIMBS: RigData = {
   schemaVersion: 1,
-  id: 'lower-body',
+  id: 'limbs',
   bones: [],
-  slots: LOWER_BONES.map((bone, index) => ({
+  slots: LIMB_BONES.map((bone, index) => ({
     id: bone,
     bone,
-    drawOrder: index - 5,
+    drawOrder: index - LIMB_BONES.length,
     attachment: `${bone}-plain`,
   })),
-  attachments: LOWER_BONES.map((slot) => ({ id: `${slot}-plain`, slot })),
+  attachments: LIMB_BONES.map((slot) => ({ id: `${slot}-plain`, slot })),
   anchors: [],
 };
 
 /**
  * `mountMatchStage` options for the placeholder match. The manifests are the Studio fixtures
  * (`apps/studio/public/fixtures`), which the page's own origin must serve. The rig is the
- * mannequin plus its drawn lower body (hips and legs), so the figure stands on its origin.
+ * mannequin plus its drawn limbs (arms, hips and legs), so the figure stands on its origin and
+ * the staff is held at the end of its right arm.
  */
 export const STAGE: MatchStageOptions = {
   viewport: CAMERA_CONFIG.viewport,
   arena: ARENA,
   arenaManifest: '/fixtures/arena/manifest.json',
-  rig: loadRig(extendRig(MANNEQUIN_RIG, LOWER_BODY)),
+  rig: loadRig(extendRig(MANNEQUIN_RIG, LIMBS)),
   skeletonManifest: '/fixtures/skeleton/manifest.json',
   effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
 };
