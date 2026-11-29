@@ -1,5 +1,5 @@
 // Pixi-free: the combat debug overlay's geometry. `overlay.ts` draws it.
-import { combatBoxes } from '@mortal-doctrine/combat';
+import { combatBoxes, type WorldBox } from '@mortal-doctrine/combat';
 import { pushboxOf } from '@mortal-doctrine/movement';
 import { worldToScreen, type View } from '@mortal-doctrine/renderer';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
@@ -30,11 +30,7 @@ export const BOX_COLOURS: Readonly<Record<BoxKind, string>> = {
  */
 export function screenBoxes(state: SimulationState, view: View): ScreenBox[] {
   const combat = combatBoxes(state.combat, state.fighters);
-  const toScreen = (
-    kind: BoxKind,
-    player: 0 | 1,
-    box: { x: number; y: number; width: number; height: number },
-  ): ScreenBox => {
+  const toScreen = (kind: BoxKind, player: 0 | 1, box: WorldBox): ScreenBox => {
     // World y is up: the top edge is `y + height`.
     const { x, y } = worldToScreen(view, box.x, box.y + box.height);
     const size = view.scale / SUBUNITS_PER_UNIT;

@@ -17,20 +17,17 @@ export interface BoxOverlay extends Renderable {
  */
 export function createBoxOverlay(): BoxOverlay {
   const graphics = new Graphics({ label: 'combat-boxes', visible: false });
-  let visible = false;
-  let destroyed = false;
   return {
     layer: 'overlay',
     container: graphics,
     get visible() {
-      return visible;
+      return graphics.visible;
     },
     set visible(value: boolean) {
-      visible = value;
-      if (!destroyed) graphics.visible = value;
+      if (!graphics.destroyed) graphics.visible = value;
     },
     update({ state, view }) {
-      if (destroyed || !visible) return;
+      if (graphics.destroyed || !graphics.visible) return;
       graphics.clear();
       for (const box of screenBoxes(state, view)) {
         graphics
@@ -39,8 +36,7 @@ export function createBoxOverlay(): BoxOverlay {
       }
     },
     destroy() {
-      if (destroyed) return;
-      destroyed = true;
+      if (graphics.destroyed) return;
       graphics.destroy();
     },
   };
