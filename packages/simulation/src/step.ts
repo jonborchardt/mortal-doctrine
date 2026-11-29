@@ -1,3 +1,9 @@
+import {
+  lockedFighters,
+  updateCombatActions,
+  updateCombatLanding,
+  type CombatEvent,
+} from '@mortal-doctrine/combat';
 import { updateCommands, type CommandEvent, type Facing } from '@mortal-doctrine/commands';
 import { updateMovement, type MovementEvent } from '@mortal-doctrine/movement';
 import { assertInt32, parseFrameInputs, type FrameInputs } from '@mortal-doctrine/sim-core';
@@ -5,7 +11,7 @@ import { updateInput } from './input';
 import type { SimulationState } from './state';
 
 /** Every event `step` can return. Ordered by phase, then player index, then emission. */
-export type SimulationEvent = CommandEvent | MovementEvent;
+export type SimulationEvent = CommandEvent | MovementEvent | CombatEvent;
 
 export interface StepResult {
   readonly state: SimulationState;
@@ -37,17 +43,30 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     histories: input.slice.history,
     facing: playerFacing(state),
   });
-  // 3. Movement: walk, crouch, jump, walls, separation limit, pushboxes, facing.
+  // 3. Combat actions: running moves advance or complete, then neutral fighters start the move
+  //    this tick's commands select for their start-of-tick stance.
+  const actions = updateCombatActions(state.combat, {
+    frame,
+    fighters: state.fighters,
+    commands: commands.events,
+  });
+  // 4. Movement: walk, crouch, jump, walls, separation limit, pushboxes, facing. A fighter in a
+  //    move is locked: no walk, jump, crouch change or turn.
   const fighters = updateMovement(state.fighters, {
     frame,
     inputs: validInputs,
     arena: state.arena,
+    locked: lockedFighters(actions.slice),
   });
-  // 4. Collect events in phase order (each phase already orders by player, then emission).
+  // 5. Combat landing: an airborne move ends when its fighter is grounded at the end of the tick.
+  const combat = updateCombatLanding(actions.slice, { frame, fighters: fighters.slice });
+  // 6. Collect events in phase order (each phase already orders by player, then emission).
   const events: readonly SimulationEvent[] = Object.freeze([
     ...input.events,
     ...commands.events,
+    ...actions.events,
     ...fighters.events,
+    ...combat.events,
   ]);
 
   // The rng slice passes through: no gameplay draws yet (see rng.ts).
@@ -59,6 +78,7 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
       arena: state.arena,
       fighters: fighters.slice,
       commands: commands.slice,
+      combat: combat.slice,
     },
     events,
   };

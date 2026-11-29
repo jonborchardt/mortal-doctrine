@@ -1,4 +1,10 @@
 import {
+  combatSliceSchema,
+  initialCombat,
+  unknownMoveCommands,
+  type FighterCombatData,
+} from '@mortal-doctrine/combat';
+import {
   commandsSliceSchema,
   createCommandsSlice,
   requiredHistory,
@@ -28,6 +34,7 @@ export const simulationStateSchema = z
     arena: arenaRulesSchema,
     fighters: movementSliceSchema,
     commands: commandsSliceSchema,
+    combat: combatSliceSchema,
   })
   .superRefine((state, ctx) => {
     // The arena must fit both fighters' widest pushboxes side by side, and a separation limit
@@ -59,6 +66,16 @@ export const simulationStateSchema = z
         });
       }
     });
+    // Every move names a defined command (the rule itself lives in `combat`).
+    const data = [state.combat[0].data, state.combat[1].data] as const;
+    const ids = state.commands.definitions.map((definition) => definition.id);
+    for (const { player, move, command } of unknownMoveCommands(data, ids)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['combat', player, 'data', 'moves', move, 'command'],
+        message: `unknown command "${command}"`,
+      });
+    }
   })
   .readonly();
 
@@ -81,6 +98,12 @@ export interface InitialStateOptions {
   readonly movement?: readonly [MovementParameters, MovementParameters];
   /** Gameplay arena rules. Default `DEFAULT_ARENA_RULES` (width 96000, no separation limit). */
   readonly arena?: ArenaRules;
+  /**
+   * Combat data (moves and default hurtboxes) for player 0 and player 1
+   * (`@mortal-doctrine/combat`). Default `DEFAULT_FIGHTER_COMBAT_DATA` for both (no moves).
+   * Every move's `command` must be the id of one of `commands`.
+   */
+  readonly combat?: readonly [FighterCombatData, FighterCombatData];
 }
 
 /**
@@ -103,6 +126,7 @@ export function createInitialState(options: InitialStateOptions = {}): Simulatio
     arena,
     fighters: initialMovement(params, arena),
     commands,
+    combat: initialCombat(options.combat),
   });
   if (!result.success) throw invalid(result.error, 'state');
   return result.data;

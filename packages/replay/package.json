@@ -14,6 +14,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",
     "@mortal-doctrine/movement": "workspace:*",
     "@mortal-doctrine/sim-core": "workspace:*",

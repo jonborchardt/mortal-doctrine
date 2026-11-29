@@ -6,7 +6,9 @@ import {
   DEFAULT_MOVEMENT_PARAMETERS,
   initialMovement,
   movementParametersSchema,
+  updateMovement,
   type MovementParameters,
+  type MovementSlice,
 } from '../src/index';
 import { RAMPED_MOVEMENT_PARAMETERS, runMovement } from '../src/testing';
 
@@ -585,6 +587,92 @@ describe('no drift', () => {
     for (const [p1] of slices.slice(CYCLE * CYCLES - 1)) {
       expect(p1.vx).toBe(0);
       expect(p1.x).toBe(24_000 + 435 * CYCLES);
+    }
+  });
+});
+
+describe('locked fighters', () => {
+  const arena = DEFAULT_ARENA_RULES;
+  const [p0, p1] = initialMovement([RAMPED_MOVEMENT_PARAMETERS, RAMPED_MOVEMENT_PARAMETERS], arena);
+  /** Player 0 at x 30000 with `vx` 200, player 1 at x 72000; ramped friction is 45. */
+  const moving: MovementSlice = [{ ...p0, x: 30_000, vx: 200 }, p1];
+  const tick = (slice: MovementSlice, inputs: FrameInputs, locked?: readonly [boolean, boolean]) =>
+    updateMovement(slice, { frame: 5, inputs, arena, ...(locked ? { locked } : {}) });
+
+  it('a locked grounded fighter ignores walk, jump and crouch input and only decelerates', () => {
+    for (const input of [0, RIGHT, LEFT, UP, DOWN, UP | LEFT, DOWN | RIGHT]) {
+      const { slice, events } = tick(moving, [input, 0], [true, false]);
+      expect(slice[0], `input ${input}`).toEqual({ ...moving[0], x: 30_155, vx: 155 });
+      expect(slice[1]).toEqual(p1);
+      expect(events).toEqual([]);
+    }
+    // Crouching is kept as it was, also when nothing is held.
+    const crouched: MovementSlice = [{ ...moving[0], crouching: true }, p1];
+    for (const input of [0, UP, RIGHT]) {
+      expect(tick(crouched, [input, 0], [true, false]).slice[0]).toEqual({
+        ...crouched[0],
+        x: 30_155,
+        vx: 155,
+      });
+    }
+    // Only the locked player: the same inputs still move player 1.
+    const other = tick(moving, [UP, UP], [true, false]);
+    expect(other.slice[1]).toMatchObject({ y: 1750, grounded: false });
+    expect(other.events).toEqual([{ type: 'jump', frame: 5, player: 1 }]);
+  });
+
+  it('a locked airborne fighter integrates as an unlocked one', () => {
+    const airborne: MovementSlice = [
+      { ...p0, y: 9000, vx: 600, vy: 300, grounded: false },
+      { ...p1, y: 50, vy: -400, grounded: false },
+    ];
+    for (const inputs of [
+      [0, 0],
+      [LEFT | DOWN, UP | RIGHT],
+    ] as const) {
+      expect(tick(airborne, inputs, [true, true])).toEqual(tick(airborne, inputs));
+    }
+    // Player 1 lands this tick, locked or not.
+    expect(tick(airborne, [0, 0], [true, true]).events).toEqual([
+      { type: 'land', frame: 5, player: 1 },
+    ]);
+  });
+
+  it('a locked fighter keeps its facing; walls and pushboxes still apply', () => {
+    // Both fighters face away from each other: only the unlocked one turns.
+    const away: MovementSlice = [
+      { ...p0, facing: -1 },
+      { ...p1, facing: 1 },
+    ];
+    expect(tick(away, [0, 0]).slice.map((f) => f.facing)).toEqual([1, -1]);
+    expect(tick(away, [0, 0], [true, false]).slice.map((f) => f.facing)).toEqual([-1, -1]);
+    expect(tick(away, [0, 0], [false, true]).slice.map((f) => f.facing)).toEqual([1, 1]);
+    expect(tick(away, [0, 0], [true, true]).slice.map((f) => f.facing)).toEqual([-1, 1]);
+
+    // A locked fighter sliding into the wall is clamped (standing half-width 3500) and stopped.
+    const sliding: MovementSlice = [{ ...p0, x: 3600, vx: -300, facing: -1 }, p1];
+    const walled = tick(sliding, [0, 0], [true, false]);
+    expect(walled.slice[0]).toMatchObject({ x: 3500, vx: 0, facing: -1 });
+    expect(walled.events).toEqual([{ type: 'wall-contact', frame: 5, player: 0, side: 'left' }]);
+
+    // A walker pushes a locked fighter exactly as it pushes an idle one.
+    const close: MovementSlice = [
+      { ...p0, x: 40_000, vx: 500 },
+      { ...p1, x: 47_100 },
+    ];
+    const pushedLocked = tick(close, [RIGHT, 0], [false, true]);
+    expect(pushedLocked).toEqual(tick(close, [RIGHT, 0]));
+    expect(pushedLocked.slice.map((f) => f.x)).toEqual([40_300, 47_300]);
+  });
+
+  it('omitting locked is the same as nobody locked', () => {
+    const inputs: FrameInputs[] = [
+      [RIGHT, LEFT],
+      [UP, DOWN],
+      [0, UP | LEFT],
+    ];
+    for (const pair of inputs) {
+      expect(tick(moving, pair, [false, false])).toEqual(tick(moving, pair));
     }
   });
 });

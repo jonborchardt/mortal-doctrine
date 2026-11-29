@@ -56,6 +56,11 @@ export interface MovementContext {
   /** This tick's raw frames. */
   readonly inputs: FrameInputs;
   readonly arena: ArenaRules;
+  /**
+   * Per fighter: not controllable this tick (e.g. in a combat move). A locked grounded fighter
+   * ignores its input and only decelerates; a locked fighter keeps its facing. Omitted = nobody.
+   */
+  readonly locked?: readonly [boolean, boolean];
 }
 
 /**
@@ -91,13 +96,20 @@ export function pushboxOf(fighter: FighterState): Pushbox {
 type Draft = { -readonly [K in keyof FighterState]: FighterState[K] };
 
 /** Rules 1–2: velocity from input (or gravity), then position and landing. */
-function integrate(start: FighterState, input: InputFrame): { f: Draft; jumped: boolean } {
+function integrate(
+  start: FighterState,
+  input: InputFrame,
+  locked: boolean,
+): { f: Draft; jumped: boolean } {
   const p = start.params;
   const d = resolveDirection(input);
   const f: Draft = { ...start };
   let jumped = false;
   if (!f.grounded) {
     f.vy -= p.gravity;
+  } else if (locked) {
+    // No jump, walk or crouch change: only ground friction.
+    f.vx = decelerate(f.vx, p.groundFriction);
   } else if (d.y === 1) {
     jumped = true;
     f.vy = p.jumpVelocity;
@@ -145,9 +157,12 @@ export function updateMovement(
   slice: MovementSlice,
   context: MovementContext,
 ): { readonly slice: MovementSlice; readonly events: readonly MovementEvent[] } {
-  const { frame, inputs, arena } = context;
+  const { frame, inputs, arena, locked = [false, false] } = context;
   const { width } = arena;
-  const integrated = [integrate(slice[0], inputs[0]), integrate(slice[1], inputs[1])] as const;
+  const integrated = [
+    integrate(slice[0], inputs[0], locked[0]),
+    integrate(slice[1], inputs[1], locked[1]),
+  ] as const;
   const drafts = [integrated[0].f, integrated[1].f] as const;
 
   // Rule 3: wall clamp. Rule 6: velocity into the wall that corrected x is dropped.
@@ -204,12 +219,13 @@ export function updateMovement(
     drafts[r].x += moveR;
   }
 
-  // Rule 7: grounded fighters face the opponent; on equal x and while airborne facing is kept.
-  for (const [own, other] of [
-    [a, b],
-    [b, a],
+  // Rule 7: grounded fighters face the opponent; on equal x, while airborne and while locked
+  // facing is kept.
+  for (const [own, other, ownLocked] of [
+    [a, b, locked[0]],
+    [b, a, locked[1]],
   ] as const) {
-    if (own.grounded && own.x !== other.x) own.facing = own.x < other.x ? 1 : -1;
+    if (own.grounded && !ownLocked && own.x !== other.x) own.facing = own.x < other.x ? 1 : -1;
   }
 
   const events: MovementEvent[] = [];

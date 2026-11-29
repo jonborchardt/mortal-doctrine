@@ -19,8 +19,8 @@ test('home lists available labs and planned labs are not links', async ({ page }
     'href',
     SIMULATION_LAB,
   );
-  await expect(nav.getByText('Combat Lab')).toHaveAttribute('aria-disabled', 'true');
-  await expect(nav.getByRole('link', { name: 'Combat Lab' })).toHaveCount(0);
+  await expect(nav.getByText('Combo Lab')).toHaveAttribute('aria-disabled', 'true');
+  await expect(nav.getByRole('link', { name: 'Combo Lab' })).toHaveCount(0);
 
   await page
     .getByRole('main')
