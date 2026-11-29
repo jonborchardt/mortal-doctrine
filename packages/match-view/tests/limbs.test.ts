@@ -6,7 +6,7 @@ import { evaluate } from '@mortal-doctrine/rig';
 import { describe, expect, it } from 'vitest';
 import { STAGE } from '../src/testing';
 
-const LIMBS = [
+const ARM_AND_LEG_BONES = [
   'upper-arm-left',
   'forearm-left',
   'upper-arm-right',
@@ -16,16 +16,17 @@ const LIMBS = [
   'thigh-right',
   'shin-right',
 ];
+// Forearm length: hand-right sits 28 along forearm-right in the rig testing fixture.
 const FOREARM_LENGTH = 28;
 
 describe('placeholder mannequin limbs', () => {
   it('draws a slot on every limb bone, behind the body, face and staff', () => {
     expect(STAGE.rig.id).toBe('mannequin');
     const slot = (bone: string) => STAGE.rig.slots.find((candidate) => candidate.bone === bone);
-    expect(slot('spine')).toMatchObject({ id: 'body', drawOrder: 0 });
-    expect(slot('head')).toMatchObject({ id: 'face', drawOrder: 1 });
+    expect(slot('spine')).toMatchObject({ id: 'body', drawOrder: 0, attachment: 'body-plain' });
+    expect(slot('head')).toMatchObject({ id: 'face', drawOrder: 1, attachment: 'face-neutral' });
     expect(slot('hand-right')).toMatchObject({ id: 'held-right', drawOrder: 2 });
-    for (const bone of LIMBS) {
+    for (const bone of ARM_AND_LEG_BONES) {
       expect(slot(bone)?.attachment, bone).toEqual(expect.any(String));
       expect(slot(bone)?.drawOrder, bone).toBeLessThan(0);
     }
