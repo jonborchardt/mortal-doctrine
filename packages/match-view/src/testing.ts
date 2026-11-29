@@ -31,7 +31,7 @@ import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
 import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
 import type { FighterState } from '@mortal-doctrine/movement';
-import { loadRig } from '@mortal-doctrine/rig';
+import { extendRig, loadRig, type RigData } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
   createInitialState,
@@ -177,15 +177,36 @@ export const PRESENTATION = {
   pose: fighterPose,
 } as const satisfies Partial<PresenterOptions>;
 
+const LOWER_BONES = ['thigh-left', 'thigh-right', 'shin-left', 'shin-right', 'hips'];
+
+/**
+ * The mannequin's drawn lower body: one slot each on its hips, thighs and shins, behind the
+ * body. Without it the lowest drawn part is the spine, 110 world units above the feet.
+ */
+const LOWER_BODY: RigData = {
+  schemaVersion: 1,
+  id: 'lower-body',
+  bones: [],
+  slots: LOWER_BONES.map((bone, index) => ({
+    id: bone,
+    bone,
+    drawOrder: index - 5,
+    attachment: `${bone}-plain`,
+  })),
+  attachments: LOWER_BONES.map((slot) => ({ id: `${slot}-plain`, slot })),
+  anchors: [],
+};
+
 /**
  * `mountMatchStage` options for the placeholder match. The manifests are the Studio fixtures
- * (`apps/studio/public/fixtures`), which the page's own origin must serve.
+ * (`apps/studio/public/fixtures`), which the page's own origin must serve. The rig is the
+ * mannequin plus its drawn lower body (hips and legs), so the figure stands on its origin.
  */
 export const STAGE: MatchStageOptions = {
   viewport: CAMERA_CONFIG.viewport,
   arena: ARENA,
   arenaManifest: '/fixtures/arena/manifest.json',
-  rig: loadRig(MANNEQUIN_RIG),
+  rig: loadRig(extendRig(MANNEQUIN_RIG, LOWER_BODY)),
   skeletonManifest: '/fixtures/skeleton/manifest.json',
   effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
 };
