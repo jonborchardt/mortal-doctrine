@@ -27,6 +27,14 @@ const BOTH_MANNEQUINS = [
   { point: { x: 151, y: 282 }, colour: BODY_PLAIN },
   { point: { x: 809, y: 282 }, colour: BODY_PLAIN },
 ];
+// The lower-body texture (ticket 0302): each mannequin's leg 8 world units left of its origin
+// and 25 up, through the resting view (960 / 700 px per world unit, ground on y 460):
+// x = 150.9 - 8 x 1.3714 = 139.9 and 809.1 - 11 = 798.1, y = 460 - 25 x 1.3714 = 425.7.
+const LEG: Rgb = [0x3a, 0x4a, 0x6e];
+const BOTH_LEGS = [
+  { point: { x: 140, y: 426 }, colour: LEG },
+  { point: { x: 798, y: 426 }, colour: LEG },
+];
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const readout = (page: Page, key: string) => page.getByTestId(`integration-${key}`);
@@ -68,6 +76,8 @@ test('integration lab is listed under Analysis and loads the seeded fixture', as
   await expect(page.getByTestId('arena').locator('canvas')).toHaveCount(1);
   // Both skeletons hold their own handle on one texture manifest.
   await expectColours(page, BOTH_MANNEQUINS);
+  // The drawn legs reach down from the body to the ground the pushbox stands on.
+  await expectColours(page, BOTH_LEGS);
   await expect(readout(page, 'seed')).toHaveText('1180199');
   // The camera frames both fighters inside the arena's visual bounds.
   await expect.poll(numberOf(page, 'camera-left')).toBeGreaterThanOrEqual(-4000);

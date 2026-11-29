@@ -14,6 +14,11 @@
     "wing-right-feathers": "textures/wing-right-feathers@2x.png",
     "wing-right-membrane": "textures/wing-right-membrane@2x.png",
     "shell-plain": "textures/shell-plain@2x.png",
-    "limb-skin": "textures/limb-skin@2x.png"
+    "limb-skin": "textures/limb-skin@2x.png",
+    "hips-plain": "textures/hips-plain@2x.png",
+    "thigh-left-plain": "textures/thigh-left-plain@2x.png",
+    "shin-left-plain": "textures/shin-left-plain@2x.png",
+    "thigh-right-plain": "textures/thigh-right-plain@2x.png",
+    "shin-right-plain": "textures/shin-right-plain@2x.png"
   }
 }
