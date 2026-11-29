@@ -5,9 +5,12 @@ import {
   movePhase,
   type BlockEvent,
   type HitEvent,
+  type Move,
+  type MoveEndEvent,
   type WorldBox,
 } from '@mortal-doctrine/combat';
 import {
+  CHAIN_SCENARIO,
   COMBAT_LAB_ARENA,
   COMBAT_SCENARIOS,
   FIXTURE_COMBAT_DATA,
@@ -49,6 +52,19 @@ type Guard = 'none' | 'stand' | 'crouch';
 const GUARDS: readonly Guard[] = ['none', 'stand', 'crouch'];
 type Contact = HitEvent | BlockEvent;
 
+/** One move player 1 started since the last load, for the sequence readout and its timeline row. */
+interface SequenceEntry {
+  readonly move: Move;
+  /** Why it ended; `null` while it runs. */
+  reason: MoveEndEvent['reason'] | null;
+  /** The move frame it would have shown on the tick it was cancelled. */
+  cancelledAt: number | null;
+  /** Move frames shown while a command entered the buffer, with that command's id. */
+  readonly buffered: Map<number, string>;
+}
+// Timeline text for a cancel window's condition; the full word is in the cell's title.
+const CANCEL_LABELS = { hit: 'hit', block: 'blk', either: 'h/b', always: 'any' } as const;
+
 interface Session {
   runner: SimulationRunner;
   scenario: CombatScenario;
@@ -62,14 +78,19 @@ interface Session {
   contacts: readonly Contact[];
   /** The latest hit's or block's attacker and the frame each fighter could act again (`null`: not yet). */
   exchange: { attacker: 0 | 1; free: [number | null, number | null] } | null;
+  /** The moves player 1 started since the last load, in order. */
+  sequence: SequenceEntry[];
+  /** The state before each tick of the batch being run, by frame (filled by `inputsOf`). */
+  before: Map<number, SimulationState>;
 }
 
-const DEFAULT_SCENARIO = COMBAT_SCENARIOS[0] as CombatScenario;
+const SCENARIOS: readonly CombatScenario[] = [...COMBAT_SCENARIOS, CHAIN_SCENARIO];
+const DEFAULT_SCENARIO = SCENARIOS[0] as CombatScenario;
 
 export function CombatLab() {
   const rootRef = useRef<HTMLElement>(null);
   const boxesRef = useRef<SVGGElement>(null);
-  const timelineRef = useRef<HTMLOListElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<Session | null>(null);
   const [paused, setPaused] = useState(true);
   const [scenarioId, setScenarioId] = useState(DEFAULT_SCENARIO.id);
@@ -81,12 +102,14 @@ export function CombatLab() {
     const timeline = timelineRef.current;
     if (!root || !boxLayer || !timeline) return;
     const session: Session = {
-      runner: createRunner(),
+      runner: createRunner(DEFAULT_SCENARIO),
       scenario: DEFAULT_SCENARIO,
       guard: 'none',
       loads: 0,
       contacts: [],
       exchange: null,
+      sequence: [],
+      before: new Map(),
     };
     sessionRef.current = session;
     const readouts = new Map(
@@ -108,7 +131,7 @@ export function CombatLab() {
       const { runner, scenario } = session;
       const { ticks, events } = runner.advance(
         last === undefined ? 0 : now - last,
-        guardedInputs(session),
+        inputsOf(session),
       );
       if (ticks > 0) keepEvents(session, events);
       last = now;
@@ -116,13 +139,24 @@ export function CombatLab() {
       if (state.frame !== shownFrame || session.loads !== shownLoads) {
         shownFrame = state.frame;
         shownLoads = session.loads;
-        const { action } = state.combat[0];
-        const current =
-          action.kind === 'move' && action.move === scenario.move.id ? action.frame : -1;
+        const { action, data, buffered } = state.combat[0];
+        const running =
+          action.kind === 'move' ? data.moves.find((move) => move.id === action.move) : undefined;
+        const current = action.kind === 'move' ? action.frame : -1;
         write('frame', String(state.frame));
         write('move', action.kind === 'move' ? action.move : 'neutral');
         write('move-frame', action.kind === 'move' ? String(action.frame) : '-');
-        write('phase', current < 0 ? 'neutral' : movePhase(scenario.move, current));
+        write('phase', running ? movePhase(running, current) : 'neutral');
+        write(
+          'sequence',
+          session.sequence
+            .map((entry) => `${entry.move.id} (${entry.reason ?? 'running'})`)
+            .join(' → ') || 'none',
+        );
+        write(
+          'buffer',
+          buffered.map((entry) => `${entry.command} (${entry.frames} left)`).join(', ') || 'none',
+        );
         write('p1-health', healthText(state, 0));
         write('p2-health', healthText(state, 1));
         write('hit', contactsText(session.contacts, 'hit'));
@@ -133,7 +167,7 @@ export function CombatLab() {
         const boxes = drawBoxes(state, session.contacts);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
-        timeline.replaceChildren(...drawTimeline(scenario, current));
+        timeline.replaceChildren(...drawTimelines(scenario, session.sequence, current));
       }
       request = requestAnimationFrame(loop);
     });
@@ -154,9 +188,11 @@ export function CombatLab() {
     setGuard(session.guard);
   };
   const load = (session: Session) => {
-    session.runner = createRunner();
+    session.runner = createRunner(session.scenario);
     session.contacts = [];
     session.exchange = null;
+    session.sequence = [];
+    session.before.clear();
     session.loads += 1;
   };
   const togglePause = () =>
@@ -166,11 +202,11 @@ export function CombatLab() {
     });
   const stepTick = () =>
     control((session) => {
-      keepEvents(session, session.runner.stepOnce(guardedInputs(session)));
+      keepEvents(session, session.runner.stepOnce(inputsOf(session)));
     });
   const chooseScenario = (id: string) =>
     control((session) => {
-      session.scenario = COMBAT_SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO;
+      session.scenario = SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO;
       load(session);
     });
   const chooseGuard = (value: Guard) =>
@@ -181,7 +217,7 @@ export function CombatLab() {
 
   const buttonClass =
     'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
-  const scenario = COMBAT_SCENARIOS.find((s) => s.id === scenarioId) ?? DEFAULT_SCENARIO;
+  const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? DEFAULT_SCENARIO;
 
   return (
     <section ref={rootRef} className="space-y-4">
@@ -200,7 +236,7 @@ export function CombatLab() {
             value={scenarioId}
             onChange={(event) => chooseScenario(event.target.value)}
           >
-            {COMBAT_SCENARIOS.map((s) => (
+            {SCENARIOS.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
@@ -317,18 +353,40 @@ export function CombatLab() {
           />
         </div>
       </dl>
+      <dl
+        id="combat-chain"
+        role="group"
+        aria-label="Buffer and cancels"
+        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
+      >
+        <div className="flex gap-2">
+          <dt>P1 sequence</dt>
+          <dd
+            className="text-neutral-100"
+            data-testid="combat-p1-sequence"
+            data-readout="sequence"
+          />
+        </div>
+        <div className="flex gap-2">
+          <dt>P1 buffer</dt>
+          <dd className="text-neutral-100" data-testid="combat-p1-buffer" data-readout="buffer" />
+        </div>
+      </dl>
       <section aria-label="Phase timeline" className="font-mono text-xs">
         <h2 className="mb-1 text-sm text-neutral-400">
           Phase timeline of {scenario.move.id}: one cell per move frame (S startup, A active, R
-          recovery); the current frame is outlined and marked ▲
+          recovery); the current frame is outlined and marked ▲. A cancel window is labelled with
+          its condition (hit, blk block, h/b either, any always), the frame a move was cancelled on
+          with cxl, and the frame shown when a command entered the buffer with buf. Each move P1
+          starts gets its own row.
         </h2>
-        <ol ref={timelineRef} data-testid="combat-timeline" className="flex flex-wrap gap-0.5" />
+        <div ref={timelineRef} className="space-y-1" />
       </section>
       <svg
         data-testid="combat-view"
         role="img"
         aria-label="Both fighters' pushboxes, hurtboxes and hitboxes"
-        aria-describedby="combat-readouts combat-health combat-reaction"
+        aria-describedby="combat-readouts combat-health combat-reaction combat-chain"
         className="w-full max-w-[720px] rounded"
         style={{ backgroundColor: VIEW_BACKGROUND }}
         viewBox={`0 ${-VIEW_HEIGHT} ${VIEW_WIDTH} ${VIEW_HEIGHT + VIEW_BELOW}`}
@@ -337,27 +395,30 @@ export function CombatLab() {
         <g ref={boxesRef} fontFamily="monospace" fontSize={7} />
       </svg>
       <p className="text-sm text-neutral-400">
-        Player 1 plays the selected fixture move through production <code>step</code>. Boxes come
-        from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code> (push), drawn in world
-        units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit
-        arena. Player 2 stands still; with P2 guard <code>stand</code> it holds back (right) and
-        with <code>crouch</code> down-back on every tick. When a hit registers, its contact point is
-        marked with a cross labelled HIT and the Last hit readout names its frame; a blocked hit is
-        labelled BLOCK with its chip damage and named by Last block. Both stay until the next hit or
-        block. P2 stun shows the stun state and the frames it has left, Hitstop left the frozen
-        ticks still to come, and Frame advantage the measured result of the latest hit or block: the
-        frame the defender could act again minus the frame the attacker could (shown once both have
-        happened).
+        Player 1 plays the selected fixture move through production <code>step</code>; the chain
+        scenario uses its own data set, with a 5-frame input buffer and cancels. P1 sequence lists
+        the moves P1 started since the last load with how each ended, and P1 buffer the buffered
+        commands with the unfrozen ticks each has left. Boxes come from <code>combatBoxes</code>{' '}
+        (hurt, hit) and <code>pushboxOf</code> (push), drawn in world units ({SUBUNITS_PER_UNIT}{' '}
+        sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit arena. Player 2 stands
+        still; with P2 guard <code>stand</code> it holds back (right) and with <code>crouch</code>{' '}
+        down-back on every tick. When a hit registers, its contact point is marked with a cross
+        labelled HIT and the Last hit readout names its frame; a blocked hit is labelled BLOCK with
+        its chip damage and named by Last block. Both stay until the next hit or block. P2 stun
+        shows the stun state and the frames it has left, Hitstop left the frozen ticks still to
+        come, and Frame advantage the measured result of the latest hit or block: the frame the
+        defender could act again minus the frame the attacker could (shown once both have happened).
       </p>
     </section>
   );
 }
 
-/** A fresh, paused session at frame 0 with the fixture commands and moves for both fighters. */
-function createRunner(): SimulationRunner {
+/** A fresh, paused session at frame 0 with the scenario's commands and moves for both fighters. */
+function createRunner(scenario: CombatScenario): SimulationRunner {
+  const data = scenario.data ?? FIXTURE_COMBAT_DATA;
   const runner = createSimulationRunner({
-    commands: FIXTURE_COMMANDS,
-    combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
+    commands: scenario.commands ?? FIXTURE_COMMANDS,
+    combat: [data, data],
     arena: COMBAT_LAB_ARENA,
   });
   runner.pause();
@@ -428,6 +489,15 @@ function guardedInputs({ scenario, guard }: Session): (frame: number) => FrameIn
   };
 }
 
+/** `guardedInputs` that also keeps the state before each tick it supplies inputs for. */
+function inputsOf(session: Session): (frame: number) => FrameInputs {
+  const inputs = guardedInputs(session);
+  return (frame) => {
+    session.before.set(frame, session.runner.state);
+    return inputs(frame);
+  };
+}
+
 const isContact = (event: SimulationEvent): event is Contact =>
   event.type === 'hit' || event.type === 'block';
 
@@ -435,12 +505,34 @@ const isContact = (event: SimulationEvent): event is Contact =>
  * Keeps every `hit` and `block` of a batch of ticks (Play may run several per animation frame),
  * if any, and measures the frame advantage: each hit or block starts a new exchange, and the
  * first `move-end` (not interrupted) or `stun-end` of each fighter after it is the frame that
- * fighter can act again.
+ * fighter can act again. Also keeps player 1's move sequence: each `move-start`, how the move
+ * ended, the frame a cancel replaced, and the frame shown when a command entered the buffer.
  */
 function keepEvents(session: Session, events: readonly SimulationEvent[]): void {
   const contacts = events.filter(isContact);
   if (contacts.length) session.contacts = contacts;
+  const { sequence, before, runner } = session;
   for (const event of events) {
+    if ('player' in event && event.player === 0) {
+      const last = sequence.at(-1);
+      if (event.type === 'move-start') {
+        const { moves } = runner.state.combat[0].data;
+        const move = moves.find((candidate) => candidate.id === event.move);
+        if (move) sequence.push({ move, reason: null, cancelledAt: null, buffered: new Map() });
+      } else if (event.type === 'move-end' && last) {
+        last.reason = event.reason;
+        const prior = before.get(event.frame)?.combat[0].action;
+        if (event.reason === 'cancelled' && prior?.kind === 'move') {
+          last.cancelledAt = prior.frame + 1;
+        }
+      } else if (event.type === 'command' && last) {
+        // The state after the command's tick: the next tick's `before`, or the current state.
+        const { action, buffered } = (before.get(event.frame + 1) ?? runner.state).combat[0];
+        if (action.kind === 'move' && buffered.some((entry) => entry.command === event.command)) {
+          last.buffered.set(action.frame, event.command);
+        }
+      }
+    }
     if (isContact(event)) {
       session.exchange = { attacker: event.attacker, free: [null, null] };
     } else if (
@@ -450,6 +542,7 @@ function keepEvents(session: Session, events: readonly SimulationEvent[]): void 
       session.exchange.free[event.player] ??= event.frame;
     }
   }
+  before.clear();
 }
 
 function stunText(state: SimulationState, player: 0 | 1): string {
@@ -535,9 +628,40 @@ function drawBoxes(
   };
 }
 
-function drawTimeline(scenario: CombatScenario, current: number): HTMLLIElement[] {
-  return Array.from({ length: moveFrames(scenario.move) }, (_, frame) => {
-    const phase = movePhase(scenario.move, frame);
+/**
+ * One row per move in `sequence` (the scenario's move before any has started); the first row's
+ * list is `combat-timeline`, later ones `combat-timeline-<row>`. `current` marks the last row.
+ */
+function drawTimelines(
+  scenario: CombatScenario,
+  sequence: readonly SequenceEntry[],
+  current: number,
+): HTMLElement[] {
+  const rows: readonly SequenceEntry[] =
+    sequence.length > 0
+      ? sequence
+      : [{ move: scenario.move, reason: null, cancelledAt: null, buffered: new Map() }];
+  return rows.map((entry, row) => {
+    const label = document.createElement('span');
+    label.className = 'text-neutral-400';
+    label.textContent = entry.move.id;
+    const list = document.createElement('ol');
+    list.dataset.testid = row === 0 ? 'combat-timeline' : `combat-timeline-${row}`;
+    list.setAttribute('aria-label', `Move frames of ${entry.move.id}`);
+    list.className = 'flex flex-wrap items-start gap-0.5';
+    list.replaceChildren(...drawTimeline(entry, row === rows.length - 1 ? current : -1));
+    const element = document.createElement('div');
+    element.replaceChildren(label, list);
+    return element;
+  });
+}
+
+function drawTimeline(
+  { move, cancelledAt, buffered }: SequenceEntry,
+  current: number,
+): HTMLLIElement[] {
+  return Array.from({ length: moveFrames(move) }, (_, frame) => {
+    const phase = movePhase(move, frame);
     const cell = document.createElement('li');
     cell.dataset.phase = phase;
     cell.className = 'w-6 rounded-sm py-0.5 text-center text-neutral-100';
@@ -548,6 +672,30 @@ function drawTimeline(scenario: CombatScenario, current: number): HTMLLIElement[
       cell.setAttribute('aria-current', 'step');
       cell.style.outline = '2px solid #ffffff';
       cell.textContent += '▲';
+    }
+    /** A second line of text under the phase letter, so no mark is shown by colour only. */
+    const mark = (text: string, title: string) => {
+      const line = document.createElement('span');
+      line.className = 'block text-[9px] leading-tight';
+      line.textContent = text;
+      cell.append(line);
+      cell.title += `; ${title}`;
+    };
+    const cancels = move.cancels.filter((cancel) => cancel.from <= frame && frame <= cancel.to);
+    const conditions = [...new Set(cancels.map((cancel) => cancel.on))];
+    if (conditions.length > 0) {
+      cell.dataset.cancel = conditions.join(' ');
+      const targets = cancels.map((cancel) => `${cancel.into} on ${cancel.on}`).join(', ');
+      mark(conditions.map((on) => CANCEL_LABELS[on]).join(' '), `cancels into ${targets}`);
+    }
+    if (frame === cancelledAt) {
+      cell.dataset.cancelled = 'true';
+      mark('cxl', 'cancelled here');
+    }
+    const command = buffered.get(frame);
+    if (command !== undefined) {
+      cell.dataset.buffered = command;
+      mark('buf', `command ${command} entered the buffer`);
     }
     return cell;
   });

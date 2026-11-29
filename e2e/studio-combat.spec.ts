@@ -392,3 +392,84 @@ test('a P2 guard blocks: standing against the jab in the corner, crouching again
   await expect(block).toHaveText('none');
   await expect(health).toHaveText('930 / 1000');
 });
+
+test('chain: a buffered heavy and a special cancel the previous move; the timeline marks both', async ({
+  page,
+}, testInfo) => {
+  await page.goto(COMBAT_LAB);
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('chain');
+  await expectNeutralAtFrameZero(page);
+  const sequence = page.getByTestId('combat-p1-sequence');
+  const buffer = page.getByTestId('combat-p1-buffer');
+  const move = page.getByTestId('combat-p1-move');
+  const light = page.getByTestId('combat-timeline').getByRole('listitem');
+  const heavy = page.getByTestId('combat-timeline-1').getByRole('listitem');
+  await expect(page.getByRole('group', { name: 'Buffer and cancels' })).toContainText('P1 buffer');
+  await expect(sequence).toHaveText('none');
+  await expect(buffer).toHaveText('none');
+  // The light (3 / 2 / 6) cancels on hit on move frames 4..7: labelled in text and attribute.
+  await expect(light).toHaveText([
+    'S',
+    'S',
+    'S',
+    'A',
+    'Ahit',
+    'Rhit',
+    'Rhit',
+    'Rhit',
+    'R',
+    'R',
+    'R',
+  ]);
+  await expect(page.getByTestId('combat-timeline').locator('[data-cancel="hit"]')).toHaveCount(4);
+
+  // Light on frame 30, hit on 33 (hitstop 3). The heavy is pressed on frame 34, a frozen tick:
+  // it waits in the buffer while the light holds move frame 3.
+  await stepTo(page, 35);
+  await expect(move).toHaveText('light');
+  await expect(page.getByTestId('combat-hitstop')).toHaveText('2');
+  await expect(buffer).toHaveText('heavy (5 left)');
+  await expect(sequence).toHaveText('light (running)');
+  await expect(light.nth(3)).toHaveAttribute('data-buffered', 'heavy');
+  await expect(light.nth(3)).toHaveText('A▲buf');
+  await stepTo(page, 37);
+  await expect(buffer).toHaveText('heavy (5 left)');
+
+  // Frame 37 is the first unfrozen tick: instead of the light's move frame 4, the heavy starts.
+  await stepTo(page, 38);
+  await expect(move).toHaveText('heavy');
+  await expect(page.getByTestId('combat-p1-move-frame')).toHaveText('0');
+  await expect(buffer).toHaveText('none');
+  await expect(sequence).toHaveText('light (cancelled) → heavy (running)');
+  await expect(page.getByTestId('combat-timeline').locator('[data-cancelled]')).toHaveCount(1);
+  await expect(light.nth(4)).toHaveAttribute('data-cancelled', 'true');
+  await expect(light.nth(4)).toHaveText('Ahitcxl');
+  await expect(heavy).toHaveCount(19);
+  await expect(heavy.first()).toHaveText('S▲');
+  await expect(page.getByTestId('combat-timeline-1').locator('[data-cancel="either"]')).toHaveCount(
+    5,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('combat-lab-chain-buffered-cancel-frame-38.png'),
+    fullPage: true,
+  });
+
+  // The special's motion ends on frame 48, inside the heavy's window: the second cancel.
+  await button(page, 'Play').click();
+  await expect(sequence).toHaveText('light (cancelled) → heavy (cancelled) → special (completed)');
+  await button(page, 'Pause').click();
+  await expect(heavy.nth(6)).toHaveAttribute('data-cancelled', 'true');
+  await expect(heavy.nth(6)).toHaveText('Ah/bcxl');
+  await expect(page.getByTestId('combat-timeline-2').getByRole('listitem')).toHaveCount(29);
+  await expect(page.getByTestId('combat-p2-health')).toHaveText('780 / 1000');
+  await expect(page.getByTestId('combat-hit')).toHaveText('frame 54: P1 special hits P2 for 120');
+  await page.screenshot({
+    path: testInfo.outputPath('combat-lab-chain-complete.png'),
+    fullPage: true,
+  });
+
+  await button(page, 'Reset').click();
+  await expect(sequence).toHaveText('none');
+  await expect(buffer).toHaveText('none');
+  await expect(page.getByTestId('combat-timeline-1')).toHaveCount(0);
+});

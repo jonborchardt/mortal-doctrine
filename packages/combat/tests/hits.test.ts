@@ -28,6 +28,7 @@ const probe = (boxes: HitboxData[], hurtboxes: Move['hurtboxes'] = []): Move => 
   recovery: 0,
   hitboxes: [{ from: 0, to: 0, boxes }],
   hurtboxes,
+  cancels: [],
 });
 const box = (x: number, y: number, group = 0, damage = 100): HitboxData => ({
   x,
@@ -49,6 +50,7 @@ const box = (x: number, y: number, group = 0, damage = 100): HitboxData => ({
 /** Standing hurtbox: world x 49500..50500, y 0..2000 for the defender at x 50000 facing left. */
 const DEFENDER: FighterCombatData = {
   maxHealth: 1000,
+  buffer: 0,
   moves: [],
   hurtboxes: {
     standing: [{ x: -500, y: 0, width: 1000, height: 2000 }],
@@ -63,6 +65,7 @@ const inMove = (move: Move, connected: number[] = []): CombatAction => ({
   move: move.id,
   frame: 0,
   connected,
+  blocked: [],
 });
 
 const standing = (x: number, facing: 1 | -1): CombatFighter => ({
@@ -82,8 +85,14 @@ const hitsOf = (events: readonly CombatEvent[]) =>
 /** Player 0 attacks with `move`; player 1 stands with `DEFENDER` data. */
 const attack = (move: Move, options: { connected?: number[]; health?: number } = {}) => {
   const slice: CombatSlice = [
-    { data: attackerData(move), action: inMove(move, options.connected), health: 1000, hitstop: 0 },
-    { data: DEFENDER, action: NEUTRAL, health: options.health ?? 1000, hitstop: 0 },
+    {
+      data: attackerData(move),
+      action: inMove(move, options.connected),
+      health: 1000,
+      hitstop: 0,
+      buffered: [],
+    },
+    { data: DEFENDER, action: NEUTRAL, health: options.health ?? 1000, hitstop: 0, buffered: [] },
   ];
   expect(combatSliceSchema.parse(slice)).toEqual(slice);
   const result = updateCombatHits(slice, { inputs: NO_INPUT, frame: 41, fighters: FIGHTERS });
@@ -175,8 +184,14 @@ describe('whiffs', () => {
     ]) {
       const action = defender.moves.length > 0 ? inMove(defender.moves[0] as Move) : NEUTRAL;
       const slice: CombatSlice = [
-        { data: attackerData(overlapping), action: inMove(overlapping), health: 1000, hitstop: 0 },
-        { data: defender, action, health: defender.maxHealth, hitstop: 0 },
+        {
+          data: attackerData(overlapping),
+          action: inMove(overlapping),
+          health: 1000,
+          hitstop: 0,
+          buffered: [],
+        },
+        { data: defender, action, health: defender.maxHealth, hitstop: 0, buffered: [] },
       ];
       expect(updateCombatHits(slice, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS })).toEqual({
         slice,
@@ -187,8 +202,8 @@ describe('whiffs', () => {
 
   it('a neutral fighter never hits', () => {
     const slice: CombatSlice = [
-      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
-      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
     ];
     expect(
       updateCombatHits(slice, { inputs: NO_INPUT, frame: 0, fighters: FIGHTERS }).events,
@@ -206,12 +221,14 @@ describe('trades and health', () => {
         action: inMove(p0),
         health: health[0],
         hitstop: 0,
+        buffered: [],
       },
       {
         data: { ...attackerData(p1), maxHealth: 1000 },
         action: inMove(p1),
         health: health[1],
         hitstop: 0,
+        buffered: [],
       },
     ];
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;
@@ -249,8 +266,14 @@ describe('trades and health', () => {
 
   it('does not mutate its input', () => {
     const slice: CombatSlice = [
-      { data: attackerData(jabLike(5)), action: inMove(jabLike(5)), health: 1000, hitstop: 0 },
-      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0 },
+      {
+        data: attackerData(jabLike(5)),
+        action: inMove(jabLike(5)),
+        health: 1000,
+        hitstop: 0,
+        buffered: [],
+      },
+      { data: DEFENDER, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [] },
     ];
     const before = JSON.stringify(slice);
     const fighters = [standing(10_000, 1), standing(11_000, -1)] as const;

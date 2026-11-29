@@ -139,8 +139,9 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   rules in the `movement` README), (5) combat landing, (6) combat hits, (7) collect events; then
   `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
   where the fighter ended up afterwards, and hits are tested on the boxes of the state after the
-  tick (see Combat below). During hitstop phases 1 and 2 run as usual, phases 3 to 5 change
-  nothing and phase 6 only counts the hitstop down. The `rng` slice has no phase yet
+  tick (see Combat below). During hitstop phases 1 and 2 run as usual, phase 3 only records the
+  tick's commands in the input buffers, phases 4 and 5 change nothing and phase 6 only counts
+  the hitstop down. The `rng` slice has no phase yet
   (no gameplay draws), so `step` leaves it unchanged. The `arena` rules are read-only during a
   run; `createInitialState` and `deserializeState` check them against both fighters' pushboxes
   (width ≥ the two widest pushbox widths; `maxSeparation` above the two widest half-widths and
@@ -148,21 +149,32 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
 
 ### Combat
 
-**Implemented (M2.01 to M2.04, `@mortal-doctrine/combat`; data format, frame tables, the box
-query, the hit rules, the hit reactions and blocking are in its README).** Each fighter has combat data
-(`maxHealth`, a move list and default hurtboxes per stance,
-`createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter and an
-action: neutral, a move with its frame counter and the hit groups that already hit, or a stun
+**Implemented (M2.01 to M2.05, `@mortal-doctrine/combat`; data format, frame tables, the box
+query, the hit rules, the hit reactions, blocking, the input buffer and cancels are in its
+README).** Each fighter has combat data
+(`maxHealth`, the input `buffer` length, a move list and default hurtboxes per stance,
+`createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter, the
+`buffered` commands and an
+action: neutral, a move with its frame counter and the hit groups that already hit or were
+blocked, or a stun
 (`hitstun`, `blockstun`, `air` or `landing`) with its remaining frames and a not-yet-applied
 velocity. Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
 `pushback` and `launch`; and for a block its guard `level` (`high`, `mid`, `low`), `blockstun`,
-`blockPushback` and `chip` (default 0). Buffering and cancels, combo counting and scaling,
-knockdown and KO are later tickets.
+`blockPushback` and `chip` (default 0). Each move lists its `cancels`: the moves it can be
+cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). Combo
+counting and scaling, knockdown and KO are later tickets.
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
   move's total `T = startup + active + recovery` the action becomes neutral (`move-end`,
-  `completed`). Then a neutral fighter (also one whose move just ended) runs move selection.
+  `completed`). Then move selection runs over this tick's commands plus the fighter's buffered
+  ones: a neutral fighter (also one whose move or stun just ended) starts the first matching
+  move, and a fighter still in a move whose new frame lies in a cancel window whose condition
+  holds starts the first matching cancel target instead (`move-end` `cancelled`, then
+  `move-start`, on the tick the old move would have shown that frame). A start empties the
+  buffer. Otherwise buffered commands age by one tick (they last `buffer` unfrozen ticks) and a
+  fighter in a move or stun buffers this tick's commands; on a frozen tick commands are only
+  recorded.
 - **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
   who is grounded becomes neutral (`move-end`, `landed`).
 - **Phase 6, combat hits.** From the slice after phase 5, the end-of-tick `fighters` and this
@@ -202,8 +214,8 @@ knockdown and KO are later tickets.
 - **Hit reactions (M2.03).** A fighter hit on tick H reacts to the first hit it took: its move,
   if any, ends (`move-end` `interrupted`) and it enters `hitstun`, or `air` stun when airborne
   (`stun-start`); both fighters' `hitstop` becomes the largest hitstop of the tick's hits. Ticks
-  `H + 1 .. H + hitstop` are frozen: `command` events still fire, nothing else advances, and a
-  command recognised then starts nothing. From the first unfrozen tick `U`, `hitstun` lasts
+  `H + 1 .. H + hitstop` are frozen: `command` events still fire and enter the input buffers,
+  and nothing else advances. From the first unfrozen tick `U`, `hitstun` lasts
   exactly `hitstun` unfrozen ticks; on tick `U + hitstun` the fighter is neutral (`stun-end`)
   and may act. Frame advantage on hit is therefore `hitstun − (T − 1 − k)` for a move of `T`
   frames hitting on move frame `k`. An `air` stun lasts until the fighter lands and is followed

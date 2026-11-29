@@ -45,11 +45,13 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     histories: input.slice.history,
     facing: playerFacing(state),
   });
-  // Hitstop: phases 1 and 2 run as usual; phases 3 to 5 change nothing and phase 6 only counts
-  // the hitstop down (each owner checks the slice it is given).
-  // 3. Combat actions: running moves advance or complete and stuns count down or end, then
-  //    neutral fighters start the move this tick's commands select for their start-of-tick
-  //    stance.
+  // Hitstop: phases 1 and 2 run as usual; phase 3 only records this tick's commands in the
+  // input buffers, phases 4 and 5 change nothing and phase 6 only counts the hitstop down (each
+  // owner checks the slice it is given).
+  // 3. Combat actions: running moves advance or complete and stuns count down or end. Then this
+  //    tick's commands plus the buffered ones select a move for the start-of-tick stance: any
+  //    move for a neutral fighter, a cancel target for a fighter in an open cancel window.
+  //    Fighters that cannot act buffer this tick's commands.
   const actions = updateCombatActions(state.combat, {
     frame,
     fighters: state.fighters,
