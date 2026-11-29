@@ -26,7 +26,7 @@ const SEGMENT_FRAMES = 12;
 /**
  * One held input per segment; the motions are spelled out over a segment's frames. The buttons
  * are the fixture move set's: A1 light (low when crouching), A2 overhead (jumping attack in the
- * air), A3 heavy, and a quarter circle with A2 one frame after the fighter stood up, the special
+ * air), A3 heavy, and a quarter circle with A2 one frame after the first forward frame, the special
  * for a fighter facing right.
  */
 const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [

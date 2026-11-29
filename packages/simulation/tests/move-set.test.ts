@@ -18,7 +18,7 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
-const { RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
 /** Player 1 stands on the right: back is RIGHT, and at the right wall holding it moves nothing. */
 const STAND_GUARD = RIGHT;
 const CROUCH_GUARD = RIGHT | DOWN;
@@ -59,7 +59,7 @@ function close(): SimulationState {
 /**
  * Player 0's inputs for each move from its command in its stance, and the tick the move starts
  * on. The low crouches first, the jumping attack jumps first, and the special's button follows
- * its motion one tick after the fighter stood up from the down-forward.
+ * its motion one tick after the first forward tick.
  */
 const MOVES: readonly { id: string; start: number; inputs: (frame: number) => InputFrame }[] = [
   { id: 'light', start: 0, inputs: (f) => (f === 0 ? A1 : 0) },
@@ -201,10 +201,9 @@ describe('fixture move set', () => {
         const direction = f < each ? DOWN : f < 2 * each ? DOWN | RIGHT : forward;
         return direction | (f === press ? A2 : 0);
       };
-      const starts = trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], press + 2)
-        .flatMap(({ events }) => typed(events, 'move-start'))
-        .map((event) => 'move' in event && event.move);
-      return starts[0] ?? 'none';
+      return trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], press + 2)
+        .flatMap(({ events }) => events)
+        .find((event) => event.type === 'move-start')?.move;
     };
 
     // The motion's 12 frames run from the last down tick to the button: a roll of N ticks per
@@ -222,7 +221,7 @@ describe('fixture move set', () => {
           // With the forward itself: the fighter is still crouching from the down-forward at the
           // start of that tick, so no standing move starts, and a neutral fighter does not
           // buffer (ticket 0303).
-          expect(table[0], `hold ${hold}`).toBe('none');
+          expect(table[0], `hold ${hold}`).toBeUndefined();
           expect(table.slice(1, last + 1), `hold ${hold}`).toEqual(
             Array.from({ length: last }, () => 'special'),
           );
@@ -233,6 +232,16 @@ describe('fixture move set', () => {
         }
       },
     );
+
+    it('is the mirrored motion for player 1, who faces left: forward is LEFT', () => {
+      const motion = [DOWN, DOWN | LEFT, LEFT, LEFT | A2];
+      const events = trace(createInitialState(OPTIONS), (f) => [0, motion[f] ?? 0], 4).flatMap(
+        (tick) => tick.events,
+      );
+      expect(typed(events, 'move-start')).toEqual([
+        { type: 'move-start', frame: 3, player: 1, move: 'special' },
+      ]);
+    });
   });
 
   describe('guard levels', () => {

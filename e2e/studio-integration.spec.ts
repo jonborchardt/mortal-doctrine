@@ -337,7 +337,7 @@ const HITBOX: Rgb = [0xff, 0x7a, 0x66];
 // The fixture move set (`MOVE_SET_COMBAT_DATA` in `@mortal-doctrine/combat/testing`), for player
 // one on the keyboard. `keys`: the keys held on each tick up to the one the move starts on (the
 // low crouches first, the jumping attack jumps first, the special's button follows its motion
-// one tick after the fighter stood up). `startup`: the first active move frame. `box`: the
+// one tick after the first forward tick, inside the motion's 12 frames). `startup`: the first active move frame. `box`: the
 // hitbox on that frame, in sub-units from the fighter's origin, facing right.
 const MOVES = [
   {

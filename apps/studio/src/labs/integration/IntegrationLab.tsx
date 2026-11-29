@@ -385,9 +385,17 @@ export function IntegrationLab() {
           <li>I (2): overhead; in the air, the jumping attack.</li>
           <li>O (3): heavy.</li>
           <li>
-            Special: roll down, down-forward, forward, then press I (2) just after reaching forward.
-            The button must come within 12 frames (0.2 s) of leaving down. I pressed together with
-            forward does nothing, and I pressed too late is the overhead.
+            Special: roll down, down-forward, forward, then press the overhead button just after
+            reaching forward. Forward is toward the opponent, and down-forward is both keys held
+            together. From the starting sides, player 1 (facing right): S, then S + D, then D, then
+            I. Player 2 (facing left): numpad 5, then 5 + 4, then 4, then digit 2. After the
+            fighters have changed sides, use the other walk key (A for player 1, numpad 6 for player
+            2).
+          </li>
+          <li>
+            Special timing: the motion has 12 frames (0.2 s), counted from the last frame of down
+            alone up to and including the button. From neutral, the button pressed on the same frame
+            as the first forward does nothing, and pressed after the 12 frames it is the overhead.
           </li>
           <li>
             Light cancels into heavy and special on hit, heavy into special on hit or block (the
@@ -401,11 +409,13 @@ export function IntegrationLab() {
         <p>
           The clip readouts name the clip each fighter is drawn in and the clip frame. In a move,
           the clip frame is the move&apos;s own frame, counted from 0 on the tick the move starts;
-          in a stun it rises to the clip&apos;s end as the stun runs out. Both hold during hitstop.
-          The frame data of each move (startup, active, recovery, hitbox) is in the move set table
-          of <code>packages/combat/README.md</code>. Combat boxes draws each fighter&apos;s pushbox
-          (grey), hurtboxes (blue) and active hitboxes (red) from the simulation over the match:
-          step through a move with it on to compare the authored boxes with the pose.
+          in hitstun, blockstun and landing recovery it rises to the clip&apos;s end as the stun
+          runs out, and an air hit holds frame 0 until the fighter lands. All of them hold during
+          hitstop. The frame data of each move (startup, active, recovery, hitbox) is in the move
+          set table of <code>packages/combat/README.md</code>. Combat boxes draws each
+          fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes (red) from the
+          simulation over the match: step through a move with it on to compare the authored boxes
+          with the pose.
         </p>
         <p>
           Reset returns to the seeded fixture, paused at frame 0. Record restarts from the fixture,
