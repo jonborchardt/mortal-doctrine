@@ -24,13 +24,15 @@ const VIEW_BELOW = 24;
 
 type BoxKind = 'pushbox' | 'hurtbox' | 'hitbox';
 // Each kind has its own colour, dash pattern and text label, so it is not told by colour only.
-// All three measure at least 4.5:1 against the view background (#171717).
+// All three measure at least 7:1 against the view background, which is also the labels' halo.
 const BOX_STYLES: Record<BoxKind, { label: string; color: string; dash?: string; fill: string }> = {
   pushbox: { label: 'push', color: '#b8b0c8', dash: '4 3', fill: '0' },
   hurtbox: { label: 'hurt', color: '#5aa9ff', fill: '0.18' },
   hitbox: { label: 'hit', color: '#ff7a66', dash: '1.5 1.5', fill: '0.45' },
 };
-const PHASE_COLORS = { startup: '#8a6d1f', active: '#a33a2b', recovery: '#2f5f8a' } as const;
+// Cell backgrounds under #f5f5f5 text: 5.48:1, 6.02:1 and 6.16:1 (WCAG 1.4.3 asks for 4.5:1).
+const PHASE_COLORS = { startup: '#7a6016', active: '#a33a2b', recovery: '#2f5f8a' } as const;
+const VIEW_BACKGROUND = '#171717';
 
 interface Session {
   runner: SimulationRunner;
@@ -85,7 +87,9 @@ export function CombatLab() {
         write('move', action.kind === 'move' ? action.move : 'neutral');
         write('move-frame', action.kind === 'move' ? String(action.frame) : '-');
         write('phase', current < 0 ? 'neutral' : movePhase(scenario.move, current));
-        boxLayer.replaceChildren(...drawBoxes(state));
+        const boxes = drawBoxes(state);
+        write('hitboxes', String(boxes.hitboxes));
+        boxLayer.replaceChildren(...boxes.elements);
         timeline.replaceChildren(...drawTimeline(scenario, current));
       }
       request = requestAnimationFrame(loop);
@@ -159,17 +163,22 @@ export function CombatLab() {
           Reset
         </button>
       </div>
+      <p className="text-sm text-neutral-400">
+        P1&apos;s command fires on frame {scenario.start}: move frame 0 shows after{' '}
+        {scenario.start + 1} steps. The readout shows the move id, <code>{scenario.move.id}</code>.
+      </p>
       <dl
         id="combat-readouts"
+        role="group"
         aria-label="Player 1 action"
-        className="flex gap-6 font-mono text-sm text-neutral-400"
+        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
       >
         <div className="flex gap-2">
-          <dt>Move</dt>
+          <dt>P1 move</dt>
           <dd className="text-neutral-100" data-testid="combat-p1-move" data-readout="move" />
         </div>
         <div className="flex gap-2">
-          <dt>Move frame</dt>
+          <dt>P1 move frame</dt>
           <dd
             className="text-neutral-100"
             data-testid="combat-p1-move-frame"
@@ -177,8 +186,12 @@ export function CombatLab() {
           />
         </div>
         <div className="flex gap-2">
-          <dt>Phase</dt>
+          <dt>P1 phase</dt>
           <dd className="text-neutral-100" data-testid="combat-p1-phase" data-readout="phase" />
+        </div>
+        <div className="flex gap-2">
+          <dt>Hitboxes</dt>
+          <dd className="text-neutral-100" data-testid="combat-hitboxes" data-readout="hitboxes" />
         </div>
       </dl>
       <section aria-label="Phase timeline" className="font-mono text-xs">
@@ -193,18 +206,18 @@ export function CombatLab() {
         role="img"
         aria-label="Both fighters' pushboxes, hurtboxes and hitboxes"
         aria-describedby="combat-readouts"
-        className="w-full max-w-[720px] rounded bg-neutral-900"
+        className="w-full max-w-[720px] rounded"
+        style={{ backgroundColor: VIEW_BACKGROUND }}
         viewBox={`0 ${-VIEW_HEIGHT} ${VIEW_WIDTH} ${VIEW_HEIGHT + VIEW_BELOW}`}
       >
         <line x1={0} y1={0} x2={VIEW_WIDTH} y2={0} stroke="#8a8398" strokeWidth={1} />
         <g ref={boxesRef} fontFamily="monospace" fontSize={7} />
       </svg>
       <p className="text-sm text-neutral-400">
-        Player 1 plays the selected fixture move through production <code>step</code>: its command
-        fires on frame {scenario.start}, so the readout after {scenario.start + 1} steps shows move
-        frame 0. Boxes come from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code>{' '}
-        (push), drawn in world units (100 sub-units; y up, ground 0) in a 40000 sub-unit arena.
-        Player 2 stands still.
+        Player 1 plays the selected fixture move through production <code>step</code>. Boxes come
+        from <code>combatBoxes</code> (hurt, hit) and <code>pushboxOf</code> (push), drawn in world
+        units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit
+        arena. Player 2 stands still.
       </p>
     </section>
   );
@@ -230,13 +243,17 @@ function svg<K extends keyof SVGElementTagNameMap>(
   return element;
 }
 
-/** One labelled rectangle; `labelAt` is where its label sits relative to the box. */
+/**
+ * One rectangle and its label; `labelAt` is where the label sits relative to the box. The label
+ * has a halo in the background colour, so it reads on any fill; the caller draws all labels
+ * after all rectangles, so no rectangle covers one.
+ */
 function drawBox(
   box: WorldBox,
   kind: BoxKind,
   player: 0 | 1,
-  labelAt: 'above' | 'below',
-): SVGElement[] {
+  labelAt: 'above' | 'inside' | 'below',
+): [rect: SVGElement, label: SVGElement] {
   const style = BOX_STYLES[kind];
   const x = box.x / SUBUNITS_PER_UNIT;
   const top = -(box.y + box.height) / SUBUNITS_PER_UNIT;
@@ -254,27 +271,37 @@ function drawBox(
     ...(style.dash ? { 'stroke-dasharray': style.dash } : {}),
   });
   const label = svg('text', {
-    x,
-    y: labelAt === 'above' ? top - 2 : -box.y / SUBUNITS_PER_UNIT + 8,
+    x: labelAt === 'inside' ? x + 2 : x,
+    y: { above: top - 2, inside: top + 8, below: -box.y / SUBUNITS_PER_UNIT + 8 }[labelAt],
     fill: style.color,
+    stroke: VIEW_BACKGROUND,
+    'stroke-width': 3,
+    'stroke-linejoin': 'round',
+    'paint-order': 'stroke',
   });
   label.textContent = `P${player + 1} ${style.label}`;
   return [rect, label];
 }
 
-function drawBoxes(state: SimulationState): SVGElement[] {
+/** Every box's rectangle, then every label on top, and the number of active hitboxes. */
+function drawBoxes(state: SimulationState): { elements: SVGElement[]; hitboxes: number } {
   const boxes = combatBoxes(state.combat, state.fighters);
-  return PLAYERS.flatMap((player) => {
+  const drawn = PLAYERS.flatMap((player) => {
     const fighter = state.fighters[player];
     const { width, height } = pushboxOf(fighter);
     const pushbox = { x: fighter.x - width / 2, y: fighter.y, width, height };
     return [
-      // The pushbox label goes under the box, the others above theirs, so they do not collide.
-      ...drawBox(pushbox, 'pushbox', player, 'below'),
-      ...boxes[player].hurtboxes.flatMap((box) => drawBox(box, 'hurtbox', player, 'above')),
-      ...boxes[player].hitboxes.flatMap((box) => drawBox(box, 'hitbox', player, 'above')),
+      // Pushbox label under the box, hurtbox label inside its own top edge, hitbox label above:
+      // a hitbox stacked on a hurtbox then leaves both labels clear of the other rectangle.
+      drawBox(pushbox, 'pushbox', player, 'below'),
+      ...boxes[player].hurtboxes.map((box) => drawBox(box, 'hurtbox', player, 'inside')),
+      ...boxes[player].hitboxes.map((box) => drawBox(box, 'hitbox', player, 'above')),
     ];
   });
+  return {
+    elements: [...drawn.map(([rect]) => rect), ...drawn.map(([, label]) => label)],
+    hitboxes: boxes[0].hitboxes.length + boxes[1].hitboxes.length,
+  };
 }
 
 function drawTimeline(scenario: CombatScenario, current: number): HTMLLIElement[] {

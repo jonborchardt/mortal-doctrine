@@ -416,8 +416,11 @@ Constraints, Camera and Arena Labs exist. See [development.md](development.md#ad
 
 ## Deferred functionality (explicit non-goals of M0)
 
-Combat, hitboxes, combos, special moves, skeletal animation, characters,
+Hit resolution (damage, stun, blocking), combos, special moves, skeletal animation, characters,
 arenas, effects, audio, AI, menus, settings, persistence, networking, rollback.
-(Move execution with hitbox and hurtbox data exists since M2.01; hits do not resolve yet. The seeded RNG, simulation events, gamepad input, replays, opt-in render interpolation,
+
+Move execution with hitbox and hurtbox data exists since M2.01; hits do not resolve yet.
+
+(The seeded RNG, simulation events, gamepad input, replays, opt-in render interpolation,
 movement with jumping and pushbox collision, skeletal animation, the camera, the arena parallax engine (placeholder fixture only) and the effects engine (placeholder effects only) now exist;
 see above.)

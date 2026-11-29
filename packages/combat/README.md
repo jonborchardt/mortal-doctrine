@@ -1,7 +1,8 @@
 # @mortal-doctrine/combat
 
 **Layer:** `simulation` · **May depend on:** `@mortal-doctrine/sim-core`, `zod`
-(`@mortal-doctrine/commands` only for the types of the `./testing` fixture commands).
+(`@mortal-doctrine/commands` only for the `./testing` fixtures: the fixture command types and its
+`mirror` helper).
 
 Deterministic move execution: a command starts a move, the move runs through startup, active and
 recovery on exact frames, carries hitboxes and hurtboxes as data, and locks the fighter's
@@ -139,7 +140,8 @@ outside int32. Nothing stores them. Pushboxes are not part of this query: use
 ## Move/command cross-check (D7)
 
 `unknownMoveCommands([p0, p1], commandIds)` returns, in player then move-list order,
-`{ player, move }` (the move's index) for every move whose `command` is not among `commandIds`.
+`{ player, move, command }` (the move's index and the unknown id) for every move whose `command`
+is not among `commandIds`.
 It is the only implementation of that rule and has two reporters:
 
 - `simulation`'s state schema, with the ids of `state.commands.definitions`: path

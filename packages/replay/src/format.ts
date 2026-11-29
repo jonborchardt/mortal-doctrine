@@ -88,18 +88,17 @@ export const replaySchema = z
       options.combat,
       options.commands.map((definition) => definition.id),
     );
-    for (const { player, move } of unknown) {
+    for (const { player, move, command } of unknown) {
       ctx.addIssue({
         code: 'custom',
         path: ['options', 'combat', player, 'moves', move, 'command'],
-        message: `unknown command "${options.combat[player].moves[move]?.command}"`,
+        message: `unknown command "${command}"`,
       });
     }
     if (commandsFit && unknown.length === 0) {
       // Every field is valid on its own here, the commands fit the history and every move names
-      // a defined command, so what
-      // `createInitialState` still rejects is an arena that does not fit the fighters' pushboxes.
-      // The simulation's own validation is reused rather than copied.
+      // a defined command, so what `createInitialState` still rejects is an arena that does not
+      // fit the fighters' pushboxes. The simulation's own validation is reused rather than copied.
       try {
         createInitialState(options);
       } catch (cause) {

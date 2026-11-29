@@ -33,7 +33,7 @@ import {
 
 const MATCH_TICKS = 99 * 60;
 
-const DEFAULT_COMBAT = [DEFAULT_FIGHTER_COMBAT_DATA, DEFAULT_FIGHTER_COMBAT_DATA];
+const DEFAULT_COMBAT = [DEFAULT_FIGHTER_COMBAT_DATA, DEFAULT_FIGHTER_COMBAT_DATA] as const;
 
 /** What the recorder stores for a session created without `movement`, `arena` and `combat`. */
 const DEFAULT_MOVEMENT_AND_ARENA = {
@@ -509,7 +509,7 @@ describe('a session with movement parameters and arena rules', () => {
     movement: [RAMPED_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
     arena: { width: 80_000, maxSeparation: 50_000 },
     // No moves: what the recorder stores for a session created without `combat`.
-    combat: [DEFAULT_FIGHTER_COMBAT_DATA, DEFAULT_FIGHTER_COMBAT_DATA],
+    combat: DEFAULT_COMBAT,
   } satisfies InitialStateOptions;
   // Player one jumps forward every 50 frames and walks back in between; player two walks to the
   // right wall, so the pushboxes, the separation limit and the arena width all matter.

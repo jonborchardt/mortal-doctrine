@@ -283,21 +283,21 @@ describe('unknownMoveCommands', () => {
     const ids = FIXTURE_COMMANDS.map((command) => command.id);
     expect(unknownMoveCommands(DATA, ids)).toEqual([]);
     expect(unknownMoveCommands(DATA, ['punch', 'heavy'])).toEqual([
-      { player: 0, move: 1 },
-      { player: 0, move: 4 },
-      { player: 1, move: 1 },
-      { player: 1, move: 4 },
+      { player: 0, move: 1, command: 'kick' },
+      { player: 0, move: 4, command: 'kick' },
+      { player: 1, move: 1, command: 'kick' },
+      { player: 1, move: 4, command: 'kick' },
     ]);
     const second: FighterCombatData = {
       ...FIXTURE_COMBAT_DATA,
       moves: [{ ...JAB, command: 'missing' }, FLICK],
     };
     expect(unknownMoveCommands([FIXTURE_COMBAT_DATA, second], ids)).toEqual([
-      { player: 1, move: 0 },
+      { player: 1, move: 0, command: 'missing' },
     ]);
     expect(unknownMoveCommands([second, DEFAULT_FIGHTER_COMBAT_DATA], [])).toEqual([
-      { player: 0, move: 0 },
-      { player: 0, move: 1 },
+      { player: 0, move: 0, command: 'missing' },
+      { player: 0, move: 1, command: 'kick' },
     ]);
   });
 });
@@ -316,10 +316,15 @@ describe('schemas', () => {
     node[path.at(-1) ?? ''] = value;
     return schema.safeParse(copy).error?.issues[0]?.path;
   };
+  /** Asserts that setting `path` to `value` in `source` is rejected at `failing`. */
+  const rejecter =
+    (schema: Parameters<typeof issuePath>[0], source: unknown) =>
+    (path: (string | number)[], value: unknown, failing = path) =>
+      expect(issuePath(schema, source, path, value), path.join('.')).toEqual(failing);
+  const rejectsMove = rejecter(moveSchema, TWO_HIT);
 
   it('reject bad frame counts, stances, keys and boxes, naming the path', () => {
-    const rejects = (path: (string | number)[], value: unknown, failing = path) =>
-      expect(issuePath(moveSchema, TWO_HIT, path, value), path.join('.')).toEqual(failing);
+    const rejects = rejectsMove;
     rejects(['startup'], 1.5);
     rejects(['startup'], -1);
     rejects(['recovery'], 2 ** 31);
@@ -339,8 +344,7 @@ describe('schemas', () => {
   });
 
   it('reject ranges that are reversed, overlapping, out of the move or out of the active window', () => {
-    const rejects = (path: (string | number)[], value: unknown, failing = path) =>
-      expect(issuePath(moveSchema, TWO_HIT, path, value), path.join('.')).toEqual(failing);
+    const rejects = rejectsMove;
     // Hurtbox overrides are at 1..4 and 8..8; hitboxes at 2..3 and 5..6; active is 2..6 of 10.
     rejects(['hurtboxes', 0, 'from'], 5, ['hurtboxes', 0, 'to']);
     rejects(['hurtboxes', 1, 'from'], 4);
@@ -356,8 +360,7 @@ describe('schemas', () => {
   });
 
   it('reject duplicate move ids and bad default hurtboxes', () => {
-    const rejects = (path: (string | number)[], value: unknown) =>
-      expect(issuePath(fighterCombatDataSchema, FIXTURE_COMBAT_DATA, path, value)).toEqual(path);
+    const rejects = rejecter(fighterCombatDataSchema, FIXTURE_COMBAT_DATA);
     rejects(['moves', 3, 'id'], 'jab');
     rejects(['hurtboxes', 'crouching', 0, 'width'], 0);
     rejects(['hurtboxes', 'airborne'], undefined);
@@ -366,8 +369,7 @@ describe('schemas', () => {
   it('reject an action naming an unknown move or a frame past its end', () => {
     const slice = withActions(inMove(JAB, 8), NEUTRAL);
     expect(combatSliceSchema.parse(slice)).toEqual(slice);
-    const rejects = (path: (string | number)[], value: unknown) =>
-      expect(issuePath(combatSliceSchema, slice, path, value)).toEqual(path);
+    const rejects = rejecter(combatSliceSchema, slice);
     rejects([0, 'action', 'frame'], 9);
     rejects([0, 'action', 'frame'], -1);
     rejects([0, 'action', 'move'], 'uppercut');

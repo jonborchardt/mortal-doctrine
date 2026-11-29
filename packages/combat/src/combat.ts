@@ -336,12 +336,13 @@ export function combatBoxes(
       height: box.height,
     });
     const move = currentMove(slice[player]);
-    const at = (ranges: Move['hitboxes']) =>
-      action.kind === 'move'
-        ? ranges.find((range) => range.from <= action.frame && action.frame <= range.to)?.boxes
+    /** The boxes of the range covering the current move frame, if the fighter is in a move. */
+    const boxesAt = (key: 'hitboxes' | 'hurtboxes') =>
+      move && action.kind === 'move'
+        ? move[key].find((range) => range.from <= action.frame && action.frame <= range.to)?.boxes
         : undefined;
-    const hurtboxes = (move && at(move.hurtboxes)) ?? data.hurtboxes[stanceOf(fighter)];
-    const hitboxes = (move && at(move.hitboxes)) ?? [];
+    const hurtboxes = boxesAt('hurtboxes') ?? data.hurtboxes[stanceOf(fighter)];
+    const hitboxes = boxesAt('hitboxes') ?? [];
     return { hurtboxes: hurtboxes.map(toWorld), hitboxes: hitboxes.map(toWorld) };
   };
   return [boxesOf(0), boxesOf(1)];
@@ -349,15 +350,16 @@ export function combatBoxes(
 
 /**
  * The one move/command cross-check: every move whose `command` is not among `commandIds`, as
- * `{ player, move }` (move-list index), in player then move-list order.
+ * `{ player, move, command }` (move-list index and the unknown command id), in player then
+ * move-list order.
  */
 export function unknownMoveCommands(
   data: readonly [FighterCombatData, FighterCombatData],
   commandIds: readonly string[],
-): { readonly player: 0 | 1; readonly move: number }[] {
+): { readonly player: 0 | 1; readonly move: number; readonly command: string }[] {
   return PLAYERS.flatMap((player) =>
     data[player].moves.flatMap((move, index) =>
-      commandIds.includes(move.command) ? [] : [{ player, move: index }],
+      commandIds.includes(move.command) ? [] : [{ player, move: index, command: move.command }],
     ),
   );
 }

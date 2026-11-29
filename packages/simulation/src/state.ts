@@ -69,11 +69,11 @@ export const simulationStateSchema = z
     // Every move names a defined command (the rule itself lives in `combat`).
     const data = [state.combat[0].data, state.combat[1].data] as const;
     const ids = state.commands.definitions.map((definition) => definition.id);
-    for (const { player, move } of unknownMoveCommands(data, ids)) {
+    for (const { player, move, command } of unknownMoveCommands(data, ids)) {
       ctx.addIssue({
         code: 'custom',
         path: ['combat', player, 'data', 'moves', move, 'command'],
-        message: `unknown command "${data[player].moves[move]?.command}"`,
+        message: `unknown command "${command}"`,
       });
     }
   })

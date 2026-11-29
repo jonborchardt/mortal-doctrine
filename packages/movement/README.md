@@ -5,7 +5,7 @@
 Deterministic fighter movement: walking, crouching, jumping with integer sub-unit kinematics,
 facing, gameplay arena bounds, an optional separation limit and pushbox separation. It owns the
 `fighters` slice of simulation state (schemas, initial value, pure update, events) and the arena
-rules schema; `@mortal-doctrine/simulation` composes it as phase 3 of `step` and stores the rules
+rules schema; `@mortal-doctrine/simulation` composes it as phase 4 of `step` and stores the rules
 in `state.arena`.
 
 **Non-goals:** dashes, runs, air actions, air control or friction; hit/hurt boxes, knockback,

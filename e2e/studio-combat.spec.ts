@@ -19,6 +19,7 @@ async function expectNeutralAtFrameZero(page: Page) {
   await expect(page.getByTestId('combat-p1-move-frame')).toHaveText('-');
   await expect(page.getByTestId('combat-p1-phase')).toHaveText('neutral');
   await expect(boxes(page, 'hitbox')).toHaveCount(0);
+  await expect(page.getByTestId('combat-hitboxes')).toHaveText('0');
 }
 
 test('combat lab is listed under Simulation and loads directly, paused at frame 0', async ({
@@ -44,6 +45,11 @@ test('combat lab is listed under Simulation and loads directly, paused at frame 
   await expect(button(page, 'Reset')).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Move' })).toHaveValue('jab');
   await expectNeutralAtFrameZero(page);
+  // The readouts are a named group, and the note by the controls says when the command fires.
+  await expect(page.getByRole('group', { name: 'Player 1 action' })).toContainText('P1 move');
+  await expect(
+    page.getByText('command fires on frame 2: move frame 0 shows after 3 steps'),
+  ).toBeVisible();
 
   // Both fighters' pushboxes and default hurtboxes, each with a text label.
   await expect(boxes(page, 'pushbox')).toHaveCount(2);
@@ -90,6 +96,7 @@ test('jab: startup on the frame before, active with a hitbox on the first active
   await expect(phase).toHaveText('active');
   await expect(boxes(page, 'hitbox')).toHaveCount(1);
   await expect(boxes(page, 'hitbox')).toHaveAttribute('data-player', '1');
+  await expect(page.getByTestId('combat-hitboxes')).toHaveText('1');
   // World units: fighter x 100 + box x 30, 50 wide; top = -(80 + 20).
   await expect(boxes(page, 'hitbox')).toHaveAttribute('x', '130');
   await expect(boxes(page, 'hitbox')).toHaveAttribute('y', '-100');
@@ -149,6 +156,7 @@ test('review evidence: two-hit startup, active and recovery frames with boxes', 
     await stepTo(page, steps);
     await expect(phase).toHaveText(expected);
     await expect(boxes(page, 'hitbox')).toHaveCount(hitboxes);
+    await expect(page.getByTestId('combat-hitboxes')).toHaveText(String(hitboxes));
     await page.screenshot({
       path: testInfo.outputPath(`combat-lab-two-hit-frame-${steps}-${expected}.png`),
       fullPage: true,
