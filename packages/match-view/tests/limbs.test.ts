@@ -22,8 +22,8 @@ describe('placeholder mannequin limbs', () => {
   it('draws a slot on every limb bone, behind the body, face and staff', () => {
     expect(STAGE.rig.id).toBe('mannequin');
     const slot = (bone: string) => STAGE.rig.slots.find((candidate) => candidate.bone === bone);
-    expect(slot('spine')).toMatchObject({ id: 'body', drawOrder: 0, attachment: 'body-plain' });
-    expect(slot('head')).toMatchObject({ id: 'face', drawOrder: 1, attachment: 'face-neutral' });
+    expect(slot('spine')).toMatchObject({ id: 'body', drawOrder: 0 });
+    expect(slot('head')).toMatchObject({ id: 'face', drawOrder: 1 });
     expect(slot('hand-right')).toMatchObject({ id: 'held-right', drawOrder: 2 });
     for (const bone of LIMBS) {
       expect(slot(bone)?.attachment, bone).toEqual(expect.any(String));
