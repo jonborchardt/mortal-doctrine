@@ -40,7 +40,10 @@ interface Actions {
   /** Start positions, or both fighters walked to the wall on `corner`'s side. */
   reset(corner?: 'left' | 'right'): void;
   setP2Source(source: P2Source): void;
-  /** Starts a new recording of player 2's device input, or stops the running one. */
+  /**
+   * Starts a new recording of player 2's device input (the source becomes the device), or stops
+   * the running one (the source becomes playback).
+   */
   setRecording(recording: boolean): void;
   /** Shows or hides the combat debug overlay (hitboxes, hurtboxes, pushboxes). */
   showBoxes(visible: boolean): void;
@@ -88,14 +91,13 @@ export function SandboxLab() {
         let take: InputFrame[] | null = null;
         let recorded: readonly InputFrame[] = [];
         // Sampled once per simulation tick, stepped ticks included: a key held while Step is
-        // pressed drives that tick. Player 2's device drives it while recording.
+        // pressed drives that tick. Recording sets the source to the device.
         const ticks = createTickSource(
           () => runner.state,
           () => {
             const device = captures[1].sample();
             take?.push(device);
-            const p2 =
-              take || source === 'device' ? device : dummy.input(source, runner.state, recorded);
+            const p2 = source === 'device' ? device : dummy.input(source, runner.state, recorded);
             return [captures[0].sample(), p2];
           },
         );
@@ -158,8 +160,11 @@ export function SandboxLab() {
             dummy.reset();
           },
           setRecording(next) {
-            if (take) recorded = take;
+            // An empty take keeps the previous recording.
+            if (take?.length) recorded = take;
             take = next ? [] : null;
+            // Player 2's device drives it while recording; the take is what Playback loops.
+            source = next ? 'device' : 'playback';
             dummy.reset();
           },
           showBoxes(visible) {
@@ -313,7 +318,7 @@ export function SandboxLab() {
             type="button"
             className={pressableClass}
             aria-pressed={p2Source === source}
-            disabled={!ready}
+            disabled={!ready || recording}
             onClick={() => {
               actionsRef.current?.setP2Source(source);
               setP2Source(source);
@@ -322,16 +327,11 @@ export function SandboxLab() {
             {name}
           </button>
         ))}
-        {button('Record', !recording, (actions) => {
-          actions.setRecording(true);
-          setRecording(true);
-        })}
-        {button('Stop', recording, (actions) => {
-          actions.setRecording(false);
-          setRecording(false);
-          // The new take is what Playback loops.
-          actions.setP2Source('playback');
-          setP2Source('playback');
+        {/* One button, like Pause / Play: it stays enabled, so it keeps keyboard focus. */}
+        {button(recording ? 'Stop' : 'Record', true, (actions) => {
+          actions.setRecording(!recording);
+          setRecording(!recording);
+          setP2Source(recording ? 'playback' : 'device');
         })}
         <span className="font-mono text-xs">
           Recorded frames <span data-testid="sandbox-recording" data-readout="recording" />
@@ -448,11 +448,11 @@ export function SandboxLab() {
         Training: a Player 2 dummy replaces player 2&apos;s keys and pad. Block all holds back while
         player 1 is in a move (down-back against a low); Block after first hit only guards once a
         hit has landed, until it has stood free for a second. Record captures player 2&apos;s own
-        input tick by tick, and Stop loops it as Playback (raw left and right, so record on the side
-        you play it on). Startup is the last move&apos;s; Frame advantage is the defender&apos;s
-        first free frame minus the attacker&apos;s after the last hit or block (positive: the
-        attacker acts first); Last combo shows the live totals, then those it ended with. Actions
-        read move and frame, or stun and frames left.
+        input tick by tick (the dummy is off meanwhile), and Stop loops it as Playback (raw left and
+        right, so record on the side you play it on). Startup is the last move&apos;s; Frame
+        advantage is the defender&apos;s first free frame minus the attacker&apos;s after the last
+        hit or block (positive: the attacker acts first); Last combo shows the live totals, then
+        those it ended with. Actions read move and frame, or stun and frames left.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

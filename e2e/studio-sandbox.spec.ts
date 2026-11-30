@@ -419,13 +419,24 @@ test('training: the block dummy guards the heavy, a standing one is hit; recordi
   // (numpad 4) and two of nothing; Stop plays them back in a loop.
   await button(page, 'Reset').click();
   await expect(readout(page, 'frame')).toHaveText('0');
+  await select('Stand');
   await button(page, 'Record').click();
+  // The control keeps keyboard focus, and the selector shows what drives player two: its own
+  // device, with no other choice until Stop.
+  await expect(button(page, 'Stop')).toBeFocused();
+  await expect(dummy('Off')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dummy('Stand')).toHaveAttribute('aria-pressed', 'false');
+  for (const name of ['Off', 'Stand', 'Block all', 'Playback'])
+    await expect(dummy(name), name).toBeDisabled();
   await expect(readout(page, 'recording')).toHaveText('recording 0');
   await stepHolding(page, ['Numpad4'], 3);
   await expect(readout(page, 'recording')).toHaveText('recording 3');
   await stepHolding(page, [], 2);
   await button(page, 'Stop').click();
+  await expect(button(page, 'Record')).toBeFocused();
   await expect(dummy('Playback')).toHaveAttribute('aria-pressed', 'true');
+  for (const name of ['Off', 'Stand', 'Block all', 'Playback'])
+    await expect(dummy(name), name).toBeEnabled();
   await stepHolding(page, [], 1);
   await expect(readout(page, 'recording')).toHaveText('5');
   // One step of the loop has run; nine more complete two loops: six ticks walking at 400.

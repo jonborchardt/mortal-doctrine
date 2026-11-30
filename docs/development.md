@@ -161,8 +161,9 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   `low` hitbox; with no proximity guard in the engine a standing dummy walks back while it
   guards outside blockstun, and it cannot stop a high/low mix inside one blockstun. Block after
   first hit guards only once a hit has landed, until the dummy has been neutral for
-  `REARM_FRAMES` (60) ticks. Record / Stop capture player 2's sampled device frames into memory
-  and Playback loops them (raw left/right, not mirrored). Reset left corner / Reset right corner
+  `REARM_FRAMES` (60) ticks. Record / Stop (one button; while recording the dummy is off and the
+  selector locked) capture player 2's sampled device frames into memory and Playback loops them
+  (raw left/right, not mirrored). Reset left corner / Reset right corner
   reset and then walk both fighters to that wall with scripted, unpresented, unrecorded ticks,
   so the frame readout starts above 0. Frame-data readouts are folded from the events: last
   move and its startup, last hit or block with its damage and frame advantage (defender's first
