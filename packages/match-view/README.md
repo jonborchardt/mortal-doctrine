@@ -6,7 +6,8 @@
 `./testing` also uses `audio`, `commands` and the other packages' `./testing` fixtures.
 
 The match as it is shown: the one composition of the M1 presentation systems, used by
-`apps/game` and by the Studio Integration Lab (`/labs/integration`, this package's lab). It fixes
+`apps/game`, by the Studio Integration Lab (`/labs/integration`, this package's lab) and by the
+Combat Sandbox (`/labs/sandbox`). It fixes
 the order of a display frame: per-tick capture → `step` → camera and audio per tick → one draw
 through the camera's view. It names no rig, arena, cue or effect: callers pass them in. The
 placeholder match (mannequins with drawn limbs, placeholder arena, tone cues) is the
@@ -35,6 +36,7 @@ pose function is the caller's); round timer, names, portraits and meters in the 
 | `HudView`, `HudPlayerView`, `HudCombo`, `HudMemory`                          | `HudView` is one `{ health, trail, combo }` per player: fractions of max health, and that player's combo as attacker, `{ hits, damage }` or `null`. `HudMemory` is plain data.                                                                                                     |
 | `HUD_TRAIL_HOLD_FRAMES`, `HUD_TRAIL_DRAIN_FRAMES`, `HUD_COMBO_LINGER_FRAMES` | The HUD's timing constants: `H = 30`, a drain of `1 / 60` of max health per frame, `L = 60`. Not options.                                                                                                                                                                          |
 | `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                        |
+| `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` on both fighters' combat data: free play, health refills when a combo against a fighter ends. For `apps/game` and the Combat Sandbox; the Integration Lab keeps `SESSION_OPTIONS`.                                                       |
 | `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                |
 | `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `fighterClip(state, player)` is `{ clip, frame }`, `fighterPose(state, player)` that clip sampled there.                                                                                                                                             |
 | `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                  |
@@ -124,7 +126,9 @@ same values:
   computed in closed form from the held value, the last damage frame and `state.frame`. The
   health before each damage event of a batch is rebuilt forward from the previously drawn health
   and the batch's damage events in order, clamped at 0 (on a first draw, backward from the drawn
-  health).
+  health). A `combo-end` on a player whose data has `refillOnComboEnd` puts that rebuilt health
+  back at `maxHealth`, as the simulation does, so a refill and a new hit in one batch hold the
+  trail where one tick per draw holds it. After a refill the bar and the trail are both full.
 - **Combo.** While `state.combat[attacker].combo` is non-null (from one hit) the readout shows
   its `{ hits, damage }`. Otherwise, after a `combo-end` with frame `e` (the last one of a
   batch), it shows that event's totals on drawn frames `e + 1 .. e + L`, `L = 60`
@@ -186,5 +190,8 @@ mount.dispose();
   camera and the tick split. The stage needs WebGL: its build, release and remount are covered in
   the browser by `e2e/game.spec.ts` and `e2e/studio-integration.spec.ts`.
 - **Used by** `apps/game` (`src/match.ts`, with the `./testing` fixture until content packages
-  exist, #226) and the Integration Lab, whose Node tests
-  (`apps/studio/tests/integration-*.test.ts`) run the presenter and the fixture headless.
+  exist, #226), the Integration Lab, whose Node tests
+  (`apps/studio/tests/integration-*.test.ts`) run the presenter and the fixture headless, and the
+  Combat Sandbox (`/labs/sandbox`), which wires the same exports as the game with
+  `PLAYGROUND_SESSION_OPTIONS` (headless in `apps/studio/tests/sandbox-fight.test.ts`, in the
+  browser in `e2e/studio-sandbox.spec.ts`).

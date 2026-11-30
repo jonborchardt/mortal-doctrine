@@ -30,9 +30,9 @@ const INITIAL = createInitialState({
 });
 
 /** `count` ticks of `script` from the chain fixture, with the simulation's own event stamps. */
-function run(script: (frame: number) => FrameInputs, count: number): Tick[] {
+function run(script: (frame: number) => FrameInputs, count: number, initial = INITIAL): Tick[] {
   const ticks: Tick[] = [];
-  let state = INITIAL;
+  let state = initial;
   for (let i = 0; i < count; i++) {
     const result = step(state, script(state.frame));
     ticks.push(result);
@@ -45,9 +45,13 @@ function run(script: (frame: number) => FrameInputs, count: number): Tick[] {
  * Draws frame 0, then each frame in `draws` with the events of every tick since the previous
  * draw. Returns the view model by drawn frame.
  */
-function feed(ticks: readonly Tick[], draws: readonly number[]): Map<number, HudView> {
+function feed(
+  ticks: readonly Tick[],
+  draws: readonly number[],
+  initial = INITIAL,
+): Map<number, HudView> {
   const views = new Map<number, HudView>();
-  let { memory, view } = hudStep(undefined, INITIAL, []);
+  let { memory, view } = hudStep(undefined, initial, []);
   views.set(0, view);
   let drawn = 0;
   for (const frame of draws) {
@@ -71,10 +75,11 @@ const CHAIN = run((frame) => (frame < 120 ? combatChainScript(frame) : [0, 0]), 
 // The chain, then player 0 walks in again and its light (pressed on 92) hits on tick 95, while
 // the trail drains; that one-hit combo ends on tick 111.
 const SECOND_PRESS = 92;
-const TWICE = run((frame) => {
+const TWICE_SCRIPT = (frame: number): FrameInputs => {
   if (frame < 84) return combatChainScript(frame);
   return [frame < SECOND_PRESS ? InputBit.RIGHT : frame === SECOND_PRESS ? InputBit.A1 : 0, 0];
-}, 200);
+};
+const TWICE = run(TWICE_SCRIPT, 200);
 const names = (ticks: readonly Tick[]) =>
   ticks
     .flatMap((tick) => tick.events)
@@ -260,6 +265,44 @@ describe('batching ticks into draws', () => {
     ).process.getBuiltinModule('node:fs');
     const source = readFileSync(new URL('../src/hud-model.ts', import.meta.url), 'utf8');
     expect(source).not.toContain('pixi.js');
+  });
+});
+
+describe('a refill (refillOnComboEnd): health rises when the combo on the player ends', () => {
+  const REFILL = { ...CHAIN_COMBAT_DATA, refillOnComboEnd: true };
+  const START = createInitialState({
+    commands: CHAIN_COMMANDS,
+    combat: [REFILL, REFILL],
+    arena: COMBAT_LAB_ARENA,
+  });
+  // `TWICE` with refills: the same events, health back at full after ticks 81 and 111.
+  const ticks = run(TWICE_SCRIPT, 200, START);
+  const each = feed(ticks, range(1, 200), START);
+
+  it('shows health 1 with the trail on it after the combo-end tick, and the next hit from full', () => {
+    expect(names(ticks)).toEqual(names(TWICE));
+    expect(each.get(81)![1]).toMatchObject({ health: 0.78, trail: 1 });
+    expect(each.get(82)![1]).toMatchObject({ health: 1, trail: 1 });
+    // The second combo's hit (tick 95): the trail holds at the full bar, not at the old drain.
+    expect(each.get(96)![1]).toMatchObject({ health: 0.97, trail: 1 });
+    expect(each.get(112)![1]).toMatchObject({ health: 1, trail: 1 });
+    for (const [frame, view] of each)
+      for (const { health, trail } of view) {
+        expect(trail, `frame ${frame}`).toBeGreaterThanOrEqual(health);
+        expect(trail, `frame ${frame}`).toBeLessThanOrEqual(1);
+      }
+  });
+
+  it.each([
+    ['fixed batches of 3 ticks', range(3, 198, 3)],
+    ['a batch holding the whole chain and its refill', [10, 30, 90, 91, 200]],
+    // 60..100 holds the refill (81) and the next hit (95) on the refilled bar.
+    ['a batch with a refill and then a new hit', [60, 100, 105, 200]],
+    ['a batch with a refill, a hit and its refill', [60, 180, 200]],
+    ['one draw of everything', [200]],
+  ])('%s: shows what one tick per draw shows', (_name, draws) => {
+    for (const [frame, view] of feed(ticks, draws, START))
+      expect(view, `frame ${frame}`).toEqual(each.get(frame));
   });
 });
 

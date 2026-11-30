@@ -363,6 +363,60 @@ describe('the juggle limit through step', () => {
   });
 });
 
+describe('refillOnComboEnd: health returns when a combo against the fighter ends', () => {
+  const REFILL: FighterCombatData = { ...CHAIN_COMBAT_DATA, refillOnComboEnd: true };
+  const health = (ticks: readonly Tick[], index: number) =>
+    tickAt(ticks, index).state.combat[1].health;
+
+  it('the chain: 780 until the combo-end tick (81), 1000 after it; unchanged without the flag', () => {
+    const ticks = trace(createInitialState(chainOptions(REFILL)), combatChainScript, 240);
+    expect(health(ticks, 54)).toBe(780);
+    expect(health(ticks, 80)).toBe(780);
+    expect(names([tickAt(ticks, 81)])).toContain('81 combo-end P1 3 220');
+    expect(health(ticks, 81)).toBe(1000);
+    // The second loop's first hit lands on a full bar.
+    expect(health(ticks, 153)).toBe(970);
+    // Same events as without the flag; there the health only falls.
+    const plain = trace(createInitialState(chainOptions()), combatChainScript, 240);
+    expect(ticks.map((tick) => tick.events)).toEqual(plain.map((tick) => tick.events));
+    expect(health(plain, 81)).toBe(780);
+    expect(health(plain, 239)).toBe(560);
+  });
+
+  // Player 1 guards the first loop's light on the tick it connects (back is RIGHT).
+  const guarded: InputProvider = (frame) => [combatChainScript(frame)[0], frame === 33 ? RIGHT : 0];
+
+  it('chip from a block stays until the next combo against the fighter ends', () => {
+    const ticks = trace(createInitialState(chainOptions(REFILL)), guarded, 240);
+    expect(names([tickAt(ticks, 33)])[0]).toMatch(/^33 block P1 /);
+    const chipped = health(ticks, 33);
+    expect(chipped).toBeLessThan(1000);
+    const end = ticks.findIndex(({ events }) => events.some((event) => event.type === 'combo-end'));
+    expect(end).toBeGreaterThan(33);
+    // The blockstun's own end refilled nothing.
+    for (let index = 33; index < end; index++)
+      expect(health(ticks, index)).toBeLessThanOrEqual(chipped);
+    expect(health(ticks, end)).toBe(1000);
+  });
+
+  it('round-trips its schema and replays identically, also after a restore mid-combo', () => {
+    const run = () => trace(createInitialState(chainOptions(REFILL)), combatChainScript, 240);
+    const first = run();
+    expect(run().map((tick) => serializeState(tick.state))).toEqual(
+      first.map((tick) => serializeState(tick.state)),
+    );
+    const middle = tickAt(first, 60).state;
+    const restored = simulationStateSchema.parse(JSON.parse(JSON.stringify(middle)));
+    expect(restored).toEqual(middle);
+    expect(restored.combat[1].data.refillOnComboEnd).toBe(true);
+    const rest = trace(restored, combatChainScript, 240 - 61);
+    expect(rest.map((tick) => serializeState(tick.state))).toEqual(
+      first.slice(61).map((tick) => serializeState(tick.state)),
+    );
+    expect(rest.map((tick) => tick.events)).toEqual(first.slice(61).map((tick) => tick.events));
+  });
+});
+
 describe('validation', () => {
   it('createInitialState rejects bad combo data, naming the path', () => {
     const create = (change: object) => () =>

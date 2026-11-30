@@ -228,6 +228,34 @@ describe('the end of a combo', () => {
     },
   );
 
+  it('refills a defender with refillOnComboEnd to maxHealth on the combo-end tick only', () => {
+    const REFILL: FighterCombatData = { ...BASE, refillOnComboEnd: true };
+    const context = { frame: 20, fighters: GROUNDED, commands: [] };
+    const [attacker, defender] = stunned(stun('hitstun', 0));
+    const healthAfter = (value: CombatSlice) => {
+      expect(combatSliceSchema.parse(JSON.parse(JSON.stringify(value)))).toEqual(value);
+      const result = updateCombatActions(value, context);
+      expect(combatSliceSchema.parse(JSON.parse(JSON.stringify(result.slice)))).toEqual(
+        result.slice,
+      );
+      return result.slice[1].health;
+    };
+    const flagged = { ...defender, data: REFILL };
+    expect(healthAfter([attacker, flagged])).toBe(1000);
+    // Without the flag, and with it on the attacker only, nothing changes.
+    expect(healthAfter([attacker, defender])).toBe(850);
+    expect(healthAfter([{ ...attacker, data: REFILL }, defender])).toBe(850);
+    // The stun still counting: the combo lives, so no refill yet.
+    expect(healthAfter([attacker, { ...flagged, action: stun('hitstun', 2) }])).toBe(850);
+    // A blockstun ending with no combo against the fighter: chip stays.
+    expect(
+      healthAfter([
+        { ...attacker, combo: null },
+        { ...flagged, action: stun('blockstun', 0) },
+      ]),
+    ).toBe(850);
+  });
+
   it('lives on while the stun counts down and through air into landing', () => {
     const counting = updateCombatActions(stunned(stun('hitstun', 2)), {
       frame: 20,

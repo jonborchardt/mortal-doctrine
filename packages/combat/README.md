@@ -66,13 +66,17 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   `either` or `always` (see Buffer and cancels). Entries may overlap and may name the same
   target.
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
-airborne }, scaling?, maxAirHits? }`: the starting health (> 0), the input buffer length
+airborne }, scaling?, maxAirHits?, refillOnComboEnd? }`: the starting health (> 0), the input buffer length
   `buffer` in frames (≥ 0, required; `0` means no buffering), the move list (ids unique, order is
   priority) and the default hurtboxes per stance. Optional, for this fighter's combos (see
   Combos): `scaling`, a non-empty list of integer percentages in `0..100` (absent: 100 % for
   every hit), and `maxAirHits` (> 0; absent: no limit). Omitted from `createInitialState`, a
   fighter gets `DEFAULT_FIGHTER_COMBAT_DATA`: `maxHealth` 1000, `buffer` 0, no moves, no
-  hurtboxes, no scaling, no limit.
+  hurtboxes, no scaling, no limit. Optional, for training playgrounds: `refillOnComboEnd`
+  (boolean; absent: health never rises). When it is `true` on a fighter, that fighter's health
+  is `maxHealth` again after the tick on which a combo against it ends (phase 3, the tick of
+  that `combo-end`; no extra event). Chip damage from blocks is not a combo, so it stays until
+  the next combo against the fighter ends; a fighter chipped to 0 stays at 0.
 - **Slice** `combat: [{ data, action, health, hitstop, buffered, combo }, …]`. `combo` is this
   fighter's live combo on the opponent, `{ hits, damage, airHits }` (`hits` > 0, `damage` ≥ 0 and a safe integer rather than an int32, as it sums hits,
   `0 ≤ airHits ≤ hits`), or `null`; it is only allowed while the opponent is in `hitstun`, `air`
@@ -114,7 +118,8 @@ landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
   `T` the action becomes neutral (`move-end`, reason `completed`). A `hitstun`, `blockstun` or
   `landing` stun
   whose `frames` is 0 ends: the action becomes neutral (`stun-end`), and the opponent's combo
-  ends with it (`combo-end`, `combo` becomes `null`); otherwise `frames` goes
+  ends with it (`combo-end`, `combo` becomes `null`, and the fighter's health returns to
+  `maxHealth` if its data has `refillOnComboEnd`); otherwise `frames` goes
   down by 1 (an `air` stun just continues) and a pending `velocity` is cleared, because movement
   gets it on this tick. Then move selection runs for a fighter that is neutral (also when its
   move or stun just ended) or still in a move with an open cancel window, over this tick's
