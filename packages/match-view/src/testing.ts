@@ -5,7 +5,6 @@ import {
   defineClip,
   key,
   loadClip,
-  sample,
   type AnimatedPose,
   type Clip,
 } from '@mortal-doctrine/animation';
@@ -30,7 +29,6 @@ import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
 import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
-import type { FighterState } from '@mortal-doctrine/movement';
 import { extendRig, loadRig, type RigData } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
@@ -38,7 +36,8 @@ import {
   type InitialStateOptions,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
-import type { MatchStageOptions, PresenterOptions } from './index';
+import { clipFor, poseFor } from './clip-table';
+import type { ClipTable, MatchStageOptions, PresenterOptions } from './index';
 
 /** The fixture every placeholder match starts from: both fighters carry the fixture move set. */
 export const SEED = 1_180_199;
@@ -107,77 +106,34 @@ export const CUES: readonly CueDefinition[] = [
   { id: 'block', bus: 'sfx', variations: ['block-clack'], events: ['block'] },
 ];
 
-const WALK = loadClip(WALK_CYCLE);
-const AIR = loadClip(RAISE_STAFF);
-const IDLE = loadClip(defineClip('idle', 1, {}));
-const CROUCH = loadClip(
-  defineClip('crouch', 1, { bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } } }),
-);
-const MOVES = new Map(Object.entries(MOVE_CLIPS).map(([id, data]) => [id, loadClip(data)]));
-const STUNS = {
+/** The placeholder clip table: the animation fixtures' clips, moves by move id (`MOVE_CLIPS`). */
+export const CLIPS: ClipTable = {
+  moves: new Map(Object.entries(MOVE_CLIPS).map(([id, data]) => [id, loadClip(data)])),
   hitstun: { standing: loadClip(HITSTUN_STANDING), crouching: loadClip(HITSTUN_CROUCHING) },
   blockstun: { standing: loadClip(BLOCKSTUN_STANDING), crouching: loadClip(BLOCKSTUN_CROUCHING) },
+  airStun: loadClip(HITSTUN_AIR),
+  landing: loadClip(LANDING),
+  idle: loadClip(defineClip('idle', 1, {})),
+  walk: loadClip(WALK_CYCLE),
+  crouch: loadClip(
+    defineClip('crouch', 1, { bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } } }),
+  ),
+  air: loadClip(RAISE_STAFF),
 };
-const HIT_IN_AIR = loadClip(HITSTUN_AIR);
-const LAND = loadClip(LANDING);
 
-type FighterActivity = 'idle' | 'walk' | 'crouch' | 'air';
+export { fighterActivity } from './clip-table';
 
-export function fighterActivity(fighter: FighterState): FighterActivity {
-  if (!fighter.grounded) return 'air';
-  if (fighter.crouching) return 'crouch';
-  return fighter.vx === 0 ? 'idle' : 'walk';
-}
-
-/**
- * The clip fighter `player` is shown in and the clip frame it is sampled at. A function of the
- * snapshot only, not an animation state machine:
- *
- * - in a move, the move's clip (`MOVE_CLIPS`, by move id) at the action's own `frame`;
- * - stunned, the stun's clip at `duration - frames left` (hitstun and blockstun by stance, the
- *   landing, or the one held pose of an air stun);
- * - neutral, the movement state: the walk cycle on the simulation frame, the raised staff in the
- *   air, the crouch or the idle pose.
- *
- * Neither a move frame nor a stun count changes during hitstop, and the walk cycle is held on
- * frame 0 then, so the pose holds for as long as the simulation is frozen. Throws for a move
- * without a clip.
- */
+/** The public `clipFor` over the placeholder table (`CLIPS`). */
 export function fighterClip(
   state: SimulationState,
   player: 0 | 1,
 ): { readonly clip: Clip; readonly frame: number } {
-  const fighter = state.fighters[player];
-  const { action, hitstop } = state.combat[player];
-  if (action.kind === 'move') {
-    const clip = MOVES.get(action.move);
-    if (!clip) throw new Error(`No clip for move "${action.move}"`);
-    return { clip, frame: action.frame };
-  }
-  if (action.kind === 'stun') {
-    if (action.stun === 'air') return { clip: HIT_IN_AIR, frame: 0 };
-    const clip =
-      action.stun === 'landing'
-        ? LAND
-        : STUNS[action.stun][fighter.crouching ? 'crouching' : 'standing'];
-    return { clip, frame: Math.max(0, clip.duration - action.frames) };
-  }
-  switch (fighterActivity(fighter)) {
-    case 'walk':
-      return { clip: WALK, frame: hitstop > 0 ? 0 : state.frame % WALK.duration };
-    case 'air':
-      return { clip: AIR, frame: AIR.duration };
-    case 'crouch':
-      return { clip: CROUCH, frame: 0 };
-    case 'idle':
-      return { clip: IDLE, frame: 0 };
-  }
+  return clipFor(CLIPS, state, player);
 }
 
-/** The pose of fighter `player` in a snapshot: `fighterClip` sampled. */
+/** The public `poseFor` over the placeholder table: `fighterClip` sampled. */
 export function fighterPose(state: SimulationState, player: 0 | 1): AnimatedPose {
-  const { clip, frame } = fighterClip(state, player);
-  return sample(clip, frame);
+  return poseFor(CLIPS, state, player);
 }
 
 /** `createPresenter` options for the placeholder match; add `audio` and `draw`. */

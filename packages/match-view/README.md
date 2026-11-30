@@ -2,7 +2,7 @@
 
 **Layer:** `presentation` · **May depend on:** `renderer`, `skeleton-renderer`, `arena`, `effects`,
 `camera` (the systems it composes), `simulation`, `movement`, `animation`, `rig` (types only),
-`combat` (with `movement`, the box queries `combatBoxes`, `pushboxOf`), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay and the HUD);
+`combat` (with `movement`, the box queries `combatBoxes`, `pushboxOf`; `moveFrames` for the clip-coverage check), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay and the HUD);
 `./testing` also uses `audio`, `commands` and the other packages' `./testing` fixtures.
 
 The match as it is shown: the one composition of the M1 presentation systems, used by
@@ -15,32 +15,37 @@ placeholder match (mannequins with drawn limbs, placeholder arena, tone cues) is
 
 **Non-goals:** owning the simulation runner, input capture or the audio player (the app creates
 them); recording, playback, pause and step (Integration Lab); an animation state machine (the
-pose function is the caller's); round timer, names, portraits and meters in the HUD; content. It adds no options for the open engine gaps
+package provides a snapshot-to-clip mapping over a clip table the caller supplies; the table and
+its clips remain the caller's, content); round timer, names, portraits and meters in the HUD; content. It adds no options for the open engine gaps
 (#220 to #222): their workarounds live here once, as they were in the lab.
 
 ## API
 
-| Export                                                                       | Meaning                                                                                                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createTickSource(getState, inputs)`                                         | Splits a runner batch into ticks. Give `source.inputs` to the runner; `source.run(() => runner.advance(ms, source.inputs).events)` returns `Tick[]`.                                                                                                                               |
-| `Tick`                                                                       | `{ state, events }`: the snapshot after one tick and the events it emitted (an event's `frame` is the frame its tick started from).                                                                                                                                                |
-| `createPresenter({ camera, initial, pose, audio, draw })`                    | One timeline's presentation. `present(state, ticks)` returns the camera output. `pose(state, player)` gives a fighter's pose for a snapshot.                                                                                                                                       |
-| `DrawFrame`                                                                  | What `draw` receives: `{ state, events, view, poses }`, with the events of every tick since the previous draw.                                                                                                                                                                     |
-| `mountMatchStage(host, options)`                                             | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                                                                                                                   |
-| `MatchStage`                                                                 | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.                                                                                           |
-| `createBoxOverlay()`                                                         | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.                                                                                                     |
-| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                           | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, hurtboxes, then hitboxes.                                                                                                        |
-| `BOX_COLOURS`                                                                | The outline colours by kind: pushbox `#b8b0c8`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (the Combat Lab's hues).                                                                                                                                                                       |
-| `createHud(viewportWidth)`, `Hud`                                            | The combat HUD: a renderable on the `overlay` layer in screen space, with both health bars, their trailing segments and each attacker's combo readout. `hud.view` is the `HudView` it last drew (read-only; `undefined` before the first draw). Register it after the box overlay. |
-| `hudStep(memory, state, events)`                                             | Pixi-free HUD view model: from the previous draw's `HudMemory` (or `undefined`), the drawn snapshot and the events since the previous draw, returns `{ memory, view }`. Pure.                                                                                                      |
-| `HudView`, `HudPlayerView`, `HudCombo`, `HudMemory`                          | `HudView` is one `{ health, trail, combo }` per player: fractions of max health, and that player's combo as attacker, `{ hits, damage }` or `null`. `HudMemory` is plain data.                                                                                                     |
-| `HUD_TRAIL_HOLD_FRAMES`, `HUD_TRAIL_DRAIN_FRAMES`, `HUD_COMBO_LINGER_FRAMES` | The HUD's timing constants: `H = 30`, a drain of `1 / 60` of max health per frame, `L = 60`. Not options.                                                                                                                                                                          |
-| `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                        |
-| `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` on both fighters' combat data: free play, health refills when a combo against a fighter ends. For `apps/game` and the Combat Sandbox; the Integration Lab keeps `SESSION_OPTIONS`.                                                       |
-| `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                |
-| `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `fighterClip(state, player)` is `{ clip, frame }`, `fighterPose(state, player)` that clip sampled there.                                                                                                                                             |
-| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                  |
-| `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`)                            | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them.                                                                                                             |
+| Export                                                                       | Meaning                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createTickSource(getState, inputs)`                                         | Splits a runner batch into ticks. Give `source.inputs` to the runner; `source.run(() => runner.advance(ms, source.inputs).events)` returns `Tick[]`.                                                                                                                                                |
+| `Tick`                                                                       | `{ state, events }`: the snapshot after one tick and the events it emitted (an event's `frame` is the frame its tick started from).                                                                                                                                                                 |
+| `createPresenter({ camera, initial, pose, audio, draw })`                    | One timeline's presentation. `present(state, ticks)` returns the camera output. `pose(state, player)` gives a fighter's pose for a snapshot.                                                                                                                                                        |
+| `DrawFrame`                                                                  | What `draw` receives: `{ state, events, view, poses }`, with the events of every tick since the previous draw.                                                                                                                                                                                      |
+| `mountMatchStage(host, options)`                                             | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                                                                                                                                    |
+| `MatchStage`                                                                 | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.                                                                                                            |
+| `createBoxOverlay()`                                                         | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.                                                                                                                      |
+| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                           | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, hurtboxes, then hitboxes.                                                                                                                         |
+| `BOX_COLOURS`                                                                | The outline colours by kind: pushbox `#b8b0c8`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (the Combat Lab's hues).                                                                                                                                                                                        |
+| `createHud(viewportWidth)`, `Hud`                                            | The combat HUD: a renderable on the `overlay` layer in screen space, with both health bars, their trailing segments and each attacker's combo readout. `hud.view` is the `HudView` it last drew (read-only; `undefined` before the first draw). Register it after the box overlay.                  |
+| `hudStep(memory, state, events)`                                             | Pixi-free HUD view model: from the previous draw's `HudMemory` (or `undefined`), the drawn snapshot and the events since the previous draw, returns `{ memory, view }`. Pure.                                                                                                                       |
+| `HudView`, `HudPlayerView`, `HudCombo`, `HudMemory`                          | `HudView` is one `{ health, trail, combo }` per player: fractions of max health, and that player's combo as attacker, `{ hits, damage }` or `null`. `HudMemory` is plain data.                                                                                                                      |
+| `HUD_TRAIL_HOLD_FRAMES`, `HUD_TRAIL_DRAIN_FRAMES`, `HUD_COMBO_LINGER_FRAMES` | The HUD's timing constants: `H = 30`, a drain of `1 / 60` of max health per frame, `L = 60`. Not options.                                                                                                                                                                                           |
+| `ClipTable`, `StanceClips`                                                   | A character's loaded clips by the state they show: `moves` (a map by move id) and, all required, `hitstun` and `blockstun` (each `{ standing, crouching }`), `airStun`, `landing`, `idle`, `walk`, `crouch`, `air`. A table missing a stun or neutral clip does not typecheck.                      |
+| `clipFor(table, state, player)`, `poseFor(table, state, player)`             | The pose mapping over a clip table: `clipFor` is `{ clip, frame }` for a fighter in a snapshot, `poseFor` that clip sampled there (see "Pose mapping"). Pure. Give `(state, player) => poseFor(table, state, player)` to `createPresenter` as `pose`.                                               |
+| `clipCoverage(moves, table)`                                                 | The problems (strings naming the move) that keep a clip table from covering a move set, empty when covered: a move with no clip, and a move clip whose duration is not `moveFrames(move)`. Stun and neutral coverage is the `ClipTable` type's; a clip for a move outside the set is not a problem. |
+| `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                                         |
+| `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` on both fighters' combat data: free play, health refills when a combo against a fighter ends. For `apps/game` and the Combat Sandbox; the Integration Lab keeps `SESSION_OPTIONS`.                                                                        |
+| `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                                 |
+| `CLIPS` (`./testing`)                                                        | The placeholder `ClipTable`: the `@mortal-doctrine/animation/testing` clips (`MOVE_CLIPS` by move id, the stun clips, walk cycle, raised staff) plus an idle and a crouch clip.                                                                                                                     |
+| `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `clipFor` and `poseFor` over `CLIPS`, as `(state, player)`.                                                                                                                                                                                                           |
+| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                                   |
+| `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`)                            | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them.                                                                                                                              |
 
 ## Rules
 
@@ -56,14 +61,26 @@ output. A presenter is one timeline; create a new one when the simulation restar
 fighter's combat action. It must be a function of its arguments only: the presenter calls it once
 per fighter per draw and keeps nothing between draws.
 
-**Placeholder pose mapping (`./testing`).** `fighterClip` is a pure function of the snapshot, not
-an animation state machine: in a move, the move's clip (`MOVE_CLIPS` of
-`@mortal-doctrine/animation/testing`, by move id, as long as the move) at the action's own
-`frame`; stunned, the stun's clip at `duration − frames left` (hitstun and blockstun by
-standing or crouching, the landing clip, one held pose for an air stun); neutral, the movement
-state (walk cycle on the simulation frame, raised staff in the air, crouch, idle). Move frames
-and stun counts do not change during hitstop and the walk cycle is held then, so both poses hold
-for as long as the simulation is frozen. A move without a clip throws.
+**Pose mapping.** `clipFor(table, state, player)` is a pure function of the snapshot and the
+caller's `ClipTable`, not an animation state machine:
+
+- in a move, `table.moves.get(move id)` at the action's own `frame`; a move without a clip throws
+  `No clip for move "<id>"`;
+- stunned: an `air` stun is `table.airStun` at frame 0; `landing` is `table.landing`; `hitstun`
+  and `blockstun` are that entry's `crouching` clip when the fighter's `crouching` flag is set,
+  else its `standing` clip (an airborne fighter too); all three at
+  `max(0, clip.duration − frames left)`;
+- neutral, the movement state: `table.walk` at `state.frame % duration`, `table.air` at its last
+  frame (`duration`), `table.crouch` or `table.idle` at frame 0.
+
+Move frames and stun counts do not change during hitstop, and the walk clip is held on frame 0
+while the fighter's `hitstop > 0`, so both poses hold for as long as the simulation is frozen.
+`poseFor` is `sample(clip, frame)` of that result. `clipCoverage` is for a character's own test:
+run it on the character's moves and table and expect no problems.
+
+**Placeholder pose mapping (`./testing`).** `fighterClip` and `fighterPose` are `clipFor` and
+`poseFor` over `CLIPS`, the placeholder table; its move clips are `MOVE_CLIPS` of
+`@mortal-doctrine/animation/testing`, by move id and as long as the move.
 
 **Placeholder combat presentation (`./testing`).** Data only, matched on the event type; the
 engines are `@mortal-doctrine/effects`, `audio` and `camera`. Each inherits the other packages'
@@ -171,9 +188,17 @@ mount.dispose();
   its linger, equal view models for one tick per draw and several batchings, the reset and the
   redraw; and the renderable's rectangles and texts, the same under two views, and its release.
   With the real renderer it runs in `e2e/studio-integration.spec.ts`.
+- `tests/clip-table.test.ts` covers the public pose mapping and `clipCoverage` over a clip table
+  that is not the placeholder's (its own move id and clips): every rule under "Pose mapping", and
+  the check's two problems, the covered case and an extra move clip.
+  `tests/clip-table.types.test.ts` is type-level, checked by the package's `tsc`: a table without
+  the crouching hitstun clip and one without the walk clip are compile errors
+  (`@ts-expect-error`).
 - `tests/pose.test.ts` covers the placeholder fixture (valid move set, unique command ids) and
-  the pose mapping: a clip for every move, as long as the move, every stun kind in every stance,
-  the movement states, and the hold through hitstop. `tests/headroom.test.ts` keeps the airborne
+  the placeholder table through `fighterClip` and `fighterPose`: `clipCoverage` reports nothing
+  for the fixture move set, each move clip's id is its move id and there is no other move clip,
+  every stun kind in every stance, the movement states, and the hold through hitstop.
+  `tests/headroom.test.ts` keeps the airborne
   mannequin, jumping attack included, below the viewport top. Replay and restore equivalence of
   the poses is in `apps/studio/tests/integration-poses.test.ts`.
 - `tests/grounded.test.ts` keeps the placeholder mannequin standing on its origin (the pushbox

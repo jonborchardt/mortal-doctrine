@@ -130,16 +130,13 @@ built; a gap names the ticket that closes it. M2 is done: the combat engine runs
 | Combat Sandbox record and playback       | done   | `e2e/studio-sandbox.spec.ts`: a recorded player 2 fight plays back to the same health and combo                            |
 | Frame budget with combat                 | done   | [development.md](development.md#m2-integration-2026-11-29-combat-sandbox)                                                  |
 | Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                |
-| Pose mapping for a character's clips     | gap    | State-to-clip mapping and the clip-coverage check exist only in `match-view/testing` #329                                  |
+| Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`  |
 | Animation authoring view                 | gap    | The Animation Lab does not draw with the Pixi skeletal renderer #219                                                       |
 | Character art                            | gap    | Art direction #240; detailed placeholder part textures #319                                                                |
 | Extended combat mechanics                | gap    | Lunges #321, knockdown #322, throws #323, counter-hit #324, air block #325, meter #326, projectiles #327, integration #328 |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
 
-- **#329** The combat-state-to-clip pose mapping and the check that a move set has a clip for
-  every move and stun live in `@mortal-doctrine/match-view/testing`; a character package may
-  use public entry points only.
 - **#219** Animation Lab: draw with the Pixi skeletal renderer.
 - **#240**, **#319** Character art direction and the placeholder part textures.
 - **#321** to **#328** (M2b) Extended combat mechanics. A character's move list can be authored
