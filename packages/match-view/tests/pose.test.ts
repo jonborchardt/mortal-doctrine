@@ -10,7 +10,8 @@ import { evaluate } from '@mortal-doctrine/rig';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
-import { fighterClip, fighterPose, SESSION_OPTIONS, STAGE } from '../src/testing';
+import { clipCoverage } from '../src/index';
+import { CLIPS, fighterClip, fighterPose, SESSION_OPTIONS, STAGE } from '../src/testing';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2 } = InputBit;
 const INITIAL = createInitialState(SESSION_OPTIONS);
@@ -55,6 +56,7 @@ describe('placeholder match fixture', () => {
 describe('fighterPose', () => {
   it('has a clip as long as the move for every move, and no other move clip', () => {
     // A move added to the set without a clip fails here (and `fighterClip` throws for it).
+    expect(clipCoverage(MOVE_SET_COMBAT_DATA.moves, CLIPS)).toEqual([]);
     expect(Object.keys(MOVE_CLIPS).sort()).toEqual(
       MOVE_SET_COMBAT_DATA.moves.map((move) => move.id).sort(),
     );
