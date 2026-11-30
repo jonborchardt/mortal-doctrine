@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectColours, type Rgb } from './canvas';
+import { arenaCanvas, expectColours, type Rgb } from './canvas';
 import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
 
 const SANDBOX = '/labs/sandbox';
@@ -125,7 +125,6 @@ function collectErrors(page: Page) {
   return errors;
 }
 
-const arenaCanvas = (page: Page) => page.getByTestId('arena').locator('canvas');
 const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
 
 // The original single scenario overran the 30 s timeout under full-suite load, so it is split
