@@ -1,5 +1,6 @@
 import {
   lockedFighters,
+  moveMotion,
   reactionMovement,
   updateCombatActions,
   updateCombatHits,
@@ -60,13 +61,18 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   });
   // 4. Movement: walk, crouch, jump, walls, separation limit, pushboxes, facing. A fighter in a
   //    move or stunned is locked: no walk, jump, crouch change or turn. The start-of-tick hit
-  //    reactions add the freeze, the pushback or launch velocity and the corner transfer.
+  //    reactions add the freeze, the pushback or launch velocity and the corner transfer. A move
+  //    whose current frame (after phase 3) has authored motion sets its fighter's velocity; a
+  //    stun's reaction velocity wins over it.
+  const reaction = reactionMovement(state.combat, state.fighters);
+  const motion = moveMotion(actions.slice, state.fighters);
   const fighters = updateMovement(state.fighters, {
     frame,
     inputs: validInputs,
     arena: state.arena,
     locked: lockedFighters(actions.slice),
-    ...reactionMovement(state.combat, state.fighters),
+    ...reaction,
+    velocity: [reaction.velocity[0] ?? motion[0], reaction.velocity[1] ?? motion[1]],
   });
   // 5. Combat landing: an airborne move ends, and an air stun becomes landing recovery, when the
   //    fighter is grounded at the end of the tick.

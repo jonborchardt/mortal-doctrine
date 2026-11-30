@@ -7,7 +7,7 @@ import type { FighterBoxes, FighterCombatData, Move, WorldBox } from './combat';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
 
-const press = (id: string, button: 'A1' | 'A2' | 'A3'): CommandDefinition => ({
+const press = (id: string, button: 'A1' | 'A2' | 'A3' | 'A4' | 'A5'): CommandDefinition => ({
   id,
   trigger: { buttons: [button], edge: 'press', chordWindow: 0 },
   maxFrames: 1,
@@ -666,14 +666,56 @@ export const MOVE_SET_OVERHEAD: Move = {
   cancels: [],
 };
 
-/**
- * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy` and the `special` motion
- * (quarter-circle forward + A2, which also fires `kick`).
- */
-export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [...FIXTURE_COMMANDS, SPECIAL];
+/** A4 press: the move set's `lunge`. */
+export const LUNGE = press('lunge', 'A4');
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): six moves, a 5-frame buffer and
+ * Standing `lunge` (A4): 4 / 3 / 12 (19 frames), a `mid` thrust, 60 damage. Its `motion` carries
+ * the fighter forward 1000 sub-units a frame on move frames 1..6 (6000 in all); from frame 7
+ * ground friction stops the slide (600, 200, then 0 with the default 400 friction).
+ */
+export const MOVE_SET_LUNGE: Move = {
+  id: 'lunge',
+  command: 'lunge',
+  stance: 'standing',
+  startup: 4,
+  active: 3,
+  recovery: 12,
+  hitboxes: [
+    {
+      from: 4,
+      to: 6,
+      boxes: [
+        {
+          x: 3000,
+          y: 7000,
+          width: 6000,
+          height: 3000,
+          group: 0,
+          damage: 60,
+          ...reaction(4, 14, 800, 300, 800),
+          ...guard('mid', 8, 800, 5),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+  motion: [{ from: 1, to: 6, vx: 1000, vy: 0 }],
+};
+
+/**
+ * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy`, the `special` motion
+ * (quarter-circle forward + A2, which also fires `kick`) and A4 `lunge`.
+ */
+export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
+  ...FIXTURE_COMMANDS,
+  SPECIAL,
+  LUNGE,
+];
+
+/**
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): seven moves, a 5-frame buffer and
  * hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105 crouching). `light`, `heavy` and
  * `special` are the chain fixture's moves, so light → heavy → special cancels. `special` comes
  * before `overhead`, so its motion wins over the `kick` it also fires.
@@ -685,6 +727,7 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
     CHAIN_SPECIAL,
     CHAIN_HEAVY,
     CHAIN_LIGHT,
+    MOVE_SET_LUNGE,
     MOVE_SET_LOW,
     MOVE_SET_JUMP_ATTACK,
     MOVE_SET_OVERHEAD,
@@ -694,4 +737,34 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
     crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
     airborne: [{ x: -1200, y: 2000, width: 2400, height: 15_500 }],
   },
+};
+
+/** A5 press: the motion fixture's `hop`. */
+export const HOP = press('hop', 'A5');
+
+/**
+ * Standing `hop` (A5), not in the move set: 0 / 1 / 39 (40 frames), no hitbox. Move frame 0's
+ * `motion` (300 forward, 1500 up) lifts the grounded fighter off the ground; it then falls under
+ * gravity and, with the default 100 gravity, lands 30 ticks later, inside the move.
+ */
+export const MOTION_HOP: Move = {
+  id: 'hop',
+  command: 'hop',
+  stance: 'standing',
+  startup: 0,
+  active: 1,
+  recovery: 39,
+  hitboxes: [],
+  hurtboxes: [],
+  cancels: [],
+  motion: [{ from: 0, to: 0, vx: 300, vy: 1500 }],
+};
+
+/** `MOVE_SET_COMMANDS` plus `HOP`. */
+export const MOTION_COMMANDS: readonly CommandDefinition[] = [...MOVE_SET_COMMANDS, HOP];
+
+/** `MOVE_SET_COMBAT_DATA` plus `MOTION_HOP`: vertical motion for tests. */
+export const MOTION_COMBAT_DATA: FighterCombatData = {
+  ...MOVE_SET_COMBAT_DATA,
+  moves: [...MOVE_SET_COMBAT_DATA.moves, MOTION_HOP],
 };

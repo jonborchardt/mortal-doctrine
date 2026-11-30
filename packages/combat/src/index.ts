@@ -7,6 +7,7 @@ export {
   LANDING_RECOVERY,
   lockedFighters,
   moveFrames,
+  moveMotion,
   movePhase,
   moveSchema,
   reactionMovement,

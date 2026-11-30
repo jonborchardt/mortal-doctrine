@@ -7,6 +7,7 @@ Directional; refined as subsystems mature. Work is tracked as orch tickets, not 
 | **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.**         |
 | **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.**    |
 | **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins. **Done.** |
+| **M2b** — Extended combat mechanics                    | Moves that move the fighter, knockdown, throws, bounces, air block, resources, projectiles, stun actions.   |
 | **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.                 |
 | **M4** — First playable game                           | Two complete fighters, each with at least two meaningfully different playstyles; one arena, match flow.     |
 | **M5** — Six-character roster                          | Four more fighters; balance and expression tooling.                                                         |
@@ -71,6 +72,25 @@ truth), as for M1. This table only maps planning ids to tickets.
 
 Order: 01 → 02 → 03 → {04, 05, 06} → 08 → 11 → 12 → 13, with 07 after 01, 09 after 04 and 10 after 06.
 
+## M2b backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1 and M2. This table only maps planning ids to tickets.
+
+**M2b.01 (#321) gates the rest:** every other M2b ticket depends on it.
+
+| ID     | orch | Ticket                                                                              | Priority | Depends on (orch) | Layer(s)   |
+| ------ | ---- | ----------------------------------------------------------------------------------- | -------- | ----------------- | ---------- |
+| M2b.01 | #321 | Moves that move the fighter: lunges and advancing specials                          | P1       | #253              | simulation |
+| M2b.02 | #322 | Knockdown, wake-up, sweeps and launching a grounded defender                        | P1       | 01                | simulation |
+| M2b.03 | #323 | Throws and throw escapes                                                            | P1       | 01, 02            | simulation |
+| M2b.04 | #324 | Counter-hit, wall bounce and ground bounce                                          | P1       | 01, 02            | simulation |
+| M2b.05 | #325 | Air blocking and proximity guard                                                    | P1       | 01                | simulation |
+| M2b.06 | #326 | Resources: named per-fighter meters gained in combat and spent on moves and cancels | P1       | 01                | simulation |
+| M2b.07 | #327 | Projectiles: a second kind of attacking entity in the simulation                    | P1       | 01                | simulation |
+| M2b.08 | #328 | M2b integration and acceptance: extended combat mechanics together                  | P1       | 01–07, 09         | simulation |
+| M2b.09 | #339 | Defensive actions out of stun: moves that can start during hitstun or blockstun     | P1       | 01, 06            | simulation |
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the
@@ -120,26 +140,27 @@ Checked by M2.13 (#253) on 2026-11-29 through the Studio tests
 `e2e/studio-sandbox.spec.ts`) and the simulation benchmark. "Done" means M3 can rely on it as
 built; a gap names the ticket that closes it. M2 is done: the combat engine runs as one system.
 
-| Item                                     | Status | Evidence or gap                                                                                                                                                      |
-| ---------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Combat data format and validation        | done   | `fighterCombatDataSchema`; [content-conventions.md](content-conventions.md#moves-and-boxes)                                                                          |
-| Moves, hits, reactions, blocking, combos | done   | `packages/simulation/tests/*` per mechanic; every move-set move starts in the soak                                                                                   |
-| Determinism with combat (soak, restore)  | done   | `integration-soak.test.ts`: 36,037 frames, 7,938 events, 24 seeded restores, replay to the same hash                                                                 |
-| Mirror symmetry of a whole fight         | done   | `integration-mirror.test.ts`: 7,800 frames, hits, blocks and combos, players swapped                                                                                 |
-| Replay equality (HUD included)           | done   | `integration-replay.test.ts`; `e2e/studio-integration.spec.ts` (whole-match replay in the browser)                                                                   |
-| Combat Sandbox record and playback       | done   | `e2e/studio-sandbox.spec.ts`: a recorded player 2 fight plays back to the same health and combo                                                                      |
-| Frame budget with combat                 | done   | [development.md](development.md#m2-integration-2026-11-29-combat-sandbox)                                                                                            |
-| Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                          |
-| Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                            |
-| Animation authoring view                 | gap    | The Animation Lab does not draw with the Pixi skeletal renderer #219                                                                                                 |
-| Character art                            | gap    | Art direction #240; detailed placeholder part textures #319                                                                                                          |
-| Extended combat mechanics                | gap    | Lunges #321, knockdown #322, throws #323, counter-hit and bounces #324, air block #325, resources #326, projectiles #327, actions out of stun #339, integration #328 |
+| Item                                     | Status | Evidence or gap                                                                                                                                                             |
+| ---------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Combat data format and validation        | done   | `fighterCombatDataSchema`; [content-conventions.md](content-conventions.md#moves-and-boxes)                                                                                 |
+| Moves, hits, reactions, blocking, combos | done   | `packages/simulation/tests/*` per mechanic; every move-set move starts in the soak                                                                                          |
+| Determinism with combat (soak, restore)  | done   | `integration-soak.test.ts`: 36,037 frames, 7,938 events (8,912 since the lunge, #321), 24 seeded restores, replay to the same hash                                          |
+| Mirror symmetry of a whole fight         | done   | `integration-mirror.test.ts`: 7,800 frames, hits, blocks and combos, players swapped                                                                                        |
+| Replay equality (HUD included)           | done   | `integration-replay.test.ts`; `e2e/studio-integration.spec.ts` (whole-match replay in the browser)                                                                          |
+| Combat Sandbox record and playback       | done   | `e2e/studio-sandbox.spec.ts`: a recorded player 2 fight plays back to the same health and combo                                                                             |
+| Frame budget with combat                 | done   | [development.md](development.md#m2-integration-2026-11-29-combat-sandbox)                                                                                                   |
+| Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                                 |
+| Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                                   |
+| Animation authoring view                 | gap    | The Animation Lab does not draw with the Pixi skeletal renderer #219                                                                                                        |
+| Character art                            | gap    | Art direction #240; detailed placeholder part textures #319                                                                                                                 |
+| Extended combat mechanics                | gap    | Lunges #321 (done), knockdown #322, throws #323, counter-hit and bounces #324, air block #325, resources #326, projectiles #327, actions out of stun #339, integration #328 |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
 
 - **#219** Animation Lab: draw with the Pixi skeletal renderer.
 - **#240**, **#319** Character art direction and the placeholder part textures.
-- **#321** to **#328** and **#339** (M2b) Extended combat mechanics. A character's move list can be authored
+- **#322** to **#328** and **#339** (M2b) Extended combat mechanics (#321, moves that move the
+  fighter, is done). A character's move list can be authored
   on today's engine; moves that need these mechanics wait for them.
 
 Out of scope and not an M3 gap: the Combat Sandbox records and plays back player 2 only; the

@@ -16,7 +16,7 @@ import { CLIPS, fighterClip, fighterPose, SESSION_OPTIONS, STAGE } from '../src/
 const { LEFT, RIGHT, UP, DOWN, A1, A2 } = InputBit;
 const INITIAL = createInitialState(SESSION_OPTIONS);
 const REST = fighterPose(INITIAL, 0);
-const MOVE_IDS = ['heavy', 'jump-attack', 'light', 'low', 'overhead', 'special'];
+const MOVE_IDS = ['heavy', 'jump-attack', 'light', 'low', 'lunge', 'overhead', 'special'];
 
 const STANCES = {
   standing: { grounded: true, crouching: false },
@@ -37,7 +37,7 @@ function posed(action: CombatAction, stance: Stance, patch: object = {}): Simula
 }
 
 describe('placeholder match fixture', () => {
-  it('carries a valid move set of exactly the six moves', () => {
+  it('carries a valid move set of exactly the seven moves', () => {
     const data = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA);
     expect(data.moves.map((move) => move.id).sort()).toEqual(MOVE_IDS);
     expect(INITIAL.combat.map((fighter) => fighter.data)).toEqual([data, data]);
