@@ -115,7 +115,7 @@ async function expectCounts(page: Page, expected: Counts) {
   for (const key of COUNTS) await expect(readout(page, key), key).toHaveText(String(expected[key]));
 }
 
-/** Collects the page's uncaught errors and console errors from now on. */
+/** Collects page errors and console errors; each test ends expecting none. */
 function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -127,10 +127,10 @@ function collectErrors(page: Page) {
 
 const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
 
-// One lifecycle scenario split in three so each part fits the default test timeout (0334).
+// The original single scenario overran the 30 s timeout under full-suite load, so it is split
+// into three independent tests (0320, docs/testing.md).
 test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }, testInfo) => {
   const errors = collectErrors(page);
-  const canvas = arenaCanvas(page);
 
   await page.goto('/');
   await expect(labsNav(page).getByRole('link', { name: 'Combat Sandbox' })).toHaveAttribute(
@@ -142,7 +142,7 @@ test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }
   await openLab(page);
   // React StrictMode mounts, unmounts and remounts in development: a leaked renderer would
   // leave a second canvas behind.
-  await expect(canvas).toHaveCount(1);
+  await expect(arenaCanvas(page)).toHaveCount(1);
   await expectFixture(page);
   await expectColours(page, BOTH_MANNEQUINS);
   await expect(button(page, 'Step')).toBeDisabled();
@@ -179,7 +179,7 @@ test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('combat sandbox toggles the combat boxes while paused', async ({ page }, testInfo) => {
+test('combat sandbox toggles the combat boxes while paused at rest', async ({ page }, testInfo) => {
   const errors = collectErrors(page);
   const canvas = arenaCanvas(page);
   await openPaused(page);
@@ -197,11 +197,14 @@ test('combat sandbox toggles the combat boxes while paused', async ({ page }, te
   expect(errors).toEqual([]);
 });
 
-test('combat sandbox survives leaving and coming back', async ({ page }) => {
+test('combat sandbox survives leaving and comes back running from the fixture', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
   const labs = labsNav(page);
   await openLab(page);
-  // Switched on, so that coming back off below shows a new session and not the default.
+  // Boxes on before leaving, so the reset check after returning means something.
   const toggle = button(page, 'Combat boxes');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -212,8 +215,8 @@ test('combat sandbox survives leaving and coming back', async ({ page }) => {
   await labs.getByRole('link', { name: 'Combat Sandbox' }).click();
   await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
   await expectFixture(page);
-  await expect(arenaCanvas(page)).toHaveCount(1);
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvas).toHaveCount(1);
+  await expect(button(page, 'Combat boxes')).toHaveAttribute('aria-pressed', 'false');
   // The stage released its textures on leaving; the new one loaded and draws them again.
   await expectColours(page, BOTH_MANNEQUINS);
   expect(errors).toEqual([]);
