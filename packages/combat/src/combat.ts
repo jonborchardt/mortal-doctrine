@@ -91,6 +91,19 @@ export const moveSchema = z
           .readonly(),
       )
       .readonly(),
+    /**
+     * Optional: on move frames `from..to` (inclusive) the move sets its fighter's velocity to
+     * `{ vx, vy }` in sub-units/frame, `vx` toward the fighter's facing and `vy` > 0 up (see
+     * `moveMotion`). Absent or no range covering a frame: no motion of its own on that frame.
+     */
+    motion: z
+      .array(
+        z
+          .strictObject({ from: frameCount, to: frameCount, vx: int32Schema, vy: int32Schema })
+          .readonly(),
+      )
+      .readonly()
+      .optional(),
   })
   .superRefine((move, ctx) => {
     const total = move.startup + move.active + move.recovery;
@@ -106,6 +119,17 @@ export const moveSchema = z
         ctx.addIssue({ code: 'custom', path: ['cancels', index, 'to'], message });
       if (cancel.from > cancel.to) issue(`must be at least from (${cancel.from})`);
       if (cancel.to >= total) issue(`must be below the move's ${total} frames`);
+    });
+    const motion = move.motion ?? [];
+    motion.forEach((range, index) => {
+      const issue = (field: 'from' | 'to', message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['motion', index, field], message });
+      if (range.from > range.to) issue('to', `must be at least from (${range.from})`);
+      if (range.to >= total) issue('to', `must be below the move's ${total} frames`);
+      const previous = motion[index - 1];
+      if (previous && range.from <= previous.to) {
+        issue('from', `must be above the previous range's to (${previous.to})`);
+      }
     });
     const firstActive = move.startup;
     const lastActive = move.startup + move.active - 1;
@@ -757,6 +781,30 @@ export function reactionMovement(
     return (stun?.stun === 'hitstun' || stun?.stun === 'blockstun') && stun.frames > 0;
   };
   return { frozen, velocity: [velocityOf(0), velocityOf(1)], pushed: [pushedOf(0), pushedOf(1)] };
+}
+
+/**
+ * The velocity each fighter's own move gives it on this tick, from the slice after phase 3
+ * (`updateCombatActions`) and the start-of-tick fighters: for a fighter in a move whose current
+ * frame lies in one of its `motion` ranges, that range's `{ vx, vy }` in world space (`vx`
+ * multiplied by the fighter's facing), else `null`. Both `null` during hitstop. `step` passes it
+ * to movement as `MovementContext.velocity`; a stun's `reactionMovement` velocity wins.
+ */
+export function moveMotion(
+  slice: CombatSlice,
+  fighters: Fighters,
+): readonly [Velocity | null, Velocity | null] {
+  const motionOf = (player: 0 | 1): Velocity | null => {
+    const { action } = slice[player];
+    if (slice[0].hitstop > 0 || action.kind !== 'move') return null;
+    const range = currentMove(slice[player])?.motion?.find(
+      ({ from, to }) => from <= action.frame && action.frame <= to,
+    );
+    if (!range) return null;
+    // `0 - vx`, not `-vx`: a `vx` of 0 stays +0 (state must compare equal after a round trip).
+    return { vx: fighters[player].facing === 1 ? range.vx : 0 - range.vx, vy: range.vy };
+  };
+  return [motionOf(0), motionOf(1)];
 }
 
 /** A world-space rectangle: `x` is the left edge, `y` the bottom edge (+y up). */

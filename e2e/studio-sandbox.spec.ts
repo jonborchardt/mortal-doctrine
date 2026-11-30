@@ -283,6 +283,60 @@ test('both players move on stepped keyboard input, and each lands a light on the
   }
 });
 
+test('the lunge carries player one forward with its boxes, in open space and into the corner', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPaused(page);
+  await expect(
+    page
+      .getByTestId('bindings')
+      .getByRole('row', { name: /^Lunge/ })
+      .getByRole('cell'),
+  ).toHaveText(['J', '4', 'A']);
+  const toggle = button(page, 'Combat boxes');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  // Open space: J on tick 1 starts the lunge (move frame 0, no motion); move frames 1..6 move
+  // 1000 each, then friction leaves 600 and 200 (`MOVE_SET_LUNGE`).
+  await stepHolding(page, ['KeyJ'], 1);
+  await expect(readout(page, 'p1-x')).toHaveText('24000');
+  const expected = [25_000, 26_000, 27_000, 28_000, 29_000, 30_000, 30_600, 30_800];
+  for (const [index, x] of expected.entries()) {
+    await stepTo(page, index + 2);
+    await expect(readout(page, 'p1-x')).toHaveText(String(x));
+    // Review evidence: the boxes travel with the fighter (the hitbox is out on frames 4..6).
+    if (index === 1 || index === 3) {
+      await canvas.screenshot({ path: testInfo.outputPath(`sandbox-lunge-open-${index + 1}.png`) });
+    }
+  }
+  await expect(readout(page, 'p2-x')).toHaveText('72000');
+  await expect(readout(page, 'hits')).toHaveText('0');
+
+  // Into the corner: player two stands pinned against the right wall, so the lunge stops at its
+  // pushbox, connects, and the pushback moves player one back instead.
+  await button(page, 'Reset right corner').click();
+  await expect(readout(page, 'frame')).not.toHaveText('0');
+  await expect(readout(page, 'p1-x')).toHaveText('87000');
+  await expect(readout(page, 'p2-x')).toHaveText('93000');
+  const start = await numberOf(page, 'frame')();
+  await stepHolding(page, ['KeyJ'], 1);
+  for (let tick = 2; tick <= 12; tick++) {
+    await stepTo(page, start + tick);
+    expect(await numberOf(page, 'p1-x')()).toBeLessThanOrEqual(87_000);
+    await expect(readout(page, 'p2-x')).toHaveText('93000');
+    if (tick === 5) {
+      await canvas.screenshot({ path: testInfo.outputPath('sandbox-lunge-corner.png') });
+    }
+  }
+  await expect(readout(page, 'hits')).toHaveText('1');
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('a guarded light is blocked; the unguarded chain shows its combo and the health refills', async ({
   page,
 }, testInfo) => {

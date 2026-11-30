@@ -245,6 +245,13 @@ optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo agai
   fighter is in hitstun or blockstun: what the wall clamp removes from its step moves the other fighter the
   opposite way, so in the corner the attacker is pushed back instead). The pushback distance is
   `v + (v − f) + (v − 2f) + …` for speed `v` and the defender's `groundFriction` `f`.
+- **Move motion (M2b.01 #321).** A move's optional `motion` ranges give its fighter a velocity
+  on chosen move frames. `step` passes combat's `moveMotion(slice after phase 3, start-of-tick
+fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a stun's
+  reaction velocity wins. Movement applies it like a reaction velocity, under its usual walls,
+  separation limit and pushbox rules; a grounded fighter given `vy > 0` leaves the ground and
+  lands with a `land` event. No motion during hitstop, after the move ends, is cancelled or is
+  interrupted; a cancel target's own motion applies. Combat never writes positions.
 - **Cross-slice check.** Every move's `command` must be the id of a command definition. The rule
   is one function in `combat` (`unknownMoveCommands`) called by the state schema (path
   `state.combat.<player>.data.moves.<move>.command`) and by the replay schema
@@ -262,10 +269,10 @@ optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo agai
   centre of the intersection, so it mirrors to `W − x` only when the intersection's `l + r` is
   even (`W − x − 1` when odd; combat README, Hits).
 
-**Intended (not built).** The extended mechanics are the M2b tickets: moves that move the
-fighter (#321), knockdown, wake-up and launching a grounded defender (#322), throws (#323),
+**Intended (not built).** The rest of the extended mechanics are the M2b tickets: knockdown,
+wake-up and launching a grounded defender (#322), throws (#323),
 counter-hit and wall bounce (#324), air blocking and proximity guard (#325), meter (#326) and
-projectiles (#327), integrated by #328. KO, rounds and match flow are M4: today health stops
+projectiles (#327), defensive actions out of stun (#339), integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
 

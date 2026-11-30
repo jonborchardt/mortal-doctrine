@@ -8,6 +8,7 @@ import {
   movementParametersSchema,
   updateMovement,
   type MovementContext,
+  type MovementEvent,
   type MovementParameters,
   type MovementSlice,
 } from '../src/index';
@@ -714,9 +715,10 @@ describe('frozen ticks, applied velocities and pushed fighters', () => {
   });
 
   it('an applied velocity takes effect on that tick, in place of input, friction and gravity', () => {
-    // Grounded: only vx is taken; the tick moves by the full 900, friction (45) starts next tick.
+    // Grounded with vy ≤ 0: only vx is taken; the tick moves by the full 900, friction (45)
+    // starts next tick. (vy > 0 lifts the fighter off the ground: next test.)
     const grounded: MovementSlice = [{ ...p0, x: 30_000, vx: -200 }, p1];
-    const velocity = [{ vx: 900, vy: 5000 }, null] as const;
+    const velocity = [{ vx: 900, vy: -5000 }, null] as const;
     for (const inputs of [
       [0, 0],
       [UP | LEFT, 0],
@@ -738,6 +740,37 @@ describe('frozen ticks, applied velocities and pushed fighters', () => {
     const spiked = tick(airborne, { velocity: [null, { vx: 0, vy: -4000 }] });
     expect(spiked.slice[1]).toMatchObject({ y: 0, vy: 0, grounded: true });
     expect(spiked.events).toEqual([{ type: 'land', frame: 5, player: 1 }]);
+  });
+
+  it('a grounded fighter given vy > 0 leaves the ground, falls under gravity and lands', () => {
+    // Crouching and grounded; vy 300 lifts it on this tick (no jump event), gravity (90) acts
+    // from the next tick, and it lands through rule 2 with a land event.
+    const crouched: MovementSlice = [{ ...p0, x: 30_000, crouching: true }, p1];
+    const first = tick(crouched, {
+      velocity: [{ vx: -100, vy: 300 }, null],
+      locked: [true, false],
+    });
+    expect(first.slice[0]).toEqual({
+      ...crouched[0],
+      x: 29_900,
+      y: 300,
+      vx: -100,
+      vy: 300,
+      grounded: false,
+      crouching: false,
+    });
+    expect(first.events).toEqual([]);
+    const ys: number[] = [];
+    let slice = first.slice;
+    let events: readonly MovementEvent[] = [];
+    while (!slice[0].grounded) {
+      ({ slice, events } = tick(slice, { locked: [true, false] }));
+      ys.push(slice[0].y);
+    }
+    // 300 + 210 + 120 + 30 − 60 − 150 − 240 − 330 ≤ 0: lands on the 7th tick after take-off.
+    expect(ys).toEqual([510, 630, 660, 600, 450, 210, 0]);
+    expect(slice[0]).toMatchObject({ y: 0, vy: 0, grounded: true, x: 29_200, vx: -100 });
+    expect(events).toEqual([{ type: 'land', frame: 5, player: 0 }]);
   });
 
   it('a pushed fighter gives what the wall removes from its step to the other fighter', () => {
