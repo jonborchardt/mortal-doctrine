@@ -168,7 +168,7 @@ blocked, or a stun
 (`hitstun`, `blockstun`, `air` or `landing`) with its remaining frames and a not-yet-applied
 velocity. Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
 `pushback` and `launch`; and for a block its guard `level` (`high`, `mid`, `low`), `blockstun`,
-`blockPushback` and `chip` (default 0). Each move lists its `cancels`: the moves it can be
+`blockPushback` and `chip` (default 0). Each move's `cancels` name the moves it can be
 cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). The
 optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
 (training playgrounds only: `PLAYGROUND_SESSION_OPTIONS`).

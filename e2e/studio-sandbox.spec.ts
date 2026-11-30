@@ -445,7 +445,7 @@ test('training: the block dummy guards the heavy, a standing one is hit; recordi
   expect(await numberOf(page, 'p2-x')()).toBe(from - 2 * 400 - 3 * 400);
 });
 
-test('a recorded player two fight plays back from Reset to the same frame, health and combo', async ({
+test('a recorded player 2 fight plays back from Reset to the same frame, health and combo', async ({
   page,
 }, testInfo) => {
   test.slow();

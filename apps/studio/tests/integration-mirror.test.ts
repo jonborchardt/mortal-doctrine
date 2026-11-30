@@ -37,7 +37,7 @@ function mirrorOf(event: SimulationEvent, width: number): SimulationEvent {
 
 /** A tick's events in a canonical order: same-tick events of the two players may swap order. */
 const sorted = (events: readonly SimulationEvent[]) =>
-  events.map((event) => JSON.stringify(event, Object.keys(event).sort())).sort();
+  events.map((event) => JSON.stringify(Object.fromEntries(Object.entries(event).sort()))).sort();
 
 function run(inputs: InputProvider) {
   let state = createInitialState(SESSION_OPTIONS);
