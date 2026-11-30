@@ -98,9 +98,12 @@ export function clipCoverage(moves: readonly Move[], table: ClipTable): string[]
   const problems: string[] = [];
   for (const move of moves) {
     const clip = table.moves.get(move.id);
+    if (!clip) {
+      problems.push(`No clip for move "${move.id}"`);
+      continue;
+    }
     const frames = moveFrames(move);
-    if (!clip) problems.push(`No clip for move "${move.id}"`);
-    else if (clip.duration !== frames)
+    if (clip.duration !== frames)
       problems.push(
         `Clip for move "${move.id}" is ${clip.duration} frames long; the move is ${frames}`,
       );
