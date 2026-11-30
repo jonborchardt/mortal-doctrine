@@ -1,0 +1,71 @@
+<!-- Thigh (both legs). +x runs down the leg from the hip pivot at the origin; image up is the
+     front of the fighter. The round end is the knee cover, centred on the shin pivot (45, 0). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="32" viewBox="0 -8 52 16">
+  <defs>
+    <path id="s" d="M-2,-5.5 L0,-5.5 C8,-7.8 22,-7.4 32,-6.1 C37,-5.5 40,-5.4 43,-5.66 A6,6 0 1 1 43,5.66 C39,4.6 35,4.6 29,5.4 C19,6.8 8,6.6 0,5.5 L-2,5.5Z"/>
+    <clipPath id="c"><use href="#s"/></clipPath>
+  </defs>
+  <use href="#s" fill="#9fb0cf"/>
+  <g clip-path="url(#c)" fill="none" stroke-linecap="round">
+    <!-- form shading: hamstring in shadow, quadriceps lit -->
+    <path d="M-2,2.4 C10,4 30,3 44,2.4 L52,8 L-2,8Z" fill="#8497bd"/>
+    <path d="M-2,4.5 C12,5.9 30,4.9 40,4.1 L40,8 L-2,8Z" fill="#6a7da6"/>
+    <path d="M-2,-4 C10,-6.1 26,-5.5 38,-4.5 L38,-8 L-2,-8Z" fill="#bccbe6"/>
+    <path d="M3,-6.4 C10,-7.2 20,-7 28,-6.2" stroke="#dde6f6" stroke-width=".5"/>
+    <!-- cloth folds -->
+    <path d="M3.5,-5.6 q2.2,4.5 .8,10.6" stroke="#6a7da6" stroke-width=".5"/>
+    <path d="M7,-6.2 q2.4,3.5 1.6,7.4" stroke="#6a7da6" stroke-width=".45"/>
+    <path d="M10.5,-2 q1.6,4 .6,8" stroke="#6a7da6" stroke-width=".45"/>
+    <path d="M13.5,-6.6 q1.5,2.6 1.2,5.2" stroke="#6a7da6" stroke-width=".4"/>
+    <path d="M23,-6.4 q1.8,3 .8,6" stroke="#6a7da6" stroke-width=".4"/>
+    <path d="M32.5,-5.8 q1.6,5 .2,10.6" stroke="#6a7da6" stroke-width=".5"/>
+    <path d="M36,-5.2 q1.4,4.4 .2,9.6" stroke="#6a7da6" stroke-width=".45"/>
+    <path d="M38.6,-2 q.8,3 0,6" stroke="#6a7da6" stroke-width=".4"/>
+    <path d="M4.3,-5.2 q2,4.2 .9,9.4" stroke="#dde6f6" stroke-width=".3"/>
+    <path d="M7.8,-5.8 q2,3 1.5,6.4" stroke="#dde6f6" stroke-width=".3"/>
+    <path d="M33.3,-5.4 q1.4,4.6 .3,9.6" stroke="#dde6f6" stroke-width=".3"/>
+    <!-- side seam with stitches -->
+    <path d="M0,1.2 C12,1.8 28,1.4 40,.8" stroke="#5b6d96" stroke-width=".35"/>
+    <line x1="2" y1=".6" x2="2.4" y2="1.9" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="5" y1=".8" x2="5.4" y2="2.1" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="8" y1=".9" x2="8.4" y2="2.2" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="11" y1="1" x2="11.4" y2="2.3" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="14" y1="1" x2="14.4" y2="2.3" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="23" y1=".9" x2="23.4" y2="2.2" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="26" y1=".8" x2="26.4" y2="2.1" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="29" y1=".7" x2="29.4" y2="2" stroke="#e9eefa" stroke-width=".3"/>
+    <!-- thigh strap with buckle -->
+    <path d="M16.6,-8 L20.4,-8 L20.9,8 L17.1,8Z" fill="#6b4426"/>
+    <line x1="17.2" y1="-8" x2="17.7" y2="8" stroke="#8a5c36" stroke-width=".4"/>
+    <line x1="20.2" y1="-8" x2="20.7" y2="8" stroke="#3d2817" stroke-width=".4"/>
+    <rect x="16.2" y="-4.6" width="5" height="3.6" rx=".6" fill="#e0b84a"/>
+    <rect x="17.2" y="-3.8" width="3" height="2" fill="#6b4426"/>
+    <line x1="18.7" y1="-4.4" x2="18.7" y2="-1.2" stroke="#fff1b8" stroke-width=".35"/>
+    <circle cx="18.9" cy=".6" r=".35" fill="#2a1a0e"/>
+    <circle cx="18.95" cy="2.2" r=".35" fill="#2a1a0e"/>
+    <circle cx="19" cy="3.8" r=".35" fill="#2a1a0e"/>
+    <path d="M21.2,-8 L21.8,8" stroke="#5b6d96" stroke-width=".5"/>
+    <!-- mended patch -->
+    <path d="M25.4,-5 L30.2,-4.6 L29.8,-1.2 L25,-1.6Z" fill="#8ea1c4"/>
+    <line x1="25.8" y1="-4.4" x2="26.6" y2="-4.3" stroke="#f3f6fc" stroke-width=".3"/>
+    <line x1="28.2" y1="-4.2" x2="29" y2="-4.1" stroke="#f3f6fc" stroke-width=".3"/>
+    <line x1="25.6" y1="-2.1" x2="26.4" y2="-2" stroke="#f3f6fc" stroke-width=".3"/>
+    <line x1="28" y1="-1.9" x2="28.8" y2="-1.8" stroke="#f3f6fc" stroke-width=".3"/>
+    <line x1="26.6" y1="-3.6" x2="28.4" y2="-2.6" stroke="#6a7da6" stroke-width=".3"/>
+    <!-- knee pad on the cover -->
+    <path d="M39.4,-8 L41.2,-8 L41.2,8 L39.4,8Z" fill="#6b4426"/>
+    <line x1="39.6" y1="-8" x2="39.6" y2="8" stroke="#8a5c36" stroke-width=".3"/>
+    <circle cx="45" cy="0" r="5" fill="#6b4426"/>
+    <circle cx="45" cy="0" r="3.6" fill="#7d5231" stroke="#e0b84a" stroke-width=".5"/>
+    <circle cx="45" cy="0" r="1.5" fill="#e0b84a"/>
+    <circle cx="44.6" cy="-.4" r=".5" fill="#fff1b8"/>
+    <circle cx="45" cy="-4.3" r=".4" fill="#e0b84a"/>
+    <circle cx="45" cy="4.3" r=".4" fill="#e0b84a"/>
+    <circle cx="49.3" cy="0" r=".4" fill="#e0b84a"/>
+    <circle cx="41.9" cy="-3" r=".4" fill="#e0b84a"/>
+    <circle cx="41.9" cy="3" r=".4" fill="#e0b84a"/>
+    <path d="M41.4,-2.6 A4.4,4.4 0 0 1 47.6,-3.6" stroke="#a87548" stroke-width=".4"/>
+    <path d="M48.6,2.6 A4.4,4.4 0 0 1 42.4,3.6" stroke="#3d2817" stroke-width=".5"/>
+    <use href="#s" stroke="#2b3350" stroke-width="1.1"/>
+  </g>
+</svg>

@@ -1,0 +1,93 @@
+<!-- Torso, front view. +x runs up the spine from its pivot at the origin (the waist) to the neck
+     at x = 40; image down is world right. The round caps at (36, -10) and (36, 10) cover the
+     shoulder pivots, the one at (40, 0) is the neck cover under the head. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="94" height="68" viewBox="0 -17 47 34">
+  <defs>
+    <path id="s" d="M-2,-9.5 L0,-9.5 C4,-9 8,-8.3 12,-8.6 C18,-9.2 23,-11.6 27,-11.9 C28.5,-12.2 29.5,-12.8 30.4,-13.3 A6.5,6.5 0 1 1 41.2,-6.1 L42.6,-4.85 A5.5,5.5 0 0 1 42.6,4.85 L41.2,6.1 A6.5,6.5 0 1 1 30.4,13.3 C29.5,12.6 28.5,12.2 27,12.1 C23,11.8 18,9.6 12,9 C8,8.6 4,9.2 0,9.5 L-2,9.5Z"/>
+    <clipPath id="c"><use href="#s"/></clipPath>
+  </defs>
+  <use href="#s" fill="#4f8fd9"/>
+  <g clip-path="url(#c)" fill="none" stroke-linecap="round">
+    <!-- form shading: lit from the right of the fighter -->
+    <path d="M-2,-6.4 C6,-5.6 12,-5.8 18,-6.6 C24,-7.6 28,-8.6 32,-8.4 L32,-17 L-2,-17Z" fill="#3b74bd"/>
+    <path d="M-2,-8.2 C6,-7.6 12,-7.6 18,-8.4 C23,-9.4 26,-10.6 29,-10.8 L29,-17 L-2,-17Z" fill="#2f5f9f"/>
+    <path d="M8,7 C14,7 20,8 26,9.6 L30,10 L30,17 L8,17Z" fill="#7fb2ee"/>
+    <path d="M12,8.2 C17,8.6 22,10 26,10.9" stroke="#b5d4f7" stroke-width=".45"/>
+    <!-- bare chest in the V of the tunic, and the neck cover -->
+    <path d="M44,-4.4 L29,.8 L44,5Z" fill="#e8c9a0"/>
+    <path d="M44,-4.4 L29,.8 L36,-.2 L44,-2Z" fill="#cfa878"/>
+    <circle cx="40" cy="0" r="5" fill="#e8c9a0"/>
+    <path d="M37,-4 A5,5 0 0 0 37,4 A6.4,6.4 0 0 1 37,-4Z" fill="#b58a5c"/>
+    <path d="M33,.4 L37.4,.2" stroke="#cfa878" stroke-width=".4"/>
+    <path d="M35.6,-2.6 q-1.2,1.4 -.2,2.6" stroke="#cfa878" stroke-width=".35"/>
+    <path d="M35.6,3 q-1.2,-1.2 -.2,-2.4" stroke="#cfa878" stroke-width=".35"/>
+    <!-- lapels with gold trim -->
+    <path d="M44.4,-5.2 L29,.8" stroke="#e0b84a" stroke-width="1.3"/>
+    <path d="M44.4,5.8 L29,.8" stroke="#e0b84a" stroke-width="1.3"/>
+    <path d="M43.6,-5.9 L28.6,-.1" stroke="#8a6a1c" stroke-width=".3"/>
+    <path d="M43.6,6.5 L28.6,1.7" stroke="#8a6a1c" stroke-width=".3"/>
+    <path d="M42,-4 L31,.3" stroke="#fff1b8" stroke-width=".3"/>
+    <!-- closure, off centre, with toggles -->
+    <path d="M29,.8 C27,2 25.6,3 24,3.2 L7.6,3.6" stroke="#2f5f9f" stroke-width=".5"/>
+    <path d="M28.4,1.8 C26.8,2.8 25.6,3.6 24,3.8 L7.6,4.2" stroke="#7fb2ee" stroke-width=".3"/>
+    <line x1="25.6" y1="1.6" x2="25.6" y2="5.4" stroke="#e6dcc0" stroke-width=".5"/>
+    <line x1="15.4" y1="1.8" x2="15.4" y2="5.6" stroke="#e6dcc0" stroke-width=".5"/>
+    <line x1="10.6" y1="1.9" x2="10.6" y2="5.7" stroke="#e6dcc0" stroke-width=".5"/>
+    <circle cx="25.6" cy="3.3" r=".7" fill="#e0b84a"/>
+    <circle cx="15.4" cy="3.5" r=".7" fill="#e0b84a"/>
+    <circle cx="10.6" cy="3.6" r=".7" fill="#e0b84a"/>
+    <!-- belt and buckle -->
+    <path d="M3,-17 L7.4,-17 L7.6,17 L3.2,17Z" fill="#6b4426"/>
+    <path d="M3,-17 L7.4,-17 L7.4,-6 L3,-6Z" fill="#4d3320"/>
+    <line x1="7" y1="-17" x2="7.2" y2="17" stroke="#8a5c36" stroke-width=".4"/>
+    <line x1="3.4" y1="-17" x2="3.6" y2="17" stroke="#3d2817" stroke-width=".4"/>
+    <rect x="2.6" y="-3" width="5.4" height="5.6" rx=".8" fill="#e0b84a"/>
+    <rect x="3.7" y="-1.9" width="3.2" height="3.4" fill="#6b4426"/>
+    <line x1="5.3" y1="-2.8" x2="5.3" y2="2.4" stroke="#fff1b8" stroke-width=".4"/>
+    <path d="M2.6,2.6 L8,2.6" stroke="#8a6a1c" stroke-width=".3"/>
+    <rect x="2.8" y="5.4" width="4.8" height="1.4" fill="#4d3320"/>
+    <rect x="2.8" y="-7.4" width="4.8" height="1.4" fill="#3d2817"/>
+    <circle cx="5.3" cy="3.9" r=".35" fill="#2a1a0e"/>
+    <circle cx="5.3" cy="8.4" r=".35" fill="#2a1a0e"/>
+    <!-- hem below the belt -->
+    <path d="M-2,-17 L3,-17 L3.2,17 L-2,17Z" fill="#3b74bd"/>
+    <line x1="0" y1="-6" x2="3" y2="-5.6" stroke="#2f5f9f" stroke-width=".4"/>
+    <line x1="0" y1="-2.4" x2="3" y2="-2" stroke="#2f5f9f" stroke-width=".4"/>
+    <line x1="0" y1="6.4" x2="3" y2="6" stroke="#2f5f9f" stroke-width=".4"/>
+    <line x1="0" y1="3.5" x2="3.1" y2="3.6" stroke="#2a4f86" stroke-width=".5"/>
+    <!-- shoulder guards on the shoulder covers -->
+    <circle cx="36" cy="-10" r="5.6" fill="#3b74bd" stroke="#e0b84a" stroke-width=".7"/>
+    <circle cx="36" cy="10" r="5.6" fill="#5c9be2" stroke="#e0b84a" stroke-width=".7"/>
+    <circle cx="36" cy="-10" r="3.2" stroke="#2f5f9f" stroke-width=".4"/>
+    <circle cx="36" cy="10" r="3.2" stroke="#2f5f9f" stroke-width=".4"/>
+    <circle cx="36" cy="-10" r="1.1" fill="#e0b84a"/>
+    <circle cx="36" cy="10" r="1.1" fill="#e0b84a"/>
+    <circle cx="32.2" cy="-12.6" r=".4" fill="#e0b84a"/>
+    <circle cx="39.8" cy="-12.6" r=".4" fill="#e0b84a"/>
+    <circle cx="32.2" cy="12.6" r=".4" fill="#e0b84a"/>
+    <circle cx="39.8" cy="12.6" r=".4" fill="#e0b84a"/>
+    <path d="M32,12.4 A4.6,4.6 0 0 0 40,12.4" stroke="#b5d4f7" stroke-width=".4"/>
+    <!-- stitched pocket on the left of the chest -->
+    <path d="M11.6,-8.2 L17,-8.4 L17.2,-3.9 L11.8,-3.7Z" fill="#447fc8" stroke="#2f5f9f" stroke-width=".35"/>
+    <path d="M15.6,-8.4 L17,-8.4 L17.2,-3.9 L15.8,-3.9Z" fill="#3b74bd"/>
+    <line x1="12.4" y1="-7.6" x2="12.4" y2="-6.8" stroke="#b5d4f7" stroke-width=".3"/>
+    <line x1="12.5" y1="-5.4" x2="12.5" y2="-4.6" stroke="#b5d4f7" stroke-width=".3"/>
+    <line x1="14" y1="-7.7" x2="14" y2="-6.9" stroke="#b5d4f7" stroke-width=".3"/>
+    <line x1="14.1" y1="-5.4" x2="14.1" y2="-4.6" stroke="#b5d4f7" stroke-width=".3"/>
+    <circle cx="16.4" cy="-6.1" r=".5" fill="#e0b84a"/>
+    <!-- embroidered sun on the right of the chest -->
+    <circle cx="27" cy="7.4" r="1.6" fill="#e0b84a"/>
+    <circle cx="27" cy="7.4" r=".7" fill="#fff1b8"/>
+    <line x1="27" y1="4.6" x2="27" y2="5.4" stroke="#e0b84a" stroke-width=".4"/>
+    <line x1="27" y1="9.4" x2="27" y2="10.2" stroke="#e0b84a" stroke-width=".4"/>
+    <line x1="24.2" y1="7.4" x2="25" y2="7.4" stroke="#e0b84a" stroke-width=".4"/>
+    <line x1="29" y1="7.4" x2="29.8" y2="7.4" stroke="#e0b84a" stroke-width=".4"/>
+    <!-- cloth folds -->
+    <path d="M8.4,-8 q2,3 1,6" stroke="#2f5f9f" stroke-width=".45"/>
+    <path d="M9,6 q1.6,1.6 1,3.4" stroke="#3b74bd" stroke-width=".45"/>
+    <path d="M22,-10 q2,2 1.6,4.4" stroke="#2a4f86" stroke-width=".45"/>
+    <path d="M29,-9.6 q-1.6,3 -5,4.4" stroke="#2f5f9f" stroke-width=".45"/>
+    <path d="M30.4,8.6 q-1.6,-2.4 -4.6,-3" stroke="#3b74bd" stroke-width=".4"/>
+    <use href="#s" stroke="#1d2f55" stroke-width="1.1"/>
+  </g>
+</svg>

@@ -102,7 +102,8 @@ test('the fixture picker switches between the three rigs', async ({ page }, test
 });
 
 // The rendered view: a 520×420 canvas at 2 px per world unit with the rig origin at (260, 390).
-// Placeholder textures are solid colours, as long as their bone and centred on it.
+// A placeholder texture starts on its bone's pivot, centred on the bone. The mannequin's parts
+// are detailed art (ticket 0319) whose base colour is on the bone axis at the points sampled here.
 const at = (x: number, y: number): Point => ({ x: 260 + 2 * x, y: 390 - 2 * y });
 const BACKGROUND: Rgb = [0x15, 0x13, 0x1c];
 const BODY_PLAIN: Rgb = [0x4f, 0x8f, 0xd9];
