@@ -67,7 +67,6 @@
     <path d="M41.4,-2.6 A4.4,4.4 0 0 1 47.6,-3.6" stroke="#a87548" stroke-width=".4"/>
     <path d="M48.6,2.6 A4.4,4.4 0 0 1 42.4,3.6" stroke="#3d2817" stroke-width=".5"/>
   </g>
-  <!-- silhouette outline, outside the clip so its outer half survives: the edge that holds
-       against any arena colour -->
+  <!-- outside the clip so the outer half of the stroke survives -->
   <use href="#s" fill="none" stroke="#1d2f55" stroke-width="1.6"/>
 </svg>
