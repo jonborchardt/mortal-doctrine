@@ -120,12 +120,13 @@ export const moveSchema = z
       if (cancel.from > cancel.to) issue(`must be at least from (${cancel.from})`);
       if (cancel.to >= total) issue(`must be below the move's ${total} frames`);
     });
-    move.motion?.forEach((range, index) => {
+    const motion = move.motion ?? [];
+    motion.forEach((range, index) => {
       const issue = (field: 'from' | 'to', message: string) =>
         ctx.addIssue({ code: 'custom', path: ['motion', index, field], message });
       if (range.from > range.to) issue('to', `must be at least from (${range.from})`);
       if (range.to >= total) issue('to', `must be below the move's ${total} frames`);
-      const previous = move.motion?.[index - 1];
+      const previous = motion[index - 1];
       if (previous && range.from <= previous.to) {
         issue('from', `must be above the previous range's to (${previous.to})`);
       }

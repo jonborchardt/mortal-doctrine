@@ -130,14 +130,12 @@ function integrate(
   let jumped = false;
   if (applied) {
     f.vx = applied.vx;
-    if (!f.grounded) {
-      f.vy = applied.vy;
-    } else if (applied.vy > 0) {
-      // Upward velocity lifts a grounded fighter off the ground (no `jump` event).
-      f.vy = applied.vy;
+    // Upward velocity lifts a grounded fighter off the ground (no `jump` event).
+    if (f.grounded && applied.vy > 0) {
       f.grounded = false;
       f.crouching = false;
     }
+    if (!f.grounded) f.vy = applied.vy;
   } else if (!f.grounded) {
     f.vy -= p.gravity;
   } else if (locked) {
