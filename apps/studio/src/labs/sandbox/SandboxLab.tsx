@@ -16,19 +16,32 @@ import {
   STAGE,
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
-import { TICK_MS } from '@mortal-doctrine/sim-core';
-import { createInitialState, createSimulationRunner } from '@mortal-doctrine/simulation';
+import { TICK_MS, type InputFrame } from '@mortal-doctrine/sim-core';
+import { createSimulationRunner } from '@mortal-doctrine/simulation';
+import { createDummy, walkToCorner, type DummyBehaviour } from './dummy';
+import { createReadouts, foldReadouts, readoutTexts } from './readouts';
 
-const SANDBOX_PRESENTATION = {
-  ...PRESENTATION,
-  initial: createInitialState(PLAYGROUND_SESSION_OPTIONS),
-};
+/** What drives player 2: its own keys and pad, or a dummy behaviour. */
+type P2Source = 'device' | DummyBehaviour;
+const P2_SOURCES: readonly (readonly [P2Source, string])[] = [
+  ['device', 'Off'],
+  ['stand', 'Stand'],
+  ['crouch', 'Crouch'],
+  ['jump', 'Jump'],
+  ['block', 'Block all'],
+  ['block-after-first-hit', 'Block after first hit'],
+  ['playback', 'Playback'],
+];
 
 /** Control actions, created with the runner inside the effect. */
 interface Actions {
   setPaused(paused: boolean): void;
   step(): void;
-  reset(): void;
+  /** Start positions, or both fighters walked to the wall on `corner`'s side. */
+  reset(corner?: 'left' | 'right'): void;
+  setP2Source(source: P2Source): void;
+  /** Starts a new recording of player 2's device input, or stops the running one. */
+  setRecording(recording: boolean): void;
   /** Shows or hides the combat debug overlay (hitboxes, hurtboxes, pushboxes). */
   showBoxes(visible: boolean): void;
 }
@@ -40,6 +53,8 @@ export function SandboxLab() {
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const [boxes, setBoxes] = useState(false);
+  const [p2Source, setP2Source] = useState<P2Source>('device');
+  const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,11 +82,22 @@ export function SandboxLab() {
           createInputCapture(DEFAULT_PLAYER_BINDINGS[1]),
         ] as const;
         const runner = createSimulationRunner(PLAYGROUND_SESSION_OPTIONS);
+        const dummy = createDummy();
+        let source: P2Source = 'device';
+        /** Player 2's device frames: the take being recorded, and the last finished one. */
+        let take: InputFrame[] | null = null;
+        let recorded: readonly InputFrame[] = [];
         // Sampled once per simulation tick, stepped ticks included: a key held while Step is
-        // pressed drives that tick.
+        // pressed drives that tick. Player 2's device drives it while recording.
         const ticks = createTickSource(
           () => runner.state,
-          () => [captures[0].sample(), captures[1].sample()],
+          () => {
+            const device = captures[1].sample();
+            take?.push(device);
+            const p2 =
+              take || source === 'device' ? device : dummy.input(source, runner.state, recorded);
+            return [captures[0].sample(), p2];
+          },
         );
         // One player for the lab's lifetime, cleared for each new timeline.
         const audio = createAudioPlayer({
@@ -86,10 +112,18 @@ export function SandboxLab() {
         let activeEffects = new Set<string>();
         let countedCues = new WeakSet<TriggeredCue>();
         const counts = { hits: 0, blocks: 0, effects: 0, cues: 0 };
-        /** A new timeline from the fixture: nothing presented before it carries over. */
+        let frameData = createReadouts();
+        /** A new timeline from the runner's snapshot: nothing presented before it carries over. */
         const restart = () => {
           audio.clear();
-          presenter = createPresenter({ ...SANDBOX_PRESENTATION, audio, draw: stage.draw });
+          presenter = createPresenter({
+            ...PRESENTATION,
+            initial: runner.state,
+            audio,
+            draw: stage.draw,
+          });
+          dummy.reset();
+          frameData = createReadouts();
           effects.clear();
           pending = [];
           activeEffects = new Set();
@@ -106,10 +140,27 @@ export function SandboxLab() {
           step() {
             pending.push(...ticks.run(() => runner.stepOnce(ticks.inputs)));
           },
-          reset() {
+          reset(corner) {
             // Keeps the pause flag.
             runner.reset();
+            // The walk-in is scripted, not sampled: it never enters a recording of player 2,
+            // and it is not presented (no effects or cues from before the new timeline).
+            if (corner) {
+              walkToCorner(corner, runner.state, (inputs) => {
+                runner.stepOnce(() => inputs);
+                return runner.state;
+              });
+            }
             restart();
+          },
+          setP2Source(next) {
+            source = next;
+            dummy.reset();
+          },
+          setRecording(next) {
+            if (take) recorded = take;
+            take = next ? [] : null;
+            dummy.reset();
           },
           showBoxes(visible) {
             overlay.visible = visible;
@@ -137,11 +188,13 @@ export function SandboxLab() {
           const { state } = runner;
           presenter.present(state, run);
 
-          for (const { events } of run)
-            for (const { type } of events) {
+          for (const tick of run) {
+            foldReadouts(frameData, tick.state, tick.events);
+            for (const { type } of tick.events) {
               if (type === 'hit') counts.hits += 1;
               else if (type === 'block') counts.blocks += 1;
             }
+          }
           const keys = new Set(effects.active.map(({ key }) => key));
           for (const key of keys) if (!activeEffects.has(key)) counts.effects += 1;
           activeEffects = keys;
@@ -163,6 +216,9 @@ export function SandboxLab() {
             write(`p${index + 1}-combo-hits`, String(combo?.hits ?? '-'));
             write(`p${index + 1}-combo-damage`, String(combo?.damage ?? '-'));
           });
+          for (const [key, text] of Object.entries(readoutTexts(frameData, state)))
+            write(key, text);
+          write('recording', take ? `recording ${take.length}` : String(recorded.length));
           write('hits', String(counts.hits));
           write('blocks', String(counts.blocks));
           write('effects-spawned', String(counts.effects));
@@ -193,6 +249,7 @@ export function SandboxLab() {
 
   const buttonClass =
     'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
+  const pressableClass = `${buttonClass} aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700`;
   // Event handlers only: refs must not be read during render.
   const button = (name: string, enabled: boolean, action: (actions: Actions) => void) => (
     <button
@@ -228,9 +285,11 @@ export function SandboxLab() {
         })}
         {button('Step', paused, (actions) => actions.step())}
         {button('Reset', true, (actions) => actions.reset())}
+        {button('Reset left corner', true, (actions) => actions.reset('left'))}
+        {button('Reset right corner', true, (actions) => actions.reset('right'))}
         <button
           type="button"
-          className={`${buttonClass} aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700`}
+          className={pressableClass}
           aria-pressed={boxes}
           disabled={!ready}
           onClick={() => {
@@ -240,6 +299,43 @@ export function SandboxLab() {
         >
           Combat boxes
         </button>
+      </div>
+      <div
+        role="group"
+        aria-label="Player 2 dummy"
+        className="flex flex-wrap items-center gap-2 text-sm text-neutral-400"
+      >
+        <span>Player 2 dummy</span>
+        {/* Buttons, not a select: a focused select would take the players' keys. */}
+        {P2_SOURCES.map(([source, name]) => (
+          <button
+            key={source}
+            type="button"
+            className={pressableClass}
+            aria-pressed={p2Source === source}
+            disabled={!ready}
+            onClick={() => {
+              actionsRef.current?.setP2Source(source);
+              setP2Source(source);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+        {button('Record', !recording, (actions) => {
+          actions.setRecording(true);
+          setRecording(true);
+        })}
+        {button('Stop', recording, (actions) => {
+          actions.setRecording(false);
+          setRecording(false);
+          // The new take is what Playback loops.
+          actions.setP2Source('playback');
+          setP2Source('playback');
+        })}
+        <span className="font-mono text-xs">
+          Recorded frames <span data-testid="sandbox-recording" data-readout="recording" />
+        </span>
       </div>
       <div
         ref={hostRef}
@@ -325,6 +421,14 @@ export function SandboxLab() {
         {readout('P2 combo hits', 'p2-combo-hits')}
         {readout('P1 combo damage', 'p1-combo-damage')}
         {readout('P2 combo damage', 'p2-combo-damage')}
+        {readout('P1 action', 'p1-action')}
+        {readout('P2 action', 'p2-action')}
+        {readout('Last move', 'last-move')}
+        {readout('Startup', 'startup')}
+        {readout('Last contact', 'contact')}
+        {readout('Contact damage', 'contact-damage')}
+        {readout('Frame advantage', 'advantage')}
+        {readout('Last combo', 'combo')}
         {readout('Hits', 'hits')}
         {readout('Blocks', 'blocks')}
         {readout('Effects spawned', 'effects-spawned')}
@@ -336,8 +440,19 @@ export function SandboxLab() {
         The full combat composition from the production packages, as on the game screen: a
         fighter&apos;s health refills when the combo against it ends, so play never stops. Pause,
         then Step runs one tick with the keys held at that moment. Reset returns both fighters to
-        their start positions at full health. Combat boxes draws each fighter&apos;s pushbox (grey),
-        hurtboxes (blue) and active hitboxes (red).
+        their start positions at full health; Reset left corner and Reset right corner then walk
+        both to that wall. Combat boxes draws each fighter&apos;s pushbox (grey), hurtboxes (blue)
+        and active hitboxes (red).
+      </p>
+      <p className="text-sm text-neutral-400">
+        Training: a Player 2 dummy replaces player 2&apos;s keys and pad. Block all holds back while
+        player 1 is in a move (down-back against a low); Block after first hit only guards once a
+        hit has landed, until it has stood free for a second. Record captures player 2&apos;s own
+        input tick by tick, and Stop loops it as Playback (raw left and right, so record on the side
+        you play it on). Startup is the last move&apos;s; Frame advantage is the defender&apos;s
+        first free frame minus the attacker&apos;s after the last hit or block (positive: the
+        attacker acts first); Last combo shows the live totals, then those it ended with. Actions
+        read move and frame, or stun and frames left.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

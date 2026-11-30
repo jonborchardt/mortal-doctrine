@@ -1,0 +1,159 @@
+// The Combat Sandbox's frame-data readouts (`readouts.ts`), folded over scripted `step` runs.
+import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
+import { PLAYGROUND_SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
+import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
+import {
+  createInitialState,
+  step,
+  type InitialStateOptions,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
+import { describe, expect, it } from 'vitest';
+import {
+  actionText,
+  advantageOf,
+  createReadouts,
+  foldReadouts,
+  readoutTexts,
+} from '../src/labs/sandbox/readouts';
+
+const { RIGHT, DOWN, A1, A2, A3 } = InputBit;
+const FIXTURE_OPTIONS = {
+  commands: FIXTURE_COMMANDS,
+  combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
+} satisfies InitialStateOptions;
+/** Standing pushboxes are 6000 wide in a 96000 arena: the right wall holds x at 93000. */
+const RIGHT_WALL = 93_000;
+const MID: [number, number] = [40_000, 46_000];
+const CORNER: [number, number] = [RIGHT_WALL - 6000, RIGHT_WALL];
+/** Player 2 starts on the right: back is RIGHT. */
+const STAND_GUARD = RIGHT;
+const CROUCH_GUARD = RIGHT | DOWN;
+
+/** The initial state with the fighters moved to `x0` and `x1` (player 1 on the left). */
+function at(options: InitialStateOptions, [x0, x1]: [number, number]): SimulationState {
+  const initial = createInitialState(options);
+  const [p0, p1] = initial.fighters;
+  return {
+    ...initial,
+    fighters: [
+      { ...p0, x: x0 },
+      { ...p1, x: x1 },
+    ],
+  };
+}
+
+/** Folds `count` ticks of `script` from `state`; returns the readouts and the last snapshot. */
+function fold(state: SimulationState, script: (frame: number) => FrameInputs, count = 50) {
+  const readouts = createReadouts();
+  for (let tick = 0; tick < count; tick++) {
+    const result = step(state, script(state.frame));
+    ({ state } = result);
+    foldReadouts(readouts, state, result.events);
+  }
+  return { readouts, state };
+}
+
+/** Player 1 presses `button` on frame 0; player 2 holds `guard`. */
+const attack = (button: number, guard: number) => (frame: number) =>
+  [frame === 0 ? button : 0, guard] as const;
+/** Player 1 crouches and sweeps on frame 1; player 2 holds `guard`. */
+const sweep = (guard: number) => (frame: number) =>
+  [frame === 1 ? DOWN | A1 : frame < 20 ? DOWN : 0, guard] as const;
+
+describe('frame advantage and startup over the combat fixtures', () => {
+  it.each([
+    // [move, startup, hit or block, advantage, start, inputs]
+    ['jab', 3, 'hit', 3, MID, attack(A1, 0)],
+    ['flick', 0, 'hit', -1, MID, attack(A2, 0)],
+    ['two-hit', 2, 'hit', 8, MID, attack(A3, 0)],
+    ['jab', 3, 'block', -1, CORNER, attack(A1, STAND_GUARD)],
+    ['flick', 0, 'block', -2, MID, attack(A2, CROUCH_GUARD)],
+    ['two-hit', 2, 'block', 2, CORNER, attack(A3, STAND_GUARD)],
+    ['sweep', 5, 'block', -4, MID, sweep(CROUCH_GUARD)],
+  ] as const)('%s (startup %i) on %s is %i', (move, startup, type, advantage, start, inputs) => {
+    const { readouts } = fold(at(FIXTURE_OPTIONS, [...start]), inputs);
+    const data = FIXTURE_COMBAT_DATA.moves.find(({ id }) => id === move);
+    expect(startup).toBe(data?.startup);
+    expect(readouts.lastMove).toEqual({ player: 0, move, startup });
+    expect(readouts.contact).toMatchObject({ type, attacker: 0, move });
+    expect(advantageOf(readouts)).toBe(advantage);
+  });
+});
+
+describe('over the sandbox move set', () => {
+  const start = () => at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]);
+
+  it.each([
+    // [move, button, on hit, on block]: hit on the first active frame (combat README).
+    ['light', A1, 5, 1],
+    ['heavy', A3, 2, -4],
+  ] as const)('%s is %i on hit and %i on block', (move, button, onHit, onBlock) => {
+    const hit = fold(start(), attack(button, 0)).readouts;
+    expect(hit.contact).toMatchObject({ type: 'hit', move });
+    expect(advantageOf(hit)).toBe(onHit);
+    const block = fold(start(), attack(button, STAND_GUARD)).readouts;
+    expect(block.contact).toMatchObject({ type: 'block', move });
+    expect(advantageOf(block)).toBe(onBlock);
+  });
+
+  it('shows the last move, the contact, its damage and the advantage once both are free', () => {
+    const texts = (count: number) => {
+      const { readouts, state } = fold(start(), attack(A3, 0), count);
+      return readoutTexts(readouts, state);
+    };
+    expect(texts(0)).toEqual({
+      'last-move': '-',
+      startup: '-',
+      contact: '-',
+      'contact-damage': '-',
+      advantage: '-',
+      combo: '-',
+      'p1-action': 'neutral',
+      'p2-action': 'neutral',
+    });
+    // The heavy (startup 4) hits on tick 4, for 70 with 16 hitstun; nobody is free yet.
+    expect(texts(5)).toEqual({
+      'last-move': 'P1 heavy',
+      startup: '4',
+      contact: 'P1 heavy hit',
+      'contact-damage': '70',
+      advantage: '-',
+      combo: 'P1 1 hits 70 live',
+      'p1-action': 'move heavy 4',
+      'p2-action': 'stun hitstun 16',
+    });
+    expect(texts(50)).toMatchObject({
+      contact: 'P1 heavy hit',
+      advantage: '+2',
+      combo: 'P1 1 hits 70 ended',
+      'p1-action': 'neutral',
+      'p2-action': 'neutral',
+    });
+    const blocked = fold(start(), attack(A3, STAND_GUARD));
+    expect(readoutTexts(blocked.readouts, blocked.state)).toMatchObject({
+      contact: 'P1 heavy block',
+      'contact-damage': '5',
+      advantage: '-4',
+      combo: '-',
+    });
+  });
+
+  it('counts the chain as one live combo, then keeps its totals', () => {
+    // Light, heavy buffered in its hitstop, the special's motion: timed as `combatChainScript`.
+    const chain: Record<number, number> = {
+      0: A1,
+      4: A3,
+      16: DOWN,
+      17: DOWN | RIGHT,
+      18: RIGHT | A2,
+    };
+    const script = (frame: number) => [chain[frame] ?? 0, 0] as const;
+    const live = fold(start(), script, 25);
+    expect(live.readouts.combo).toEqual({ attacker: 0, hits: 3, damage: 220, live: true });
+    expect(live.readouts.lastMove).toEqual({ player: 0, move: 'special', startup: 6 });
+    expect(actionText(live.state, 1)).toMatch(/^stun hitstun \d+$/);
+    const ended = fold(start(), script, 80);
+    expect(ended.readouts.combo).toEqual({ attacker: 0, hits: 3, damage: 220, live: false });
+  });
+});
