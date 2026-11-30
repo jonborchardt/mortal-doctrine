@@ -89,6 +89,11 @@ Combos).
 - **Cancels.** `cancels: [{ into, from, to, on }]` (required, `[]` for none): on move frames
   `from..to` the move can be cancelled into `into` (a move of the same data) when `on` holds:
   `hit`, `block`, `either` or `always`. Move-list order is priority among several.
+- **Motion.** Optional `motion: [{ from, to, vx, vy }]`: on move frames `from..to` (inclusive,
+  ascending, non-overlapping) the move sets the fighter's velocity in sub-units/frame, `vx`
+  toward its own facing (authored facing right) and `vy` up. Movement's walls, separation limit
+  and pushboxes still apply; `vy > 0` on the ground lifts the fighter off it. Outside the ranges
+  friction or gravity act on what is left, so end a lunge with a `vx: 0` range to stop it dead.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and

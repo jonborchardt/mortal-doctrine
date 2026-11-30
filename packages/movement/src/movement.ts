@@ -65,7 +65,8 @@ export interface MovementContext {
   readonly frozen?: boolean;
   /**
    * Per fighter: a velocity applied this tick in place of rule 1 (no input, friction or gravity
-   * on this tick). A grounded fighter takes only `vx`. Omitted or `null` = none.
+   * on this tick). A grounded fighter takes only `vx` unless `vy > 0`, which lifts it off the
+   * ground. Omitted or `null` = none.
    */
   readonly velocity?: readonly [AppliedVelocity | null, AppliedVelocity | null];
   /**
@@ -129,6 +130,11 @@ function integrate(
   let jumped = false;
   if (applied) {
     f.vx = applied.vx;
+    // Upward velocity lifts a grounded fighter off the ground (no `jump` event).
+    if (f.grounded && applied.vy > 0) {
+      f.grounded = false;
+      f.crouching = false;
+    }
     if (!f.grounded) f.vy = applied.vy;
   } else if (!f.grounded) {
     f.vy -= p.gravity;

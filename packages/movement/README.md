@@ -79,9 +79,13 @@ Movement does not know why. With all three omitted the update is exactly the rul
   value), with no events, whatever the inputs and the other fields say.
 - `velocity?: [v | null, v | null]` with `v = { vx, vy }` (int32, world space). For a fighter
   with a velocity, rule 1 is replaced on this tick: no input, no friction, no gravity. An
-  airborne fighter gets `vx` and `vy`; a grounded fighter gets `vx` only and stays grounded.
-  Rule 2 then moves it by that velocity on this same tick (an airborne fighter that reaches
-  `y ≤ 0` lands as usual); friction or gravity resume on the next tick.
+  airborne fighter gets `vx` and `vy`. A grounded fighter with `vy ≤ 0` gets `vx` only and stays
+  grounded. A grounded fighter with `vy > 0` gets both and **leaves the ground**: `grounded` and
+  `crouching` become false (no `jump` event), and it lands later through rule 2 with a `land`
+  event (changed by #321, for moves that hop; before it, a grounded fighter always ignored
+  `vy`). Rule 2 then moves it by that velocity on this same tick (an airborne fighter that
+  reaches `y ≤ 0` lands as usual); friction or gravity resume on the next tick. `simulation`
+  fills it from combat's hit reactions and from a combat move's authored `motion`.
 - `pushed?: [boolean, boolean]`. For a pushed fighter rule 3 changes in two ways. The distance
   the wall clamp removes from its position this tick, `r`, moves the **other** fighter by `r`
   the opposite way (away from that wall), and the other fighter is then clamped into the arena
@@ -152,7 +156,8 @@ Games use it through `createInitialState({ movement, arena })` and `step` in
 
 `pnpm --filter @mortal-doctrine/movement test`: literal frame tables for walk forward/back,
 crouch and neutral/forward/back jumps with both parameter sets, the closed-form apex, a 658-frame
-no-drift run, locked fighters, frozen ticks, applied velocities, the pushed-fighter wall transfer
+no-drift run, locked fighters, frozen ticks, applied velocities (a grounded `vy > 0` leaving
+the ground and landing), the pushed-fighter wall transfer
 (with its mirror) and schema validation. Integration through `step` (facing, bounds, pushboxes,
 separation, events, symmetry, determinism, validation) is in
 `packages/simulation/tests/movement.test.ts`.

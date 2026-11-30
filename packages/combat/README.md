@@ -16,14 +16,15 @@ reactions). A grounded defender holding back blocks a hit of the right height in
 chip damage and blockstun and is pushed back (see Blocking). A command recognised while the
 fighter cannot use it (in a move or stun, or no move fits its stance) waits in a short
 per-fighter buffer, and a move can be cancelled into another inside a data-defined window (see
-Buffer and cancels). Consecutive unblocked hits on a defender who has not recovered form a combo,
+Buffer and cancels). A move can carry authored velocity on chosen frames, so it lunges, hops or
+retreats; movement applies it under its own rules (see Move motion). Consecutive unblocked hits on a defender who has not recovered form a combo,
 tracked per attacker: later hits can deal scaled-down damage and an airborne defender can only be
 hit a limited number of times (see Combos).
 
 **Non-goals.** Built elsewhere, on this package's state and events: the hit and block effects,
 sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
 #250), the Combat Sandbox and its training tools (`apps/studio`, M2.11 #251 and M2.12 #252).
-Extended mechanics, each an M2b ticket: moves that move the fighter (#321); launching a grounded
+Extended mechanics, each an M2b ticket: launching a grounded
 defender, knockdown and wake-up (#322); throws (#323); counter-hit and wall bounce (#324); air
 blocking and proximity guard (#325); meter (#326); projectiles (#327). Not planned: guard break,
 parries, kara cancels, negative edge, plinking, per-move scaling modifiers, juggle points and
@@ -52,7 +53,8 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   Hurtboxes are plain boxes. A group may have several boxes on one frame (e.g. a sweetspot
   listed before a sourspot) and may span several ranges (one hit with a changing shape); a
   multi-hit move uses one group per hit.
-- **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes, cancels }`. `id` and
+- **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes, cancels,
+motion? }`. `id` and
   `command` are non-empty; `command` is the id of the command definition that starts the move;
   `stance` is `standing`, `crouching` or `airborne`; `startup ≥ 0`, `active ≥ 1`, `recovery ≥ 0`
   and the total `T = startup + active + recovery` is an int32. Move frames are numbered
@@ -67,6 +69,10 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   `into` (a move of the same fighter data) when the condition `on` holds: `hit`, `block`,
   `either` or `always` (see Buffer and cancels). Entries may overlap and may name the same
   target.
+- `motion` (optional; absent = none) is a list of `{ from, to, vx, vy }` over move frames,
+  inclusive, `0 ≤ from ≤ to < T`, ascending and non-overlapping, `vx` and `vy` int32 in
+  sub-units/frame: `vx` > 0 is toward the fighter's own facing (authored facing right, like
+  boxes), `vy` > 0 is up (see Move motion).
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
 airborne }, scaling?, maxAirHits?, refillOnComboEnd? }`: the starting health (> 0), the input buffer length
   `buffer` in frames (≥ 0, required; `0` means no buffering), the move list (ids unique, order is
@@ -105,7 +111,9 @@ Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.hitstun`,
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.level`, `state.combat.1.action.frames`,
 `state.combat.1.hitstop`, `state.combat.0.data.moves.0.cancels.0.into` (unknown move),
-`…cancels.0.to` (`from > to` or `to ≥ T`), `state.combat.0.buffered.0.frames`,
+`…cancels.0.to` (`from > to` or `to ≥ T`), `…moves.0.motion.0.to` (`from > to` or `to ≥ T`),
+`…moves.0.motion.1.from` (overlapping or unordered), `…moves.0.motion.0.vx` (not an int32),
+`state.combat.0.buffered.0.frames`,
 `state.combat.0.action.blocked.0`, `state.combat.0.data.scaling.1`,
 `state.combat.0.data.maxAirHits`, `state.combat.0.combo` (the opponent is not in a combo stun) or
 `state.combat.0.combo.airHits`.
@@ -305,6 +313,46 @@ spreads into the same `MovementContext`:
 - `pushed: [boolean, boolean]`: on an unfrozen tick, the fighter is in `hitstun` or `blockstun`
   with `frames > 0`, that is, on exactly the ticks its stun lasts. Movement uses it for the
   corner rule below.
+
+`moveMotion(slice, fighters)` is the third: the velocity a fighter's own move gives it on this
+tick (see Move motion). `step` passes it in the same `MovementContext.velocity`; where a stun's
+reaction velocity is also set for the fighter, the reaction velocity wins.
+
+## Move motion (#321)
+
+`moveMotion(slice, fighters)` reads the slice **after phase 3** (so a move that started, advanced,
+completed or was cancelled on this tick is already what it is for this tick) and the
+start-of-tick fighters. For a fighter in a move whose current `frame` lies in one of the move's
+`motion` ranges it returns that range's velocity in world space, `{ vx: facing × vx, vy }`;
+otherwise, and for both fighters during hitstop, `null`. Movement applies it in place of its
+velocity rule on that tick: no input, friction or gravity, and the fighter moves by exactly that
+velocity before walls, separation limit and pushboxes apply. Combat never writes positions.
+
+- **Outside the ranges** the locked rules govern any leftover velocity: ground friction on the
+  ground, gravity in the air. A lunge therefore slides on after its last motion frame; author a
+  `vx: 0` range to stop it dead.
+- **Leaving the ground.** A grounded fighter given `vy > 0` leaves the ground (no `jump` event)
+  and lands through movement's usual landing (`land` event). A `standing` or `crouching` move is
+  not ended by that landing; an `airborne` move still ends `landed`.
+- **When it stops.** During hitstop the move does not advance and movement is frozen, so the
+  remaining motion frames resume after it. A fighter hit during its motion frames is stunned:
+  its move is over, and it gets the hit's reaction velocity instead. A move that completes or is
+  cancelled has no motion after its last frame; a cancel target's own `motion` applies from its
+  frame 0.
+- **Corner.** The pushed-fighter corner transfer does not apply to motion: a lunge into a pinned
+  opponent stops at pushbox contact. A locked fighter keeps its facing, so a lunge never turns.
+
+The move set's lunge (`MOVE_SET_LUNGE`, `motion: [{ from: 1, to: 6, vx: 1000, vy: 0 }]`, default
+movement parameters, friction 400), command on frame F, in open space facing right:
+
+| Tick              | `F` | `F+1` … `F+6` | `F+7` | `F+8` | `F+9` … |
+| ----------------- | --- | ------------- | ----- | ----- | ------- |
+| Move frame        | 0   | 1 … 6         | 7     | 8     | 9 …     |
+| `vx` after        | 0   | 1000          | 600   | 200   | 0       |
+| `x` moved on tick | 0   | 1000 each     | 600   | 200   | 0       |
+
+Facing left, every `vx` and step is negated. Against a wall or an opponent's pushbox, movement's
+rules (walls, separation limit, pushboxes) cut the steps short.
 
 ## Events (D5)
 
@@ -644,6 +692,7 @@ Both messages contain the unknown command id.
 | `combatSliceSchema`, `CombatSlice`, `CombatAction`                                         | The two-fighter slice and the action                             |
 | `LANDING_RECOVERY`                                                                         | 6: frames without control after an air-hit fighter lands         |
 | `reactionMovement(slice, fighters)`                                                        | `{ frozen, velocity, pushed }` for `MovementContext` (D4)        |
+| `moveMotion(slice, fighters)`                                                              | Per fighter, its move's velocity this tick, or `null` (#321)     |
 | `Move`, `FighterCombatData`, `MovePhase`                                                   | Data types                                                       |
 | `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                         |
 | `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop, no combo       |
@@ -676,6 +725,12 @@ with player 2 holding a crouching guard, then a standing guard, then brawling, i
 loop: blocks, chip and hits); `mirrorBoxes(boxes, width)`. Every one of these moves has
 `cancels: []` and `FIXTURE_COMBAT_DATA` has `buffer: 0`.
 
+Motion fixtures: `LUNGE` (the A4 `lunge` command) and `MOVE_SET_LUNGE` (in the move set, below);
+`HOP` (the A5 `hop` command) and `MOTION_HOP` (standing, 0 / 1 / 39, no hitbox; move frame 0
+moves 300 forward and 1500 up, so it leaves the ground and lands 30 ticks later, inside the
+move), which is not in the move set; `MOTION_COMMANDS` (`MOVE_SET_COMMANDS` plus `HOP`) and
+`MOTION_COMBAT_DATA` (`MOVE_SET_COMBAT_DATA` plus `MOTION_HOP`).
+
 The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
 A2) and `CHAIN_COMMANDS` (`PUNCH`, `HEAVY`, `SPECIAL`); the moves `CHAIN_LIGHT` (`light`,
 standing punch, 3 / 2 / 6, 30 damage), `CHAIN_HEAVY` (`heavy`, 4 / 3 / 12, 70 damage) and
@@ -701,19 +756,20 @@ Reaction data of the fixture hitboxes:
 | chain light       | 3         | 12        | 400        | 300, 800              | mid     | 8           | 400             | 2      |
 | chain heavy       | 5         | 16        | 600        | 400, 900              | mid     | 10          | 600             | 5      |
 | chain special     | 6         | 20        | 1500       | 600, 1200             | mid     | 12          | 1000            | 15     |
+| lunge             | 4         | 14        | 800        | 300, 800              | mid     | 8           | 800             | 5      |
 | low               | 4         | 14        | 600        | 300, 800              | low     | 8           | 600             | 3      |
 | jump-attack       | 4         | 16        | 500        | 300, 600              | high    | 10          | 500             | 4      |
 | overhead          | 5         | 18        | 800        | 400, 900              | high    | 10          | 800             | 6      |
 
 ### The move set
 
-`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`) is the small,
-complete move set the placeholder match is played with (`@mortal-doctrine/match-view/testing`,
-the Integration Lab): six moves, `buffer: 5`, `maxHealth` 1000. `light`, `heavy` and `special`
+`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL` and `LUNGE`)
+is the small, complete move set the placeholder match is played with
+(`@mortal-doctrine/match-view/testing`, the Integration Lab): seven moves, `buffer: 5`, `maxHealth` 1000. `light`, `heavy` and `special`
 are `CHAIN_LIGHT`, `CHAIN_HEAVY` and `CHAIN_SPECIAL` unchanged, so the chain is the cancel route
 light → heavy → special and not a seventh move; `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
-`MOVE_SET_OVERHEAD` are new. Move-list order is special, heavy, light, low, jump-attack,
-overhead: the special's command also fires `kick`, and the earlier move wins. All values are
+`MOVE_SET_OVERHEAD` are new, and `MOVE_SET_LUNGE` (#321) is the one move with `motion`. Move-list
+order is special, heavy, light, lunge, low, jump-attack, overhead: the special's command also fires `kick`, and the earlier move wins. All values are
 authored placeholders, chosen so each move has one job:
 
 | Move (`id`)   | Command, stance                  | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height) | Why                                                                                          |
@@ -724,6 +780,7 @@ authored placeholders, chosen so each move has one job:
 | `jump-attack` | `kick` (A2), airborne            | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500       | Beats a crouching guard from the air; long active window, reaches below the feet.            |
 | `overhead`    | `kick` (A2), standing            | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000       | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming.      |
 | `special`     | `special` (↓ ↘ → + A2), standing | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000       | The chain ender: most reach and damage, never safe on its own.                               |
+| `lunge`       | `lunge` (A4), standing           | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000       | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.         |
 
 On hit and on block are the frame advantage of a hit on the first active frame:
 `hitstun − (T − 1 − k)` and `blockstun − (T − 1 − k)` with `T` the total and `k` the startup
@@ -781,7 +838,9 @@ events, target selection and the cancel and `blocked` schema; `tests/combo.test.
 scaling table (one named row per hit number 1..7, the minimum of 1, 0-damage rows), damage
 without scaling, the total before the clamp and unscaled chip, hit numbering, the end of a combo
 in phase 3 and through landing, blocks, the juggle limit (at the limit, after landing, no limit,
-two groups on one tick) and the combo schema rules.
+two groups on one tick) and the combo schema rules; `tests/motion.test.ts`: the `motion` schema
+(valid, absent, each rejection with its path) and `moveMotion` (every lunge frame in both
+facings, neutral, stun, a move without motion, hitstop, +0 for a mirrored 0).
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,
@@ -803,6 +862,10 @@ two-hit as one combo, a new combo after `stun-end`, exact event frame tables, sc
 juggle limit through air and landing, mirror symmetry, 3,600-frame determinism, restore
 mid-combo, validation) are in `packages/simulation/tests/combo.test.ts`, and a replay of a
 scaled combo session with a juggle limit in `packages/replay/tests`.
+Motion through `step` (the lunge's steps in open space for both players and mirrored, into a
+pinned opponent, into its own wall, against the separation limit; across hitstop, interrupted,
+completed and cancelled; the hop's take-off and landing; an airborne move with motion ending
+`landed`; restore on every tick) is in `packages/simulation/tests/motion.test.ts`.
 The whole system with the move set (M2.13 #253): `apps/studio/tests/integration-soak.test.ts`
 (every move of the move set starts in ten simulated minutes, under seeded restores and replay),
 `integration-mirror.test.ts` (a 7,800-frame scripted fight with hits, blocks and combos equals
