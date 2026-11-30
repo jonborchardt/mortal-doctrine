@@ -80,24 +80,23 @@ async function stepHolding(page: Page, keys: readonly string[], count: number) {
 }
 
 /**
- * From a paused sandbox: plays while `walk` runs until the pushboxes (6000 wide) are about to
- * touch, then pauses. Only the gap is waited for; every value asserted afterwards comes from
- * stepped ticks. Returns the paused frame.
+ * From a paused sandbox: plays while both players walk toward each other until the pushboxes
+ * (6000 wide) are about to touch, then pauses. They meet mid-arena however long the pause takes
+ * to land, so no later pushback reaches a wall (a wall contact has its own effect and cue). Only
+ * the gap is waited for; every value asserted afterwards comes from stepped ticks. Returns the
+ * paused frame.
  */
-async function approach(page: Page, walk: { start(): Promise<void>; stop(): Promise<void> }) {
-  await walk.start();
+async function approach(page: Page) {
+  const keys = ['KeyD', 'Numpad4'];
+  for (const key of keys) await page.keyboard.down(key);
   await button(page, 'Play').click();
   await expect
     .poll(async () => (await numberOf(page, 'p2-x')()) - (await numberOf(page, 'p1-x')()))
     .toBeLessThan(7000);
   await pause(page);
-  await walk.stop();
+  for (const key of keys) await page.keyboard.up(key);
   return numberOf(page, 'frame')();
 }
-const holding = (page: Page, key: string) => ({
-  start: () => page.keyboard.down(key),
-  stop: () => page.keyboard.up(key),
-});
 
 const COUNTS = ['hits', 'blocks', 'effects-spawned', 'cues'] as const;
 type Counts = Record<(typeof COUNTS)[number], number>;
@@ -216,14 +215,14 @@ test('both players move on stepped keyboard input, and each lands a light on the
   // Each player in turn walks in and lands its light (P1 `U`, P2 `1`): it connects on the
   // fourth tick, for 30 of 1000, with one spark and one cue.
   const strikes = [
-    { walk: 'KeyD', light: 'KeyU', defender: 'p2', attacker: 'p1' },
-    { walk: 'Numpad4', light: 'Digit1', defender: 'p1', attacker: 'p2' },
+    { light: 'KeyU', defender: 'p2', attacker: 'p1' },
+    { light: 'Digit1', defender: 'p1', attacker: 'p2' },
   ] as const;
-  for (const { walk, light, defender, attacker } of strikes) {
+  for (const { light, defender, attacker } of strikes) {
     await button(page, 'Reset').click();
     await expect(readout(page, 'frame')).toHaveText('0');
     await expectFixture(page);
-    const start = await approach(page, holding(page, walk));
+    const start = await approach(page);
     await stepHolding(page, [light], 1);
     await stepHolding(page, [], 2);
     await expect(readout(page, `${defender}-health`)).toHaveText('1.000');
@@ -257,7 +256,7 @@ test('a guarded light is blocked; the unguarded chain shows its combo and the he
   const canvas = page.getByTestId('arena').locator('canvas');
 
   // Player two holds back (numpad 6, away from player one) on the tick the light connects.
-  let start = await approach(page, holding(page, 'KeyD'));
+  let start = await approach(page);
   await stepHolding(page, ['KeyU'], 1);
   await stepHolding(page, [], 2);
   const before = await countsOf(page);
@@ -284,7 +283,7 @@ test('a guarded light is blocked; the unguarded chain shows its combo and the he
   await button(page, 'Reset').click();
   await expect(readout(page, 'frame')).toHaveText('0');
   await expectFixture(page);
-  start = await approach(page, holding(page, 'KeyD'));
+  start = await approach(page);
   const keys: Record<number, string[]> = {
     0: ['KeyU'],
     4: ['KeyO'],
@@ -377,11 +376,9 @@ test('shows the bindings, and the first gamepad drives player two', async ({ pag
   expect(await numberOf(page, 'p2-x')()).toBeLessThan(Number(FIXTURE['p2-x']));
   await expect(readout(page, 'p1-x')).toHaveText(FIXTURE['p1-x']);
 
-  // It walks in next to player one; then its X button is the light, which hits.
-  const start = await approach(page, {
-    start: () => setGamepads(page, [[LEFT]]),
-    stop: () => setGamepads(page, [[]]),
-  });
+  // Both walk in (on the keys); then the pad's X button is player two's light, which hits.
+  await setGamepads(page, [[]]);
+  const start = await approach(page);
   await expect(readout(page, 'hits')).toHaveText('0');
   await setGamepads(page, [[X]]);
   await stepTo(page, start + 1);
