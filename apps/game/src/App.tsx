@@ -25,10 +25,7 @@ export function App() {
         if (disposed) return;
         const match = startMatch(host, root, fail);
         matchRef.current = match;
-        teardown = () => {
-          matchRef.current = null;
-          match.dispose();
-        };
+        teardown = () => match.dispose();
       })
       .catch(fail);
 

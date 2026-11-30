@@ -53,9 +53,7 @@ export function startMatch(
   let teardown = () => {};
   // Asked for before the stage is ready: applied when the overlay exists.
   let boxes = false;
-  let showBoxes = (visible: boolean) => {
-    boxes = visible;
-  };
+  let overlay: ReturnType<typeof createBoxOverlay> | null = null;
   const readouts = new Map(
     [...root.querySelectorAll<HTMLElement>('[data-readout]')].map((el) => [el.dataset.readout, el]),
   );
@@ -70,12 +68,9 @@ export function startMatch(
       if (!stage || disposed) return;
       const { renderer, effects } = stage;
       // The debug overlay, then the HUD so it draws on top; the renderer's destroy destroys both.
-      const overlay = createBoxOverlay();
+      overlay = createBoxOverlay();
       overlay.visible = boxes;
       renderer.register(overlay);
-      showBoxes = (visible) => {
-        overlay.visible = visible;
-      };
       renderer.register(createHud(ARENA_STAGE.viewport.width));
       const captures = [
         createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
@@ -146,6 +141,9 @@ export function startMatch(
       teardown();
       mount.dispose();
     },
-    showBoxes: (visible) => showBoxes(visible),
+    showBoxes(visible) {
+      boxes = visible;
+      if (overlay) overlay.visible = visible;
+    },
   };
 }
