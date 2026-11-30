@@ -132,7 +132,6 @@ const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
 // into three independent tests (0320, docs/testing.md).
 test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }, testInfo) => {
   const errors = collectErrors(page);
-  const canvas = arenaCanvas(page);
 
   await page.goto('/');
   await expect(labsNav(page).getByRole('link', { name: 'Combat Sandbox' })).toHaveAttribute(
@@ -144,7 +143,7 @@ test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }
   await openLab(page);
   // React StrictMode mounts, unmounts and remounts in development: a leaked renderer would
   // leave a second canvas behind.
-  await expect(canvas).toHaveCount(1);
+  await expect(arenaCanvas(page)).toHaveCount(1);
   await expectFixture(page);
   await expectColours(page, BOTH_MANNEQUINS);
   await expect(button(page, 'Step')).toBeDisabled();
