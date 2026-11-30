@@ -219,6 +219,27 @@ test('the combat boxes toggle is off on load and draws the pushboxes when presse
   await expect(page.getByTestId('arena').locator('canvas')).toHaveCount(1);
 });
 
+test('the combat boxes toggle is disabled until the match has loaded', async ({ page }) => {
+  // Hold the lazily loaded match module back: before it arrives there is no match to show boxes.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/src/match.ts*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/');
+  const toggle = page.getByRole('button', { name: 'Combat boxes' });
+  await expect(toggle).toBeDisabled();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+  release();
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expectMatchAtRest(page);
+  await expectColours(page, restingPushboxes(false));
+});
+
 test('arrow keys do not scroll the game screen', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 300 });
   await expectArrowKeysDoNotScroll(page, page.getByTestId('sim-frame'));

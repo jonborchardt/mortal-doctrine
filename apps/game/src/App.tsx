@@ -5,6 +5,8 @@ export function App() {
   const hostRef = useRef<HTMLDivElement>(null);
   const matchRef = useRef<{ showBoxes(visible: boolean): void } | null>(null);
   const [boxes, setBoxes] = useState(false);
+  // The toggle is disabled until the match exists, so it never reads "on" with nothing to show.
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export function App() {
         if (disposed) return;
         const match = startMatch(host, root, fail);
         matchRef.current = match;
+        setReady(true);
         teardown = () => match.dispose();
       })
       .catch(fail);
@@ -69,8 +72,9 @@ export function App() {
       </div>
       <button
         type="button"
-        className="rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700"
+        className="rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700 disabled:opacity-40"
         aria-pressed={boxes}
+        disabled={!ready}
         onClick={() => {
           matchRef.current?.showBoxes(!boxes);
           setBoxes(!boxes);
