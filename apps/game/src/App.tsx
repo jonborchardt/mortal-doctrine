@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 export function App() {
   const rootRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
-  const matchRef = useRef<{ showBoxes(visible: boolean): void } | null>(null);
   const [boxes, setBoxes] = useState(false);
   // The toggle is disabled until the match exists, so it never reads "on" with nothing to show.
-  const [ready, setReady] = useState(false);
+  const [match, setMatch] = useState<{ showBoxes(visible: boolean): void } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,10 +24,9 @@ export function App() {
     import('./match')
       .then(({ startMatch }) => {
         if (disposed) return;
-        const match = startMatch(host, root, fail);
-        matchRef.current = match;
-        setReady(true);
-        teardown = () => match.dispose();
+        const started = startMatch(host, root, fail);
+        setMatch(started);
+        teardown = () => started.dispose();
       })
       .catch(fail);
 
@@ -74,9 +72,9 @@ export function App() {
         type="button"
         className="rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700 disabled:opacity-40"
         aria-pressed={boxes}
-        disabled={!ready}
+        disabled={!match}
         onClick={() => {
-          matchRef.current?.showBoxes(!boxes);
+          match?.showBoxes(!boxes);
           setBoxes(!boxes);
         }}
       >
