@@ -1,3 +1,4 @@
+import { MOVE_SET_COMBAT_DATA } from '@mortal-doctrine/combat/testing';
 import { SEED, SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
 import {
   createReplayPlayer,
@@ -72,6 +73,11 @@ it(
       'stun-start',
       'wall-contact',
     ]);
+    // Every move of the fixture move set starts at least once, for one player or the other.
+    const started = new Set(
+      events.flat().flatMap((event) => (event.type === 'move-start' ? [event.move] : [])),
+    );
+    expect([...started].sort()).toEqual(MOVE_SET_COMBAT_DATA.moves.map(({ id }) => id).sort());
 
     // The same run again, serialized and restored at seeded random frames.
     const restores = restoreFrames(RESTORES);

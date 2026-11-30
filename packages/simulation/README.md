@@ -18,14 +18,14 @@ presentation reads state and events and never writes them.
 `SimulationState` is `{ frame, rng, input, arena, fighters, commands, combat }`. Every number is an
 int32; positions are in sub-units (`SUBUNITS_PER_UNIT = 100` per world unit).
 
-| Slice      | Owner                       | Contents                                                                                   |
-| ---------- | --------------------------- | ------------------------------------------------------------------------------------------ |
-| `rng`      | `src/rng.ts`                | `{ state }` seeded from options; no gameplay draws yet, so `step` leaves it unchanged      |
-| `input`    | `src/input.ts`              | `{ capacity, history: [p1Frames, p2Frames] }`, raw frames oldest first, FIFO at `capacity` |
-| `arena`    | `@mortal-doctrine/movement` | `{ width, maxSeparation? }` arena rules from options; read-only during a run               |
-| `fighters` | `@mortal-doctrine/movement` | Two `{ x, y, vx, vy, grounded, crouching, facing, params }`: kinematics and pushboxes      |
-| `commands` | `@mortal-doctrine/commands` | `{ definitions, charges }`: the command list and per-player charge counters                |
-| `combat`   | `@mortal-doctrine/combat`   | Two `{ data, action, health }`: each fighter's combat data, current action and health      |
+| Slice      | Owner                       | Contents                                                                                                         |
+| ---------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `rng`      | `src/rng.ts`                | `{ state }` seeded from options; no gameplay draws yet, so `step` leaves it unchanged                            |
+| `input`    | `src/input.ts`              | `{ capacity, history: [p1Frames, p2Frames] }`, raw frames oldest first, FIFO at `capacity`                       |
+| `arena`    | `@mortal-doctrine/movement` | `{ width, maxSeparation? }` arena rules from options; read-only during a run                                     |
+| `fighters` | `@mortal-doctrine/movement` | Two `{ x, y, vx, vy, grounded, crouching, facing, params }`: kinematics and pushboxes                            |
+| `commands` | `@mortal-doctrine/commands` | `{ definitions, charges }`: the command list and per-player charge counters                                      |
+| `combat`   | `@mortal-doctrine/combat`   | Two `{ data, action, health, hitstop, buffered, combo }`: data, action, health, freeze, input buffer, live combo |
 
 Each owner exports its Zod schema, initial value and a pure
 `(slice, readonlyContext) → { slice, events }` update. `step` calls them in a fixed, explicit
@@ -36,8 +36,11 @@ order and then increments `frame`:
    facing (`playerFacing`), emitting `command` in player, then definition order.
 3. **Combat actions** — `updateCombatActions` with the start-of-tick fighters and this tick's
    `command` events: running moves advance or complete (`move-end` `completed`), stuns count
-   down or end (`stun-end`), then a neutral fighter starts the first move in its move list whose
-   command fired and whose stance matches (`move-start`).
+   down or end (`stun-end`, then `combo-end` for the opponent's combo, refilling health under
+   `refillOnComboEnd`), then a neutral fighter starts the first move in its move list whose
+   command fired, or waits in its input buffer, and whose stance matches (`move-start`); a
+   fighter inside a cancel window whose condition holds cancels into a target instead
+   (`move-end` `cancelled`, then `move-start`). Other commands enter the buffer.
 4. **Movement** — `updateMovement` (walk, crouch, jump, gravity, landing, walls, max separation,
    pushbox separation, facing; rules in the `movement` README), emitting `jump`, `land` and
    `wall-contact` per player in that order. `step` passes `locked: lockedFighters(combat)`: a
@@ -55,7 +58,9 @@ order and then increments `frame`:
    guard height (`crouching`) stops the hitbox's `level`; health drops by the damage, or the
    chip of a block, clamped at 0. Trades apply both hits. A fighter that was hit is stunned
    (`move-end` `interrupted` if it was in a move, then `stun-start`), one that blocked everything
-   enters `blockstun`, and both fighters get the largest `hitstop`.
+   enters `blockstun`, and both fighters get the largest `hitstop`. Each unblocked hit extends
+   the attacker's combo (damage scaled by its `scaling`, airborne hits capped by `maxAirHits`),
+   and an attacker whose combo grew emits `combo`.
 
 7. **Collect events** — concatenate in phase order; within a phase by player index, then emission.
 
@@ -138,4 +143,10 @@ trade mirror symmetry, 3,600-frame determinism of a hitting script with health c
 restore between two hits. `tests/blocking.test.ts` covers blocking through `step`: the blockstun
 frame table, measured block advantage for four fixture moves, a blocked two-hit, block pushback
 mid-screen and in the corner, mirror symmetry, 3,600-frame determinism of `combatBlockScript`,
-restore mid-blockstun and validation.
+restore mid-blockstun and validation. `tests/buffer-cancels.test.ts`, `tests/combo.test.ts`
+and `tests/move-set.test.ts` cover buffering and cancels, combos and the fixture move set the
+same way (combat README, Tests). The whole system with the move set (soak, player-swapped
+mirror of a whole fight, replay with the HUD) is tested in `apps/studio/tests/integration-*`.
+`tests/step.bench.ts` (`pnpm bench`) times 3,600 frames of the walk cycle and 3,600 frames of a
+move-set fight (`combatBlockScript`: hits, blocks, combos); figures in
+[development.md](../../docs/development.md#m2-integration-2026-11-29-combat-sandbox).

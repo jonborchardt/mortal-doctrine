@@ -59,6 +59,42 @@ expected.
   TypeScript (small test fixtures excepted).
 - Replacing art must not require engine changes.
 
+## Moves and boxes
+
+**(implemented: `fighterCombatDataSchema` in `@mortal-doctrine/combat`)** A fighter's combat
+data is gameplay data: plain TypeScript or JSON validated by the schema, never derived from
+animation. This section is the authoring summary; the exact rules, with the frame tables, are
+in the [combat README](../packages/combat/README.md) (Data, Hits, Blocking, Buffer and cancels,
+Combos).
+
+- **Units.** Every number is an int32. Durations (startup, active, recovery, hitstop, hitstun,
+  blockstun, the buffer) are integer frames at 60 Hz; positions and sizes are sub-units;
+  pushback and launch are sub-units per frame; damage and health are plain integers
+  (`maxHealth` 1000 in the placeholder set); combo `scaling` is integer percentages.
+- **Frame data.** A move has `startup ≥ 0`, `active ≥ 1` and `recovery ≥ 0` frames, numbered
+  `0..T−1` with `T = startup + active + recovery`. A command firing on frame F shows move frame
+  `k` after tick `F + k`; the fighter is neutral after tick `F + T`. Hitbox ranges lie inside the
+  active window; hurtbox ranges replace the stance defaults on their frames (empty = no
+  hurtbox).
+- **Box space and facing.** A box is `{ x, y, width, height }`: the left and bottom edges'
+  offsets from the fighter origin (bottom centre of the pushbox), +y up, authored **facing
+  right**. The engine mirrors by `facing`; never author a left-facing copy. Boxes overlap only
+  strictly (touching edges do not hit).
+- **Hit groups.** Each hitbox belongs to a `group`: a group hits at most once per move
+  instance, so a multi-hit move uses one group per hit; several boxes of one group on a frame
+  are alternatives (list the sweetspot first), and one group may span several ranges.
+- **Guard levels.** Each hitbox has a `level`: `high` (overhead: a crouching guard fails),
+  `mid` (any guard) or `low` (a standing guard fails), plus `blockstun`, `blockPushback` and an
+  optional `chip`.
+- **Cancels.** `cancels: [{ into, from, to, on }]` (required, `[]` for none): on move frames
+  `from..to` the move can be cancelled into `into` (a move of the same data) when `on` holds:
+  `hit`, `block`, `either` or `always`. Move-list order is priority among several.
+- **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
+  unique, kebab-case per Identifiers, list order is priority; each `command` names a command
+  definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and
+  the optional `scaling` (combo damage percentages by hit number) and `maxAirHits` (juggle
+  limit). `refillOnComboEnd` is for training playgrounds only, never for match content.
+
 ## Arena presentation data
 
 **(implemented: `parseArena` in `@mortal-doctrine/arena`)**

@@ -20,14 +20,16 @@ Buffer and cancels). Consecutive unblocked hits on a defender who has not recove
 tracked per attacker: later hits can deal scaled-down damage and an airborne defender can only be
 hit a limited number of times (see Combos).
 
-**Non-goals (later M2 tickets):** air blocking, proximity guard, guard break and parries (not
-planned yet); kara cancels, negative edge and plinking; per-move scaling modifiers, juggle
-points and proration by starter (combo counting, scaling and the juggle limit came with #246);
-the combo HUD (M2.10 #250); KO, rounds and match flow (M4: health stays at 0 and nothing
-else happens); moves that move the fighter; launching a grounded defender, knockdown, wake-up,
-counter-hit, wall bounce; throws, projectiles, meter; screen shake, hit sparks, audio and
-visual-only freezes (presentation). No character move lists: move sets are data passed in by
-the caller, and the ones here are `./testing` placeholders.
+**Non-goals.** Built elsewhere, on this package's state and events: the hit and block effects,
+sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
+#250), the Combat Sandbox and its training tools (`apps/studio`, M2.11 #251 and M2.12 #252).
+Extended mechanics, each an M2b ticket: moves that move the fighter (#321); launching a grounded
+defender, knockdown and wake-up (#322); throws (#323); counter-hit and wall bounce (#324); air
+blocking and proximity guard (#325); meter (#326); projectiles (#327). Not planned: guard break,
+parries, kara cancels, negative edge, plinking, per-move scaling modifiers, juggle points and
+proration by starter. KO, rounds and match flow are M4: health stays at 0 and nothing else
+happens. No character move lists: move sets are data passed in by the caller, and the ones here
+are `./testing` placeholders.
 
 ## Data (D1)
 
@@ -801,3 +803,10 @@ two-hit as one combo, a new combo after `stun-end`, exact event frame tables, sc
 juggle limit through air and landing, mirror symmetry, 3,600-frame determinism, restore
 mid-combo, validation) are in `packages/simulation/tests/combo.test.ts`, and a replay of a
 scaled combo session with a juggle limit in `packages/replay/tests`.
+The whole system with the move set (M2.13 #253): `apps/studio/tests/integration-soak.test.ts`
+(every move of the move set starts in ten simulated minutes, under seeded restores and replay),
+`integration-mirror.test.ts` (a 7,800-frame scripted fight with hits, blocks and combos equals
+its player-swapped mirror on every tick), `integration-replay.test.ts` (equal HUD views, effects,
+cues and camera in playback) and `e2e/studio-sandbox.spec.ts` (a recorded player 2 fight plays
+back to the same health and combo readouts). Throughput: `pnpm bench`
+(`packages/simulation/tests/step.bench.ts`).

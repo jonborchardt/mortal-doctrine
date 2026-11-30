@@ -228,3 +228,31 @@ sparks and about twenty DOM readouts on top of the M1 frame. Caveats: a script p
 of both players (about ten presses a second: lights, heavies, overheads and jumps; 8 hits and 78
 effects in the 11 s sampled), not two people; each sample is one display frame's value, not an
 average; GPU time is not included. One desktop's numbers say nothing about lower-end hardware.
+
+### M2 integration (2026-11-29, Combat Sandbox)
+
+Ticket 0253 (M2.13). Same machine as the baseline: Intel Core i7-4930K (3.4 GHz, 6 cores / 12
+threads), 16 GB RAM, NVIDIA GeForce GTX 1080, Windows 10 Pro 10.0.19045, Node v24.19.0,
+Playwright 1.65.1 Chromium 159.0.8154.6, headed dev build of the Studio with vsync.
+
+| Measurement                                                       | Result                                          |
+| ----------------------------------------------------------------- | ----------------------------------------------- |
+| `pnpm bench`: 3600 frames, walk cycle (no combat)                 | 54.1 ms mean (~15 µs/tick), ±2.25%, 64 samples  |
+| `pnpm bench`: 3600 frames, move-set fight (`combatBlockScript`)   | 112.2 ms mean (~31 µs/tick), ±0.93%, 64 samples |
+| Combat Sandbox, live play, both fighters walking in and attacking | 60 FPS in all ten samples                       |
+| Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart    | 0.7 to 1.4 ms, median 0.9 ms                    |
+
+The fight case is 3,600 frames with the fixture move set on both fighters and
+`combatBlockScript` (110 moves, 59 hits, 45 blocks, 59 `combo` events; both fighters end at 0
+health and keep fighting). It costs about twice the walk cycle per tick and about 0.2% of the
+16.7 ms frame. Frame CPU is unchanged from the M2 combat sandbox figures above (median 0.9 ms,
+under 10% of the frame budget). The sandbox samples came from a script that held both players'
+forward keys and pressed lights, heavies, overheads and jumps about ten times a second (31 hits
+and 117 effects in the 10 s sampled).
+
+Caveats: Vitest's module runner adds per-call overhead to cross-module imports (it prints its
+warning on this run too), so both bench rows overstate the real cost, and the walk cycle row is
+higher than the 28.8 ms measured at `eb626ff` (not investigated; other processes on the machine
+were not controlled), so compare only rows of one run. Each sandbox sample is one display frame's value read once a
+second, not an average; GPU time is not included. One desktop's numbers say nothing about
+lower-end hardware. No CI job checks these numbers.
