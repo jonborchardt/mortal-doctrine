@@ -1,0 +1,112 @@
+// A character's pose mapping: from a fighter's simulation state to one of the character's clips
+// and the frame it is sampled at, and the check that a move set has a clip for every move. Pure:
+// no Pixi, no browser APIs. The clips and the table are the caller's (content).
+import { sample, type AnimatedPose, type Clip } from '@mortal-doctrine/animation';
+import { moveFrames, type Move } from '@mortal-doctrine/combat';
+import type { FighterState } from '@mortal-doctrine/movement';
+import type { SimulationState } from '@mortal-doctrine/simulation';
+
+/** A stun clip for each grounded stance; an airborne fighter is shown in `standing`. */
+export interface StanceClips {
+  readonly standing: Clip;
+  readonly crouching: Clip;
+}
+
+/**
+ * A character's loaded clips, by the simulation state they show. Every stun and neutral entry is
+ * required, so a table without one does not typecheck; `moves` is keyed by move id, which only
+ * `clipCoverage` can check.
+ */
+export interface ClipTable {
+  readonly moves: ReadonlyMap<string, Clip>;
+  readonly hitstun: StanceClips;
+  readonly blockstun: StanceClips;
+  /** The one held pose of an air stun. */
+  readonly airStun: Clip;
+  readonly landing: Clip;
+  readonly idle: Clip;
+  readonly walk: Clip;
+  readonly crouch: Clip;
+  readonly air: Clip;
+}
+
+/** Module-internal (re-exported by `./testing`): a neutral fighter's movement state. */
+export function fighterActivity(fighter: FighterState): 'idle' | 'walk' | 'crouch' | 'air' {
+  if (!fighter.grounded) return 'air';
+  if (fighter.crouching) return 'crouch';
+  return fighter.vx === 0 ? 'idle' : 'walk';
+}
+
+/**
+ * The clip of `table` fighter `player` is shown in and the clip frame it is sampled at. A
+ * function of the snapshot only, not an animation state machine:
+ *
+ * - in a move, the move's clip (by move id) at the action's own `frame`;
+ * - stunned, the stun's clip at `duration - frames left`, not below 0 (hitstun and blockstun by
+ *   the `crouching` flag, the landing clip), or the air-stun clip at frame 0;
+ * - neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
+ *   frame (`duration`), the crouch or the idle clip at frame 0.
+ *
+ * Neither a move frame nor a stun count changes during hitstop, and the walk clip is held on
+ * frame 0 then, so the pose holds for as long as the simulation is frozen. Throws for a move
+ * without a clip.
+ */
+export function clipFor(
+  table: ClipTable,
+  state: SimulationState,
+  player: 0 | 1,
+): { readonly clip: Clip; readonly frame: number } {
+  const fighter = state.fighters[player];
+  const { action, hitstop } = state.combat[player];
+  if (action.kind === 'move') {
+    const clip = table.moves.get(action.move);
+    if (!clip) throw new Error(`No clip for move "${action.move}"`);
+    return { clip, frame: action.frame };
+  }
+  if (action.kind === 'stun') {
+    if (action.stun === 'air') return { clip: table.airStun, frame: 0 };
+    const clip =
+      action.stun === 'landing'
+        ? table.landing
+        : table[action.stun][fighter.crouching ? 'crouching' : 'standing'];
+    return { clip, frame: Math.max(0, clip.duration - action.frames) };
+  }
+  switch (fighterActivity(fighter)) {
+    case 'walk':
+      return { clip: table.walk, frame: hitstop > 0 ? 0 : state.frame % table.walk.duration };
+    case 'air':
+      return { clip: table.air, frame: table.air.duration };
+    case 'crouch':
+      return { clip: table.crouch, frame: 0 };
+    case 'idle':
+      return { clip: table.idle, frame: 0 };
+  }
+}
+
+/** The pose of fighter `player` in a snapshot: `clipFor` sampled. */
+export function poseFor(table: ClipTable, state: SimulationState, player: 0 | 1): AnimatedPose {
+  const { clip, frame } = clipFor(table, state, player);
+  return sample(clip, frame);
+}
+
+/**
+ * The problems that keep `table` from covering `moves`, empty when covered: a move with no clip,
+ * and a move clip whose duration is not `moveFrames(move)`. Stun and neutral clips are the
+ * `ClipTable` type's guarantee; a clip for a move outside `moves` is not a problem.
+ */
+export function clipCoverage(moves: readonly Move[], table: ClipTable): string[] {
+  const problems: string[] = [];
+  for (const move of moves) {
+    const clip = table.moves.get(move.id);
+    if (!clip) {
+      problems.push(`No clip for move "${move.id}"`);
+      continue;
+    }
+    const frames = moveFrames(move);
+    if (clip.duration !== frames)
+      problems.push(
+        `Clip for move "${move.id}" is ${clip.duration} frames long; the move is ${frames}`,
+      );
+  }
+  return problems;
+}

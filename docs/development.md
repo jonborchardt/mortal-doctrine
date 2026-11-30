@@ -86,6 +86,8 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   [content-conventions.md](content-conventions.md). The composing app serves them at
   `/content/<package name without scope>/` (ADR 0008; `apps/game/vite.config.ts` does it for
   `arena-training-hall`).
+- Its clips are shown through `@mortal-doctrine/match-view`: a `ClipTable` given to `poseFor`,
+  checked against its moves with `clipCoverage` (that package's README, "Pose mapping").
 - Adding a character must not require engine changes for ordinary behavior. If it does, the
   engine contract is missing something: raise a separate ticket.
 
