@@ -157,3 +157,11 @@ test('an imported replay with a changed input frame stops at the next checksum',
   // A desync stop is named; it does not read as a user pause.
   await expect(page.getByTestId('replay-mode')).toHaveText('desync');
 });
+
+test('typing bound keys into the replay JSON box still enters text', async ({ page }) => {
+  await page.goto(REPLAY_LAB);
+  const json = page.getByLabel('Replay JSON');
+  await json.click();
+  await json.pressSequentially('wasd123');
+  await expect(json).toHaveValue('wasd123');
+});

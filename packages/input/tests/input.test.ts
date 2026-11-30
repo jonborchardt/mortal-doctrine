@@ -337,6 +337,73 @@ describe('two players', () => {
   });
 });
 
+/** Dispatches a cancelable keydown with extra fields (modifiers, `target` stub); returns it. */
+function cancelableKeyDown(window: EventTarget, code: string, extra: object = {}) {
+  const event = Object.assign(new Event('keydown', { cancelable: true }), { code });
+  // `target` is a getter on Event; shadow it to stand in for a focused element.
+  for (const [name, value] of Object.entries(extra)) {
+    Object.defineProperty(event, name, { value });
+  }
+  window.dispatchEvent(event);
+  return event;
+}
+
+describe('page scroll suppression', () => {
+  it('cancels the default action of a bound key and still samples it', () => {
+    const io = fakeSources();
+    const input = createInputCapture(P1, io.sources);
+    expect(cancelableKeyDown(io.window, 'ArrowDown').defaultPrevented).toBe(true);
+    expect(input.sample()).toBe(DOWN);
+  });
+
+  it('keeps the default action of keys this capture does not bind', () => {
+    const io = fakeSources();
+    createInputCapture(P1, io.sources);
+    for (const code of ['Space', 'Tab', 'F5', 'PageDown', 'Numpad4']) {
+      expect(cancelableKeyDown(io.window, code).defaultPrevented, code).toBe(false);
+    }
+    const none = fakeSources();
+    createInputCapture({ ...P1, keyboard: null }, none.sources);
+    expect(cancelableKeyDown(none.window, 'ArrowDown').defaultPrevented).toBe(false);
+  });
+
+  it('keeps browser shortcuts: Ctrl, Meta or Alt exempts, Shift alone does not', () => {
+    const io = fakeSources();
+    const input = createInputCapture(P1, io.sources);
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      const event = cancelableKeyDown(io.window, 'ArrowLeft', { [modifier]: true });
+      expect(event.defaultPrevented, modifier).toBe(false);
+    }
+    expect(input.sample()).toBe(LEFT);
+    expect(cancelableKeyDown(io.window, 'ArrowLeft', { shiftKey: true }).defaultPrevented).toBe(
+      true,
+    );
+  });
+
+  it('keeps typing in editable elements working, while still capturing the key', () => {
+    const io = fakeSources();
+    const input = createInputCapture(P1, io.sources);
+    const targets = [
+      { tagName: 'INPUT' },
+      { tagName: 'TEXTAREA' },
+      { tagName: 'SELECT' },
+      { tagName: 'DIV', isContentEditable: true },
+    ];
+    for (const target of targets) {
+      expect(cancelableKeyDown(io.window, 'KeyW', { target }).defaultPrevented).toBe(false);
+    }
+    expect(input.sample()).toBe(UP);
+    const div = { tagName: 'DIV', isContentEditable: false };
+    expect(cancelableKeyDown(io.window, 'KeyW', { target: div }).defaultPrevented).toBe(true);
+  });
+
+  it('stops cancelling after dispose', () => {
+    const io = fakeSources();
+    createInputCapture(P1, io.sources).dispose();
+    expect(cancelableKeyDown(io.window, 'ArrowDown').defaultPrevented).toBe(false);
+  });
+});
+
 describe('dispose', () => {
   it('removes every listener, stops polling and samples neutral afterwards', () => {
     const io = fakeSources();

@@ -162,3 +162,39 @@ test('both players are active at once without crosstalk', async ({ page }, testI
   await page.keyboard.up('KeyA');
   await page.keyboard.up('Numpad6');
 });
+
+test('bound keys do not scroll the page; unbound keys still do', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 300 });
+  await page.goto(INPUT_LAB);
+  await expect(page.getByRole('heading', { name: 'Input Lab' })).toBeVisible();
+  // Make sure the page is scrollable regardless of the lab's height.
+  await page.addStyleTag({ content: 'body { min-height: 5000px; }' });
+  // Records whether each keydown's default action was cancelled (runs after the capture's listener).
+  await page.evaluate(() => {
+    const host = globalThis as unknown as {
+      __cancelled: Record<string, boolean>;
+      addEventListener: (type: string, listener: (event: unknown) => void) => void;
+    };
+    host.__cancelled = {};
+    host.addEventListener('keydown', (event) => {
+      const { code, defaultPrevented } = event as { code: string; defaultPrevented: boolean };
+      host.__cancelled[code] = defaultPrevented;
+    });
+  });
+  const cancelled = (code: string) =>
+    page.evaluate(
+      (key) => (globalThis as unknown as { __cancelled: Record<string, boolean> }).__cancelled[key],
+      code,
+    );
+  const scrollY = () => page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY);
+
+  await page.keyboard.down('ArrowDown');
+  await expect(page.getByTestId('input-raw-p1')).toContainText('keys ArrowDown');
+  await page.keyboard.up('ArrowDown');
+  expect(await cancelled('ArrowDown')).toBe(true);
+  expect(await scrollY()).toBe(0);
+
+  await page.keyboard.press('PageDown');
+  await expect.poll(scrollY).toBeGreaterThan(0);
+  expect(await cancelled('PageDown')).toBe(false);
+});

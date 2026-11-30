@@ -9,7 +9,7 @@ Opposing directions are kept as pressed; the simulation resolves them.
 
 **Non-goals:** gameplay interpretation (SOCD, motion inputs, charges, chords, buffering windows —
 those are simulation concerns), UI keyboard shortcuts, rebinding UI and persisted settings (M6),
-touch, rumble, right stick, analog triggers, `preventDefault` / page-scroll suppression.
+touch, rumble, right stick, analog triggers.
 
 ## API
 
@@ -59,6 +59,14 @@ setup without configuration; a second pad drives player 1.
 Gamepad (`DEFAULT_GAMEPAD_BINDINGS`, W3C standard mapping): d-pad buttons 14 / 15 / 12 / 13 for
 left / right / up / down; `A1`–`A3` = X, Y, RB (2, 3, 5); `A4`–`A6` = A, B, RT (0, 1, 7); left
 stick (axes 0 and 1) counts as a direction once an axis exceeds the `deadzone` of 0.5.
+
+### Page scrolling
+
+A `keydown` of a key bound in this capture calls `preventDefault()`, so bound keys (the arrows)
+do not scroll the page; unbound keys keep their default action. Three exemptions keep the default
+action: Ctrl, Meta or Alt is held (browser shortcuts; Shift alone does not exempt), or the event
+target is an `<input>`, `<textarea>`, `<select>` or contenteditable element. Capture itself is the
+same in every case: the key is still latched and held.
 
 ### Blur, visibility and disposal
 

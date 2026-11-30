@@ -146,11 +146,17 @@ export function createInputCapture(
   let disposed = false;
 
   const onKeyDown = (event: Event) => {
-    const { code } = event as KeyboardEvent;
+    const { code, ctrlKey, metaKey, altKey, target } = event as KeyboardEvent;
     const bit = bitOfKey.get(code);
     if (bit === undefined) return;
     heldKeys.add(code);
     latched |= bit;
+    // Stop bound keys (arrows) scrolling the page, but keep browser shortcuts and typing working.
+    const element = target as Partial<HTMLElement> | null;
+    const editable =
+      element?.isContentEditable === true ||
+      ['INPUT', 'TEXTAREA', 'SELECT'].includes(element?.tagName ?? '');
+    if (!ctrlKey && !metaKey && !altKey && !editable) event.preventDefault();
   };
   const onKeyUp = (event: Event) => heldKeys.delete((event as KeyboardEvent).code);
   // Key-up events are lost while the page is unfocused or hidden; drop everything to avoid
