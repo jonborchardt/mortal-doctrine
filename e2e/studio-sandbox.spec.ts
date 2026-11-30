@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectColours, type Rgb } from './canvas';
+import { arenaCanvas, expectColours, type Rgb } from './canvas';
 import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
 
 const SANDBOX = '/labs/sandbox';
@@ -125,7 +125,6 @@ function collectErrors(page: Page) {
   return errors;
 }
 
-const arenaCanvas = (page: Page) => page.getByTestId('arena').locator('canvas');
 const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
 
 // One lifecycle scenario split in three so each part fits the default test timeout (0334).
