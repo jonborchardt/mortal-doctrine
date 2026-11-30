@@ -120,5 +120,6 @@ changes. Stop every process you start (see Windows note in `docs/development.md`
 - `docs/architecture.md` — layers, boundaries, simulation rules, events, implemented vs. intended
 - `docs/development.md` — commands, adding packages / labs / characters, diagnostics, known debt
 - `docs/testing.md` · `docs/build-system.md` · `docs/content-conventions.md` · `docs/roadmap.md`
+- `docs/design-principles.md` — player expression and opponent mastery: the design intent
 - `docs/decisions/` — architectural decision records
 - Skills: `create-subsystem`, `create-studio-lab`, `verify-implementation`
