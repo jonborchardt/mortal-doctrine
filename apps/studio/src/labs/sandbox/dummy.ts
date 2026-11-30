@@ -29,8 +29,9 @@ export const REARM_FRAMES = 60;
  *
  * Limits, all engine behaviour: back is read from the snapshot the tick starts from, so a
  * cross-up on the very tick it connects is not guarded; a standing guard walks backwards while
- * it is held outside blockstun (no proximity guard); and guard height cannot change during
- * blockstun, so a high/low mix inside one blockstun gets through.
+ * it is held outside blockstun, except inside the `proximity` box of player 1's move (the
+ * engine's proximity guard; in the placeholder move set only the overhead has one); and guard
+ * height cannot change during blockstun, so a high/low mix inside one blockstun gets through.
  */
 function guard(state: SimulationState): InputFrame {
   const [attacker, self] = state.combat;

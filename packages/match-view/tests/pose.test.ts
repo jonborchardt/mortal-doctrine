@@ -143,6 +143,37 @@ describe('fighterPose', () => {
     expect(fighterPose({ ...walking, frame: 8 }, 0)).not.toEqual(fighterPose(walking, 0));
     expect(fighterPose({ ...walking, frame: 32 }, 0)).toEqual(fighterPose(walking, 0));
   });
+
+  it('shows the guard pose of the stance while the proximity guard holds, through `step`', () => {
+    // Player 0 starts the overhead (proximity box 16000 in front) on frame 0; player 1 stands
+    // `distance` in front of it and holds `held` (its back is RIGHT) for 3 ticks.
+    const shown = (distance: number, held: number) => {
+      const [p0, p1] = INITIAL.fighters;
+      let state: SimulationState = { ...INITIAL, fighters: [p0, { ...p1, x: p0.x + distance }] };
+      for (let frame = 0; frame < 3; frame++) {
+        state = step(state, [frame === 0 ? A2 : 0, held]).state;
+      }
+      const { clip, frame } = fighterClip(state, 1);
+      expect(fighterPose(state, 1)).toEqual(sample(clip, frame));
+      return [state.combat[1].guarding === true, clip.id, frame];
+    };
+    expect(shown(15_000, RIGHT)).toEqual([true, 'blockstun-standing', 0]);
+    expect(shown(15_000, DOWN | RIGHT)).toEqual([true, 'blockstun-crouching', 0]);
+    // Outside the box, or without back: the movement poses of before.
+    expect(shown(20_000, RIGHT)).toEqual([false, 'walk-cycle', 3]);
+    expect(shown(15_000, 0)).toEqual([false, 'idle', 0]);
+    expect(shown(15_000, DOWN)).toEqual([false, 'crouch', 0]);
+  });
+
+  it('shows air blockstun in the standing blockstun clip', () => {
+    const state = posed(
+      { kind: 'stun', stun: 'air-blockstun', frames: 4, velocity: null },
+      'airborne',
+    );
+    const { clip, frame } = fighterClip(state, 0);
+    expect([clip.id, frame]).toEqual(['blockstun-standing', clip.duration - 4]);
+    expect(() => evaluate(STAGE.rig, fighterPose(state, 0))).not.toThrow();
+  });
 });
 
 describe('hitstop', () => {

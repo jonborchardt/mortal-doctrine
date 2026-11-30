@@ -94,11 +94,22 @@ Combos).
   toward its own facing (authored facing right) and `vy` up. Movement's walls, separation limit
   and pushboxes still apply; `vy > 0` on the ground lifts the fighter off it. Outside the ranges
   friction or gravity act on what is left, so end a lunge with a `vx: 0` range to stop it dead.
+- **Proximity guard.** Optional `proximity: { x, y, width, height }`: one box, authored facing
+  right like a hitbox, that projects on move frames `0..startup + active − 1` (startup and
+  active, never recovery). An opponent that is grounded and neutral, holds back without up and
+  has a hurtbox overlapping the box guards instead of walking away; boxes that only touch do not
+  overlap. Make it reach at least as far as the move's hitboxes. Absent: no guard, so a standing
+  opponent holding back walks out of range.
+- **Air-unblockable.** Optional `airUnblockable: true`: an airborne defender cannot block the
+  move even with `airBlock` on. Absent means air-blockable. It changes nothing on the ground.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and
   the optional `scaling` (combo damage percentages by hit number) and `maxAirHits` (juggle
-  limit). `refillOnComboEnd` is for training playgrounds only, never for match content.
+  limit). `airBlock` (optional boolean, off when absent) lets this fighter block in the air by
+  holding back: every `level`, with the hitbox's `blockstun`, `blockPushback` and `chip`, except
+  moves flagged `airUnblockable`. `refillOnComboEnd` is for training playgrounds only, never for
+  match content.
 
 ## Arena presentation data
 

@@ -25,8 +25,8 @@ hit a limited number of times (see Combos).
 sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
 #250), the Combat Sandbox and its training tools (`apps/studio`, M2.11 #251 and M2.12 #252).
 Extended mechanics, each an M2b ticket: launching a grounded
-defender, knockdown and wake-up (#322); throws (#323); counter-hit and wall bounce (#324); air
-blocking and proximity guard (#325); meter (#326); projectiles (#327). Not planned: guard break,
+defender, knockdown and wake-up (#322); throws (#323); counter-hit and wall bounce (#324);
+meter (#326); projectiles (#327). Not planned: guard break,
 parries, kara cancels, negative edge, plinking, per-move scaling modifiers, juggle points and
 proration by starter. KO, rounds and match flow are M4: health stays at 0 and nothing else
 happens. No character move lists: move sets are data passed in by the caller, and the ones here
@@ -54,7 +54,7 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   listed before a sourspot) and may span several ranges (one hit with a changing shape); a
   multi-hit move uses one group per hit.
 - **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes, cancels,
-motion? }`. `id` and
+motion?, proximity?, airUnblockable? }`. `id` and
   `command` are non-empty; `command` is the id of the command definition that starts the move;
   `stance` is `standing`, `crouching` or `airborne`; `startup ≥ 0`, `active ≥ 1`, `recovery ≥ 0`
   and the total `T = startup + active + recovery` is an int32. Move frames are numbered
@@ -73,8 +73,13 @@ motion? }`. `id` and
   inclusive, `0 ≤ from ≤ to < T`, ascending and non-overlapping, `vx` and `vy` int32 in
   sub-units/frame: `vx` > 0 is toward the fighter's own facing (authored facing right, like
   boxes), `vy` > 0 is up (see Move motion).
+- `proximity` (optional; absent = none) is one **Box**, authored facing right like a hitbox: the
+  move's proximity guard box, in effect on move frames `0..startup + active − 1` (see Proximity
+  guard).
+- `airUnblockable` (optional boolean; absent = `false`): `true` means an airborne defender
+  cannot block this move (see Air blocking). It changes nothing on the ground.
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
-airborne }, scaling?, maxAirHits?, refillOnComboEnd? }`: the starting health (> 0), the input buffer length
+airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock? }`: the starting health (> 0), the input buffer length
   `buffer` in frames (≥ 0, required; `0` means no buffering), the move list (ids unique, order is
   priority) and the default hurtboxes per stance. Optional, for this fighter's combos (see
   Combos): `scaling`, a non-empty list of integer percentages in `0..100` (absent: 100 % for
@@ -84,8 +89,13 @@ airborne }, scaling?, maxAirHits?, refillOnComboEnd? }`: the starting health (> 
   (boolean; absent: health never rises). When it is `true` on a fighter, that fighter's health
   is `maxHealth` again after the tick on which a combo against it ends (phase 3, the tick of
   that `combo-end`; no extra event). Chip damage from blocks is not a combo, so it stays until
-  the next combo against the fighter ends; a fighter chipped to 0 stays at 0.
-- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo }, …]`. `combo` is this
+  the next combo against the fighter ends; a fighter chipped to 0 stays at 0. Optional, the
+  air-blocking rule switch: `airBlock` (boolean; absent = off). When it is `true` on a fighter,
+  that fighter can block in the air (see Air blocking); a game ships with it on or off per
+  fighter data.
+- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, guarding? }, …]`.
+  `guarding` is the proximity guard flag: `true` while it holds and absent otherwise (never
+  `false`), and only allowed on a neutral fighter (see Proximity guard). `combo` is this
   fighter's live combo on the opponent, `{ hits, damage, airHits }` (`hits` > 0, `damage` ≥ 0 and a safe integer rather than an int32, as it sums hits,
   `0 ≤ airHits ≤ hits`), or `null`; it is only allowed while the opponent is in `hitstun`, `air`
   or `landing` stun. `health` starts at
@@ -101,8 +111,9 @@ airborne }, scaling?, maxAirHits?, refillOnComboEnd? }`: the starting health (> 
     them that were blocked (ascending, unique, a subset of `connected`). A new move instance
     starts with both `[]`;
   - `{ kind: 'stun', stun, frames, velocity }`: no control. `stun` is `hitstun` (hit on the
-    ground), `blockstun` (blocked), `air` (hit in the air, lasts until landing) or `landing`
-    (recovery after that).
+    ground), `blockstun` (blocked on the ground), `air-blockstun` (blocked in the air), `air`
+    (hit in the air, lasts until landing) or `landing` (recovery after landing in `air` or
+    `air-blockstun`).
     `frames` (≥ 0) counts the unfrozen stunned ticks still to come: at most `LANDING_RECOVERY`
     for `landing` and always 0 for `air`. `velocity` is `{ vx, vy }` while the hit's pushback
     or launch has not been handed to movement yet (`vx` away from the attacker), else `null`.
@@ -113,6 +124,8 @@ Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.
 `state.combat.1.hitstop`, `state.combat.0.data.moves.0.cancels.0.into` (unknown move),
 `…cancels.0.to` (`from > to` or `to ≥ T`), `…moves.0.motion.0.to` (`from > to` or `to ≥ T`),
 `…moves.0.motion.1.from` (overlapping or unordered), `…moves.0.motion.0.vx` (not an int32),
+`…moves.0.proximity.width`, `…moves.0.airUnblockable`, `state.combat.0.data.airBlock`,
+`state.combat.0.guarding` (`false`, or `true` on a fighter that is not neutral),
 `state.combat.0.buffered.0.frames`,
 `state.combat.0.action.blocked.0`, `state.combat.0.data.scaling.1`,
 `state.combat.0.data.maxAirHits`, `state.combat.0.combo` (the opponent is not in a combo stun) or
@@ -120,8 +133,9 @@ Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.
 
 ## Phases and timing (D2)
 
-`step` runs: (1) input history, (2) commands, (3) **combat actions**, (4) movement, (5) **combat
-landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
+`step` runs: (1) input history, (2) commands, (3) **combat actions**, then the **proximity
+guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect events, then
+`frame + 1`.
 
 - **Phase 3, `updateCombatActions`**, per fighter in player order, reads the start-of-tick
   fighters and this tick's `command` events. A running move's `frame` goes up by 1; if it reaches
@@ -135,17 +149,21 @@ landing**, (6) **combat hits**, (7) collect events, then `frame + 1`.
   move or stun just ended) or still in a move with an open cancel window, over this tick's
   commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
   cancels).
+- **Proximity guard, `updateProximityGuard`**, between phases 3 and 4, reads the slice after
+  phase 3, the start-of-tick fighters and this tick's raw input frames, and sets or removes each
+  fighter's `guarding` flag; `step` hands the flags to movement (see Proximity guard). No events.
 - **Phase 5, `updateCombatLanding`**, reads the end-of-tick fighters: a fighter in a move whose
   `stance` is `airborne` and who is grounded becomes neutral (`move-end`, reason `landed`), and
-  a grounded fighter in `air` stun enters `landing` stun (`stun-start`, kind `landing`).
+  a grounded fighter in `air` stun or `air-blockstun` enters `landing` stun (`stun-start`, kind
+  `landing`).
 - **Phase 6, `updateCombatHits`**, reads the slice after phase 5, the end-of-tick fighters and
   this tick's raw input frames (for the guard only), so it sees exactly the boxes `combatBoxes`
   returns for the state after the tick (see Hits), decides which hits are blocked (see
   Blocking), counts and scales combo hits and applies the juggle limit (see Combos) and gives
   every fighter that was hit or blocked its reaction (see Hit reactions).
 - **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
-  frozen: phase 3 only records this tick's commands in the buffers, phase 5 returns the slice
-  unchanged, and phase 6 tests nothing and only lowers `hitstop` by 1. Each function decides
+  frozen: phase 3 only records this tick's commands in the buffers, the proximity guard and
+  phase 5 return the slice unchanged, and phase 6 tests nothing and only lowers `hitstop` by 1. Each function decides
   this from the slice it is given.
 
 So for a command that fires on frame F and a move of `T` frames:
@@ -312,7 +330,7 @@ spreads into the same `MovementContext`:
   applies it on this tick, and phase 3 of the same tick clears it in the slice.
 - `pushed: [boolean, boolean]`: on an unfrozen tick, the fighter is in `hitstun` or `blockstun`
   with `frames > 0`, that is, on exactly the ticks its stun lasts. Movement uses it for the
-  corner rule below.
+  corner rule below. A fighter in `air` stun or `air-blockstun` is never `pushed`.
 
 `moveMotion(slice, fighters)` is the third: the velocity a fighter's own move gives it on this
 tick (see Move motion). `step` passes it in the same `MovementContext.velocity`; where a stun's
@@ -361,7 +379,7 @@ rules (walls, separation limit, pushboxes) cut the steps short.
 { type: 'move-end', frame, player, move, reason: 'completed' | 'landed' | 'interrupted' | 'cancelled' }
 { type: 'hit', frame, attacker, defender, move, damage, contact: { x, y } }
 { type: 'block', frame, attacker, defender, move, damage, contact: { x, y } }
-{ type: 'stun-start', frame, player, kind: 'hitstun' | 'blockstun' | 'air' | 'landing' }
+{ type: 'stun-start', frame, player, kind: 'hitstun' | 'blockstun' | 'air-blockstun' | 'air' | 'landing' }
 { type: 'stun-end', frame, player }
 { type: 'combo', frame, attacker, defender, hits, damage }
 { type: 'combo-end', frame, attacker, defender, hits, damage }
@@ -376,10 +394,10 @@ the hitbox's `chip`. `move-end` `interrupted` is the move of a fighter that was 
 `move-end` `cancelled` is a move replaced by one of its cancel targets, whose `move-start`
 follows directly on the same tick.
 `stun-start` is on the tick a stun state begins (the hit or block tick for `hitstun`,
-`blockstun` and `air`, the landing tick for `landing`);
+`blockstun`, `air-blockstun` and `air`, the landing tick for `landing`);
 `stun-end` is on the tick control returns (the fighter is neutral and may start a move on that
 same tick). A hit on a fighter that is already stunned emits a new `stun-start` only, and an
-`air` stun turning into `landing` emits no `stun-end`. `combo` is on each tick an attacker's
+`air` stun or `air-blockstun` turning into `landing` emits no `stun-end`. `combo` is on each tick an attacker's
 combo grew, once per attacker, with the new totals; `combo-end` directly follows the defender's
 `stun-end` with the final totals. A one-hit combo emits both.
 
@@ -581,7 +599,7 @@ velocity 1950, gravity 100; launch `{ vx: 300, vy: 800 }`), defender's values af
 
 A hit found as above is **blocked** when, on the hit tick, the defender
 
-1. is **grounded** (end-of-tick fighter),
+1. is **grounded** (end-of-tick fighter; for an airborne defender see Air blocking),
 2. is **neutral or in `blockstun`** (the slice after phase 5; in a move, in any phase, or in
    `hitstun`, `air` or `landing` stun it cannot block), and
 3. **holds back**: this tick's raw input frame of the defender has the back bit set and the
@@ -645,13 +663,113 @@ the corner the wall's share moves the attacker instead (a defender pinned at the
 of the jab's `800 + 400` to the attacker).
 
 **Limits.** A defender that holds back while neutral walks backwards on that tick, as movement
-always does: there is no proximity guard, so a standing guard in open space can walk out of
-range. Crouching fighters do not walk. Guard height cannot change during blockstun (a locked
-fighter keeps `crouching`). Air blocking, guard break and parries do not exist.
+always does, unless the attacker's move has a `proximity` box that reaches it (see Proximity
+guard): against a move without one, a standing guard in open space can walk out of range.
+Crouching fighters do not walk. Guard height cannot change during blockstun (a locked fighter
+keeps `crouching`). A fighter blocks in the air only with `airBlock` in its data (see Air
+blocking). Guard break and parries do not exist.
+
+## Proximity guard (#325)
+
+A fighter holding back near an attack that is starting or active guards instead of walking away.
+`updateProximityGuard(slice, { fighters, inputs })` runs in `step` between phase 3 and phase 4,
+on the slice **after phase 3** (a move that started on this tick counts, at its frame 0) and the
+**start-of-tick** fighters. A fighter is **guarding** on a tick when all of these hold:
+
+1. it is **grounded** and **neutral** (not in a move, not stunned);
+2. the opponent is in a move with a `proximity` box and that move's frame is in
+   `0..startup + active − 1` (startup and active; never recovery);
+3. the box, placed like a hitbox (from the opponent's origin, mirrored by its facing), **strictly
+   overlaps** one of the fighter's hurtboxes (the `combatBoxes` rectangles: boxes that only
+   touch do not overlap);
+4. this tick's raw input **holds back** by the Blocking rule (the bit away from the opponent's
+   `x`, away from the fighter's own facing on equal `x`, and not the forward bit);
+5. the **up** bit is not held.
+
+The result is the `guarding` flag in the slice (`true`, or absent), which presentation reads for
+the guard pose. `step` passes it to movement as `MovementContext.guarding`: a guarding fighter
+does not walk, so its `vx` only decelerates by `groundFriction`, exactly as with no horizontal
+input. Nothing is zeroed: a fighter that was walking back slides until friction stops it.
+Everything else is unchanged. Up-back fails rule 5, so the fighter jumps back as always and is
+not flagged on that tick; down-back crouches (and is flagged); forward walks forward; without
+back there is no guard. The guard itself blocks nothing: a hit that arrives is blocked or not by
+the Blocking rules, which a fighter standing still and holding back satisfies. A fighter that
+enters a stun loses the flag, and during hitstop the flags stay as they are.
+
+The move set's overhead (`proximity: { x: 0, y: 0, width: 16000, height: 17500 }`, 12 startup,
+3 active), command on frame F, against a standing fighter 15000 in front of it (hurtbox 2000
+either side of its origin, so inside the box below 18000 and outside the hitbox) holding back,
+default movement parameters:
+
+| Tick               | `F` … `F+14`    | `F+15`   | `F+16`   |
+| ------------------ | --------------- | -------- | -------- |
+| Move frame         | 0 … 14          | 15       | 16       |
+| Phase              | startup, active | recovery | recovery |
+| Box projects       | yes             | no       | no       |
+| `guarding`         | `true`          | absent   | absent   |
+| Defender `x` moved | 0               | 400      | 400      |
+
+At 17999 apart the fighter guards on tick `F`; at 18000 the boxes only touch and it walks back 400. With `groundFriction` 150 and a `vx` of 400 from walking back, guarding gives `vx` 250, 100,
+0 on the first three ticks (moving 350 in all).
+
+## Air blocking (#325)
+
+Air blocking is a rule switch in the **defender's** data: `airBlock: true`. Without it (the
+default) an airborne fighter is always hit. With it, a hit is **blocked** when, on the hit tick,
+the defender
+
+1. is **airborne** (end-of-tick fighter),
+2. is **neutral or in `air-blockstun`** (in a move, or in `air` stun, it cannot block),
+3. **holds back** by the Blocking rule, and
+4. the attacker's move is not flagged `airUnblockable`.
+
+There is no guard height in the air: every `level` is blocked. The block is the block of
+Blocking (`block` event with `damage` = `chip`, chip off the health, `connected` and `blocked`
+on the attacker, hitstop for both, no combo), and the defender's action becomes
+
+```
+{ kind: 'stun', stun: 'air-blockstun', frames: blockstun, velocity: { vx: blockPushback, vy: 0 } }
+```
+
+with `stun-start` `air-blockstun`. It counts unfrozen ticks and locks like `blockstun`. On tick
+`U` movement sets the fighter's velocity to the block pushback away from the attacker with `vy`
+0; from the next tick gravity acts again, and `vx` is kept until landing (there is no friction
+in the air). Like `air` stun and unlike grounded `blockstun`, it is **not `pushed`**: at a wall
+the defender is clamped and loses its `vx`, and the attacker does not move. A defender that
+still holds back blocks the next hit too, which restarts the air blockstun.
+
+It ends in one of two ways. Still airborne when it runs out, the fighter is neutral on tick
+`U + blockstun` (`stun-end`) and falls with control. Landing first, phase 5 of the landing tick
+puts it in `landing` stun for `LANDING_RECOVERY` frames (`stun-start` `landing`, no `stun-end`
+in between), exactly as after an air hit: air-blocking low to the ground costs the landing
+recovery.
+
+The move set's heavy (hitstop 5, blockstun 10, block pushback 600, chip 5) pressed on frame 0
+against a fighter with `airBlock` falling from 8000 with no velocity and holding back, defender's
+values after each tick (default movement parameters, gravity 100):
+
+| Tick   | 4 (H)                                 | 5–9  | 10 (U) | 11   | …   | 19   | 20         | 21      |
+| ------ | ------------------------------------- | ---- | ------ | ---- | --- | ---- | ---------- | ------- |
+| `y`    | 6500                                  | 6500 | 6500   | 6400 |     | 2000 | 1000       | 0       |
+| `vx`   | 0                                     | 0    | 600    | 600  |     | 600  | 600        | 600     |
+| Health | 995                                   | 995  | 995    | 995  |     | 995  | 995        | 995     |
+| Action | `air-blockstun` 10                    | 10   | 9      | 8    |     | 0    | neutral    | neutral |
+| Events | `block`, `stun-start` `air-blockstun` |      |        |      |     |      | `stun-end` | `land`  |
+
+The same from 4000 up, so it lands inside the blockstun:
+
+| Tick   | 4 (H)                                 | 10 (U) | …   | 16  | 17                             | 18–23 | 24         |
+| ------ | ------------------------------------- | ------ | --- | --- | ------------------------------ | ----- | ---------- |
+| `y`    | 2500                                  | 2500   |     | 400 | 0                              | 0     | 0          |
+| Action | `air-blockstun` 10                    | 9      |     | 3   | `landing` 6                    | 5 … 0 | neutral    |
+| Events | `block`, `stun-start` `air-blockstun` |        |     |     | `land`, `stun-start` `landing` |       | `stun-end` |
+
+The move set's overhead is `airUnblockable`: against the same fighter in the air it is a `hit`
+(`air` stun), while on the ground it is blocked as any `high`.
 
 ## Box query (D6)
 
-`combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes }` as world
+`combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes, proximity? }` as world
 rectangles `{ x, y, width, height }` with `x` the left and `y` the bottom edge; hitboxes
 (`WorldHitbox`) also carry the rest of their data unchanged (`group`, `damage`, `hitstop`,
 `hitstun`, `pushback`, `launch`, `level`, `blockstun`, `blockPushback`, `chip`), and both lists
@@ -663,6 +781,8 @@ keep data order:
   override hurtboxes if a hurtbox range covers the frame, otherwise the default hurtboxes of the
   fighter's current stance.
 - Neutral or stunned: the default hurtboxes of the current stance and no hitboxes.
+- `proximity`: the move's proximity box, placed the same way, while the fighter is in a move
+  that has one and the move frame is in `0..startup + active − 1`; the key is absent otherwise.
 
 The result is exact: coordinates are sums of int32 values, so they are safe integers but may lie
 outside int32. Nothing stores them. Pushboxes are not part of this query: use
@@ -697,6 +817,7 @@ Both messages contain the unknown command id.
 | `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                         |
 | `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop, no combo       |
 | `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
+| `updateProximityGuard(slice, { fighters, inputs })`                                        | Between phases 3 and 4: the `guarding` flags (#325). Pure        |
 | `updateCombatLanding(slice, { frame, fighters })`                                          | Phase 5: end airborne moves, start landing recovery. Pure        |
 | `updateCombatHits(slice, { frame, fighters, inputs })`                                     | Phase 6: hits, blocks, damage, reactions, hitstop (D8–D10). Pure |
 | `lockedFighters(slice)`                                                                    | `[boolean, boolean]` for `MovementContext.locked`: move or stun  |
@@ -730,6 +851,11 @@ Motion fixtures: `LUNGE` (the A4 `lunge` command) and `MOVE_SET_LUNGE` (in the m
 moves 300 forward and 1500 up, so it leaves the ground and lands 30 ticks later, inside the
 move), which is not in the move set; `MOTION_COMMANDS` (`MOVE_SET_COMMANDS` plus `HOP`) and
 `MOTION_COMBAT_DATA` (`MOVE_SET_COMBAT_DATA` plus `MOTION_HOP`).
+
+Proximity guard and air blocking fixtures (#325): `MOVE_SET_OVERHEAD` carries the one
+`proximity` box (`{ x: 0, y: 0, width: 16000, height: 17500 }`) and is the one `airUnblockable`
+move. No fixture data has `airBlock`; tests add it (`{ ...MOVE_SET_COMBAT_DATA, airBlock: true }`)
+and the playground data of `@mortal-doctrine/match-view/testing` turns it on.
 
 The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
 A2) and `CHAIN_COMMANDS` (`PUNCH`, `HEAVY`, `SPECIAL`); the moves `CHAIN_LIGHT` (`light`,
@@ -768,19 +894,20 @@ is the small, complete move set the placeholder match is played with
 (`@mortal-doctrine/match-view/testing`, the Integration Lab): seven moves, `buffer: 5`, `maxHealth` 1000. `light`, `heavy` and `special`
 are `CHAIN_LIGHT`, `CHAIN_HEAVY` and `CHAIN_SPECIAL` unchanged, so the chain is the cancel route
 light → heavy → special and not a seventh move; `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
-`MOVE_SET_OVERHEAD` are new, and `MOVE_SET_LUNGE` (#321) is the one move with `motion`. Move-list
+`MOVE_SET_OVERHEAD` are new, `MOVE_SET_LUNGE` (#321) is the one move with `motion`, and the
+overhead is the one move with a `proximity` box and the one flagged `airUnblockable` (#325). Move-list
 order is special, heavy, light, lunge, low, jump-attack, overhead: the special's command also fires `kick`, and the earlier move wins. All values are
 authored placeholders, chosen so each move has one job:
 
-| Move (`id`)   | Command, stance                  | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height) | Why                                                                                          |
-| ------------- | -------------------------------- | ----------------- | ------ | ----- | ------ | -------- | ---------------------------- | -------------------------------------------------------------------------------------------- |
-| `light`       | `punch` (A1), standing           | 3 / 2 / 6 (11)    | 30     | mid   | +5     | +1       | 3000, 8000, 5000, 2000       | Fastest move and the chain starter: safe, low damage, cancels on hit into heavy and special. |
-| `heavy`       | `heavy` (A3), standing           | 4 / 3 / 12 (19)   | 70     | mid   | +2     | −4       | 3000, 6000, 7000, 3000       | More reach and damage, punishable on block unless cancelled into special (hit or block).     |
-| `low`         | `punch` (A1), crouching          | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500        | Beats a standing guard; slower and weaker than the light, so guarding low is not free.       |
-| `jump-attack` | `kick` (A2), airborne            | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500       | Beats a crouching guard from the air; long active window, reaches below the feet.            |
-| `overhead`    | `kick` (A2), standing            | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000       | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming.      |
-| `special`     | `special` (↓ ↘ → + A2), standing | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000       | The chain ender: most reach and damage, never safe on its own.                               |
-| `lunge`       | `lunge` (A4), standing           | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000       | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.         |
+| Move (`id`)   | Command, stance                  | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height) | Why                                                                                                                                 |
+| ------------- | -------------------------------- | ----------------- | ------ | ----- | ------ | -------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `light`       | `punch` (A1), standing           | 3 / 2 / 6 (11)    | 30     | mid   | +5     | +1       | 3000, 8000, 5000, 2000       | Fastest move and the chain starter: safe, low damage, cancels on hit into heavy and special.                                        |
+| `heavy`       | `heavy` (A3), standing           | 4 / 3 / 12 (19)   | 70     | mid   | +2     | −4       | 3000, 6000, 7000, 3000       | More reach and damage, punishable on block unless cancelled into special (hit or block).                                            |
+| `low`         | `punch` (A1), crouching          | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500        | Beats a standing guard; slower and weaker than the light, so guarding low is not free.                                              |
+| `jump-attack` | `kick` (A2), airborne            | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500       | Beats a crouching guard from the air; long active window, reaches below the feet.                                                   |
+| `overhead`    | `kick` (A2), standing            | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000       | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming. Proximity box 16000 ahead; air-unblockable. |
+| `special`     | `special` (↓ ↘ → + A2), standing | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000       | The chain ender: most reach and damage, never safe on its own.                                                                      |
+| `lunge`       | `lunge` (A4), standing           | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000       | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.                                                |
 
 On hit and on block are the frame advantage of a hit on the first active frame:
 `hitstun − (T − 1 − k)` and `blockstun − (T − 1 − k)` with `T` the total and `k` the startup
@@ -840,7 +967,12 @@ without scaling, the total before the clamp and unscaled chip, hit numbering, th
 in phase 3 and through landing, blocks, the juggle limit (at the limit, after landing, no limit,
 two groups on one tick) and the combo schema rules; `tests/motion.test.ts`: the `motion` schema
 (valid, absent, each rejection with its path) and `moveMotion` (every lunge frame in both
-facings, neutral, stun, a move without motion, hitstop, +0 for a mirrored 0).
+facings, neutral, stun, a move without motion, hitstop, +0 for a mirrored 0);
+`tests/proximity.test.ts`: the `proximity` schema, the projected box in `combatBoxes` (frames,
+mirroring), every condition of `updateProximityGuard`, the flag's removal (also by a block) and
+the `guarding` schema; `tests/air-block.test.ts`: the `airBlock` / `airUnblockable` schema, who
+blocks in the air (the switch, back, levels, stuns, the unblockable move), and `air-blockstun`
+(start, lock, not `pushed`, countdown, landing recovery).
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,

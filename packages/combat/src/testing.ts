@@ -635,7 +635,9 @@ export const MOVE_SET_JUMP_ATTACK: Move = {
 
 /**
  * Standing `kick`: 12 / 3 / 15 (30 frames), a `high` chop, 80 damage. The slowest startup of the
- * set; a crouching guard does not stop it.
+ * set; a crouching guard does not stop it. Its `proximity` box reaches 16000 in front of the
+ * fighter on move frames 0..14, so an opponent holding back inside it guards instead of walking
+ * away, and it is `airUnblockable`: a fighter with `airBlock` on cannot block it in the air.
  */
 export const MOVE_SET_OVERHEAD: Move = {
   id: 'overhead',
@@ -664,6 +666,8 @@ export const MOVE_SET_OVERHEAD: Move = {
   ],
   hurtboxes: [],
   cancels: [],
+  proximity: { x: 0, y: 0, width: 16_000, height: 17_500 },
+  airUnblockable: true,
 };
 
 /** A4 press: the move set's `lunge`. */

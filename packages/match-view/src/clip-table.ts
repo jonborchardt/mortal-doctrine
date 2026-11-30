@@ -6,7 +6,10 @@ import { moveFrames, type Move } from '@mortal-doctrine/combat';
 import type { FighterState } from '@mortal-doctrine/movement';
 import type { SimulationState } from '@mortal-doctrine/simulation';
 
-/** A stun clip for each grounded stance; an airborne fighter is shown in `standing`. */
+/**
+ * A stun clip for each grounded stance; an airborne fighter (air blockstun) is shown in
+ * `standing`.
+ */
 export interface StanceClips {
   readonly standing: Clip;
   readonly crouching: Clip;
@@ -43,8 +46,10 @@ export function fighterActivity(fighter: FighterState): 'idle' | 'walk' | 'crouc
  *
  * - in a move, the move's clip (by move id) at the action's own `frame`;
  * - stunned, the stun's clip at `duration - frames left`, not below 0 (hitstun and blockstun by
- *   the `crouching` flag, the landing clip), or the air-stun clip at frame 0;
- * - neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
+ *   the `crouching` flag, air blockstun in the standing blockstun clip, the landing clip), or
+ *   the air-stun clip at frame 0;
+ * - `guarding` (the proximity guard), the blockstun clip of its stance at frame 0;
+ * - otherwise neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
  *   frame (`duration`), the crouch or the idle clip at frame 0.
  *
  * Neither a move frame nor a stun count changes during hitstop, and the walk clip is held on
@@ -57,7 +62,8 @@ export function clipFor(
   player: 0 | 1,
 ): { readonly clip: Clip; readonly frame: number } {
   const fighter = state.fighters[player];
-  const { action, hitstop } = state.combat[player];
+  const { action, hitstop, guarding } = state.combat[player];
+  const stance = fighter.crouching ? 'crouching' : 'standing';
   if (action.kind === 'move') {
     const clip = table.moves.get(action.move);
     if (!clip) throw new Error(`No clip for move "${action.move}"`);
@@ -68,9 +74,12 @@ export function clipFor(
     const clip =
       action.stun === 'landing'
         ? table.landing
-        : table[action.stun][fighter.crouching ? 'crouching' : 'standing'];
+        : action.stun === 'air-blockstun'
+          ? table.blockstun.standing
+          : table[action.stun][stance];
     return { clip, frame: Math.max(0, clip.duration - action.frames) };
   }
+  if (guarding) return { clip: table.blockstun[stance], frame: 0 };
   switch (fighterActivity(fighter)) {
     case 'walk':
       return { clip: table.walk, frame: hitstop > 0 ? 0 : state.frame % table.walk.duration };

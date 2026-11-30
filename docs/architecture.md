@@ -119,7 +119,8 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 1, "state": … }`; an unsupported version throws naming the found and
+  `{ "schemaVersion": 2, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `guarding` flag and the `air-blockstun` stun); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists.
 - State is typed `readonly` and treated as immutable: `step` returns a new state. Presentation
@@ -134,13 +135,14 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   registration mechanism or mutation hook: adding a subsystem means one explicit call in `step`
   and one slice in the schema.
 - **Phase order** (also written in `step.ts`): (1) input history append, (2) command
-  recognition (stored start-of-tick facing), (3) combat actions, (4) movement (walk, crouch,
+  recognition (stored start-of-tick facing), (3) combat actions, then the proximity guard
+  (which fighters guard instead of walking, from the slice after phase 3), (4) movement (walk, crouch,
   jump, gravity and landing, wall clamp, optional max separation, pushbox separation, facing;
   rules in the `movement` README), (5) combat landing, (6) combat hits, (7) collect events; then
   `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
   where the fighter ended up afterwards, and hits are tested on the boxes of the state after the
   tick (see Combat below). During hitstop phases 1 and 2 run as usual, phase 3 only records the
-  tick's commands in the input buffers, phases 4 and 5 change nothing and phase 6 only counts
+  tick's commands in the input buffers, the proximity guard and phases 4 and 5 change nothing and phase 6 only counts
   the hitstop down. The `rng` slice has no phase yet
   (no gameplay draws), so `step` leaves it unchanged. The `arena` rules are read-only during a
   run; `createInitialState` and `deserializeState` check them against both fighters' pushboxes
@@ -165,13 +167,15 @@ optional combo `scaling` percentages and `maxAirHits` limit,
 while the opponent is in `hitstun`, `air` or `landing` stun) and an
 action: neutral, a move with its frame counter and the hit groups that already hit or were
 blocked, or a stun
-(`hitstun`, `blockstun`, `air` or `landing`) with its remaining frames and a not-yet-applied
-velocity. Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
+(`hitstun`, `blockstun`, `air-blockstun`, `air` or `landing`) with its remaining frames and a
+not-yet-applied velocity; and the optional `guarding` flag (the proximity guard, only on a
+neutral fighter). Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
 `pushback` and `launch`; and for a block its guard `level` (`high`, `mid`, `low`), `blockstun`,
 `blockPushback` and `chip` (default 0). Each move's `cancels` name the moves it can be
 cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). The
 optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
-(training playgrounds only: `PLAYGROUND_SESSION_OPTIONS`).
+(training playgrounds only: `PLAYGROUND_SESSION_OPTIONS`). The optional `airBlock` is the
+air-blocking rule switch of that fighter (off when absent; on in the playground data).
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -185,8 +189,17 @@ optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo agai
   this tick's commands are buffered, also by a neutral fighter for whose stance no move fits
   them; on a frozen tick commands are only recorded. A stun that runs out ends (`stun-end`) and
   ends the opponent's combo with it (`combo-end` directly after, with the final totals).
+- **Proximity guard (M2b.05 #325), between phases 3 and 4.** A move may carry a `proximity`
+  box (authored like a hitbox), in effect on its startup and active frames. Combat's
+  `updateProximityGuard(slice after phase 3, start-of-tick fighters, inputs)` flags a fighter
+  `guarding` when it is grounded and neutral, holds back by the blocking rule without up, and one
+  of its hurtboxes strictly overlaps the opponent's projected box. `step` passes the flags to
+  movement as `MovementContext.guarding`: the fighter does not walk (its `vx` decays by
+  friction), while jumping and crouching are unchanged. The flag stays in the slice for the
+  guard pose; a stun removes it. A hit that then arrives is blocked by the ordinary rules.
 - **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
-  who is grounded becomes neutral (`move-end`, `landed`).
+  who is grounded becomes neutral (`move-end`, `landed`), and one in `air` stun or
+  `air-blockstun` enters `landing` stun (`stun-start`, `landing`).
 - **Phase 6, combat hits.** From the slice after phase 5, the end-of-tick `fighters` and this
   tick's validated `inputs` (only for the guard): per
   attacker, each hit group of the active hitboxes that has not hit yet in this move instance hits
@@ -210,6 +223,13 @@ optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo agai
   `pushed` exactly like `hitstun`; hitstop and the attacker's `connected` record are as for a
   hit. With several hits on one tick, any unblocked one gives the hit reaction of the first
   unblocked hit. Block advantage is `blockstun − (T − 1 − k)`.
+- **Air blocking (M2b.05 #325).** A rule switch in the defender's combat data (`airBlock`, off
+  when absent). With it, an airborne defender that is neutral or in `air-blockstun` and holds
+  back blocks a hit of any `level`, unless the attacker's move is flagged `airUnblockable`. The
+  block is the grounded one (`block`, `chip`, hitstop) but the stun is `air-blockstun`:
+  `blockstun` frames and the pending `{ vx: blockPushback, vy: 0 }`, locked, and, like `air`
+  stun, not `pushed` (at a wall the defender is clamped and the attacker stays). It ends with
+  `stun-end` in the air, or by landing, which starts the same `landing` recovery as an air hit.
 - **Timing.** A command firing on frame F gives the action `{ move, frame: k }` in the state
   after tick `F + k` for `k = 0..T−1` and neutral after tick `F + T`. Movement is locked on
   exactly ticks `F..F+T−1`, and a new move can start on tick `F + T`. An airborne move cut short
@@ -258,7 +278,7 @@ fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a
   (`replay.options.combat.<player>.moves.<move>.command`).
 - **Combat events** (fields under Simulation events): `move-start`, `move-end` (`completed`,
   `cancelled`, `landed`, `interrupted`), `hit`, `block`, `stun-start` (`hitstun`, `blockstun`,
-  `air`, `landing`), `stun-end`, `combo` and `combo-end`. Presentation keys its effects, cues,
+  `air-blockstun`, `air`, `landing`), `stun-end`, `combo` and `combo-end`. Presentation keys its effects, cues,
   shake and HUD on them; none feeds back into gameplay.
 - **Mirror symmetry.** A fight equals its mirror with the players swapped (fighters mirrored,
   combat slices swapped, events mirrored with `player`, `attacker` and `defender` swapped) on
@@ -271,7 +291,7 @@ fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a
 
 **Intended (not built).** The rest of the extended mechanics are the M2b tickets: knockdown,
 wake-up and launching a grounded defender (#322), throws (#323),
-counter-hit and wall bounce (#324), air blocking and proximity guard (#325), meter (#326) and
+counter-hit and wall bounce (#324), meter (#326) and
 projectiles (#327), defensive actions out of stun (#339), integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
@@ -420,8 +440,8 @@ type SimulationEvent =
       readonly type: 'stun-start';
       readonly frame: number;
       readonly player: 0 | 1;
-      readonly kind: 'hitstun' | 'blockstun' | 'air' | 'landing';
-    } // the hit or block tick (hitstun, blockstun, air) or the landing tick of an air-stunned fighter
+      readonly kind: 'hitstun' | 'blockstun' | 'air-blockstun' | 'air' | 'landing';
+    } // the hit or block tick (hitstun, blockstun, air-blockstun, air) or the landing tick of a fighter in air stun or air blockstun
   | {
       readonly type: 'stun-end';
       readonly frame: number;

@@ -75,6 +75,12 @@ export interface MovementContext {
    * does not drop its `vx`. Omitted = nobody.
    */
   readonly pushed?: readonly [boolean, boolean];
+  /**
+   * Per fighter: guarding this tick (e.g. combat's proximity guard). A horizontal input does not
+   * walk: `vx` decelerates by ground friction as with no horizontal input. Jumping and crouching
+   * are unchanged. Omitted = nobody.
+   */
+  readonly guarding?: readonly [boolean, boolean];
 }
 
 /** World-space velocity in sub-units/frame, both int32. */
@@ -123,6 +129,7 @@ function integrate(
   input: InputFrame,
   locked: boolean,
   applied: AppliedVelocity | null,
+  guarding: boolean,
 ): { f: Draft; jumped: boolean } {
   const p = start.params;
   const d = resolveDirection(input);
@@ -152,7 +159,7 @@ function integrate(
     f.vx = decelerate(f.vx, p.groundFriction);
   } else {
     f.crouching = false;
-    if (d.x === 0) {
+    if (d.x === 0 || guarding) {
       f.vx = decelerate(f.vx, p.groundFriction);
     } else {
       const forwardIsRight = start.facing === 1;
@@ -190,11 +197,11 @@ export function updateMovement(
 ): { readonly slice: MovementSlice; readonly events: readonly MovementEvent[] } {
   const { frame, inputs, arena, locked = [false, false] } = context;
   if (context.frozen) return { slice, events: [] };
-  const { velocity = [null, null], pushed = [false, false] } = context;
+  const { velocity = [null, null], pushed = [false, false], guarding = [false, false] } = context;
   const { width } = arena;
   const integrated = [
-    integrate(slice[0], inputs[0], locked[0], velocity[0]),
-    integrate(slice[1], inputs[1], locked[1], velocity[1]),
+    integrate(slice[0], inputs[0], locked[0], velocity[0], guarding[0]),
+    integrate(slice[1], inputs[1], locked[1], velocity[1], guarding[1]),
   ] as const;
   const drafts = [integrated[0].f, integrated[1].f] as const;
 
