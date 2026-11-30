@@ -66,7 +66,7 @@ export function foldReadouts(
  * Frame advantage of the latest hit or block, from the attacker's point of view: the defender's
  * first free frame minus the attacker's. `null` until both are known.
  */
-export function advantageOf({ contact }: Readouts): number | null {
+function advantageOf({ contact }: Readouts): number | null {
   if (!contact) return null;
   const attackerFree = contact.free[contact.attacker];
   const defenderFree = contact.free[contact.attacker === 0 ? 1 : 0];
@@ -74,7 +74,7 @@ export function advantageOf({ contact }: Readouts): number | null {
 }
 
 /** A fighter's action: `neutral`, `move <id> <frame>` or `stun <kind> <frames left>`. */
-export function actionText(state: SimulationState, player: Player): string {
+function actionText(state: SimulationState, player: Player): string {
   const { action } = state.combat[player];
   if (action.kind === 'neutral') return 'neutral';
   if (action.kind === 'move') return `move ${action.move} ${action.frame}`;

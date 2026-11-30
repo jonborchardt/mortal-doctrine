@@ -9,13 +9,7 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
-import {
-  actionText,
-  advantageOf,
-  createReadouts,
-  foldReadouts,
-  readoutTexts,
-} from '../src/labs/sandbox/readouts';
+import { createReadouts, foldReadouts, readoutTexts } from '../src/labs/sandbox/readouts';
 
 const { RIGHT, DOWN, A1, A2, A3 } = InputBit;
 const FIXTURE_OPTIONS = {
@@ -64,20 +58,20 @@ const sweep = (guard: number) => (frame: number) =>
 describe('frame advantage and startup over the combat fixtures', () => {
   it.each([
     // [move, startup, hit or block, advantage, start, inputs]
-    ['jab', 3, 'hit', 3, MID, attack(A1, 0)],
-    ['flick', 0, 'hit', -1, MID, attack(A2, 0)],
-    ['two-hit', 2, 'hit', 8, MID, attack(A3, 0)],
-    ['jab', 3, 'block', -1, CORNER, attack(A1, STAND_GUARD)],
-    ['flick', 0, 'block', -2, MID, attack(A2, CROUCH_GUARD)],
-    ['two-hit', 2, 'block', 2, CORNER, attack(A3, STAND_GUARD)],
-    ['sweep', 5, 'block', -4, MID, sweep(CROUCH_GUARD)],
-  ] as const)('%s (startup %i) on %s is %i', (move, startup, type, advantage, start, inputs) => {
-    const { readouts } = fold(at(FIXTURE_OPTIONS, [...start]), inputs);
+    ['jab', 3, 'hit', '+3', MID, attack(A1, 0)],
+    ['flick', 0, 'hit', '-1', MID, attack(A2, 0)],
+    ['two-hit', 2, 'hit', '+8', MID, attack(A3, 0)],
+    ['jab', 3, 'block', '-1', CORNER, attack(A1, STAND_GUARD)],
+    ['flick', 0, 'block', '-2', MID, attack(A2, CROUCH_GUARD)],
+    ['two-hit', 2, 'block', '+2', CORNER, attack(A3, STAND_GUARD)],
+    ['sweep', 5, 'block', '-4', MID, sweep(CROUCH_GUARD)],
+  ] as const)('%s (startup %i) on %s is %s', (move, startup, type, advantage, start, inputs) => {
+    const { readouts, state } = fold(at(FIXTURE_OPTIONS, [...start]), inputs);
     const data = FIXTURE_COMBAT_DATA.moves.find(({ id }) => id === move);
     expect(startup).toBe(data?.startup);
     expect(readouts.lastMove).toEqual({ player: 0, move, startup });
     expect(readouts.contact).toMatchObject({ type, attacker: 0, move });
-    expect(advantageOf(readouts)).toBe(advantage);
+    expect(readoutTexts(readouts, state).advantage).toBe(advantage);
   });
 });
 
@@ -86,15 +80,15 @@ describe('over the sandbox move set', () => {
 
   it.each([
     // [move, button, on hit, on block]: hit on the first active frame (combat README).
-    ['light', A1, 5, 1],
-    ['heavy', A3, 2, -4],
-  ] as const)('%s is %i on hit and %i on block', (move, button, onHit, onBlock) => {
-    const hit = fold(start(), attack(button, 0)).readouts;
-    expect(hit.contact).toMatchObject({ type: 'hit', move });
-    expect(advantageOf(hit)).toBe(onHit);
-    const block = fold(start(), attack(button, STAND_GUARD)).readouts;
-    expect(block.contact).toMatchObject({ type: 'block', move });
-    expect(advantageOf(block)).toBe(onBlock);
+    ['light', A1, '+5', '+1'],
+    ['heavy', A3, '+2', '-4'],
+  ] as const)('%s is %s on hit and %s on block', (move, button, onHit, onBlock) => {
+    const hit = fold(start(), attack(button, 0));
+    expect(hit.readouts.contact).toMatchObject({ type: 'hit', move });
+    expect(readoutTexts(hit.readouts, hit.state).advantage).toBe(onHit);
+    const block = fold(start(), attack(button, STAND_GUARD));
+    expect(block.readouts.contact).toMatchObject({ type: 'block', move });
+    expect(readoutTexts(block.readouts, block.state).advantage).toBe(onBlock);
   });
 
   it('shows the last move, the contact, its damage and the advantage once both are free', () => {
@@ -152,7 +146,7 @@ describe('over the sandbox move set', () => {
     const live = fold(start(), script, 25);
     expect(live.readouts.combo).toEqual({ attacker: 0, hits: 3, damage: 220, live: true });
     expect(live.readouts.lastMove).toEqual({ player: 0, move: 'special', startup: 6 });
-    expect(actionText(live.state, 1)).toMatch(/^stun hitstun \d+$/);
+    expect(readoutTexts(live.readouts, live.state)['p2-action']).toMatch(/^stun hitstun \d+$/);
     const ended = fold(start(), script, 80);
     expect(ended.readouts.combo).toEqual({ attacker: 0, hits: 3, damage: 220, live: false });
   });
