@@ -445,6 +445,83 @@ test('training: the block dummy guards the heavy, a standing one is hit; recordi
   expect(await numberOf(page, 'p2-x')()).toBe(from - 2 * 400 - 3 * 400);
 });
 
+test('a recorded player two fight plays back from Reset to the same frame, health and combo', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  /**
+   * `stepHolding` for long runs: Step runs its tick, sampling the held keys, in its click
+   * handler, so the same ticks run when the clicks are dispatched without Playwright's per-click
+   * actionability wait and only the last drawn frame is awaited. Step is checked enabled first.
+   */
+  const step = button(page, 'Step');
+  const stepRun = async (keys: readonly string[], count: number) => {
+    await expect(step).toBeEnabled();
+    const start = await numberOf(page, 'frame')();
+    for (const key of keys) await page.keyboard.down(key);
+    for (let tick = 0; tick < count; tick++) await step.dispatchEvent('click');
+    for (const key of keys) await page.keyboard.up(key);
+    await expect(readout(page, 'frame')).toHaveText(String(start + count));
+  };
+  await openPaused(page);
+  // Player one holds nothing throughout, so player two's take is the only input.
+  await button(page, 'Record').click();
+  await expect(readout(page, 'recording')).toHaveText('recording 0');
+  // Player two walks in (numpad 4) for 100 ticks, then its light (1) and, four ticks later in
+  // the light's hitstop, its heavy (3): the light hits on tick 103 and the heavy on 111, a
+  // two-hit combo that is still live when the take ends on frame 120.
+  const TICKS = 120;
+  await stepRun(['Numpad4'], 100);
+  await stepHolding(page, ['Digit1'], 1);
+  await stepHolding(page, [], 3);
+  await stepHolding(page, ['Digit3'], 1);
+  await stepRun([], TICKS - 105);
+  await expect(readout(page, 'frame')).toHaveText(String(TICKS));
+  await expect(readout(page, 'recording')).toHaveText(`recording ${TICKS}`);
+
+  const KEYS = [
+    'frame',
+    'p1-health',
+    'p2-health',
+    'p1-combo-hits',
+    'p1-combo-damage',
+    'p2-combo-hits',
+    'p2-combo-damage',
+    'hits',
+    'blocks',
+    'combo',
+  ] as const;
+  const read = async () =>
+    Object.fromEntries(
+      await Promise.all(KEYS.map(async (key) => [key, await readout(page, key).textContent()])),
+    ) as Record<(typeof KEYS)[number], string | null>;
+  const recorded = await read();
+  // Not trivially the fixture: the combo is live and player one has not refilled.
+  expect(recorded).toMatchObject({
+    'p1-health': '0.900',
+    'p2-health': '1.000',
+    'p2-combo-hits': '2',
+    'p2-combo-damage': '100',
+    'p1-combo-hits': '-',
+    hits: '2',
+    blocks: '0',
+  });
+  await button(page, 'Stop').click();
+  const dummy = page
+    .getByRole('group', { name: 'Player 2 dummy' })
+    .getByRole('button', { name: 'Playback', exact: true });
+  await expect(dummy).toHaveAttribute('aria-pressed', 'true');
+
+  // Reset keeps Playback and restarts its loop: the same ticks give the same readouts.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await expectFixture(page);
+  await expect(dummy).toHaveAttribute('aria-pressed', 'true');
+  await stepRun([], TICKS);
+  for (const key of KEYS) await expect(readout(page, key), key).toHaveText(recorded[key] ?? '');
+  await page.screenshot({ path: testInfo.outputPath('sandbox-playback.png'), fullPage: true });
+});
+
 // The page's global object as the gamepad stub sees it (this file is typechecked without DOM).
 interface Host {
   __pads: unknown[];

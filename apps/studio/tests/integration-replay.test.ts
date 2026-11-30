@@ -2,7 +2,14 @@ import { createAudioPlayer, DEDUPE_WINDOW_FRAMES, type TriggeredCue } from '@mor
 import { createFakeAudioContext, FakeGestureTarget } from '@mortal-doctrine/audio/testing';
 import type { CameraOutput } from '@mortal-doctrine/camera';
 import { createEffectsRenderable } from '@mortal-doctrine/effects';
-import { createPresenter, type DrawFrame, type Tick } from '@mortal-doctrine/match-view';
+import {
+  createPresenter,
+  hudStep,
+  type DrawFrame,
+  type HudMemory,
+  type HudView,
+  type Tick,
+} from '@mortal-doctrine/match-view';
 import { CUES, PRESENTATION, SEED, STAGE, toneAudio } from '@mortal-doctrine/match-view/testing';
 import { createReplayPlayer } from '@mortal-doctrine/replay';
 import { InputBit } from '@mortal-doctrine/sim-core';
@@ -16,7 +23,8 @@ const FRAMES = 1500;
 /**
  * The lab's presentation without a canvas or speakers: the production camera (inside the
  * presenter), the production effects renderable fed as the renderer would feed it, and the
- * production audio player on a fake context. Logs what each presented frame produced.
+ * production audio player on a fake context, and the HUD's view model fed as the HUD is fed.
+ * Logs what each presented frame produced.
  */
 function createHeadless() {
   const effects = createEffectsRenderable(STAGE.effects);
@@ -28,6 +36,8 @@ function createHeadless() {
 
   const cameras: CameraOutput[] = [];
   const poses: DrawFrame['poses'][] = [];
+  const huds: HudView[] = [];
+  let hud: HudMemory | undefined;
   /** Per presented frame: the effects spawned by it, as `id key`. */
   const spawned: string[][] = [];
   /** Per presented frame: the cues triggered by it. */
@@ -45,12 +55,16 @@ function createHeadless() {
       effects.update({ state, previous: undefined, alpha: 0, events, view });
       spawned.push(active().filter((effect) => !known.has(effect)));
       poses.push(drawn);
+      const next = hudStep(hud, state, events);
+      hud = next.memory;
+      huds.push(next.view);
     },
   });
 
   return {
     cameras,
     poses,
+    huds,
     spawned,
     cues,
     active,
@@ -96,6 +110,7 @@ function playBack(session: Session, live: ReturnType<typeof createHeadless>) {
   expect(playback.spawned).toEqual(live.spawned);
   expect(playback.cues).toEqual(live.cues);
   expect(playback.poses).toEqual(live.poses);
+  expect(playback.huds).toEqual(live.huds);
   return playback;
 }
 
@@ -116,6 +131,12 @@ it('a recorded session replays with the same camera, effects, cues and poses', (
   expect(CUES.map((cue) => cue.id)).toEqual(expect.arrayContaining(['hit', 'block']));
   expect(liveEffects.some((effect) => effect.startsWith('core/hit-spark '))).toBe(true);
   expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
+  // One HUD view per presented frame, with damage, a trail and a combo to compare.
+  expect(live.huds).toHaveLength(FRAMES);
+  const players = live.huds.flat();
+  expect(players.some(({ health }) => health < 1)).toBe(true);
+  expect(players.some(({ health, trail }) => trail > health)).toBe(true);
+  expect(players.some(({ combo }) => combo !== null)).toBe(true);
 
   const playback = playBack(session, live);
 

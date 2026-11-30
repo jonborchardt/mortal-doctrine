@@ -149,9 +149,15 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
 
 ### Combat
 
-**Implemented (M2.01 to M2.06, `@mortal-doctrine/combat`; data format, frame tables, the box
-query, the hit rules, the hit reactions, blocking, the input buffer, cancels and combos are in its
-README).** Each fighter has combat data
+**Implemented (M2, done; `@mortal-doctrine/combat`; data format, frame tables, the box query,
+the hit rules, the hit reactions, blocking, the input buffer, cancels and combos are in its
+README; authoring rules in [content-conventions.md](content-conventions.md#moves-and-boxes)).**
+The slice: the simulation owns combat (`combat` package, phases 3, 5 and 6 of `step`; the
+phase order is above), presentation reads it (`match-view`: the box overlay, the hit and block
+effects, cues and shake of the placeholder fixture, the combat HUD with its `hudStep` view
+model), and the Studio exercises it (Combat Lab for frame tables and scenarios, Integration Lab
+for the composed session with record and playback, Combat Sandbox for free play and training
+tools: dummies, player 2 recording, corner resets and frame-data readouts). Each fighter has combat data
 (`maxHealth`, the input `buffer` length, a move list, default hurtboxes per stance and the
 optional combo `scaling` percentages and `maxAirHits` limit,
 `createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter, the
@@ -163,8 +169,9 @@ blocked, or a stun
 velocity. Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
 `pushback` and `launch`; and for a block its guard `level` (`high`, `mid`, `low`), `blockstun`,
 `blockPushback` and `chip` (default 0). Each move lists its `cancels`: the moves it can be
-cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). Knockdown,
-KO and the combo HUD are later tickets.
+cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). The
+optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
+(training playgrounds only: `PLAYGROUND_SESSION_OPTIONS`).
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -242,6 +249,25 @@ KO and the combo HUD are later tickets.
   is one function in `combat` (`unknownMoveCommands`) called by the state schema (path
   `state.combat.<player>.data.moves.<move>.command`) and by the replay schema
   (`replay.options.combat.<player>.moves.<move>.command`).
+- **Combat events** (fields under Simulation events): `move-start`, `move-end` (`completed`,
+  `cancelled`, `landed`, `interrupted`), `hit`, `block`, `stun-start` (`hitstun`, `blockstun`,
+  `air`, `landing`), `stun-end`, `combo` and `combo-end`. Presentation keys its effects, cues,
+  shake and HUD on them; none feeds back into gameplay.
+- **Mirror symmetry.** A fight equals its mirror with the players swapped (fighters mirrored,
+  combat slices swapped, events mirrored with `player`, `attacker` and `defender` swapped) on
+  every tick: `apps/studio/tests/integration-mirror.test.ts` checks a whole scripted fight with
+  the move set, the simulation tests each mechanic. Two differences are documented behaviour,
+  not asymmetries: the events of one tick are ordered by player index, so the two players'
+  same-tick events swap places (compared as a set per tick); and a `contact` x is the floored
+  centre of the intersection, so it mirrors to `W − x` only when the intersection's `l + r` is
+  even (`W − x − 1` when odd; combat README, Hits).
+
+**Intended (not built).** The extended mechanics are the M2b tickets: moves that move the
+fighter (#321), knockdown, wake-up and launching a grounded defender (#322), throws (#323),
+counter-hit and wall bounce (#324), air blocking and proximity guard (#325), meter (#326) and
+projectiles (#327), integrated by #328. KO, rounds and match flow are M4: today health stops
+at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
+`./testing` placeholder.
 
 ### Time
 
@@ -363,8 +389,8 @@ type SimulationEvent =
       readonly frame: number;
       readonly player: 0 | 1;
       readonly move: string;
-      readonly reason: 'completed' | 'landed' | 'interrupted';
-    } // the tick after the move's last frame, the landing tick of an airborne move, or the hit
+      readonly reason: 'completed' | 'cancelled' | 'landed' | 'interrupted';
+    } // the tick after the move's last frame, a cancel, the landing tick of an airborne move, or the hit
   | {
       readonly type: 'hit';
       readonly frame: number;
