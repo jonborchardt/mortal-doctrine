@@ -1,0 +1,102 @@
+// The Combat Sandbox's frame-data readouts, folded from each tick's events and snapshot.
+// Headless (no React, Pixi or DOM).
+import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+
+type Player = 0 | 1;
+
+export interface Readouts {
+  /** The move of the latest `move-start` (either player) and its data `startup`. */
+  lastMove: { player: Player; move: string; startup: number } | null;
+  /**
+   * The latest hit or block, and the frame each fighter could act again after it: the first
+   * `stun-end`, or `move-end` other than `interrupted`, of that fighter since.
+   */
+  contact: {
+    type: 'hit' | 'block';
+    attacker: Player;
+    move: string;
+    damage: number;
+    free: [number | null, number | null];
+  } | null;
+  /** The latest combo: its totals so far while `live`, then those of its `combo-end`. */
+  combo: { attacker: Player; hits: number; damage: number; live: boolean } | null;
+}
+
+export const createReadouts = (): Readouts => ({ lastMove: null, contact: null, combo: null });
+
+/** Folds one tick into `readouts`: `state` is the snapshot after it, `events` what it emitted. */
+export function foldReadouts(
+  readouts: Readouts,
+  state: SimulationState,
+  events: readonly SimulationEvent[],
+): void {
+  for (const event of events) {
+    switch (event.type) {
+      case 'move-start': {
+        const { moves } = state.combat[event.player].data;
+        const startup = moves.find(({ id }) => id === event.move)?.startup;
+        if (startup !== undefined) {
+          readouts.lastMove = { player: event.player, move: event.move, startup };
+        }
+        break;
+      }
+      case 'hit':
+      case 'block': {
+        const { type, attacker, move, damage } = event;
+        readouts.contact = { type, attacker, move, damage, free: [null, null] };
+        break;
+      }
+      case 'move-end':
+      case 'stun-end':
+        // The fighter can act again, unless its move ended because it was hit.
+        if (event.type === 'move-end' && event.reason === 'interrupted') break;
+        if (readouts.contact) readouts.contact.free[event.player] ??= event.frame;
+        break;
+      case 'combo':
+      case 'combo-end': {
+        const { attacker, hits, damage } = event;
+        readouts.combo = { attacker, hits, damage, live: event.type === 'combo' };
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * Frame advantage of the latest hit or block, from the attacker's point of view: the defender's
+ * first free frame minus the attacker's. `null` until both are known.
+ */
+function advantageOf({ contact }: Readouts): number | null {
+  if (!contact) return null;
+  const attackerFree = contact.free[contact.attacker];
+  const defenderFree = contact.free[contact.attacker === 0 ? 1 : 0];
+  return attackerFree === null || defenderFree === null ? null : defenderFree - attackerFree;
+}
+
+/** A fighter's action: `neutral`, `move <id> <frame>` or `stun <kind> <frames left>`. */
+function actionText(state: SimulationState, player: Player): string {
+  const { action } = state.combat[player];
+  if (action.kind === 'neutral') return 'neutral';
+  if (action.kind === 'move') return `move ${action.move} ${action.frame}`;
+  return `stun ${action.stun} ${action.frames}`;
+}
+
+const name = (player: Player) => `P${player + 1}`;
+
+/** The text of every frame-data readout, by readout key; `-` for what has not happened yet. */
+export function readoutTexts(readouts: Readouts, state: SimulationState): Record<string, string> {
+  const { lastMove, contact, combo } = readouts;
+  const advantage = advantageOf(readouts);
+  return {
+    'last-move': lastMove ? `${name(lastMove.player)} ${lastMove.move}` : '-',
+    startup: lastMove ? String(lastMove.startup) : '-',
+    contact: contact ? `${name(contact.attacker)} ${contact.move} ${contact.type}` : '-',
+    'contact-damage': contact ? String(contact.damage) : '-',
+    advantage: advantage === null ? '-' : advantage > 0 ? `+${advantage}` : String(advantage),
+    combo: combo
+      ? `${name(combo.attacker)} ${combo.hits} hits ${combo.damage} ${combo.live ? 'live' : 'ended'}`
+      : '-',
+    'p1-action': actionText(state, 0),
+    'p2-action': actionText(state, 1),
+  };
+}
