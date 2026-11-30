@@ -155,6 +155,11 @@ Intel i7-4930K (2013 desktop), Windows 10, Node 24.19, Chromium via Playwright:
 | `pnpm bench`: 3600 simulation frames | ~1.05 ms mean (~0.3 µs/tick)           |
 | Studio Simulation Lab, steady state  | 60 FPS, 60 ticks/s, frame CPU ≈ 0.3 ms |
 
+The ~1.05 ms `pnpm bench` row is the M0 / pre-sim-core (hello world) value. Current `pnpm bench`
+at commit `eb626ff` (2026-11-29, Intel i7-4930K, Windows 10 19045, Node v24.19.0): ~28.8 ms mean
+per 3600 frames (~8.0 µs/tick) for `3600 frames (one minute of gameplay)`; current `main`, not
+sim-core alone.
+
 Caveats: Vitest's module runner adds per-call overhead to cross-module imports (it prints a
 warning) so the benchmark overstates real cost; browser numbers are from a headed dev build with
 vsync and say nothing about lower-end hardware.
