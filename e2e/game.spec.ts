@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectColours, type Rgb } from './canvas';
+import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
 
 // What the page requested and what went wrong, collected from before the navigation.
 const requested = new WeakMap<Page, string[]>();
@@ -163,4 +164,62 @@ test('the ground covers the view at both camera extremes', async ({ page }, test
   });
   await page.keyboard.up('ArrowRight');
   await page.keyboard.up('Numpad6');
+});
+
+test('shows a hit: the hits, effects and cue counts rise when player one lands a light', async ({
+  page,
+}) => {
+  await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
+  const number = (id: string) => async () => Number(await page.getByTestId(id).textContent());
+  const counts = ['hits', 'effects-spawned', 'audio-cues'] as const;
+  // Each count only ever rises, whenever it is read.
+  const last: Record<string, number> = {};
+  const read = async (id: string) => {
+    const now = await number(id)();
+    expect(now, id).toBeGreaterThanOrEqual(last[id] ?? 0);
+    last[id] = now;
+    return now;
+  };
+  await expect(page.getByTestId('hits')).toHaveText('0');
+  await expect(page.getByTestId('blocks')).toHaveText('0');
+
+  // Player one walks in until the pushboxes (60 wide) are about to touch.
+  await page.keyboard.down('KeyD');
+  await expect
+    .poll(async () => (await number('p2-x')()) - (await number('p1-x')()))
+    .toBeLessThan(70);
+  await page.keyboard.up('KeyD');
+  const before: Record<string, number> = {};
+  for (const id of counts) before[id] = await read(id);
+
+  await page.keyboard.press('KeyU');
+  for (const id of counts) await expect.poll(() => read(id), id).toBeGreaterThan(before[id]!);
+  await expect(page.getByTestId('blocks')).toHaveText('0');
+  expect(problems.get(page)).toEqual([]);
+});
+
+test('shows the bindings of both players and the gamepad', async ({ page }) => {
+  await expectBindings(page);
+});
+
+test('the combat boxes toggle is off on load and draws the pushboxes when pressed', async ({
+  page,
+}, testInfo) => {
+  await expectMatchAtRest(page);
+  const toggle = page.getByRole('button', { name: 'Combat boxes' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expectColours(page, restingPushboxes(true));
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expectColours(page, restingPushboxes(false));
+  await page.screenshot({ path: testInfo.outputPath('game-boxes-on.png'), fullPage: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expectColours(page, restingPushboxes(true));
+  await expect(page.getByTestId('arena').locator('canvas')).toHaveCount(1);
+});
+
+test('arrow keys do not scroll the game screen', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 300 });
+  await expectArrowKeysDoNotScroll(page, page.getByTestId('sim-frame'));
 });

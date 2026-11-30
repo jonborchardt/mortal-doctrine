@@ -4,20 +4,27 @@
 import { createAudioPlayer, type TriggeredCue } from '@mortal-doctrine/audio';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
 import { TRAINING_HALL } from '@mortal-doctrine/arena-training-hall';
-import { createPresenter, createTickSource, mountMatchStage } from '@mortal-doctrine/match-view';
+import {
+  createBoxOverlay,
+  createHud,
+  createPresenter,
+  createTickSource,
+  mountMatchStage,
+} from '@mortal-doctrine/match-view';
 // The arena is the Training Hall; the fighters, commands, effects, audio and seed are still the
 // placeholder match fixture until character content exists. The one production import of a
 // `testing` entry; see `docs/testing.md`.
 import {
+  PLAYGROUND_SESSION_OPTIONS,
   PRESENTATION,
-  SESSION_OPTIONS,
   STAGE,
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 import { createInitialState, createSimulationRunner } from '@mortal-doctrine/simulation';
 
-const SESSION = { ...SESSION_OPTIONS, arena: TRAINING_HALL.rules };
+// Free play: a fighter's health refills when the combo against it ends.
+const SESSION = { ...PLAYGROUND_SESSION_OPTIONS, arena: TRAINING_HALL.rules };
 const ARENA_STAGE = {
   ...STAGE,
   arena: TRAINING_HALL.arena,
@@ -32,17 +39,23 @@ const ARENA_PRESENTATION = {
 
 /**
  * Starts the match in `host`, writing the HUD into the `[data-readout]` nodes of `root` directly
- * every display frame. Returns its teardown, which releases the captures, the audio
- * player, the frame subscription and the renderer. `onError` hears a stage that failed to load.
+ * every display frame. `dispose` releases the captures, the audio player, the frame subscription
+ * and the renderer; `showBoxes` shows or hides the combat debug overlay (hidden at first).
+ * `onError` hears a stage that failed to load.
  */
 export function startMatch(
   host: HTMLElement,
   root: HTMLElement,
   onError: (cause: unknown) => void,
-): () => void {
+): { dispose(): void; showBoxes(visible: boolean): void } {
   const mount = mountMatchStage(host, ARENA_STAGE);
   let disposed = false;
   let teardown = () => {};
+  // Asked for before the stage is ready: applied when the overlay exists.
+  let boxes = false;
+  let showBoxes = (visible: boolean) => {
+    boxes = visible;
+  };
   const readouts = new Map(
     [...root.querySelectorAll<HTMLElement>('[data-readout]')].map((el) => [el.dataset.readout, el]),
   );
@@ -56,6 +69,14 @@ export function startMatch(
       // Disposed just after the stage was built: nothing may be created that outlives teardown.
       if (!stage || disposed) return;
       const { renderer, effects } = stage;
+      // The debug overlay, then the HUD so it draws on top; the renderer's destroy destroys both.
+      const overlay = createBoxOverlay();
+      overlay.visible = boxes;
+      renderer.register(overlay);
+      showBoxes = (visible) => {
+        overlay.visible = visible;
+      };
+      renderer.register(createHud(ARENA_STAGE.viewport.width));
       const captures = [
         createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
         createInputCapture(DEFAULT_PLAYER_BINDINGS[1]),
@@ -78,6 +99,8 @@ export function startMatch(
       let effectsSpawned = 0;
       const countedCues = new WeakSet<TriggeredCue>();
       let cuesPlayed = 0;
+      let hits = 0;
+      let blocks = 0;
 
       const unsubscribe = renderer.onFrame((elapsedMs) => {
         const advanced = ticks.run(() => runner.advance(elapsedMs, ticks.inputs).events);
@@ -85,6 +108,11 @@ export function startMatch(
         const { state } = runner;
         presenter.present(state, advanced);
 
+        for (const { events } of advanced)
+          for (const { type } of events) {
+            if (type === 'hit') hits += 1;
+            else if (type === 'block') blocks += 1;
+          }
         const keys = new Set(effects.active.map(({ key }) => key));
         for (const key of keys) if (!activeEffects.has(key)) effectsSpawned += 1;
         activeEffects = keys;
@@ -100,6 +128,8 @@ export function startMatch(
         write('p2-x', String(state.fighters[1].x / SUBUNITS_PER_UNIT));
         write('effects-spawned', String(effectsSpawned));
         write('audio-cues', String(cuesPlayed));
+        write('hits', String(hits));
+        write('blocks', String(blocks));
       });
 
       teardown = () => {
@@ -110,9 +140,12 @@ export function startMatch(
     })
     .catch(onError);
 
-  return () => {
-    disposed = true;
-    teardown();
-    mount.dispose();
+  return {
+    dispose() {
+      disposed = true;
+      teardown();
+      mount.dispose();
+    },
+    showBoxes: (visible) => showBoxes(visible),
   };
 }

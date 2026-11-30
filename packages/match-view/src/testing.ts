@@ -48,6 +48,16 @@ export const SESSION_OPTIONS = {
   combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
 } as const satisfies InitialStateOptions;
 
+const PLAYGROUND_COMBAT_DATA = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true };
+/**
+ * `SESSION_OPTIONS` for free play (`apps/game`, the Combat Sandbox): each fighter's health
+ * refills when a combo against it ends, so play never stops.
+ */
+export const PLAYGROUND_SESSION_OPTIONS = {
+  ...SESSION_OPTIONS,
+  combat: [PLAYGROUND_COMBAT_DATA, PLAYGROUND_COMBAT_DATA],
+} as const satisfies InitialStateOptions;
+
 export const ARENA = parseArena(PLACEHOLDER_ARENA);
 /**
  * The arena supplies the camera's visual bounds. The headroom covers the airborne mannequin

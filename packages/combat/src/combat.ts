@@ -155,6 +155,11 @@ export const fighterCombatDataSchema = z
     scaling: z.array(int32Schema.min(0).max(100)).min(1).readonly().optional(),
     /** Air hits a combo of this fighter may have; later hits miss the airborne defender. */
     maxAirHits: positive.optional(),
+    /**
+     * Training playgrounds: this fighter's health returns to `maxHealth` on the tick a combo
+     * against it ends (the tick of that `combo-end`). Absent: health never rises.
+     */
+    refillOnComboEnd: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     data.moves.forEach((move, index) => {
@@ -536,7 +541,8 @@ function cancelHolds(
  * this tick's commands enter each fighter's buffer. Otherwise, per player: a running move
  * advances one frame and ends (`move-end` `completed`) when it runs out; a `hitstun`,
  * `blockstun` or `landing` stun counts down and ends (`stun-end`) when it has run out, which also
- * ends the opponent's combo (`combo-end` directly after, and its `combo` becomes `null`). Then
+ * ends the opponent's combo (`combo-end` directly after, and its `combo` becomes `null`; a
+ * defender with `data.refillOnComboEnd` is back at `maxHealth` after this tick). Then
  * selection runs over the candidates, this tick's commands plus the buffered ones: a neutral
  * fighter (also one whose move or stun just ended) starts the first move in move-list order
  * whose `command` is a candidate and whose `stance` is the fighter's start-of-tick stance; a
@@ -668,11 +674,16 @@ export function updateCombatActions(
     };
   };
   const advanced = [advance(0), advance(1)] as const;
-  /** A fighter's combo ends when its opponent's stun did on this tick. */
+  /** Whether `attacker`'s combo ends on this tick: its opponent's stun did. */
+  const comboEnds = (attacker: 0 | 1) =>
+    advanced[attacker].combo !== null && advanced[attacker === 0 ? 1 : 0].action.kind !== 'stun';
   const ended = (player: 0 | 1): CombatSlice[number] => {
     const fighter = advanced[player];
-    const opponent = advanced[player === 0 ? 1 : 0];
-    return fighter.combo && opponent.action.kind !== 'stun' ? { ...fighter, combo: null } : fighter;
+    const refilled =
+      fighter.data.refillOnComboEnd && comboEnds(player === 0 ? 1 : 0)
+        ? { ...fighter, health: fighter.data.maxHealth }
+        : fighter;
+    return comboEnds(player) ? { ...refilled, combo: null } : refilled;
   };
   return { slice: [ended(0), ended(1)], events };
 }

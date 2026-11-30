@@ -75,17 +75,23 @@ export function hudStep(
     const before = previous?.players[player];
     let trail = before?.trail ?? null;
     let ended = before?.ended ?? null;
-    // The health before each damage event, rebuilt forward as the simulation applies them. With
-    // no previous draw it is rebuilt backward from the drawn health.
+    // The health before each damage event, rebuilt forward as the simulation applies them: down
+    // on damage, back to full where a combo on a `refillOnComboEnd` player ends. With no previous
+    // draw it is rebuilt backward from the drawn health.
     let running =
       before?.health ??
-      events.reduce((sum, event) => (damages(event, player) ? sum + event.damage : sum), health);
+      Math.min(
+        data.maxHealth,
+        events.reduce((sum, event) => (damages(event, player) ? sum + event.damage : sum), health),
+      );
     for (const event of events) {
       if (damages(event, player)) {
         trail = { held: trailAt(trail, running / data.maxHealth, event.frame), frame: event.frame };
         running = Math.max(0, running - event.damage);
-      } else if (event.type === 'combo-end' && event.attacker === player) {
-        ended = { hits: event.hits, damage: event.damage, frame: event.frame };
+      } else if (event.type === 'combo-end') {
+        if (event.attacker === player) {
+          ended = { hits: event.hits, damage: event.damage, frame: event.frame };
+        } else if (data.refillOnComboEnd) running = data.maxHealth;
       }
     }
     return { health, trail, ended };

@@ -98,8 +98,10 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   rendering controls select the viewport (recreating the loop), toggle interpolation (with an
   alpha readout), register a lab-local fixture renderable in a chosen layer and pick its texture
   resolution; a readout lists every fixture's update count, destroy count and texture release. The game
-  draws the Training Hall arena and shows frame number, FPS, each player's x in world units, and counts of effects spawned and
-  audio cues triggered.
+  is the combat playground in the Training Hall arena (the composition of the Combat Sandbox
+  below, with refilling health and the HUD on the canvas): it shows frame number, FPS, each
+  player's x in world units, counts of effects spawned, audio cues triggered, hits and blocks, a
+  Combat boxes toggle and both players' bindings.
 - The Input Lab (`/labs/input`) shows, per player, raw device state (held keys, gamepad buttons
   and stick), presses latched for the next tick, the frames sampled each tick, and a log of
   latched taps. Pause and Step make single ticks observable.
@@ -141,6 +143,16 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   stage and the placeholder fixture are `packages/match-view`, shared with `apps/game`; the
   lab's record / playback session (`apps/studio/src/labs/integration/session.ts`) also runs headless in the Studio's Node tests,
   including a soak of ten simulated minutes (`apps/studio/tests/integration-soak.test.ts`).
+- The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
+  `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
+  overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, running from the
+  fixture with `PLAYGROUND_SESSION_OPTIONS`, so a fighter's health refills on the tick the combo
+  against it ends. Pause/Play, Step (one tick with the keys held at that moment), Reset (start
+  positions, full health, cleared effects and audio) and a Combat boxes toggle; readouts show
+  the frame, each fighter's x, y, state, health and combo (the HUD's own view model), counts of
+  hits, blocks, effects spawned and audio cues, render FPS and frame CPU time. Both players'
+  bindings are on screen. Its composition also runs headless in
+  `apps/studio/tests/sandbox-fight.test.ts`.
 - Diagnostics are measured by the host app around simulation calls; the simulation itself never
   reads clocks.
 - `pnpm bench` runs headless Vitest benchmarks (`tests/*.bench.ts`). Compare results only on the
@@ -184,3 +196,19 @@ coarsens `performance.now()` to 0.1 ms, so the simulation figure is at the resol
 GPU time is not included; when measured, replay playback stepped every tick twice, so its
 simulation time was about double (fixed since by ticket #220; not re-measured); the soak time includes a state hash per tick, which costs more
 than the tick itself. One desktop's numbers say nothing about lower-end hardware.
+
+### M2 combat sandbox (2026-11-29, Combat Sandbox)
+
+Same machine as the baseline (Intel i7-4930K, GeForce GTX 1080, Windows 10 19045, Node 24.19,
+Chromium via Playwright, headed dev build with vsync), on the branch of ticket 0251.
+
+| Measurement                                                    | Result                                   |
+| -------------------------------------------------------------- | ---------------------------------------- |
+| Combat Sandbox, live play, both fighters attacking, jumping    | 60 FPS (ten samples: nine at 60, one 61) |
+| Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart | 0.6 to 1.5 ms, median 0.9 ms             |
+
+Frame CPU is under 10% of the 16.7 ms frame budget, with the HUD, the hidden box overlay, hit
+sparks and about twenty DOM readouts on top of the M1 frame. Caveats: a script pressed the keys
+of both players (about ten presses a second: lights, heavies, overheads and jumps; 8 hits and 78
+effects in the 11 s sampled), not two people; each sample is one display frame's value, not an
+average; GPU time is not included. One desktop's numbers say nothing about lower-end hardware.
