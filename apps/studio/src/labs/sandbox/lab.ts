@@ -5,7 +5,7 @@ export const lab: LabDefinition = {
   id: 'sandbox',
   name: 'Combat Sandbox',
   description:
-    'A playable two-mannequin playground: the full combat composition for two players, with refilling health, pause, frame step and reset.',
+    'A playable two-mannequin playground: the full combat composition for two players, with refilling health, pause, frame step, resets to the start or either corner, a training dummy for player 2 with recording and playback, and frame-data readouts.',
   route: '/labs/sandbox',
   category: 'Analysis',
   component: lazy(() => import('./SandboxLab').then((m) => ({ default: m.SandboxLab }))),

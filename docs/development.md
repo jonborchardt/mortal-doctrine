@@ -152,7 +152,23 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   the frame, each fighter's x, y, state, health and combo (the HUD's own view model), counts of
   hits, blocks, effects spawned and audio cues, render FPS and frame CPU time. Both players'
   bindings are on screen. Its composition also runs headless in
-  `apps/studio/tests/sandbox-fight.test.ts`.
+  `apps/studio/tests/sandbox-fight.test.ts`. Training tools, all lab-local and headless-tested
+  (`dummy.ts`, `readouts.ts`; `apps/studio/tests/sandbox-dummy.test.ts`,
+  `sandbox-readouts.test.ts`): a Player 2 dummy replaces player 2's device with ordinary input
+  frames (Off, Stand, Crouch, Jump, Block all, Block after first hit, Playback), so the
+  simulation and the replay format are unchanged. Block all holds back, away from player 1,
+  while player 1 is in a move or the dummy is in blockstun, and down-back against a move with a
+  `low` hitbox; with no proximity guard in the engine a standing dummy walks back while it
+  guards outside blockstun, and it cannot stop a high/low mix inside one blockstun. Block after
+  first hit guards only once a hit has landed, until the dummy has been neutral for
+  `REARM_FRAMES` (60) ticks. Record / Stop (one button; while recording the dummy is off and the
+  selector locked) capture player 2's sampled device frames into memory and Playback loops them
+  (raw left/right, not mirrored). Reset left corner / Reset right corner
+  reset and then walk both fighters to that wall with scripted, unpresented, unrecorded ticks,
+  so the frame readout starts above 0. Frame-data readouts are folded from the events: last
+  move and its startup, last hit or block with its damage and frame advantage (defender's first
+  free frame minus the attacker's), the last combo (live, then its final totals) and each
+  fighter's action (move and frame, or stun and frames left).
 - Diagnostics are measured by the host app around simulation calls; the simulation itself never
   reads clocks.
 - `pnpm bench` runs headless Vitest benchmarks (`tests/*.bench.ts`). Compare results only on the

@@ -340,6 +340,111 @@ test('a guarded light is blocked; the unguarded chain shows its combo and the he
   await expectCounts(page, afterChain);
 });
 
+test('training: the block dummy guards the heavy, a standing one is hit; recording loops; corner resets', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openPaused(page);
+  const dummy = (name: string) =>
+    page.getByRole('group', { name: 'Player 2 dummy' }).getByRole('button', { name, exact: true });
+  const select = async (name: string) => {
+    await dummy(name).click();
+    await expect(dummy(name)).toHaveAttribute('aria-pressed', 'true');
+  };
+  await expect(dummy('Off')).toHaveAttribute('aria-pressed', 'true');
+  for (const key of ['last-move', 'startup', 'contact', 'contact-damage', 'advantage', 'combo']) {
+    await expect(readout(page, key), key).toHaveText('-');
+  }
+  await expect(readout(page, 'p1-action')).toHaveText('neutral');
+  await expect(readout(page, 'p2-action')).toHaveText('neutral');
+
+  // Block all: player one's heavy (`O`, startup 4) at close range is blocked, and is -4.
+  await approach(page);
+  await select('Block all');
+  const before = await countsOf(page);
+  await stepHolding(page, ['KeyO'], 1);
+  await expect(readout(page, 'last-move')).toHaveText('P1 heavy');
+  await expect(readout(page, 'startup')).toHaveText('4');
+  await expect(readout(page, 'p1-action')).toHaveText('move heavy 0');
+  await stepHolding(page, [], 4);
+  await expect(readout(page, 'blocks')).toHaveText(String(before.blocks + 1));
+  await expect(readout(page, 'contact')).toHaveText('P1 heavy block');
+  await expect(readout(page, 'contact-damage')).toHaveText('5');
+  await expect(readout(page, 'p2-action')).toHaveText('stun blockstun 10');
+  await expect(readout(page, 'advantage')).toHaveText('-');
+  await stepHolding(page, [], 30);
+  await expect(readout(page, 'advantage')).toHaveText(/^-\d+$/);
+  await expect(readout(page, 'advantage')).toHaveText('-4');
+  await expect(readout(page, 'blocks')).toHaveText(String(before.blocks + 1));
+  await expect(readout(page, 'hits')).toHaveText(String(before.hits));
+  await expect(readout(page, 'combo')).toHaveText('-');
+  await page.screenshot({
+    path: testInfo.outputPath('sandbox-readouts-block.png'),
+    fullPage: true,
+  });
+
+  // Stand: after walking back in, the same heavy hits, for 70 and +2.
+  await select('Stand');
+  await stepHolding(page, ['KeyD'], 12);
+  await stepHolding(page, ['KeyO'], 1);
+  await stepHolding(page, [], 4);
+  await expect(readout(page, 'hits')).toHaveText(String(before.hits + 1));
+  await expect(readout(page, 'contact')).toHaveText('P1 heavy hit');
+  await expect(readout(page, 'contact-damage')).toHaveText('70');
+  await expect(readout(page, 'combo')).toHaveText('P1 1 hits 70 live');
+  await expect(readout(page, 'p2-action')).toHaveText('stun hitstun 16');
+  await stepHolding(page, [], 30);
+  await expect(readout(page, 'advantage')).toHaveText('+2');
+  await expect(readout(page, 'combo')).toHaveText('P1 1 hits 70 ended');
+  await expect(readout(page, 'blocks')).toHaveText(String(before.blocks + 1));
+  await page.screenshot({ path: testInfo.outputPath('sandbox-readouts-hit.png'), fullPage: true });
+
+  // Each corner reset leaves both fighters standing at that wall, at full health.
+  for (const [name, p1, p2] of [
+    ['Reset left corner', '3000', '9000'],
+    ['Reset right corner', '87000', '93000'],
+  ] as const) {
+    await button(page, name).click();
+    await expect(readout(page, 'p1-x'), name).toHaveText(p1);
+    await expect(readout(page, 'p2-x'), name).toHaveText(p2);
+    for (const id of ['p1', 'p2']) {
+      await expect(readout(page, `${id}-state`)).toHaveText('idle');
+      await expect(readout(page, `${id}-health`)).toHaveText('1.000');
+    }
+    await expect(readout(page, 'advantage')).toHaveText('-');
+    await expect(readout(page, 'hits')).toHaveText('0');
+  }
+
+  // From the start positions (nobody to push): record three ticks of player two walking left
+  // (numpad 4) and two of nothing; Stop plays them back in a loop.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await select('Stand');
+  await button(page, 'Record').click();
+  // The control keeps keyboard focus, and the selector shows what drives player two: its own
+  // device, with no other choice until Stop.
+  await expect(button(page, 'Stop')).toBeFocused();
+  await expect(dummy('Off')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dummy('Stand')).toHaveAttribute('aria-pressed', 'false');
+  for (const name of ['Off', 'Stand', 'Block all', 'Playback'])
+    await expect(dummy(name), name).toBeDisabled();
+  await expect(readout(page, 'recording')).toHaveText('recording 0');
+  await stepHolding(page, ['Numpad4'], 3);
+  await expect(readout(page, 'recording')).toHaveText('recording 3');
+  await stepHolding(page, [], 2);
+  await button(page, 'Stop').click();
+  await expect(button(page, 'Record')).toBeFocused();
+  await expect(dummy('Playback')).toHaveAttribute('aria-pressed', 'true');
+  for (const name of ['Off', 'Stand', 'Block all', 'Playback'])
+    await expect(dummy(name), name).toBeEnabled();
+  await stepHolding(page, [], 1);
+  await expect(readout(page, 'recording')).toHaveText('5');
+  // One step of the loop has run; nine more complete two loops: six ticks walking at 400.
+  const from = await numberOf(page, 'p2-x')();
+  await stepHolding(page, [], 9);
+  expect(await numberOf(page, 'p2-x')()).toBe(from - 2 * 400 - 3 * 400);
+});
+
 // The page's global object as the gamepad stub sees it (this file is typechecked without DOM).
 interface Host {
   __pads: unknown[];
