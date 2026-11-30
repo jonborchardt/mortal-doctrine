@@ -2,16 +2,16 @@
 
 Directional; refined as subsystems mature. Work is tracked as orch tickets, not in this file.
 
-| Milestone                                              | Goal                                                                                                     |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.**      |
-| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.** |
-| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins.        |
-| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.              |
-| **M4** — First playable game                           | Two complete fighters, one arena, match flow.                                                            |
-| **M5** — Six-character roster                          | Four more fighters; balance tooling.                                                                     |
-| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                               |
-| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                                  |
+| Milestone                                              | Goal                                                                                                        |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.**         |
+| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.**    |
+| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins. **Done.** |
+| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.                 |
+| **M4** — First playable game                           | Two complete fighters, one arena, match flow.                                                               |
+| **M5** — Six-character roster                          | Four more fighters; balance tooling.                                                                        |
+| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                                  |
+| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                                     |
 
 ## M1 backlog
 
@@ -112,6 +112,41 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 M2 combat work on the simulation side is not blocked by any of these. #222 should
 land before the M2 sandbox draws hits on two mannequins. The game screen already runs the
 composition (#224, `@mortal-doctrine/match-view`) in the Training Hall (#233).
+
+## M3 readiness
+
+Checked by M2.13 (#253) on 2026-11-29 through the Studio tests
+`apps/studio/tests/integration-*.test.ts`, the Combat Sandbox (`/labs/sandbox`,
+`e2e/studio-sandbox.spec.ts`) and the simulation benchmark. "Done" means M3 can rely on it as
+built; a gap names the ticket that closes it. M2 is done: the combat engine runs as one system.
+
+| Item                                     | Status | Evidence or gap                                                                                                            |
+| ---------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Combat data format and validation        | done   | `fighterCombatDataSchema`; [content-conventions.md](content-conventions.md#moves-and-boxes)                                |
+| Moves, hits, reactions, blocking, combos | done   | `packages/simulation/tests/*` per mechanic; every move-set move starts in the soak                                         |
+| Determinism with combat (soak, restore)  | done   | `integration-soak.test.ts`: 36,037 frames, 7,938 events, 24 seeded restores, replay to the same hash                       |
+| Mirror symmetry of a whole fight         | done   | `integration-mirror.test.ts`: 7,800 frames, hits, blocks and combos, players swapped                                       |
+| Replay equality (HUD included)           | done   | `integration-replay.test.ts`; `e2e/studio-integration.spec.ts` (whole-match replay in the browser)                         |
+| Combat Sandbox record and playback       | done   | `e2e/studio-sandbox.spec.ts`: a recorded player 2 fight plays back to the same health and combo                            |
+| Frame budget with combat                 | done   | [development.md](development.md#m2-integration-2026-11-29-combat-sandbox)                                                  |
+| Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                |
+| Pose mapping for a character's clips     | gap    | State-to-clip mapping and the clip-coverage check exist only in `match-view/testing` #329                                  |
+| Animation authoring view                 | gap    | The Animation Lab does not draw with the Pixi skeletal renderer #219                                                       |
+| Character art                            | gap    | Art direction #240; detailed placeholder part textures #319                                                                |
+| Extended combat mechanics                | gap    | Lunges #321, knockdown #322, throws #323, counter-hit #324, air block #325, meter #326, projectiles #327, integration #328 |
+
+Gaps, as orch tickets (`orch ticket show <id>`):
+
+- **#329** The combat-state-to-clip pose mapping and the check that a move set has a clip for
+  every move and stun live in `@mortal-doctrine/match-view/testing`; a character package may
+  use public entry points only.
+- **#219** Animation Lab: draw with the Pixi skeletal renderer.
+- **#240**, **#319** Character art direction and the placeholder part textures.
+- **#321** to **#328** (M2b) Extended combat mechanics. A character's move list can be authored
+  on today's engine; moves that need these mechanics wait for them.
+
+Out of scope and not an M3 gap: the Combat Sandbox records and plays back player 2 only; the
+Integration Lab covers whole-match record and playback.
 
 ## M3 planning input: character artwork
 

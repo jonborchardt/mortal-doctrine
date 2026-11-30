@@ -100,8 +100,8 @@ The overlay draws each box as an opaque 3 px outline in its `BOX_COLOURS` colour
 `frame.state` through `frame.view` (no interpolation: the boxes are the simulation's). It reads
 snapshots only. The caller registers it; `mountMatchStage` and `MatchStage.draw` do not. While
 hidden its container is invisible and `update` draws nothing; toggling reuses the same container.
-The renderer's destroy destroys it (idempotent). The Integration Lab's **Combat boxes** button
-toggles it.
+The renderer's destroy destroys it (idempotent). The **Combat boxes** button of the Integration
+Lab, the Combat Sandbox and the game toggles it.
 
 **Combat HUD.** `createHud(viewportWidth)` draws, on the `overlay` layer and in screen space (it ignores
 `frame.view`, so pan and zoom do not move it), a health bar per player with a trailing "recent
@@ -110,7 +110,8 @@ the drawn snapshot and the frame's events only, through `hudStep`, and writes no
 caller registers it, after the box overlay so it draws on top; `mountMatchStage` does not. The
 bars span `viewportWidth` (the stage's `viewport.width`, logical pixels), less a margin and a gap at the centre. The renderer's destroy destroys its container
 and everything in it (idempotent). The Integration Lab registers it and shows `hud.view` in its
-`hud-*` readouts.
+`hud-*` readouts; the Combat Sandbox and the game register it too, and the sandbox's health and
+combo readouts are its `hud.view`.
 
 All HUD timing comes from the events' `frame` (the frame the tick started from) and the drawn
 `state.frame`, never from the number of draws, so any split of the same ticks into draws shows the
@@ -184,13 +185,15 @@ mount.dispose();
 - `tests/combat-presentation.test.ts` covers the placeholder combat presentation with a real
   hit and a real block: the mappings are valid and keep the inherited entries, one spark and one
   cue each (different ids and sounds), the hit shaking harder than the block and both settling
-  exactly, and the spark held at the contact point through hitstop. Replay equivalence is in
-  `apps/studio/tests/integration-replay.test.ts`; in the browser, `e2e/studio-integration.spec.ts`.
+  exactly, and the spark held at the contact point through hitstop. Replay equivalence (camera,
+  effects, cues, poses and the `hudStep` view of every presented frame) is in
+  `apps/studio/tests/integration-replay.test.ts`; in the browser, `e2e/studio-integration.spec.ts`
+  and, for a recorded player 2 fight played back in the Combat Sandbox, `e2e/studio-sandbox.spec.ts`.
 - Node tests (`tests/match-view.test.ts`) cover the presenter order, batch independence of the
   camera and the tick split. The stage needs WebGL: its build, release and remount are covered in
   the browser by `e2e/game.spec.ts` and `e2e/studio-integration.spec.ts`.
-- **Used by** `apps/game` (`src/match.ts`, with the `./testing` fixture until content packages
-  exist, #226), the Integration Lab, whose Node tests
+- **Used by** `apps/game` (`src/match.ts`, with the `./testing` fighters until character content
+  packages exist, M3; its arena is the `arena-training-hall` content package, #226), the Integration Lab, whose Node tests
   (`apps/studio/tests/integration-*.test.ts`) run the presenter and the fixture headless, and the
   Combat Sandbox (`/labs/sandbox`), which wires the same exports as the game with
   `PLAYGROUND_SESSION_OPTIONS` (headless in `apps/studio/tests/sandbox-fight.test.ts`, in the
