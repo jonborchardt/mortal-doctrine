@@ -69,6 +69,8 @@
     <line x1="25.8" y1="-1.6" x2="27" y2="-.2" stroke="#c98f7a" stroke-width=".35"/>
     <line x1="26" y1="-.6" x2="26.7" y2="-1.2" stroke="#c98f7a" stroke-width=".25"/>
     <line x1="25.2" y1="-7" x2="25.5" y2="7" stroke="#3d2817" stroke-width=".3"/>
-    <use href="#s" stroke="#2b3350" stroke-width="1.1"/>
   </g>
+  <!-- silhouette outline, outside the clip so its outer half survives: the edge that holds
+       against any arena colour -->
+  <use href="#s" fill="none" stroke="#1d2f55" stroke-width="1.6"/>
 </svg>

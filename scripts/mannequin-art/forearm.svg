@@ -67,6 +67,8 @@
     <line x1="17" y1="-3.4" x2="19.4" y2="-3.1" stroke="#a87548" stroke-width=".3"/>
     <line x1="13" y1="3.6" x2="14" y2="3.2" stroke="#3d2817" stroke-width=".3"/>
     <path d="M30.4,-.9 C31,-1.1 31.5,-.8 31.6,-.3" stroke="#fbf6e6" stroke-width=".3"/>
-    <use href="#s" stroke="#2b3350" stroke-width="1.1"/>
   </g>
+  <!-- silhouette outline, outside the clip so its outer half survives: the edge that holds
+       against any arena colour -->
+  <use href="#s" fill="none" stroke="#1d2f55" stroke-width="1.6"/>
 </svg>
