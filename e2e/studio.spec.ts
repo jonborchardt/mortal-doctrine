@@ -118,9 +118,13 @@ test('shows seed, RNG state, raw input history and wall-contact events; Reset cl
   await expect(events).toHaveCount(0);
 
   // Player one starts at x 240 and walks 4 per tick: the 53rd step (frame 52) reaches the edge.
+  // One actionability-checked focus, then one Enter per tick: a click per tick overran the test
+  // timeout on a loaded machine (0333). Enter is unbound, so it never enters the input history.
   const step = page.getByRole('button', { name: 'Step' });
+  await expect(step).toBeEnabled();
+  await step.focus();
   await page.keyboard.down('KeyA');
-  for (let i = 0; i < 53; i++) await step.click();
+  for (let i = 0; i < 53; i++) await page.keyboard.press('Enter');
   await page.keyboard.up('KeyA');
   await expect(frame).toHaveText('53');
   await expect(history).toContainText('←');
@@ -131,7 +135,7 @@ test('shows seed, RNG state, raw input history and wall-contact events; Reset cl
   await page.keyboard.down('KeyD');
   await page.keyboard.down('ArrowLeft');
   await page.keyboard.down('KeyU');
-  await step.click();
+  await page.keyboard.press('Enter');
   await page.keyboard.up('KeyU');
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.up('KeyD');
