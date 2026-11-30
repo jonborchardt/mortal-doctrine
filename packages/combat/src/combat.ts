@@ -519,15 +519,24 @@ export function initialCombat(
     DEFAULT_FIGHTER_COMBAT_DATA,
   ],
 ): CombatSlice {
-  const fighter = (own: FighterCombatData): CombatSlice[number] => ({
-    data: own,
-    action: NEUTRAL,
-    health: own.maxHealth,
-    hitstop: 0,
-    buffered: [],
-    combo: null,
-  });
-  return [fighter(data[0]), fighter(data[1])];
+  return [
+    {
+      data: data[0],
+      action: NEUTRAL,
+      health: data[0].maxHealth,
+      hitstop: 0,
+      buffered: [],
+      combo: null,
+    },
+    {
+      data: data[1],
+      action: NEUTRAL,
+      health: data[1].maxHealth,
+      hitstop: 0,
+      buffered: [],
+      combo: null,
+    },
+  ];
 }
 
 /** The move a fighter is in, or `undefined` when neutral. */
