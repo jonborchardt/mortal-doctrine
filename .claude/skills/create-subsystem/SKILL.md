@@ -31,10 +31,10 @@ Copy the shape of `packages/simulation`:
 - Add dependencies with pnpm so they land in this package:
   `pnpm --filter @mortal-doctrine/<dir> add <dep>`; internal deps as `"workspace:*"`; vitest as a
   devDependency if it has tests.
-- `tsconfig.json`: extend `../../tsconfig.base.json`, `include: ["src", "tests"]`. Simulation and
-  animation layers: no DOM lib, no `types`. Presentation: add `"DOM"` to `lib`.
-- Simulation layer: copy the `packages/simulation/**` determinism block in `eslint.config.js` for
-  the new path (the one root-config edit that is expected).
+- `tsconfig.json`: extend `../../tsconfig.base.json`, `include: ["src", "tests"]`. Foundation,
+  simulation and animation layers: no DOM lib, no `types`; determinism lint and the DOM-free
+  `tsconfig` check apply automatically from the declared `mortalDoctrine.layer`, so no
+  `eslint.config.js` or other root-config edit is needed. Presentation: add `"DOM"` to `lib`.
 - `README.md`: layer, permitted dependencies, responsibility, non-goals, API table, usage example.
 
 ## 3. Implement
