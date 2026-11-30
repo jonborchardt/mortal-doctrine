@@ -115,25 +115,35 @@ async function expectCounts(page: Page, expected: Counts) {
   for (const key of COUNTS) await expect(readout(page, key), key).toHaveText(String(expected[key]));
 }
 
-test('combat sandbox is listed, runs, pauses, steps, resets, toggles the boxes and survives leaving', async ({
-  page,
-}, testInfo) => {
+/** Collects page errors and console errors; each test ends expecting none. */
+function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  const canvas = page.getByTestId('arena').locator('canvas');
+  return errors;
+}
+
+const arenaCanvas = (page: Page) => page.getByTestId('arena').locator('canvas');
+const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
+
+// The original single scenario overran the 30 s timeout under full-suite load, so it is split
+// into three independent tests (0320, docs/testing.md).
+test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
 
   await page.goto('/');
-  const labs = page.getByRole('navigation', { name: 'Labs' });
-  await expect(labs.getByRole('link', { name: 'Combat Sandbox' })).toHaveAttribute('href', SANDBOX);
+  await expect(labsNav(page).getByRole('link', { name: 'Combat Sandbox' })).toHaveAttribute(
+    'href',
+    SANDBOX,
+  );
 
   // Opened directly, it is running from the fixture.
   await openLab(page);
   // React StrictMode mounts, unmounts and remounts in development: a leaked renderer would
   // leave a second canvas behind.
-  await expect(canvas).toHaveCount(1);
+  await expect(arenaCanvas(page)).toHaveCount(1);
   await expectFixture(page);
   await expectColours(page, BOTH_MANNEQUINS);
   await expect(button(page, 'Step')).toBeDisabled();
@@ -167,6 +177,13 @@ test('combat sandbox is listed, runs, pauses, steps, resets, toggles the boxes a
   await expect(readout(page, 'frame')).toHaveText('0');
   await expectFixture(page);
   await page.screenshot({ path: testInfo.outputPath('sandbox-resting.png'), fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test('combat sandbox toggles the combat boxes while paused at rest', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPaused(page);
 
   // Combat boxes, paused at rest: the pushbox outlines appear on the canvas.
   const toggle = button(page, 'Combat boxes');
@@ -178,6 +195,20 @@ test('combat sandbox is listed, runs, pauses, steps, resets, toggles the boxes a
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-boxes-on.png') });
   await expect(readout(page, 'frame')).toHaveText('0');
   await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('combat sandbox survives leaving and comes back running from the fixture', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  const labs = labsNav(page);
+  await openLab(page);
+  // Boxes on before leaving, so the reset check after returning means something.
+  const toggle = button(page, 'Combat boxes');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
   // Leaving unmounts the lab; coming back builds one new, running session from the fixture.
   await labs.getByRole('link', { name: 'Simulation Lab' }).click();
