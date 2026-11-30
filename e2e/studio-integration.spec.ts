@@ -27,8 +27,8 @@ const BOTH_MANNEQUINS = [
   { point: { x: 151, y: 282 }, colour: BODY_PLAIN },
   { point: { x: 809, y: 282 }, colour: BODY_PLAIN },
 ];
-// The trouser cloth of a shin (tickets 0302, 0319): each mannequin's leg 8 world units left of
-// its origin and 25 up, through the resting view (960 / 700 px per world unit, ground on y 460):
+// The lower-body texture (ticket 0302): each mannequin's leg 8 world units left of its origin
+// and 25 up, through the resting view (960 / 700 px per world unit, ground on y 460):
 // x = 150.9 - 8 x 1.3714 = 139.9 and 809.1 - 11 = 798.1, y = 460 - 25 x 1.3714 = 425.7.
 const LIMB: Rgb = [0x9f, 0xb0, 0xcf];
 const BOTH_LEGS = [

@@ -58,13 +58,8 @@ expected.
 - Visual assets (textures, atlases) live in files referenced by manifest, never inlined into
   TypeScript (small test fixtures excepted).
 - Replacing art must not require engine changes.
-- Part textures **(implemented for the placeholder mannequin, `scripts/mannequin-art/`)**: a
-  part is drawn in its bone's space with the pivot at the image's left centre and +x along the
-  bone (the skeletal renderer anchors sprites there), so a part cannot reach behind its own
-  pivot. Joints overlap from the parent side: the parent part runs past its bone's end with a
-  round cover centred on the child's pivot, at least as wide as the child, and is drawn under
-  the child. Where the parent is drawn over the child (the hips over the thighs), a cover part
-  on its own bone hides the seam.
+- Part textures (`scripts/mannequin-art/`): the pivot is at the image's left centre, +x along
+  the bone. A parent part overlaps its child with a round cover, drawn under the child.
 
 ## Moves and boxes
 

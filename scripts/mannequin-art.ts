@@ -11,12 +11,7 @@ const HERE = import.meta.dirname;
 export const SOURCES = join(HERE, 'mannequin-art');
 export const FIXTURE = join(HERE, '../apps/studio/public/fixtures/skeleton');
 
-/**
- * Texture id to its SVG source. A source is in the part's bone space at 2 px per world unit:
- * pivot at the left centre, +x along the bone, image up = bone-local +y. `flip` mirrors the
- * image top to bottom: the arms are drawn once, as the right arm, and the left arm's bone is
- * that bone turned half a circle.
- */
+/** Texture id to its SVG source. `flip`: the left arm is the right arm's source mirrored top to bottom. */
 export const PARTS: Readonly<Record<string, { readonly source: string; readonly flip?: true }>> = {
   'body-plain': { source: 'body-plain.svg' },
   'face-neutral': { source: 'face-neutral.svg' },
