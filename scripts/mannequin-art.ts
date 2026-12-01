@@ -49,10 +49,9 @@ if (import.meta.main) {
       const svg = readFileSync(join(SOURCES, source), 'utf8');
       const drawn = flip ? svg.replace('<svg ', '<svg style="transform:scaleY(-1)" ') : svg;
       await page.setContent(`<body style="margin:0">${drawn}</body>`);
-      const element = page.locator('svg');
       writeFileSync(
         join(FIXTURE, path),
-        await element.screenshot({ omitBackground: true, type: 'png' }),
+        await page.locator('svg').screenshot({ omitBackground: true, type: 'png' }),
       );
       console.log(`${source} -> ${path}`);
     }

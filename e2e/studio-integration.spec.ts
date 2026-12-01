@@ -35,7 +35,7 @@ const BOTH_LEGS = [
   { point: { x: 140, y: 426 }, colour: LIMB },
   { point: { x: 798, y: 426 }, colour: LIMB },
 ];
-// The arms (ticket 0304), their sleeves the same cloth: P1's T-pose upper arms, 25 world units
+// The arms (ticket 0304): P1's T-pose upper arms, 25 world units
 // either side of its axis at 146 up (the shoulders), clear of the body's shoulder covers (16.5
 // units out): x = 150.9 -/+ 25 x 1.3714 = 116.6 and 185.2, y = 460 - 146 x 1.3714 = 259.8.
 const P1_ARMS = [
