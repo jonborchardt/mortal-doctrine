@@ -61,7 +61,7 @@ const move = (id: string, frame: number): CombatAction => ({
   connected: [],
   blocked: [],
 });
-const stun = (kind: 'hitstun' | 'blockstun' | 'air' | 'landing', frames: number): CombatAction => ({
+const stun = (kind: (CombatAction & { kind: 'stun' })['stun'], frames: number): CombatAction => ({
   kind: 'stun',
   stun: kind,
   frames,
@@ -100,6 +100,26 @@ describe('clipFor', () => {
     expect(shown(posed(stun('hitstun', 500), 'standing'))).toEqual(['my-hit-stand', 0]);
     expect(shown(posed(stun('blockstun', 500), 'crouching'))).toEqual(['my-block-crouch', 0]);
     expect(shown(posed(stun('landing', 500), 'standing'))).toEqual(['my-landing', 0]);
+  });
+
+  it('shows air blockstun in the standing blockstun clip, whatever the stance flags', () => {
+    expect(shown(posed(stun('air-blockstun', 4), 'airborne'))).toEqual(['my-block-stand', 8]);
+    expect(shown(posed(stun('air-blockstun', 4), 'airborne', { crouching: true }))).toEqual([
+      'my-block-stand',
+      8,
+    ]);
+    expect(shown(posed(stun('air-blockstun', 500), 'airborne'))).toEqual(['my-block-stand', 0]);
+  });
+
+  it('shows a guarding fighter in the blockstun clip of its stance, held on frame 0', () => {
+    const guarding = (state: SimulationState): SimulationState => {
+      const [c0, c1] = state.combat;
+      return { ...state, frame: 33, combat: [c0, { ...c1, guarding: true }] };
+    };
+    expect(shown(guarding(posed(NEUTRAL, 'standing')))).toEqual(['my-block-stand', 0]);
+    expect(shown(guarding(posed(NEUTRAL, 'crouching')))).toEqual(['my-block-crouch', 0]);
+    // Still sliding from a walk: the guard pose, not the walk cycle.
+    expect(shown(guarding(posed(NEUTRAL, 'standing', { vx: 250 })))).toEqual(['my-block-stand', 0]);
   });
 
   it('holds an air stun on frame 0', () => {

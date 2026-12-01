@@ -337,6 +337,110 @@ test('the lunge carries player one forward with its boxes, in open space and int
   expect(errors).toEqual([]);
 });
 
+test('proximity guard holds player two in place; in the air it blocks the heavy but not the overhead', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPaused(page);
+  const toggle = button(page, 'Combat boxes');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  // Outside the overhead's proximity box (16000 ahead; the fighters start 48000 apart), player
+  // two holding back (numpad 6) walks back as always.
+  await stepHolding(page, ['KeyI', 'Numpad6'], 1);
+  await expect(readout(page, 'p1-action')).toHaveText('move overhead 0');
+  await expect(readout(page, 'p2-x')).toHaveText('72400');
+  await stepHolding(page, ['Numpad6'], 1);
+  await expect(readout(page, 'p2-x')).toHaveText('72800');
+
+  // Inside it, player two stays put from the overhead's move frame 0 until the hit on frame 12,
+  // which it then blocks standing.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  const start = await approach(page);
+  await stepHolding(page, [], 1);
+  const guardedAt = await readout(page, 'p2-x').textContent();
+  await page.keyboard.down('Numpad6');
+  await stepHolding(page, ['KeyI'], 1);
+  await expect(readout(page, 'p1-action')).toHaveText('move overhead 0');
+  for (let frame = 1; frame <= 11; frame++) {
+    await stepTo(page, start + 2 + frame);
+    await expect(readout(page, 'p1-action')).toHaveText(`move overhead ${frame}`);
+    await expect(readout(page, 'p2-x')).toHaveText(guardedAt ?? '');
+    await expect(readout(page, 'p2-action')).toHaveText('neutral');
+    // Review evidence: the yellow proximity box and player two's guard pose.
+    if (frame === 6) {
+      await canvas.screenshot({ path: testInfo.outputPath('sandbox-proximity-guard.png') });
+    }
+  }
+  await expect(readout(page, 'blocks')).toHaveText('0');
+  await stepTo(page, start + 14);
+  await expect(readout(page, 'blocks')).toHaveText('1');
+  await expect(readout(page, 'hits')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun blockstun 10');
+  await page.keyboard.up('Numpad6');
+
+  // Air block: the heavy (O) is out on its move frame 4; player two jumps back one tick before
+  // (numpad 8 + 6) and keeps holding back, so it blocks at 3800 up.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await approach(page);
+  await stepHolding(page, [], 1);
+  await stepHolding(page, ['KeyO'], 1);
+  await stepHolding(page, [], 2);
+  await stepHolding(page, ['Numpad8', 'Numpad6'], 1);
+  await expect(readout(page, 'p2-y')).toHaveText('1950');
+  await stepHolding(page, ['Numpad6'], 1);
+  await expect(readout(page, 'p1-action')).toHaveText('move heavy 4');
+  await expect(readout(page, 'p2-y')).toHaveText('3800');
+  await expect(readout(page, 'blocks')).toHaveText('1');
+  await expect(readout(page, 'hits')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 10');
+  await expect(readout(page, 'p2-health')).toHaveText('0.995');
+  // Hitstop 5: the next unfrozen tick is 6 ticks on. Review evidence: the block spark and the
+  // blockstun pose in the air.
+  await stepHolding(page, [], 2);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-block.png') });
+  await stepHolding(page, [], 4);
+  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 9');
+  await expect(readout(page, 'p2-y')).toHaveText('3800');
+  // It falls 100 + 200 + … and lands on the ninth tick after that, still in air blockstun:
+  // landing recovery.
+  await stepHolding(page, [], 8);
+  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 1');
+  await expect(readout(page, 'p2-y')).toHaveText('200');
+  await stepHolding(page, [], 1);
+  await expect(readout(page, 'p2-y')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun landing 6');
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-block-landing.png') });
+  await stepHolding(page, [], 7);
+  await expect(readout(page, 'p2-action')).toHaveText('neutral');
+  await expect(readout(page, 'hits')).toHaveText('0');
+
+  // Air-unblockable: the overhead (I) is out on its move frame 12; player two jumps back two
+  // ticks before and holds back, and is hit at 5550 up.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await approach(page);
+  await stepHolding(page, [], 1);
+  await stepHolding(page, ['KeyI'], 1);
+  await stepHolding(page, [], 9);
+  await stepHolding(page, ['Numpad8', 'Numpad6'], 1);
+  await stepHolding(page, ['Numpad6'], 2);
+  await expect(readout(page, 'p1-action')).toHaveText('move overhead 12');
+  await expect(readout(page, 'p2-y')).toHaveText('5550');
+  await expect(readout(page, 'hits')).toHaveText('1');
+  await expect(readout(page, 'blocks')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun air 0');
+  await stepHolding(page, [], 2);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-unblockable.png') });
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('a guarded light is blocked; the unguarded chain shows its combo and the health refills', async ({
   page,
 }, testInfo) => {
