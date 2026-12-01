@@ -97,10 +97,8 @@ Every simulation-layer subsystem must show:
   click per tick re-runs the actionability check every time. Long scenarios are split into
   separate tests rather than given more timeout (ticket 0212). When the lab has a multi-tick
   control (Advance 10 in the Simulation Lab and the Combat Sandbox), prefer it: fewer browser
-  round-trips make the test insensitive to load (ticket 0313). `e2e/studio-sandbox.spec.ts` shows
-  the rest (ticket 0336): step a run of ticks and wait for the last frame only, single-step just
-  the ticks whose readouts are asserted, check several readouts in one `Promise.all`, and avoid
-  `locator.press` per tick (it cost about three key presses).
+  round-trips make the test insensitive to load (ticket 0313). The helpers in
+  `e2e/studio-sandbox.spec.ts` show the pattern (ticket 0336).
 
 ## Visual evidence
 

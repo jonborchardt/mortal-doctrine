@@ -34,10 +34,7 @@ const readout = (page: Page, key: string) => page.getByTestId(`sandbox-${key}`);
 const numberOf = (page: Page, key: string) => async () =>
   Number(await readout(page, key).textContent());
 
-/**
- * Every readout in `expected` shows its text. Waited for together: about the cost of one
- * round-trip to the page, not one per readout (0336).
- */
+/** Every readout in `expected` shows its text; waited for together, not one after another. */
 async function expectReadouts(
   page: Page,
   expected: Readonly<Record<string, string | number | RegExp>>,
@@ -77,9 +74,8 @@ async function openPaused(page: Page) {
 }
 
 /**
- * Presses a button `times` times: focus once, then Enter each time. Not clicks, which wait for
- * stability every time and overran the test timeout on a loaded machine (0333); not
- * `locator.press`, which costs about three times a key press (0336).
+ * Presses a button `times` times: focus once, then Enter each time. Not `click()` or
+ * `locator.press()`, which re-check the button on every call.
  */
 async function pressButton(page: Page, name: string, times: number) {
   if (times < 1) return;
@@ -94,11 +90,9 @@ async function stepTo(page: Page, frame: number) {
 }
 
 /**
- * Runs `count` paused ticks with `keys` held throughout and waits for the last one's drawn frame
- * only: Advance 10 for the tens and Step for the rest, so a long run is a few round-trips (0336).
- * The ticks run in the key handlers, so they are the same ticks as `count` single steps; the
- * counts are too, since the lab counts a batch's hits and blocks from its events and its effects
- * while they are all still active. Returns the frame it ends on.
+ * Runs `count` paused ticks with `keys` held throughout (Advance 10 for the tens, Step for the
+ * rest) and waits for the last one's drawn frame only. The ticks and the counts are the same as
+ * `count` single steps. Returns the frame it ends on.
  */
 async function stepHolding(page: Page, keys: readonly string[], count: number) {
   const [start] = await Promise.all([
@@ -128,13 +122,15 @@ async function approach(page: Page) {
 
 const COUNTS = ['hits', 'blocks', 'effects-spawned', 'cues'] as const;
 type Counts = Record<(typeof COUNTS)[number], number>;
-async function countsOf(page: Page): Promise<Counts> {
-  const entries = await Promise.all(
-    COUNTS.map(async (key) => [key, await numberOf(page, key)()] as const),
-  );
-  return Object.fromEntries(entries) as Counts;
+/** The text of each readout in `keys`, read together. */
+async function readoutsOf(page: Page, keys: readonly string[]): Promise<Record<string, string>> {
+  const texts = await Promise.all(keys.map((key) => readout(page, key).textContent()));
+  return Object.fromEntries(keys.map((key, index) => [key, texts[index] ?? '']));
 }
-const expectCounts = (page: Page, expected: Counts) => expectReadouts(page, expected);
+async function countsOf(page: Page): Promise<Counts> {
+  const texts = await readoutsOf(page, COUNTS);
+  return Object.fromEntries(COUNTS.map((key) => [key, Number(texts[key])])) as Counts;
+}
 
 /** Collects page errors and console errors; each test ends expecting none. */
 function collectErrors(page: Page) {
@@ -300,7 +296,7 @@ for (const { light, defender, attacker } of [
     });
     // Nothing more comes of the same hit in the next four ticks.
     await stepHolding(page, [], 4);
-    await expectCounts(page, after);
+    await expectReadouts(page, after);
   });
 }
 
@@ -511,7 +507,7 @@ test('a guarded light is blocked', async ({ page }, testInfo) => {
   });
   // Nothing more comes of it in the next three ticks.
   await stepHolding(page, [], 3);
-  await expectCounts(page, blocked);
+  await expectReadouts(page, blocked);
   await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-block-spark.png') });
 });
 
@@ -554,7 +550,7 @@ test('the unguarded chain shows its combo', async ({ page }, testInfo) => {
     await stepThrough(offset);
     const before = await countsOf(page);
     await stepThrough(offset + 1);
-    await expectCounts(page, {
+    await expectReadouts(page, {
       ...before,
       hits: before.hits + 1,
       'effects-spawned': before['effects-spawned'] + 1,
@@ -601,7 +597,7 @@ test('health refills on the tick the chain combo ends, 27 after its last hit', a
     ]);
   }
   // Nothing more came of the chain meanwhile.
-  await expectCounts(page, afterChain);
+  await expectReadouts(page, afterChain);
 });
 
 const dummy = (page: Page, name: string) =>
@@ -761,11 +757,7 @@ test('a recorded player 2 fight plays back from Reset to the same frame, health 
     'blocks',
     'combo',
   ] as const;
-  const recorded = Object.fromEntries(
-    await Promise.all(
-      KEYS.map(async (key) => [key, (await readout(page, key).textContent()) ?? ''] as const),
-    ),
-  );
+  const recorded = await readoutsOf(page, KEYS);
   // Not trivially the fixture: the combo is live and player one has not refilled.
   expect(recorded).toMatchObject({
     'p1-health': '0.900',
