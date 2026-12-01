@@ -30,14 +30,14 @@ const BOTH_MANNEQUINS = [
 // The lower-body texture (ticket 0302): each mannequin's leg 8 world units left of its origin
 // and 25 up, through the resting view (960 / 700 px per world unit, ground on y 460):
 // x = 150.9 - 8 x 1.3714 = 139.9 and 809.1 - 11 = 798.1, y = 460 - 25 x 1.3714 = 425.7.
-const LIMB: Rgb = [0x3a, 0x4a, 0x6e];
+const LIMB: Rgb = [0x9f, 0xb0, 0xcf];
 const BOTH_LEGS = [
   { point: { x: 140, y: 426 }, colour: LIMB },
   { point: { x: 798, y: 426 }, colour: LIMB },
 ];
-// The arms (ticket 0304), same colour: P1's T-pose upper arms, 25 world units either side of its
-// axis at 146 up (the shoulders), clear of the 12-unit-wide body: x = 150.9 -/+ 25 x 1.3714 =
-// 116.6 and 185.2, y = 460 - 146 x 1.3714 = 259.8.
+// The arms (ticket 0304): P1's T-pose upper arms, 25 world units
+// either side of its axis at 146 up (the shoulders), clear of the body's shoulder covers (16.5
+// units out): x = 150.9 -/+ 25 x 1.3714 = 116.6 and 185.2, y = 460 - 146 x 1.3714 = 259.8.
 const P1_ARMS = [
   { point: { x: 117, y: 260 }, colour: LIMB },
   { point: { x: 185, y: 260 }, colour: LIMB },
@@ -394,6 +394,13 @@ const MOVES = [
     keys: [['KeyI']],
     startup: 12,
     box: { x: 5500, y: 7500, width: 5000, height: 5000 },
+  },
+  {
+    // Moves forward 1000 a frame from move frame 1: the box is drawn where the fighter is.
+    id: 'lunge',
+    keys: [['KeyJ']],
+    startup: 4,
+    box: { x: 3000, y: 7000, width: 6000, height: 3000 },
   },
   {
     id: 'special',

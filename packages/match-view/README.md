@@ -30,8 +30,8 @@ its clips remain the caller's, content); round timer, names, portraits and meter
 | `mountMatchStage(host, options)`                                             | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                                                                                                                                    |
 | `MatchStage`                                                                 | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.                                                                                                            |
 | `createBoxOverlay()`                                                         | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.                                                                                                                      |
-| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                           | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, hurtboxes, then hitboxes.                                                                                                                         |
-| `BOX_COLOURS`                                                                | The outline colours by kind: pushbox `#b8b0c8`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (the Combat Lab's hues).                                                                                                                                                                                        |
+| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                           | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, the projected proximity guard box if any, hurtboxes, then hitboxes.                                                                               |
+| `BOX_COLOURS`                                                                | The outline colours by kind: pushbox `#b8b0c8`, proximity `#e6c84a`, hurtbox `#5aa9ff`, hitbox `#ff7a66` (pushbox, hurtbox and hitbox are the Combat Lab's hues).                                                                                                                                   |
 | `createHud(viewportWidth)`, `Hud`                                            | The combat HUD: a renderable on the `overlay` layer in screen space, with both health bars, their trailing segments and each attacker's combo readout. `hud.view` is the `HudView` it last drew (read-only; `undefined` before the first draw). Register it after the box overlay.                  |
 | `hudStep(memory, state, events)`                                             | Pixi-free HUD view model: from the previous draw's `HudMemory` (or `undefined`), the drawn snapshot and the events since the previous draw, returns `{ memory, view }`. Pure.                                                                                                                       |
 | `HudView`, `HudPlayerView`, `HudCombo`, `HudMemory`                          | `HudView` is one `{ health, trail, combo }` per player: fractions of max health, and that player's combo as attacker, `{ hits, damage }` or `null`. `HudMemory` is plain data.                                                                                                                      |
@@ -40,7 +40,7 @@ its clips remain the caller's, content); round timer, names, portraits and meter
 | `clipFor(table, state, player)`, `poseFor(table, state, player)`             | The pose mapping over a clip table: `clipFor` is `{ clip, frame }` for a fighter in a snapshot, `poseFor` that clip sampled there (see "Pose mapping"). Pure. Give `(state, player) => poseFor(table, state, player)` to `createPresenter` as `pose`.                                               |
 | `clipCoverage(moves, table)`                                                 | The problems (strings naming the move) that keep a clip table from covering a move set, empty when covered: a move with no clip, and a move clip whose duration is not `moveFrames(move)`. Stun and neutral coverage is the `ClipTable` type's; a clip for a move outside the set is not a problem. |
 | `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                                         |
-| `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` on both fighters' combat data: free play, health refills when a combo against a fighter ends. For `apps/game` and the Combat Sandbox; the Integration Lab keeps `SESSION_OPTIONS`.                                                                        |
+| `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` and `airBlock` on both fighters' combat data: free play, health refills when a combo against a fighter ends, and air blocking is on. For `apps/game` and the Combat Sandbox; the Integration Lab keeps `SESSION_OPTIONS`.                                 |
 | `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                                 |
 | `CLIPS` (`./testing`)                                                        | The placeholder `ClipTable`: the `@mortal-doctrine/animation/testing` clips (`MOVE_CLIPS` by move id, the stun clips, walk cycle, raised staff) plus an idle and a crouch clip.                                                                                                                     |
 | `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `clipFor` and `poseFor` over `CLIPS`, as `(state, player)`.                                                                                                                                                                                                           |
@@ -68,9 +68,11 @@ caller's `ClipTable`, not an animation state machine:
   `No clip for move "<id>"`;
 - stunned: an `air` stun is `table.airStun` at frame 0; `landing` is `table.landing`; `hitstun`
   and `blockstun` are that entry's `crouching` clip when the fighter's `crouching` flag is set,
-  else its `standing` clip (an airborne fighter too); all three at
-  `max(0, clip.duration − frames left)`;
-- neutral, the movement state: `table.walk` at `state.frame % duration`, `table.air` at its last
+  else its `standing` clip (an airborne fighter too); `air-blockstun` is `table.blockstun.standing`;
+  all four at `max(0, clip.duration − frames left)`;
+- `guarding` (combat's proximity guard flag): `table.blockstun` by the `crouching` flag, held at
+  frame 0, also while the fighter still slides;
+- otherwise neutral, the movement state: `table.walk` at `state.frame % duration`, `table.air` at its last
   frame (`duration`), `table.crouch` or `table.idle` at frame 0.
 
 Move frames and stun counts do not change during hitstop, and the walk clip is held on frame 0
@@ -110,7 +112,8 @@ This is what makes a React StrictMode mount, unmount and remount safe; callers k
 their own. If loading fails, `ready` rejects and `dispose()` still releases the renderer.
 
 **Combat debug overlay.** `screenBoxes` composes `combatBoxes(state.combat, state.fighters)`
-(hurtboxes and active hitboxes), `pushboxOf(fighter)` (world rectangle: left `fighter.x - width / 2`,
+(hurtboxes, active hitboxes and the proximity guard box of a move on the frames it projects,
+as its own kind `proximity`), `pushboxOf(fighter)` (world rectangle: left `fighter.x - width / 2`,
 bottom `fighter.y`) and the renderer's `worldToScreen`: a world box maps to its top-left corner
 `worldToScreen(view, x, y + height)` and its size in sub-units / `SUBUNITS_PER_UNIT` × `view.scale`.
 The overlay draws each box as an opaque 3 px outline in its `BOX_COLOURS` colour, from
@@ -203,7 +206,7 @@ mount.dispose();
   the poses is in `apps/studio/tests/integration-poses.test.ts`.
 - `tests/grounded.test.ts` keeps the placeholder mannequin standing on its origin (the pushbox
   bottom), standing and crouching: the fixture's rig (`STAGE.rig`) is the rig package's mannequin
-  plus a limb extension (arms, hips and legs, drawn behind the body), whose lowest drawn point is
+  plus a limb extension (arms, hips, a hip joint cover and legs, drawn behind the body), whose lowest drawn point is
   the feet and whose highest is still the bare mannequin's head. `tests/limbs.test.ts` checks a
   slot on every arm and leg bone and that, in every move clip, the right forearm ends where the
   held staff begins.

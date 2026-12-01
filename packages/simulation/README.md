@@ -41,24 +41,31 @@ order and then increments `frame`:
    command fired, or waits in its input buffer, and whose stance matches (`move-start`); a
    fighter inside a cancel window whose condition holds cancels into a target instead
    (`move-end` `cancelled`, then `move-start`). Other commands enter the buffer.
+   Then the **proximity guard**, `updateProximityGuard` with the slice after this phase, the
+   start-of-tick fighters and this tick's inputs: a grounded, neutral fighter holding back
+   (without up) with a hurtbox inside the proximity box of the opponent's starting or active
+   move is flagged `guarding` in the `combat` slice. No events.
 4. **Movement** — `updateMovement` (walk, crouch, jump, gravity, landing, walls, max separation,
    pushbox separation, facing; rules in the `movement` README), emitting `jump`, `land` and
    `wall-contact` per player in that order. `step` passes `locked: lockedFighters(combat)`: a
-   fighter in a move or stunned does not walk, jump, change crouch or turn. It also spreads
+   fighter in a move or stunned does not walk, jump, change crouch or turn. It passes the
+   `guarding` flags: a guarding fighter does not walk (friction only). It also spreads
    `reactionMovement(state.combat, state.fighters)` into the context: `frozen` (hitstop),
    `velocity` (pushback, block pushback or launch on the first unfrozen tick after a hit or
    block) and `pushed` (the corner rule).
 5. **Combat landing** — `updateCombatLanding` with the end-of-tick fighters: an airborne move of
-   a grounded fighter ends (`move-end` `landed`), and an air-stunned fighter that landed enters
-   landing recovery (`stun-start` `landing`).
+   a grounded fighter ends (`move-end` `landed`), and a fighter in `air` stun or `air-blockstun`
+   that landed enters landing recovery (`stun-start` `landing`).
 6. **Combat hits** — `updateCombatHits` with the end-of-tick fighters and this tick's validated
    inputs (for the guard): each attacker's active hit groups that have not hit yet in this move
    instance and overlap a defender hurtbox hit (`hit` by attacker), or are blocked (`block`) when
    the defender is grounded, neutral or in blockstun, holds back (away from the attacker) and its
-   guard height (`crouching`) stops the hitbox's `level`; health drops by the damage, or the
+   guard height (`crouching`) stops the hitbox's `level`, or when the defender is airborne,
+   neutral or in `air-blockstun`, holds back, has `airBlock` in its data and the move is not
+   `airUnblockable`; health drops by the damage, or the
    chip of a block, clamped at 0. Trades apply both hits. A fighter that was hit is stunned
    (`move-end` `interrupted` if it was in a move, then `stun-start`), one that blocked everything
-   enters `blockstun`, and both fighters get the largest `hitstop`. Each unblocked hit extends
+   enters `blockstun` (`air-blockstun` in the air), and both fighters get the largest `hitstop`. Each unblocked hit extends
    the attacker's combo (damage scaled by its `scaling`, airborne hits capped by `maxAirHits`),
    and an attacker whose combo grew emits `combo`.
 
@@ -85,7 +92,7 @@ Adding a subsystem means adding one explicit call in `step` and one slice to the
 | `step(state, inputs)`, `StepResult`                        | Pure: `{ state, events }` one tick later. Throws (no state) unless `inputs` is exactly two valid `InputFrame`s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `playerFacing(state)`                                      | `['right' \| 'left', …]`: each fighter's stored `facing`, which the next `step` uses for command recognition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `SimulationEvent`                                          | `CommandEvent` (`@mortal-doctrine/commands`), `MovementEvent` (`@mortal-doctrine/movement`: `jump`, `land`, `wall-contact` with `side`) or `CombatEvent` (`@mortal-doctrine/combat`: `move-start`, `move-end` with `reason`, `hit` and `block` with `attacker`, `defender`, `move`, `damage`, `contact`, `stun-start` with `kind`, `stun-end`, `combo` and `combo-end` with `attacker`, `defender`, `hits`, `damage`). Events arrays are new and frozen                                                                                                                                                                                                                                                                                                                                |
-| `serializeState` / `deserializeState`, `SCHEMA_VERSION`    | JSON `{ schemaVersion: 1, state }`; deserialization throws naming the found/supported version or the failing path, never returning partial state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `serializeState` / `deserializeState`, `SCHEMA_VERSION`    | JSON `{ schemaVersion: 2, state }`; deserialization throws naming the found/supported version or the failing path, never returning partial state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `simulationStateSchema`, `SimulationState`, `FighterState` | Zod schema and types (`FighterState` is re-exported from `movement`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `createSimulationRunner(options?)`                         | Fixed-step driver: `advance(elapsedMs, provider) → { ticks, events }`, `stepOnce(provider) → events`, `alpha`, `pause`, `resume`, `reset`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `InputProvider`, `AdvanceResult`, `SimulationRunner`       | `InputProvider` is `(frame) => FrameInputs`, called once per tick with the frame about to be processed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -143,7 +150,12 @@ trade mirror symmetry, 3,600-frame determinism of a hitting script with health c
 restore between two hits. `tests/blocking.test.ts` covers blocking through `step`: the blockstun
 frame table, measured block advantage for four fixture moves, a blocked two-hit, block pushback
 mid-screen and in the corner, mirror symmetry, 3,600-frame determinism of `combatBlockScript`,
-restore mid-blockstun and validation. `tests/buffer-cancels.test.ts`, `tests/combo.test.ts`
+restore mid-blockstun and validation. `tests/proximity-guard.test.ts` covers the proximity
+guard through `step` (the 1 sub-unit box boundary, friction instead of a stop, the frames the
+box projects on, up-back, down-back, forward, the block that follows, the state round trip and
+the version-1 rejection) and `tests/air-block.test.ts` air blocking (the switch off and on, the
+air blockstun frame table, a second block, the wall, landing inside it, the air-unblockable
+move). `tests/buffer-cancels.test.ts`, `tests/combo.test.ts`
 and `tests/move-set.test.ts` cover buffering and cancels, combos and the fixture move set the
 same way (combat README, Tests). The whole system with the move set (soak, player-swapped
 mirror of a whole fight, replay with the HUD) is tested in `apps/studio/tests/integration-*`.

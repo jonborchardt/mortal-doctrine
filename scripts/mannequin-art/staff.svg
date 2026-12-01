@@ -1,0 +1,46 @@
+<!-- Bamboo staff. +x runs from the hand pivot at the origin, through the wrapped grip, to the
+     jade head. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="20" viewBox="0 -5 56 10">
+  <defs>
+    <path id="s" d="M-2,-2 L45,-2 C47,-4.8 54.5,-4.8 55.5,0 C54.5,4.8 47,4.8 45,2 L-2,2Z"/>
+    <clipPath id="c"><use href="#s"/></clipPath>
+  </defs>
+  <use href="#s" fill="#8fd94f"/>
+  <g clip-path="url(#c)" fill="none" stroke-linecap="round">
+    <!-- shaft shading -->
+    <path d="M-2,.9 L46,.9 L46,5 L-2,5Z" fill="#5fa832"/>
+    <path d="M-2,-.9 L46,-.9 L46,-5 L-2,-5Z" fill="#c4f08f"/>
+    <line x1="9" y1="-1.5" x2="44" y2="-1.5" stroke="#e6fbc8" stroke-width=".3"/>
+    <!-- bamboo nodes -->
+    <line x1="12" y1="-2" x2="12" y2="2" stroke="#3f7a20" stroke-width=".6"/>
+    <line x1="20" y1="-2" x2="20" y2="2" stroke="#3f7a20" stroke-width=".6"/>
+    <line x1="28" y1="-2" x2="28" y2="2" stroke="#3f7a20" stroke-width=".6"/>
+    <line x1="36" y1="-2" x2="36" y2="2" stroke="#3f7a20" stroke-width=".6"/>
+    <line x1="12.6" y1="-2" x2="12.6" y2="2" stroke="#e6fbc8" stroke-width=".3"/>
+    <line x1="20.6" y1="-2" x2="20.6" y2="2" stroke="#e6fbc8" stroke-width=".3"/>
+    <line x1="28.6" y1="-2" x2="28.6" y2="2" stroke="#e6fbc8" stroke-width=".3"/>
+    <line x1="36.6" y1="-2" x2="36.6" y2="2" stroke="#e6fbc8" stroke-width=".3"/>
+    <path d="M23,1.4 l2.4,.2" stroke="#3f7a20" stroke-width=".3"/>
+    <path d="M39,-1.2 l2,.1" stroke="#5fa832" stroke-width=".3"/>
+    <!-- wrapped grip -->
+    <path d="M-2,-5 L9,-5 L9,5 L-2,5Z" fill="#6b4426"/>
+    <path d="M-2,.8 L9,.8 L9,5 L-2,5Z" fill="#4d3320"/>
+    <line x1="1" y1="-2" x2="2.4" y2="2" stroke="#a87548" stroke-width=".35"/>
+    <line x1="3" y1="-2" x2="4.4" y2="2" stroke="#a87548" stroke-width=".35"/>
+    <line x1="5" y1="-2" x2="6.4" y2="2" stroke="#a87548" stroke-width=".35"/>
+    <line x1="7" y1="-2" x2="8.4" y2="2" stroke="#a87548" stroke-width=".35"/>
+    <rect x="8.4" y="-5" width="1.2" height="10" fill="#e0b84a"/>
+    <line x1="9.6" y1="-2" x2="9.6" y2="2" stroke="#8a6a1c" stroke-width=".3"/>
+    <!-- gold ferrule and jade head -->
+    <rect x="43" y="-5" width="2.6" height="10" fill="#e0b84a"/>
+    <line x1="43" y1="-2" x2="43" y2="2" stroke="#8a6a1c" stroke-width=".3"/>
+    <line x1="44.3" y1="-2" x2="44.3" y2="2" stroke="#fff1b8" stroke-width=".3"/>
+    <path d="M45.6,-5 L56,-5 L56,5 L45.6,5Z" fill="#3fae8c"/>
+    <path d="M45.6,.6 C49,1.6 53,1.4 56,.4 L56,5 L45.6,5Z" fill="#2a7d64"/>
+    <circle cx="50.4" cy="0" r="2.2" fill="#2a7d64" stroke="#e0b84a" stroke-width=".5"/>
+    <circle cx="50.4" cy="0" r=".9" fill="#b9f2de"/>
+    <path d="M47.4,-2.6 C49.4,-3.6 52,-3.4 53.6,-2.2" stroke="#b9f2de" stroke-width=".5"/>
+    <line x1="45.6" y1="-4" x2="45.6" y2="4" stroke="#1d5a48" stroke-width=".35"/>
+    <use href="#s" stroke="#22331a" stroke-width="1.1"/>
+  </g>
+</svg>

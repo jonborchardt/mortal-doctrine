@@ -118,13 +118,15 @@ test('shows seed, RNG state, raw input history and wall-contact events; Reset cl
   await expect(events).toHaveCount(0);
 
   // Player one starts at x 240 and walks 4 per tick: the 53rd step (frame 52) reaches the edge.
-  // One actionability-checked focus, then one Enter per tick: a click per tick overran the test
-  // timeout on a loaded machine (0333). Enter is unbound, so it never enters the input history.
+  // Advance 10 five times, then single steps: a round-trip per tick overran the test timeout on a
+  // loaded machine (0313). Enter is unbound, so it never enters the input history.
+  const advance = page.getByRole('button', { name: 'Advance 10' });
   const step = page.getByRole('button', { name: 'Step' });
   await expect(step).toBeEnabled();
-  await step.focus();
   await page.keyboard.down('KeyA');
-  for (let i = 0; i < 53; i++) await page.keyboard.press('Enter');
+  for (let i = 0; i < 5; i++) await advance.click();
+  await step.focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
   await page.keyboard.up('KeyA');
   await expect(frame).toHaveText('53');
   await expect(history).toContainText('←');
@@ -147,6 +149,25 @@ test('shows seed, RNG state, raw input history and wall-contact events; Reset cl
   await expect(rng).toHaveText(initialRng ?? '');
   await expect(history).toBeEmpty();
   await expect(events).toHaveCount(0);
+});
+
+test('Advance 10 runs ten ticks with the held input', async ({ page }) => {
+  await page.goto(SIMULATION_LAB);
+  await pausedAt(page);
+  await page.getByRole('button', { name: 'Reset' }).click();
+  const state = page.getByTestId('sim-state');
+  const advance = page.getByRole('button', { name: 'Advance 10' });
+  await expect(state).toContainText('"x": 24000');
+
+  await page.keyboard.down('KeyD');
+  await advance.click();
+  await page.keyboard.up('KeyD');
+  await expect(page.getByTestId('sim-frame')).toHaveText('10');
+  await expect(state).toContainText('"x": 28000');
+  await expect(page.getByTestId('input-history-p1')).toHaveText(Array(10).fill('→').join(' '));
+
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(advance).toBeDisabled();
 });
 
 const PLAYER_ONE: Rgb = [0xe0, 0x53, 0x3d];
