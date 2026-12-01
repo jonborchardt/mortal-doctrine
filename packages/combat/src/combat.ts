@@ -703,20 +703,7 @@ export function updateCombatActions(
         action = { kind: 'stun', stun: 'wakeup', frames: WAKE_UP_FRAMES - 1, velocity: null };
       } else if (action.stun !== 'air' && action.stun !== 'falling' && action.frames === 0) {
         events.push(Object.freeze({ type: 'stun-end', frame, player }));
-        const attacker = player === 0 ? 1 : 0;
-        const combo = slice[attacker].combo;
-        if (combo) {
-          events.push(
-            Object.freeze({
-              type: 'combo-end',
-              frame,
-              attacker,
-              defender: player,
-              hits: combo.hits,
-              damage: combo.damage,
-            }),
-          );
-        }
+        events.push(...comboEndEvents(slice, frame, player));
         action = NEUTRAL;
       } else {
         // The pending velocity goes to movement on this tick (`reactionMovement`).
