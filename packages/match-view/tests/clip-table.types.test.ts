@@ -7,7 +7,15 @@ import type { ClipTable } from '../src/index';
 
 const CLIP = loadClip(defineClip('any', 1, {}));
 const STANCES = { standing: CLIP, crouching: CLIP };
-const STUNS = { hitstun: STANCES, blockstun: STANCES, airStun: CLIP, landing: CLIP };
+const STUNS = {
+  hitstun: STANCES,
+  blockstun: STANCES,
+  airStun: CLIP,
+  landing: CLIP,
+  falling: CLIP,
+  down: CLIP,
+  wakeup: CLIP,
+};
 const NEUTRAL = { idle: CLIP, walk: CLIP, crouch: CLIP, air: CLIP };
 const moves = new Map<string, typeof CLIP>();
 
@@ -21,9 +29,12 @@ const noCrouchingHitstun: ClipTable = {
   hitstun: { standing: CLIP },
 };
 
+// @ts-expect-error a clip table needs the wake-up clip
+const noWakeUp: ClipTable = { moves, ...NEUTRAL, ...{ ...STUNS, wakeup: undefined } };
+
 // @ts-expect-error a clip table needs the walk clip
 const noWalk: ClipTable = { moves, ...STUNS, idle: CLIP, crouch: CLIP, air: CLIP };
 
 it('accepts a clip table with every stun and neutral clip', () => {
-  expect([complete, noCrouchingHitstun, noWalk]).toHaveLength(3);
+  expect([complete, noCrouchingHitstun, noWakeUp, noWalk]).toHaveLength(4);
 });

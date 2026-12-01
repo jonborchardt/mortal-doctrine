@@ -21,20 +21,20 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 
-const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A6 } = InputBit;
 const SEGMENT_FRAMES = 12;
 /**
  * One held input per segment; the motions are spelled out over a segment's frames. The buttons
  * are the fixture move set's: A1 light (low when crouching), A2 overhead (jumping attack in the
- * air), A3 heavy, A4 lunge, and a quarter circle with A2 one frame after the first forward frame,
- * the special for a fighter facing right.
+ * air), A3 heavy (sweep when crouching), A4 lunge, A6 launcher, and a quarter circle with A2 one
+ * frame after the first forward frame, the special for a fighter facing right.
  */
 const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [
   0,
   LEFT,
   A4,
   RIGHT,
-  RIGHT,
+  A6,
   UP,
   UP | LEFT,
   UP | RIGHT,

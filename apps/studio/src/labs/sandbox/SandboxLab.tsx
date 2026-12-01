@@ -391,7 +391,7 @@ export function SandboxLab() {
               <td>Y</td>
             </tr>
             <tr>
-              <th scope="row">Heavy</th>
+              <th scope="row">Heavy (sweep when crouching)</th>
               <td>O</td>
               <td>3</td>
               <td>RB</td>
@@ -401,6 +401,12 @@ export function SandboxLab() {
               <td>J</td>
               <td>4</td>
               <td>A</td>
+            </tr>
+            <tr>
+              <th scope="row">Launcher</th>
+              <td>L</td>
+              <td>6</td>
+              <td>RT</td>
             </tr>
           </tbody>
         </table>

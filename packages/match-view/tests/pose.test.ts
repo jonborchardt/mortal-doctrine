@@ -16,7 +16,17 @@ import { CLIPS, fighterClip, fighterPose, SESSION_OPTIONS, STAGE } from '../src/
 const { LEFT, RIGHT, UP, DOWN, A1, A2 } = InputBit;
 const INITIAL = createInitialState(SESSION_OPTIONS);
 const REST = fighterPose(INITIAL, 0);
-const MOVE_IDS = ['heavy', 'jump-attack', 'light', 'low', 'lunge', 'overhead', 'special'];
+const MOVE_IDS = [
+  'heavy',
+  'jump-attack',
+  'launcher',
+  'light',
+  'low',
+  'lunge',
+  'overhead',
+  'special',
+  'sweep',
+];
 
 const STANCES = {
   standing: { grounded: true, crouching: false },
@@ -37,7 +47,7 @@ function posed(action: CombatAction, stance: Stance, patch: object = {}): Simula
 }
 
 describe('placeholder match fixture', () => {
-  it('carries a valid move set of exactly the seven moves', () => {
+  it('carries a valid move set of exactly the nine moves', () => {
     const data = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA);
     expect(data.moves.map((move) => move.id).sort()).toEqual(MOVE_IDS);
     expect(INITIAL.combat.map((fighter) => fighter.data)).toEqual([data, data]);
@@ -125,6 +135,32 @@ describe('fighterPose', () => {
       expect(ids).toEqual(expected[stun]);
     },
   );
+
+  it('maps falling and down to held poses and wake-up by the frames left, in every stance', () => {
+    const rest = (stance: Stance) => fighterPose(posed({ kind: 'neutral' }, stance), 0);
+    for (const stance of Object.keys(STANCES) as Stance[]) {
+      const falling = posed(
+        { kind: 'stun', stun: 'falling', frames: 0, velocity: null, down: 12 },
+        stance,
+      );
+      const down = (frames: number) =>
+        posed({ kind: 'stun', stun: 'down', frames, velocity: null }, stance);
+      const wakeup = (frames: number) =>
+        posed({ kind: 'stun', stun: 'wakeup', frames, velocity: null }, stance);
+      expect(fighterClip(falling, 0)).toMatchObject({ frame: 0, clip: { id: 'falling' } });
+      expect(fighterClip(down(30), 0)).toMatchObject({ frame: 0, clip: { id: 'down' } });
+      expect(fighterPose(down(0), 0)).toEqual(fighterPose(down(30), 0));
+      expect(fighterClip(wakeup(11), 0)).toMatchObject({ frame: 1, clip: { id: 'wakeup' } });
+      expect(fighterPose(wakeup(10), 0)).not.toEqual(fighterPose(wakeup(11), 0));
+      for (const state of [falling, down(5), wakeup(5)]) {
+        const pose = fighterPose(state, 0);
+        expect(pose, stance).not.toEqual(REST);
+        expect(pose, stance).not.toEqual(rest(stance));
+        expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
+        expect(fighterPose({ ...state, frame: state.frame + 17 }, 0)).toEqual(pose);
+      }
+    }
+  });
 
   it('clamps a stun longer than its clip to the first frame of the clip', () => {
     const state = posed({ kind: 'stun', stun: 'hitstun', frames: 500, velocity: null }, 'standing');

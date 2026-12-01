@@ -667,6 +667,37 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
     },
     attachments: STAFF,
   }),
+  /**
+   * 6 / 3 / 18, crouched: a low sweep, the staff swung flat along the ground. Active: about
+   * (30, 15) to (95, 10).
+   */
+  sweep: defineClip('sweep', 27, {
+    bones: {
+      root: CROUCHED,
+      hips: {
+        translation: [key(0, at(0, 90)), key(6, at(5, 55)), key(8, at(5, 55)), key(27, at(0, 90))],
+      },
+      spine: { rotation: [key(0, 0), key(6, -60), key(8, -60), key(27, 0)] },
+      'upper-arm-right': { rotation: [key(0, -150), key(6, -110), key(8, -110), key(27, -150)] },
+      'hand-right': { rotation: [key(0, 60), key(6, 95), key(8, 95), key(27, 60)] },
+    },
+    attachments: STAFF,
+  }),
+  /**
+   * 6 / 3 / 14: a rising upward swing from low to over the head. Active: about (40, 60) to
+   * (70, 120), the face angry.
+   */
+  launcher: defineClip('launcher', 23, {
+    bones: {
+      hips: {
+        translation: [key(0, at(0, 90)), key(6, at(5, 95)), key(8, at(5, 95)), key(23, at(0, 90))],
+      },
+      spine: { rotation: [key(0, -20), key(6, 15), key(8, 15), key(23, 0)] },
+      'upper-arm-right': { rotation: [key(0, -170), key(6, -40), key(8, -40), key(23, -150)] },
+      'hand-right': { rotation: [key(0, 80), key(6, 30), key(8, 30), key(23, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
 };
 
 /** Spine and head thrown back by `lean` degrees, easing upright over the 20 frames. */
@@ -716,5 +747,53 @@ export const LANDING: ClipData = defineClip('landing', 6, {
   bones: {
     hips: { translation: [key(0, at(0, 70), SMOOTH), key(6, at(0, 90))] },
     spine: { rotation: [key(0, -20, SMOOTH), key(6, 0)] },
+  },
+});
+
+/**
+ * Lying on the back, head away from the attacker: the hips low and turned to point back, the
+ * arms along the body.
+ */
+const LYING = {
+  hips: { translation: at(0, 15), rotation: 180 },
+  'upper-arm-left': 170,
+  'upper-arm-right': -170,
+};
+
+/**
+ * One held pose: falling with a knockdown pending (`falling` stun), tipped back further than the
+ * air stun.
+ */
+export const FALLING: ClipData = defineClip('falling', 1, {
+  bones: {
+    hips: { rotation: [key(0, 135)] },
+    head: { rotation: [key(0, 30)] },
+  },
+  attachments: ANGRY,
+});
+/** One held pose: knocked down (`down` stun), lying on the back. */
+export const KNOCKED_DOWN: ClipData = defineClip('down', 1, {
+  bones: {
+    hips: {
+      translation: [key(0, LYING.hips.translation)],
+      rotation: [key(0, LYING.hips.rotation)],
+    },
+    'upper-arm-left': { rotation: [key(0, LYING['upper-arm-left'])] },
+    'upper-arm-right': { rotation: [key(0, LYING['upper-arm-right'])] },
+  },
+  attachments: ANGRY,
+});
+/**
+ * 12 frames, as long as the wake-up (`WAKE_UP_FRAMES` in combat): from lying on the back up to
+ * standing in the rest pose.
+ */
+export const WAKE_UP: ClipData = defineClip('wakeup', 12, {
+  bones: {
+    hips: {
+      translation: [key(0, LYING.hips.translation, SMOOTH), key(12, at(0, 90))],
+      rotation: [key(0, LYING.hips.rotation, SMOOTH), key(12, 90)],
+    },
+    'upper-arm-left': { rotation: [key(0, LYING['upper-arm-left'], SMOOTH), key(12, 90)] },
+    'upper-arm-right': { rotation: [key(0, LYING['upper-arm-right'], SMOOTH), key(12, -90)] },
   },
 });

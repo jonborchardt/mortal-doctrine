@@ -104,6 +104,12 @@ Combos).
   opponent holding back walks out of range.
 - **Air-unblockable.** Optional `airUnblockable: true`: an airborne defender cannot block the
   move even with `airBlock` on. Absent means air-blockable. It changes nothing on the ground.
+- **Launch and knockdown.** Optional hitbox fields: `launchGrounded: true` launches a grounded
+  defender with the hitbox's `launch` (whose `vy` must then be above 0), and
+  `knockdown: { on: 'hit' | 'landing', frames }` puts the defender down for `frames` (on the hit
+  for a grounded, unlaunched defender with `on: 'hit'`, else when it lands); a fixed 12-frame
+  wake-up follows, and nothing hits a downed fighter. Use a short `frames` for a soft knockdown
+  and a long one for a hard knockdown.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and

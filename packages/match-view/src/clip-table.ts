@@ -27,6 +27,12 @@ export interface ClipTable {
   /** The one held pose of an air stun. */
   readonly airStun: Clip;
   readonly landing: Clip;
+  /** The one held pose of a `falling` stun (an air stun with a knockdown pending). */
+  readonly falling: Clip;
+  /** The one held pose of a `down` stun (knocked down). */
+  readonly down: Clip;
+  /** Getting up from `down`, sampled like the other stuns by the frames left. */
+  readonly wakeup: Clip;
   readonly idle: Clip;
   readonly walk: Clip;
   readonly crouch: Clip;
@@ -46,8 +52,8 @@ export function fighterActivity(fighter: FighterState): 'idle' | 'walk' | 'crouc
  *
  * - in a move, the move's clip (by move id) at the action's own `frame`;
  * - stunned, the stun's clip at `duration - frames left`, not below 0 (hitstun and blockstun by
- *   the `crouching` flag, air blockstun in the standing blockstun clip, the landing clip), or
- *   the air-stun clip at frame 0;
+ *   the `crouching` flag, air blockstun in the standing blockstun clip, the landing and wake-up
+ *   clips), or the air-stun, falling or down clip at frame 0;
  * - `guarding` (the proximity guard), the blockstun clip of its stance at frame 0;
  * - otherwise neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
  *   frame (`duration`), the crouch or the idle clip at frame 0.
@@ -71,9 +77,12 @@ export function clipFor(
   }
   if (action.kind === 'stun') {
     if (action.stun === 'air') return { clip: table.airStun, frame: 0 };
+    if (action.stun === 'falling' || action.stun === 'down') {
+      return { clip: table[action.stun], frame: 0 };
+    }
     const clip =
-      action.stun === 'landing'
-        ? table.landing
+      action.stun === 'landing' || action.stun === 'wakeup'
+        ? table[action.stun]
         : action.stun === 'air-blockstun'
           ? table.blockstun.standing
           : table[action.stun][stance];

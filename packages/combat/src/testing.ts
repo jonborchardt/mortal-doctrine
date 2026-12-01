@@ -7,7 +7,7 @@ import type { FighterBoxes, FighterCombatData, Move, WorldBox } from './combat';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
 
-const press = (id: string, button: 'A1' | 'A2' | 'A3' | 'A4' | 'A5'): CommandDefinition => ({
+const press = (id: string, button: 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6'): CommandDefinition => ({
   id,
   trigger: { buttons: [button], edge: 'press', chordWindow: 0 },
   maxFrames: 1,
@@ -709,20 +709,97 @@ export const MOVE_SET_LUNGE: Move = {
 };
 
 /**
+ * Crouching `heavy` (A3): 6 / 3 / 18 (27 frames), a `low` along the ground, 70 damage. A hit
+ * knocks a grounded defender down on the spot for 30 frames (`knockdown: { on: 'hit' }`, the
+ * longer of the set's two lengths); an airborne one falls and goes down when it lands.
+ */
+export const MOVE_SET_SWEEP: Move = {
+  id: 'sweep',
+  command: 'heavy',
+  stance: 'crouching',
+  startup: 6,
+  active: 3,
+  recovery: 18,
+  hitboxes: [
+    {
+      from: 6,
+      to: 8,
+      boxes: [
+        {
+          x: 3000,
+          y: 0,
+          width: 7000,
+          height: 2000,
+          group: 0,
+          damage: 70,
+          ...reaction(4, 16, 600, 300, 800),
+          ...guard('low', 10, 600, 5),
+          knockdown: { on: 'hit', frames: 30 },
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
+/** A6 press: the move set's `launcher`. */
+export const LAUNCHER = press('launcher', 'A6');
+
+/**
+ * Standing `launcher` (A6): 6 / 3 / 14 (23 frames), a rising `mid`, 60 damage. A hit launches a
+ * grounded defender too (`launchGrounded`, `launch: { vx: 150, vy: 1800 }`), so it can be
+ * juggled, and it goes down for 12 frames when it lands (`knockdown: { on: 'landing' }`, the
+ * shorter length).
+ */
+export const MOVE_SET_LAUNCHER: Move = {
+  id: 'launcher',
+  command: 'launcher',
+  stance: 'standing',
+  startup: 6,
+  active: 3,
+  recovery: 14,
+  hitboxes: [
+    {
+      from: 6,
+      to: 8,
+      boxes: [
+        {
+          x: 2500,
+          y: 5000,
+          width: 5000,
+          height: 6000,
+          group: 0,
+          damage: 60,
+          ...reaction(5, 16, 600, 150, 1800),
+          ...guard('mid', 10, 800, 5),
+          launchGrounded: true,
+          knockdown: { on: 'landing', frames: 12 },
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
+/**
  * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy`, the `special` motion
- * (quarter-circle forward + A2, which also fires `kick`) and A4 `lunge`.
+ * (quarter-circle forward + A2, which also fires `kick`), A4 `lunge` and A6 `launcher`.
  */
 export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
   ...FIXTURE_COMMANDS,
   SPECIAL,
   LUNGE,
+  LAUNCHER,
 ];
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): seven moves, a 5-frame buffer and
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): nine moves, a 5-frame buffer and
  * hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105 crouching). `light`, `heavy` and
  * `special` are the chain fixture's moves, so light → heavy → special cancels. `special` comes
- * before `overhead`, so its motion wins over the `kick` it also fires.
+ * before `overhead`, so its motion wins over the `kick` it also fires. `sweep` knocks down and
+ * `launcher` launches a grounded defender.
  */
 export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
   maxHealth: 1000,
@@ -735,6 +812,8 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
     MOVE_SET_LOW,
     MOVE_SET_JUMP_ATTACK,
     MOVE_SET_OVERHEAD,
+    MOVE_SET_SWEEP,
+    MOVE_SET_LAUNCHER,
   ],
   hurtboxes: {
     standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],

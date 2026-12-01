@@ -51,12 +51,14 @@ it(
     }
     session.stop();
 
-    // The fight showed every move, every hit reaction, a standing block and every movement clip,
-    // and froze for hits. (No crouching block in these 6000 frames;
+    // The fight showed every move, every hit reaction (knockdown and wake-up included), a standing
+    // block and every movement clip, and froze for hits. (No crouching block in these 6000 frames;
     // `packages/match-view/tests/pose.test.ts` covers every blockstun clip.)
     expect([...clips].sort()).toEqual([
       'blockstun-standing',
       'crouch',
+      'down',
+      'falling',
       'heavy',
       'hitstun-air',
       'hitstun-crouching',
@@ -64,12 +66,15 @@ it(
       'idle',
       'jump-attack',
       'landing',
+      'launcher',
       'light',
       'low',
       'lunge',
       'overhead',
       'raise-staff',
       'special',
+      'sweep',
+      'wakeup',
       'walk-cycle',
     ]);
     expect(frozen).toBeGreaterThan(50);
