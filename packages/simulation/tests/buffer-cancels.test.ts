@@ -26,6 +26,7 @@ import {
   type SimulationState,
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
+import { sorted } from './sorted-events';
 
 const { RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
 /** Default arena: standing pushboxes are 6000 wide, so the right wall holds x at 93000. */
@@ -369,8 +370,6 @@ describe('mirror symmetry', () => {
     }
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
-  const sorted = (events: readonly SimulationEvent[]) =>
-    events.map((event) => JSON.stringify(event, Object.keys(event).sort())).sort();
 
   it.each([
     ['the chain', createInitialState(CHAIN_OPTIONS), combatChainScript, WIDTH, 360],
