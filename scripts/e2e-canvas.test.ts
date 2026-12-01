@@ -15,7 +15,7 @@ function stubPage(colour: Rgb, delayMs: number): Page {
   return {
     getByTestId: () => ({ locator: () => canvas }),
     evaluate: (_fn: unknown, { points }: { points: readonly unknown[] }) =>
-      Promise.resolve(points.map(() => colour)),
+      Promise.resolve({ colours: points.map(() => colour), count: 0 }),
   } as unknown as Page;
 }
 
