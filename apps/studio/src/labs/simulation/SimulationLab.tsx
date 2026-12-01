@@ -201,12 +201,13 @@ export function SimulationLab() {
       if (runner.paused) runner.resume();
       else runner.pause();
     });
-  const stepFrame = () => control((session) => record(session, session.loop.stepOnce()));
-  // Many ticks per click, so stepping to a distant frame needs few round-trips (ticket 0313).
-  const advanceTen = () =>
+  const stepTicks = (count: number) =>
     control((session) => {
-      for (let i = 0; i < 10; i++) record(session, session.loop.stepOnce());
+      for (let i = 0; i < count; i++) record(session, session.loop.stepOnce());
     });
+  const stepFrame = () => stepTicks(1);
+  // Many ticks per click, so stepping to a distant frame needs few round-trips (ticket 0313).
+  const advanceTen = () => stepTicks(10);
   const reset = () =>
     control(({ loop: { runner }, log }) => {
       runner.reset();
