@@ -1,9 +1,11 @@
 import {
   lockedFighters,
+  moveMotion,
   reactionMovement,
   updateCombatActions,
   updateCombatHits,
   updateCombatLanding,
+  updateProximityGuard,
   type CombatEvent,
 } from '@mortal-doctrine/combat';
 import { updateCommands, type CommandEvent, type Facing } from '@mortal-doctrine/commands';
@@ -58,19 +60,32 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     fighters: state.fighters,
     commands: commands.events,
   });
+  // 3b. Proximity guard: a grounded, neutral fighter holding back (without up) with a hurtbox
+  //    inside the proximity box of the opponent's move (after phase 3, start-of-tick positions)
+  //    is flagged `guarding`.
+  const guarded = updateProximityGuard(actions.slice, {
+    fighters: state.fighters,
+    inputs: validInputs,
+  });
   // 4. Movement: walk, crouch, jump, walls, separation limit, pushboxes, facing. A fighter in a
-  //    move or stunned is locked: no walk, jump, crouch change or turn. The start-of-tick hit
-  //    reactions add the freeze, the pushback or launch velocity and the corner transfer.
+  //    move or stunned is locked: no walk, jump, crouch change or turn. A guarding fighter does
+  //    not walk. The start-of-tick hit reactions add the freeze, the pushback or launch velocity
+  //    and the corner transfer. A move whose current frame (after phase 3) has authored motion
+  //    sets its fighter's velocity; a stun's reaction velocity wins over it.
+  const reaction = reactionMovement(state.combat, state.fighters);
+  const motion = moveMotion(guarded, state.fighters);
   const fighters = updateMovement(state.fighters, {
     frame,
     inputs: validInputs,
     arena: state.arena,
-    locked: lockedFighters(actions.slice),
-    ...reactionMovement(state.combat, state.fighters),
+    locked: lockedFighters(guarded),
+    guarding: [guarded[0].guarding === true, guarded[1].guarding === true],
+    ...reaction,
+    velocity: [reaction.velocity[0] ?? motion[0], reaction.velocity[1] ?? motion[1]],
   });
-  // 5. Combat landing: an airborne move ends, and an air stun becomes landing recovery, when the
-  //    fighter is grounded at the end of the tick.
-  const landing = updateCombatLanding(actions.slice, { frame, fighters: fighters.slice });
+  // 5. Combat landing: an airborne move ends, and an air stun or air blockstun becomes landing
+  //    recovery, when the fighter is grounded at the end of the tick.
+  const landing = updateCombatLanding(guarded, { frame, fighters: fighters.slice });
   // 6. Combat hits: active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
   //    all hits are found first, then damage, stun and hitstop are applied (trades are
   //    order-independent). Unblocked hits extend the attacker's combo (scaled damage, juggle

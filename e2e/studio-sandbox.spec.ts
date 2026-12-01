@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectColours, type Rgb } from './canvas';
+import { arenaCanvas, expectColours, type Rgb } from './canvas';
 import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
 
 const SANDBOX = '/labs/sandbox';
@@ -65,9 +65,14 @@ async function openPaused(page: Page) {
   await expectFixture(page);
 }
 
-/** Runs one paused tick and waits for its drawn frame. */
+/**
+ * Runs one paused tick and waits for its drawn frame. Focus + Enter, not a click: a click per tick
+ * waits for stability every time and overran the test timeout on a loaded machine (0333). Focus is
+ * taken on every call because `approach()` and `pause()` click other buttons.
+ */
 async function stepTo(page: Page, frame: number) {
-  await button(page, 'Step').click();
+  await button(page, 'Step').focus();
+  await page.keyboard.press('Enter');
   await expect(readout(page, 'frame')).toHaveText(String(frame));
 }
 
@@ -110,25 +115,34 @@ async function expectCounts(page: Page, expected: Counts) {
   for (const key of COUNTS) await expect(readout(page, key), key).toHaveText(String(expected[key]));
 }
 
-test('combat sandbox is listed, runs, pauses, steps, resets, toggles the boxes and survives leaving', async ({
-  page,
-}, testInfo) => {
+/** Collects page errors and console errors; each test ends expecting none. */
+function collectErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  const canvas = page.getByTestId('arena').locator('canvas');
+  return errors;
+}
+
+const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
+
+// The original single scenario overran the 30 s timeout under full-suite load, so it is split
+// into three independent tests (0320, docs/testing.md).
+test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
 
   await page.goto('/');
-  const labs = page.getByRole('navigation', { name: 'Labs' });
-  await expect(labs.getByRole('link', { name: 'Combat Sandbox' })).toHaveAttribute('href', SANDBOX);
+  await expect(labsNav(page).getByRole('link', { name: 'Combat Sandbox' })).toHaveAttribute(
+    'href',
+    SANDBOX,
+  );
 
   // Opened directly, it is running from the fixture.
   await openLab(page);
   // React StrictMode mounts, unmounts and remounts in development: a leaked renderer would
   // leave a second canvas behind.
-  await expect(canvas).toHaveCount(1);
+  await expect(arenaCanvas(page)).toHaveCount(1);
   await expectFixture(page);
   await expectColours(page, BOTH_MANNEQUINS);
   await expect(button(page, 'Step')).toBeDisabled();
@@ -162,6 +176,13 @@ test('combat sandbox is listed, runs, pauses, steps, resets, toggles the boxes a
   await expect(readout(page, 'frame')).toHaveText('0');
   await expectFixture(page);
   await page.screenshot({ path: testInfo.outputPath('sandbox-resting.png'), fullPage: true });
+  expect(errors).toEqual([]);
+});
+
+test('combat sandbox toggles the combat boxes while paused at rest', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPaused(page);
 
   // Combat boxes, paused at rest: the pushbox outlines appear on the canvas.
   const toggle = button(page, 'Combat boxes');
@@ -173,6 +194,20 @@ test('combat sandbox is listed, runs, pauses, steps, resets, toggles the boxes a
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-boxes-on.png') });
   await expect(readout(page, 'frame')).toHaveText('0');
   await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('combat sandbox survives leaving and comes back running from the fixture', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  const labs = labsNav(page);
+  await openLab(page);
+  // Boxes on before leaving, so the reset check after returning means something.
+  const toggle = button(page, 'Combat boxes');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
   // Leaving unmounts the lab; coming back builds one new, running session from the fixture.
   await labs.getByRole('link', { name: 'Simulation Lab' }).click();
@@ -246,6 +281,164 @@ test('both players move on stepped keyboard input, and each lands a light on the
       await expectCounts(page, after);
     }
   }
+});
+
+test('the lunge carries player one forward with its boxes, in open space and into the corner', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPaused(page);
+  await expect(
+    page
+      .getByTestId('bindings')
+      .getByRole('row', { name: /^Lunge/ })
+      .getByRole('cell'),
+  ).toHaveText(['J', '4', 'A']);
+  const toggle = button(page, 'Combat boxes');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  // Open space: J on tick 1 starts the lunge (move frame 0, no motion); move frames 1..6 move
+  // 1000 each, then friction leaves 600 and 200 (`MOVE_SET_LUNGE`).
+  await stepHolding(page, ['KeyJ'], 1);
+  await expect(readout(page, 'p1-x')).toHaveText('24000');
+  const expected = [25_000, 26_000, 27_000, 28_000, 29_000, 30_000, 30_600, 30_800];
+  for (const [index, x] of expected.entries()) {
+    await stepTo(page, index + 2);
+    await expect(readout(page, 'p1-x')).toHaveText(String(x));
+    // Review evidence: the boxes travel with the fighter (the hitbox is out on frames 4..6).
+    if (index === 1 || index === 3) {
+      await canvas.screenshot({ path: testInfo.outputPath(`sandbox-lunge-open-${index + 1}.png`) });
+    }
+  }
+  await expect(readout(page, 'p2-x')).toHaveText('72000');
+  await expect(readout(page, 'hits')).toHaveText('0');
+
+  // Into the corner: player two stands pinned against the right wall, so the lunge stops at its
+  // pushbox, connects, and the pushback moves player one back instead.
+  await button(page, 'Reset right corner').click();
+  await expect(readout(page, 'frame')).not.toHaveText('0');
+  await expect(readout(page, 'p1-x')).toHaveText('87000');
+  await expect(readout(page, 'p2-x')).toHaveText('93000');
+  const start = await numberOf(page, 'frame')();
+  await stepHolding(page, ['KeyJ'], 1);
+  for (let tick = 2; tick <= 12; tick++) {
+    await stepTo(page, start + tick);
+    expect(await numberOf(page, 'p1-x')()).toBeLessThanOrEqual(87_000);
+    await expect(readout(page, 'p2-x')).toHaveText('93000');
+    if (tick === 5) {
+      await canvas.screenshot({ path: testInfo.outputPath('sandbox-lunge-corner.png') });
+    }
+  }
+  await expect(readout(page, 'hits')).toHaveText('1');
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('proximity guard holds player two in place; in the air it blocks the heavy but not the overhead', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPaused(page);
+  const toggle = button(page, 'Combat boxes');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  // Outside the overhead's proximity box (16000 ahead; the fighters start 48000 apart), player
+  // two holding back (numpad 6) walks back as always.
+  await stepHolding(page, ['KeyI', 'Numpad6'], 1);
+  await expect(readout(page, 'p1-action')).toHaveText('move overhead 0');
+  await expect(readout(page, 'p2-x')).toHaveText('72400');
+  await stepHolding(page, ['Numpad6'], 1);
+  await expect(readout(page, 'p2-x')).toHaveText('72800');
+
+  // Inside it, player two stays put from the overhead's move frame 0 until the hit on frame 12,
+  // which it then blocks standing.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  const start = await approach(page);
+  await stepHolding(page, [], 1);
+  const guardedAt = await readout(page, 'p2-x').textContent();
+  await page.keyboard.down('Numpad6');
+  await stepHolding(page, ['KeyI'], 1);
+  await expect(readout(page, 'p1-action')).toHaveText('move overhead 0');
+  for (let frame = 1; frame <= 11; frame++) {
+    await stepTo(page, start + 2 + frame);
+    await expect(readout(page, 'p1-action')).toHaveText(`move overhead ${frame}`);
+    await expect(readout(page, 'p2-x')).toHaveText(guardedAt ?? '');
+    await expect(readout(page, 'p2-action')).toHaveText('neutral');
+    // Review evidence: the yellow proximity box and player two's guard pose.
+    if (frame === 6) {
+      await canvas.screenshot({ path: testInfo.outputPath('sandbox-proximity-guard.png') });
+    }
+  }
+  await expect(readout(page, 'blocks')).toHaveText('0');
+  await stepTo(page, start + 14);
+  await expect(readout(page, 'blocks')).toHaveText('1');
+  await expect(readout(page, 'hits')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun blockstun 10');
+  await page.keyboard.up('Numpad6');
+
+  // Air block: the heavy (O) is out on its move frame 4; player two jumps back one tick before
+  // (numpad 8 + 6) and keeps holding back, so it blocks at 3800 up.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await approach(page);
+  await stepHolding(page, [], 1);
+  await stepHolding(page, ['KeyO'], 1);
+  await stepHolding(page, [], 2);
+  await stepHolding(page, ['Numpad8', 'Numpad6'], 1);
+  await expect(readout(page, 'p2-y')).toHaveText('1950');
+  await stepHolding(page, ['Numpad6'], 1);
+  await expect(readout(page, 'p1-action')).toHaveText('move heavy 4');
+  await expect(readout(page, 'p2-y')).toHaveText('3800');
+  await expect(readout(page, 'blocks')).toHaveText('1');
+  await expect(readout(page, 'hits')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 10');
+  await expect(readout(page, 'p2-health')).toHaveText('0.995');
+  // Hitstop 5: the next unfrozen tick is 6 ticks on. Review evidence: the block spark and the
+  // blockstun pose in the air.
+  await stepHolding(page, [], 2);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-block.png') });
+  await stepHolding(page, [], 4);
+  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 9');
+  await expect(readout(page, 'p2-y')).toHaveText('3800');
+  // It falls 100 + 200 + … and lands on the ninth tick after that, still in air blockstun:
+  // landing recovery.
+  await stepHolding(page, [], 8);
+  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 1');
+  await expect(readout(page, 'p2-y')).toHaveText('200');
+  await stepHolding(page, [], 1);
+  await expect(readout(page, 'p2-y')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun landing 6');
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-block-landing.png') });
+  await stepHolding(page, [], 7);
+  await expect(readout(page, 'p2-action')).toHaveText('neutral');
+  await expect(readout(page, 'hits')).toHaveText('0');
+
+  // Air-unblockable: the overhead (I) is out on its move frame 12; player two jumps back two
+  // ticks before and holds back, and is hit at 5550 up.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await approach(page);
+  await stepHolding(page, [], 1);
+  await stepHolding(page, ['KeyI'], 1);
+  await stepHolding(page, [], 9);
+  await stepHolding(page, ['Numpad8', 'Numpad6'], 1);
+  await stepHolding(page, ['Numpad6'], 2);
+  await expect(readout(page, 'p1-action')).toHaveText('move overhead 12');
+  await expect(readout(page, 'p2-y')).toHaveText('5550');
+  await expect(readout(page, 'hits')).toHaveText('1');
+  await expect(readout(page, 'blocks')).toHaveText('0');
+  await expect(readout(page, 'p2-action')).toHaveText('stun air 0');
+  await stepHolding(page, [], 2);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-unblockable.png') });
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
 
 test('a guarded light is blocked; the unguarded chain shows its combo and the health refills', async ({

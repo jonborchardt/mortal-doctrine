@@ -124,9 +124,10 @@ it('a recorded session replays with the same camera, effects, cues and poses', (
   expect(liveEffects.length).toBeGreaterThan(100);
   expect(new Set(liveEffects).size).toBe(liveEffects.length);
   expect(live.cues.flat().length).toBe(live.context.sources.length);
+  // Every cue, the block included: a fighter that walks back guards in the seeded run (the next
+  // test covers the block on its own).
   expect(new Set(live.cues.flat().map((cue) => cue.cue))).toEqual(
-    // Nobody guards in the seeded run: the next test covers the block.
-    new Set(CUES.map((cue) => cue.id).filter((id) => id !== 'block')),
+    new Set(CUES.map((cue) => cue.id)),
   );
   expect(CUES.map((cue) => cue.id)).toEqual(expect.arrayContaining(['hit', 'block']));
   expect(liveEffects.some((effect) => effect.startsWith('core/hit-spark '))).toBe(true);

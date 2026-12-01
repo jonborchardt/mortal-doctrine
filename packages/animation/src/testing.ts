@@ -608,6 +608,26 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
+  /**
+   * 4 / 3 / 12: a forward lunge (the move carries the fighter), leaning in with a poke at hip
+   * height like the light's. Active: about (30, 85) to (86, 85).
+   */
+  lunge: defineClip('lunge', 19, {
+    bones: {
+      hips: {
+        translation: [
+          key(0, at(0, 90)),
+          key(4, at(10, 85)),
+          key(6, at(10, 85)),
+          key(19, at(0, 90)),
+        ],
+      },
+      spine: { rotation: [key(0, 5), key(4, -15), key(6, -15), key(19, 0)] },
+      'upper-arm-right': { rotation: [key(0, -200), key(4, -160), key(6, -160), key(19, -150)] },
+      'hand-right': { rotation: [key(0, 105), key(4, 75), key(6, 75), key(19, 60)] },
+    },
+    attachments: STAFF,
+  }),
   /** 5 / 3 / 8, crouched: a sweep along the ground. Active: about (34, 22) to (89, 17). */
   low: defineClip('low', 16, {
     bones: {

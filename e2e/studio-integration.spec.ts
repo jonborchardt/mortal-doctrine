@@ -396,6 +396,13 @@ const MOVES = [
     box: { x: 5500, y: 7500, width: 5000, height: 5000 },
   },
   {
+    // Moves forward 1000 a frame from move frame 1: the box is drawn where the fighter is.
+    id: 'lunge',
+    keys: [['KeyJ']],
+    startup: 4,
+    box: { x: 3000, y: 7000, width: 6000, height: 3000 },
+  },
+  {
     id: 'special',
     keys: [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyI']],
     startup: 6,

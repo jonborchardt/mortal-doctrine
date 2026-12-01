@@ -110,7 +110,8 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
 - The Simulation Lab shows target and measured tick rate, render FPS, simulation update time per
   display frame and frame CPU time (`renderer.frameCpuMs`: callbacks + scene update + draw
   submission; GPU time excluded). It also shows the seed, the RNG state, recent raw input
-  history per player (direction and button glyphs) and an event log with frame numbers. Its
+  history per player (direction and button glyphs) and an event log with frame numbers. While
+  paused, Step runs one tick and Advance 10 runs ten through the same path. Its
   rendering controls select the viewport (recreating the loop), toggle interpolation (with an
   alpha readout), register a lab-local fixture renderable in a chosen layer and pick its texture
   resolution; a readout lists every fixture's update count, destroy count and texture release. The game
@@ -163,7 +164,9 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, running from the
   fixture with `PLAYGROUND_SESSION_OPTIONS`, so a fighter's health refills on the tick the combo
-  against it ends. Pause/Play, Step (one tick with the keys held at that moment), Reset (start
+  against it ends and air blocking is on (a jumping fighter holding back blocks everything but
+  the air-unblockable overhead; the box overlay shows the overhead's proximity guard box in
+  yellow). Pause/Play, Step (one tick with the keys held at that moment), Reset (start
   positions, full health, cleared effects and audio) and a Combat boxes toggle; readouts show
   the frame, each fighter's x, y, state, health and combo (the HUD's own view model), counts of
   hits, blocks, effects spawned and audio cues, render FPS and frame CPU time. Both players'
@@ -174,8 +177,9 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   frames (Off, Stand, Crouch, Jump, Block all, Block after first hit, Playback), so the
   simulation and the replay format are unchanged. Block all holds back, away from player 1,
   while player 1 is in a move or the dummy is in blockstun, and down-back against a move with a
-  `low` hitbox; with no proximity guard in the engine a standing dummy walks back while it
-  guards outside blockstun, and it cannot stop a high/low mix inside one blockstun. Block after
+  `low` hitbox; a standing dummy walks back while it guards outside blockstun, except inside
+  the `proximity` box of player 1's move (the engine's proximity guard; in the placeholder move
+  set only the overhead has one), and it cannot stop a high/low mix inside one blockstun. Block after
   first hit guards only once a hit has landed, until the dummy has been neutral for
   `REARM_FRAMES` (60) ticks. Record / Stop (one button; while recording the dummy is off and the
   selector locked) capture player 2's sampled device frames into memory and Playback loops them

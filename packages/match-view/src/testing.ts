@@ -47,10 +47,10 @@ export const SESSION_OPTIONS = {
   combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
 } as const satisfies InitialStateOptions;
 
-const PLAYGROUND_COMBAT_DATA = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true };
+const PLAYGROUND_COMBAT_DATA = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true, airBlock: true };
 /**
  * `SESSION_OPTIONS` for free play (`apps/game`, the Combat Sandbox): each fighter's health
- * refills when a combo against it ends, so play never stops.
+ * refills when a combo against it ends, so play never stops, and air blocking is on.
  */
 export const PLAYGROUND_SESSION_OPTIONS = {
   ...SESSION_OPTIONS,

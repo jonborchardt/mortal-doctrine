@@ -393,6 +393,12 @@ export function SandboxLab() {
               <td>3</td>
               <td>RB</td>
             </tr>
+            <tr>
+              <th scope="row">Lunge (moves forward)</th>
+              <td>J</td>
+              <td>4</td>
+              <td>A</td>
+            </tr>
           </tbody>
         </table>
         <p>
