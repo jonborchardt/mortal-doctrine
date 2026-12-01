@@ -119,8 +119,10 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 2, "state": … }` (2 since M2b.05 #325: the combat slice gained the
-  `guarding` flag and the `air-blockstun` stun); an unsupported version throws naming the found and
+  `{ "schemaVersion": 3, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
+  `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
+  `knockdown`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists.
 - State is typed `readonly` and treated as immutable: `step` returns a new state. Presentation
@@ -164,11 +166,11 @@ tools: dummies, player 2 recording, corner resets and frame-data readouts). Each
 optional combo `scaling` percentages and `maxAirHits` limit,
 `createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter, the
 `buffered` commands, its `combo` on the opponent (`{ hits, damage, airHits }` or `null`, only
-while the opponent is in `hitstun`, `air` or `landing` stun) and an
+while the opponent is in `hitstun`, `air`, `falling` or `landing` stun) and an
 action: neutral, a move with its frame counter and the hit groups that already hit or were
 blocked, or a stun
-(`hitstun`, `blockstun`, `air-blockstun`, `air` or `landing`) with its remaining frames and a
-not-yet-applied velocity; and the optional `guarding` flag (the proximity guard, only on a
+(`hitstun`, `blockstun`, `air-blockstun`, `air`, `landing`, `falling`, `down` or `wakeup`) with
+its remaining frames and a not-yet-applied velocity; and the optional `guarding` flag (the proximity guard, only on a
 neutral fighter). Each hitbox carries `damage` and the reaction to its hit: `hitstop`, `hitstun`,
 `pushback` and `launch`; and for a block its guard `level` (`high`, `mid`, `low`), `blockstun`,
 `blockPushback` and `chip` (default 0). Each move's `cancels` name the moves it can be
@@ -188,7 +190,8 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   buffer. Otherwise buffered commands age by one tick (they last `buffer` unfrozen ticks) and
   this tick's commands are buffered, also by a neutral fighter for whose stance no move fits
   them; on a frozen tick commands are only recorded. A stun that runs out ends (`stun-end`) and
-  ends the opponent's combo with it (`combo-end` directly after, with the final totals).
+  ends the opponent's combo with it (`combo-end` directly after, with the final totals); a
+  `down` stun that runs out becomes `wakeup` instead (`stun-start` `wakeup`).
 - **Proximity guard (M2b.05 #325), between phases 3 and 4.** A move may carry a `proximity`
   box (authored like a hitbox), in effect on its startup and active frames. Combat's
   `updateProximityGuard(slice after phase 3, start-of-tick fighters, inputs)` flags a fighter
@@ -198,8 +201,9 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   friction), while jumping and crouching are unchanged. The flag stays in the slice for the
   guard pose; a stun removes it. A hit that then arrives is blocked by the ordinary rules.
 - **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
-  who is grounded becomes neutral (`move-end`, `landed`), and one in `air` stun or
-  `air-blockstun` enters `landing` stun (`stun-start`, `landing`).
+  who is grounded becomes neutral (`move-end`, `landed`), one in `air` stun or
+  `air-blockstun` enters `landing` stun (`stun-start`, `landing`), and one in `falling` stun goes
+  `down` (`stun-start` `down`, then `combo-end`).
 - **Phase 6, combat hits.** From the slice after phase 5, the end-of-tick `fighters` and this
   tick's validated `inputs` (only for the guard): per
   attacker, each hit group of the active hitboxes that has not hit yet in this move instance hits
@@ -230,6 +234,15 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   `blockstun` frames and the pending `{ vx: blockPushback, vy: 0 }`, locked, and, like `air`
   stun, not `pushed` (at a wall the defender is clamped and the attacker stays). It ends with
   `stun-end` in the air, or by landing, which starts the same `landing` recovery as an air hit.
+- **Knockdown and launchers (M2b.02 #322).** Two optional hitbox fields. `launchGrounded` gives
+  an unblocked, grounded defender the hitbox's `launch` (a ground hit; later hits are air hits).
+  `knockdown: { on: 'hit' | 'landing', frames }` puts a grounded, unlaunched defender `down` on
+  the hit (`on: 'hit'`; `on: 'landing'` is plain hitstun there), and makes an airborne or
+  launched one `falling` (the `air` stun with the down length pending), which goes `down` on its
+  landing tick. `down` counts `frames` unfrozen ticks, then `wakeup` lasts `WAKE_UP_FRAMES` (12)
+  ticks and ends with `stun-end`; in both the fighter has no hurtboxes, so nothing hits it. The
+  combo ends on the tick the defender goes down (`combo-end`), and a reversal is the ordinary
+  buffered move on the `stun-end` tick.
 - **Timing.** A command firing on frame F gives the action `{ move, frame: k }` in the state
   after tick `F + k` for `k = 0..T−1` and neutral after tick `F + T`. Movement is locked on
   exactly ticks `F..F+T−1`, and a new move can start on tick `F + T`. An airborne move cut short
@@ -278,7 +291,8 @@ fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a
   (`replay.options.combat.<player>.moves.<move>.command`).
 - **Combat events** (fields under Simulation events): `move-start`, `move-end` (`completed`,
   `cancelled`, `landed`, `interrupted`), `hit`, `block`, `stun-start` (`hitstun`, `blockstun`,
-  `air-blockstun`, `air`, `landing`), `stun-end`, `combo` and `combo-end`. Presentation keys its effects, cues,
+  `air-blockstun`, `air`, `landing`, `falling`, `down`, `wakeup`), `stun-end`, `combo` and
+  `combo-end`. Presentation keys its effects, cues,
   shake and HUD on them; none feeds back into gameplay.
 - **Mirror symmetry.** A fight equals its mirror with the players swapped (fighters mirrored,
   combat slices swapped, events mirrored with `player`, `attacker` and `defender` swapped) on
@@ -440,8 +454,16 @@ type SimulationEvent =
       readonly type: 'stun-start';
       readonly frame: number;
       readonly player: 0 | 1;
-      readonly kind: 'hitstun' | 'blockstun' | 'air-blockstun' | 'air' | 'landing';
-    } // the hit or block tick (hitstun, blockstun, air-blockstun, air) or the landing tick of a fighter in air stun or air blockstun
+      readonly kind:
+        | 'hitstun'
+        | 'blockstun'
+        | 'air-blockstun'
+        | 'air'
+        | 'landing'
+        | 'falling'
+        | 'down'
+        | 'wakeup';
+    } // the hit or block tick (hitstun, blockstun, air-blockstun, air, falling, down on hit), the landing tick (landing; down from falling) or the tick down runs out (wakeup)
   | {
       readonly type: 'stun-end';
       readonly frame: number;
@@ -467,7 +489,8 @@ type SimulationEvent =
 - Combat events come from three phases. Order within a frame: `command` events; combat actions
   by player, within a player `move-end` (`completed`) or `stun-end` (and `combo-end` directly
   after it), then `move-start`; movement
-  events; combat landing `move-end` (`landed`) or `stun-start` (`landing`) by player; combat
+  events; combat landing `move-end` (`landed`) or `stun-start` (`landing`, or `down` then
+  `combo-end`) by player; combat
   hits: every `hit` or `block` by attacker, within an attacker by the data position of each hit
   group's first active box, then per fighter that was hit or blocked, by player, `move-end`
   (`interrupted`) and `stun-start`, then `combo` per attacker whose combo grew, by player. So

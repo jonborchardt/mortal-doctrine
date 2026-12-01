@@ -11,12 +11,15 @@ import {
 import {
   BLOCKSTUN_CROUCHING,
   BLOCKSTUN_STANDING,
+  FALLING,
   HITSTUN_AIR,
   HITSTUN_CROUCHING,
   HITSTUN_STANDING,
+  KNOCKED_DOWN,
   LANDING,
   MOVE_CLIPS,
   RAISE_STAFF,
+  WAKE_UP,
   WALK_CYCLE,
 } from '@mortal-doctrine/animation/testing';
 import { parseArena } from '@mortal-doctrine/arena';
@@ -113,6 +116,9 @@ export const CLIPS: ClipTable = {
   blockstun: { standing: loadClip(BLOCKSTUN_STANDING), crouching: loadClip(BLOCKSTUN_CROUCHING) },
   airStun: loadClip(HITSTUN_AIR),
   landing: loadClip(LANDING),
+  falling: loadClip(FALLING),
+  down: loadClip(KNOCKED_DOWN),
+  wakeup: loadClip(WAKE_UP),
   idle: loadClip(defineClip('idle', 1, {})),
   walk: loadClip(WALK_CYCLE),
   crouch: loadClip(

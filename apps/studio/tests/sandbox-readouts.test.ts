@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { createReadouts, foldReadouts, readoutTexts } from '../src/labs/sandbox/readouts';
 
-const { RIGHT, DOWN, A1, A2, A3 } = InputBit;
+const { RIGHT, DOWN, A1, A2, A3, A6 } = InputBit;
 const FIXTURE_OPTIONS = {
   commands: FIXTURE_COMMANDS,
   combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
@@ -149,5 +149,52 @@ describe('over the sandbox move set', () => {
     expect(readoutTexts(live.readouts, live.state)['p2-action']).toMatch(/^stun hitstun \d+$/);
     const ended = fold(start(), script, 80);
     expect(ended.readouts.combo).toEqual({ attacker: 0, hits: 3, damage: 220, live: false });
+  });
+});
+
+describe('knockdown over the sandbox move set', () => {
+  /** Every tick's texts and events of `count` ticks of `script` from the corner. */
+  const ticks = (script: (frame: number) => FrameInputs, count: number) => {
+    let state = at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]);
+    const readouts = createReadouts();
+    return Array.from({ length: count }, () => {
+      const result = step(state, script(state.frame));
+      ({ state } = result);
+      foldReadouts(readouts, state, result.events);
+      return { texts: readoutTexts(readouts, state), events: result.events };
+    });
+  };
+  const frameOf = (run: ReturnType<typeof ticks>, type: string, player: 0 | 1) =>
+    run.findIndex(({ events }) =>
+      events.some((event) => event.type === type && 'player' in event && event.player === player),
+    );
+
+  it('a sweep: P2 goes down and wakes up, and the advantage waits for the wake-up', () => {
+    // Hit on 7 (knockdown 30, hitstop 4): P1 free on 32, P2 down to 41, wakeup 42..53, free on 54.
+    const run = ticks((frame) => [frame === 1 ? DOWN | A3 : frame < 30 ? DOWN : 0, 0], 60);
+    expect(run[7]?.texts).toMatchObject({ contact: 'P1 sweep hit', 'p2-action': 'stun down 30' });
+    expect(run[41]?.texts['p2-action']).toBe('stun down 0');
+    expect(run[42]?.texts['p2-action']).toBe('stun wakeup 11');
+    expect(run[53]?.texts).toMatchObject({ 'p2-action': 'stun wakeup 0', advantage: '-' });
+    expect(frameOf(run, 'move-end', 0)).toBe(32);
+    expect(frameOf(run, 'stun-end', 1)).toBe(54);
+    expect(run[54]?.texts).toMatchObject({ 'p2-action': 'neutral', advantage: '+22' });
+  });
+
+  it('a launcher: P2 falls, goes down on landing, and the advantage is measured at its wake-up', () => {
+    const run = ticks((frame) => [frame === 0 ? A6 : 0, 0], 90);
+    expect(run[6]?.texts).toMatchObject({
+      contact: 'P1 launcher hit',
+      'p2-action': 'stun falling 0',
+    });
+    const landed = frameOf(run, 'land', 1);
+    const free = frameOf(run, 'stun-end', 1);
+    expect(run[landed]?.texts['p2-action']).toBe('stun down 12');
+    expect(run[landed + 13]?.texts['p2-action']).toBe('stun wakeup 11');
+    expect(free).toBe(landed + 12 + 1 + 12);
+    expect(run[free - 1]?.texts.advantage).toBe('-');
+    const advantage = free - frameOf(run, 'move-end', 0);
+    expect(run[free]?.texts.advantage).toBe(`+${advantage}`);
+    expect([landed, free, advantage]).toEqual([48, 73, 45]);
   });
 });

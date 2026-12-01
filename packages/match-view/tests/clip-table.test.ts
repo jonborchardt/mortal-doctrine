@@ -23,6 +23,9 @@ const TABLE: ClipTable = {
   blockstun: { standing: clip('my-block-stand', 12), crouching: clip('my-block-crouch', 13) },
   airStun: clip('my-air-stun', 14),
   landing: clip('my-landing', 15),
+  falling: clip('my-falling', 3),
+  down: clip('my-down', 4),
+  wakeup: clip('my-wakeup', 12),
   idle: clip('my-idle', 16),
   walk: clip('my-walk', 7),
   crouch: clip('my-crouch', 18),
@@ -125,6 +128,21 @@ describe('clipFor', () => {
   it('holds an air stun on frame 0', () => {
     expect(shown(posed(stun('air', 0), 'airborne'))).toEqual(['my-air-stun', 0]);
     expect(shown(posed(stun('air', 9), 'standing'))).toEqual(['my-air-stun', 0]);
+  });
+
+  it('holds falling and down on frame 0 and shows the wake-up at duration minus frames left', () => {
+    const falling: CombatAction = {
+      kind: 'stun',
+      stun: 'falling',
+      frames: 0,
+      velocity: null,
+      down: 12,
+    };
+    expect(shown(posed(falling, 'airborne'))).toEqual(['my-falling', 0]);
+    expect(shown(posed(stun('down', 30), 'standing'))).toEqual(['my-down', 0]);
+    expect(shown(posed(stun('down', 0), 'crouching'))).toEqual(['my-down', 0]);
+    expect(shown(posed(stun('wakeup', 11), 'standing'))).toEqual(['my-wakeup', 1]);
+    expect(shown(posed(stun('wakeup', 0), 'crouching'))).toEqual(['my-wakeup', 12]);
   });
 
   it('shows a neutral fighter by its movement state', () => {

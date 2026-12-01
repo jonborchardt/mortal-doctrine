@@ -16,6 +16,7 @@ export {
   updateCombatHits,
   updateCombatLanding,
   updateProximityGuard,
+  WAKE_UP_FRAMES,
   type BlockEvent,
   type CombatAction,
   type CombatEvent,

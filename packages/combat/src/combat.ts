@@ -11,6 +11,8 @@ const frameCount = int32Schema.nonnegative();
 
 /** Frames without control after a fighter hit in the air lands. */
 export const LANDING_RECOVERY = 6;
+/** Ticks a knocked-down fighter takes to get up (the `wakeup` stun) before control returns. */
+export const WAKE_UP_FRAMES = 12;
 const positive = int32Schema.positive();
 
 /**
@@ -30,7 +32,9 @@ const velocitySchema = z.strictObject({ vx: int32Schema, vy: int32Schema }).read
  * defender is stunned, `pushback` its initial speed away from the attacker, and `launch` the
  * velocity an airborne defender gets instead. If the hit is blocked: `level` decides which guard
  * stops it, `blockstun` and `blockPushback` replace `hitstun` and `pushback`, and `chip`
- * (default 0) replaces `damage`.
+ * (default 0) replaces `damage`. Optional: `launchGrounded` (an unblocked hit gives a grounded
+ * defender `launch` too; needs `launch.vy` > 0) and `knockdown` (the defender goes `down` for
+ * `frames`: on the hit if grounded and `on` is `hit`, else when it lands).
  */
 const hitboxSchema = z
   .strictObject({
@@ -45,6 +49,20 @@ const hitboxSchema = z
     blockstun: frameCount,
     blockPushback: int32Schema.nonnegative(),
     chip: int32Schema.nonnegative().default(0),
+    launchGrounded: z.boolean().optional(),
+    knockdown: z
+      .strictObject({ on: z.enum(['hit', 'landing']), frames: frameCount })
+      .readonly()
+      .optional(),
+  })
+  .superRefine((hitbox, ctx) => {
+    if (hitbox.launchGrounded && hitbox.launch.vy <= 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['launch', 'vy'],
+        message: 'must be above 0 with launchGrounded',
+      });
+    }
   })
   .readonly();
 
@@ -58,7 +76,16 @@ const frameRangesOf = <T extends z.ZodType>(box: T) =>
     )
     .readonly();
 
-const STUN_KINDS = ['hitstun', 'blockstun', 'air-blockstun', 'air', 'landing'] as const;
+const STUN_KINDS = [
+  'hitstun',
+  'blockstun',
+  'air-blockstun',
+  'air',
+  'landing',
+  'falling',
+  'down',
+  'wakeup',
+] as const;
 
 const stanceSchema = z.enum(['standing', 'crouching', 'airborne']);
 
@@ -243,21 +270,42 @@ const actionSchema = z.discriminatedUnion('kind', [
       /**
        * `hitstun`: hit on the ground; `blockstun`: blocked on the ground; `air-blockstun`:
        * blocked in the air; `air`: falling until it lands; `landing`: recovery after landing in
-       * `air` or `air-blockstun`.
+       * `air` or `air-blockstun`; `falling`: `air` with a knockdown pending; `down`: knocked
+       * down; `wakeup`: getting up from `down`.
        */
       stun: z.enum(STUN_KINDS),
-      /** Unfrozen ticks of stun still to come (always 0 for `air`, which ends by landing). */
+      /**
+       * Unfrozen ticks of stun still to come (always 0 for `air` and `falling`, which end by
+       * landing).
+       */
       frames: frameCount,
       /** Not applied yet: goes to movement on the first unfrozen tick, away from the attacker. */
       velocity: velocitySchema.nullable(),
+      /** `falling` only (and required there): the `down` frames it lands into. */
+      down: frameCount.optional(),
     })
     .superRefine((action, ctx) => {
-      const max = action.stun === 'air' ? 0 : action.stun === 'landing' ? LANDING_RECOVERY : null;
+      const max =
+        action.stun === 'air' || action.stun === 'falling'
+          ? 0
+          : action.stun === 'landing'
+            ? LANDING_RECOVERY
+            : action.stun === 'wakeup'
+              ? WAKE_UP_FRAMES - 1
+              : null;
       if (max !== null && action.frames > max) {
         ctx.addIssue({
           code: 'custom',
           path: ['frames'],
           message: `must be at most ${max} for ${action.stun} stun`,
+        });
+      }
+      if ((action.stun === 'falling') !== (action.down !== undefined)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['down'],
+          message:
+            action.stun === 'falling' ? 'is required for falling stun' : 'is only for falling stun',
         });
       }
     })
@@ -383,12 +431,12 @@ export const combatSliceSchema = z
       const { action } = defender;
       if (
         attacker.combo &&
-        !(action.kind === 'stun' && ['hitstun', 'air', 'landing'].includes(action.stun))
+        !(action.kind === 'stun' && ['hitstun', 'air', 'landing', 'falling'].includes(action.stun))
       ) {
         ctx.addIssue({
           code: 'custom',
           path: [player, 'combo'],
-          message: 'a combo needs the opponent in hitstun, air or landing stun',
+          message: 'a combo needs the opponent in hitstun, air, falling or landing stun',
         });
       }
     }
@@ -447,7 +495,8 @@ export interface HitEvent extends SimulationEventEnvelope<'hit'> {
 export interface BlockEvent extends Omit<HitEvent, 'type'>, SimulationEventEnvelope<'block'> {}
 /**
  * A stun state began: `hitstun` (hit on the ground), `blockstun` (blocked on the ground),
- * `air-blockstun` (blocked in the air), `air` (hit in the air) or `landing`.
+ * `air-blockstun` (blocked in the air), `air` (hit in the air or launched), `landing`,
+ * `falling` (`air` with a knockdown pending), `down` (knocked down) or `wakeup` (getting up).
  */
 export interface StunStartEvent extends SimulationEventEnvelope<'stun-start'> {
   readonly player: 0 | 1;
@@ -465,7 +514,10 @@ export interface ComboEvent extends SimulationEventEnvelope<'combo'> {
   /** Scaled damage in total, before the health clamp. */
   readonly damage: number;
 }
-/** `attacker`'s combo ended with the defender's stun (phase 3, after its `stun-end`). */
+/**
+ * `attacker`'s combo ended: with the defender's stun (phase 3, after its `stun-end`) or when the
+ * defender went `down` (phase 5 after its `stun-start`, or phase 6 after the `combo`).
+ */
 export interface ComboEndEvent
   extends Omit<ComboEvent, 'type'>, SimulationEventEnvelope<'combo-end'> {}
 export type CombatEvent =
@@ -586,8 +638,9 @@ function cancelHolds(
 /**
  * Phase "combat actions", before movement. During hitstop the only thing that happens is that
  * this tick's commands enter each fighter's buffer. Otherwise, per player: a running move
- * advances one frame and ends (`move-end` `completed`) when it runs out; a `hitstun`,
- * `blockstun` or `landing` stun counts down and ends (`stun-end`) when it has run out, which also
+ * advances one frame and ends (`move-end` `completed`) when it runs out; a `down` stun that has
+ * run out becomes `wakeup` for `WAKE_UP_FRAMES` ticks (`stun-start` `wakeup`); any other stun
+ * but `air` and `falling` counts down and ends (`stun-end`) when it has run out, which also
  * ends the opponent's combo (`combo-end` directly after, and its `combo` becomes `null`; a
  * defender with `data.refillOnComboEnd` is back at `maxHealth` after this tick). Then
  * selection runs over the candidates, this tick's commands plus the buffered ones: a neutral
@@ -644,22 +697,13 @@ export function updateCombatActions(
         action = NEUTRAL;
       }
     } else if (action.kind === 'stun') {
-      if (action.stun !== 'air' && action.frames === 0) {
+      if (action.stun === 'down' && action.frames === 0) {
+        // Getting up: no control yet, and the combo already ended when it went down.
+        events.push(Object.freeze({ type: 'stun-start', frame, player, kind: 'wakeup' }));
+        action = { kind: 'stun', stun: 'wakeup', frames: WAKE_UP_FRAMES - 1, velocity: null };
+      } else if (action.stun !== 'air' && action.stun !== 'falling' && action.frames === 0) {
         events.push(Object.freeze({ type: 'stun-end', frame, player }));
-        const attacker = player === 0 ? 1 : 0;
-        const combo = slice[attacker].combo;
-        if (combo) {
-          events.push(
-            Object.freeze({
-              type: 'combo-end',
-              frame,
-              attacker,
-              defender: player,
-              hits: combo.hits,
-              damage: combo.damage,
-            }),
-          );
-        }
+        events.push(...comboEndEvents(slice, frame, player));
         action = NEUTRAL;
       } else {
         // The pending velocity goes to movement on this tick (`reactionMovement`).
@@ -737,9 +781,11 @@ export function updateCombatActions(
 
 /**
  * Phase "combat landing", after movement: a fighter in an `airborne` move who is grounded at the
- * end of the tick becomes neutral (`move-end` `landed`), and one in `air` stun or `air-blockstun`
- * enters `landing` stun for `LANDING_RECOVERY` frames (`stun-start` `landing`). Nothing happens during hitstop.
- * Pure.
+ * end of the tick becomes neutral (`move-end` `landed`), one in `air` stun or `air-blockstun`
+ * enters `landing` stun for `LANDING_RECOVERY` frames (`stun-start` `landing`), and one in
+ * `falling` stun goes `down` for its `down` frames (`stun-start` `down`), which ends the
+ * opponent's combo (`combo-end` directly after; `refillOnComboEnd` applies). Nothing happens
+ * during hitstop. Pure.
  */
 export function updateCombatLanding(
   slice: CombatSlice,
@@ -755,6 +801,12 @@ export function updateCombatLanding(
   const land = (player: 0 | 1): CombatAction => {
     const { action } = slice[player];
     const move = currentMove(slice[player]);
+    if (action.kind === 'stun' && action.stun === 'falling' && fighters[player].grounded) {
+      events.push(Object.freeze({ type: 'stun-start', frame, player, kind: 'down' }));
+      events.push(...comboEndEvents(slice, frame, player));
+      // The schema requires `down` on a `falling` stun; `?? 0` only satisfies the type.
+      return { kind: 'stun', stun: 'down', frames: action.down ?? 0, velocity: null };
+    }
     const falling =
       action.kind === 'stun' && (action.stun === 'air' || action.stun === 'air-blockstun');
     if (falling && fighters[player].grounded) {
@@ -769,7 +821,50 @@ export function updateCombatLanding(
     );
     return NEUTRAL;
   };
-  return { slice: replaceActions(slice, [land(0), land(1)]), events };
+  const landed = replaceActions(slice, [land(0), land(1)]);
+  return { slice: endCombosOnDown(landed), events };
+}
+
+/** A `combo-end` for the opponent's combo on `defender` with its totals, if it has one. */
+function comboEndEvents(slice: CombatSlice, frame: number, defender: 0 | 1): ComboEndEvent[] {
+  const attacker = defender === 0 ? 1 : 0;
+  const combo = slice[attacker].combo;
+  if (!combo) return [];
+  return [
+    Object.freeze({
+      type: 'combo-end',
+      frame,
+      attacker,
+      defender,
+      hits: combo.hits,
+      damage: combo.damage,
+    }),
+  ];
+}
+
+/**
+ * Ends every combo whose defender is `down`: `combo` becomes `null`, and a defender with
+ * `refillOnComboEnd` is back at `maxHealth`.
+ */
+function endCombosOnDown(slice: CombatSlice): CombatSlice {
+  const isDown = (player: 0 | 1) => {
+    const { action } = slice[player];
+    return action.kind === 'stun' && action.stun === 'down';
+  };
+  const ended = (player: 0 | 1): CombatSlice[number] => {
+    const fighter = slice[player];
+    const opponent = slice[player === 0 ? 1 : 0];
+    const refillsHealth =
+      isDown(player) && opponent.combo !== null && fighter.data.refillOnComboEnd;
+    const endsCombo = isDown(player === 0 ? 1 : 0) && fighter.combo !== null;
+    if (!refillsHealth && !endsCombo) return fighter;
+    return {
+      ...fighter,
+      ...(refillsHealth ? { health: fighter.data.maxHealth } : {}),
+      ...(endsCombo ? { combo: null } : {}),
+    };
+  };
+  return [ended(0), ended(1)];
 }
 
 /** Per fighter: is it in a move or stunned (and so not controllable by movement input)? */
@@ -851,7 +946,8 @@ export interface FighterBoxes {
 
 /**
  * Each fighter's current hurtboxes and active hitboxes in world space, mirrored by facing.
- * In a move: the frame's hitboxes, and the override hurtboxes if a range covers the frame;
+ * A fighter in `down` or `wakeup` stun has no hurtboxes. In a move: the frame's hitboxes, and the
+ * override hurtboxes if a range covers the frame;
  * otherwise the default hurtboxes of the fighter's stance and no hitboxes. `proximity` is the
  * move's proximity box on move frames `0..startup + active - 1`, absent otherwise. Exact: coordinates
  * are sums of int32 values (safe integers, possibly outside int32).
@@ -874,7 +970,10 @@ export function combatBoxes(
       action.kind === 'move'
         ? ranges.find((range) => range.from <= action.frame && action.frame <= range.to)?.boxes
         : undefined;
-    const hurtboxes = (move && boxesAt(move.hurtboxes)) ?? data.hurtboxes[stanceOf(fighter)];
+    const downed = action.kind === 'stun' && (action.stun === 'down' || action.stun === 'wakeup');
+    const hurtboxes = downed
+      ? []
+      : ((move && boxesAt(move.hurtboxes)) ?? data.hurtboxes[stanceOf(fighter)]);
     const hitboxes = (move && boxesAt(move.hitboxes)) ?? [];
     const proximity =
       move?.proximity && action.kind === 'move' && action.frame < move.startup + move.active
@@ -998,13 +1097,16 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * clamped at 0, and each attacker's action records the groups that hit or were blocked
  * (`connected`) and which of those were blocked (`blocked`). A
  * fighter that was hit reacts to the first unblocked hit it took (event order): its move ends
- * (`move-end` `interrupted`) and it enters `hitstun`, or `air` stun when airborne
- * (`stun-start`); a fighter that blocked every hit enters `blockstun`, or `air-blockstun` when
+ * (`move-end` `interrupted`) and it enters the hit's stun (`stun-start`): airborne or launched off the ground
+ * (`launchGrounded`), `falling` when the hit knocks down and `air` otherwise; grounded, `down`
+ * for a knockdown on hit and `hitstun` otherwise; a fighter
+ * that blocked every hit enters `blockstun`, or `air-blockstun` when
  * airborne, from the first block. A fighter entering a stun stops `guarding`. Both
  * fighters get the largest `hitstop` of the tick's hits and blocks. During hitstop nothing is
  * tested and the hitstop counts down instead. Events: `hit` and `block` by attacker, then by the
  * data position of each group's first active box; then per hit fighter in player order
- * `move-end`, `stun-start`; then per attacker whose combo grew `combo` with the new totals. Pure.
+ * `move-end`, `stun-start`; then per attacker whose combo grew `combo` with the new totals,
+ * followed by `combo-end` when its defender went `down` (that combo then ends on this tick). Pure.
  */
 export function updateCombatHits(
   slice: CombatSlice,
@@ -1120,14 +1222,7 @@ export function updateCombatHits(
             frames: first.blockstun,
             velocity: { vx: first.blockPushback, vy: 0 },
           }
-        : fighters[player].grounded
-          ? {
-              kind: 'stun',
-              stun: 'hitstun',
-              frames: hit.hitstun,
-              velocity: { vx: hit.pushback, vy: 0 },
-            }
-          : { kind: 'stun', stun: 'air', frames: 0, velocity: hit.launch };
+        : hitReaction(hit, fighters[player].grounded);
       events.push(Object.freeze({ type: 'stun-start', frame, player, kind: stun.stun }));
       return { ...withGuarding(fighter, false), action: stun };
     }
@@ -1147,18 +1242,58 @@ export function updateCombatHits(
   for (const attacker of PLAYERS) {
     const { combo } = results[attacker];
     if (!combo || combo === slice[attacker].combo) continue;
+    const defender = attacker === 0 ? 1 : 0;
     events.push(
       Object.freeze({
         type: 'combo',
         frame,
         attacker,
-        defender: attacker === 0 ? 1 : 0,
+        defender,
         hits: combo.hits,
         damage: combo.damage,
       }),
     );
+    // A knockdown on hit ends the combo on this tick.
+    const { action } = next[defender];
+    if (action.kind === 'stun' && action.stun === 'down') {
+      events.push(...comboEndEvents(next, frame, defender));
+    }
   }
-  return { slice: next, events };
+  return { slice: endCombosOnDown(next), events };
+}
+
+/**
+ * The stun an unblocked hit by `hit` gives a defender that is `grounded` at the end of the tick:
+ * `launch` for an airborne one or a grounded one with `launchGrounded` (`falling` with a
+ * `knockdown`, else `air`), `down` for a grounded one with a `knockdown` `on: 'hit'`, else
+ * `hitstun`.
+ */
+function hitReaction(hit: Hitbox, grounded: boolean): CombatAction & { kind: 'stun' } {
+  if (!grounded || hit.launchGrounded) {
+    return hit.knockdown
+      ? {
+          kind: 'stun',
+          stun: 'falling',
+          frames: 0,
+          velocity: hit.launch,
+          down: hit.knockdown.frames,
+        }
+      : { kind: 'stun', stun: 'air', frames: 0, velocity: hit.launch };
+  }
+  if (hit.knockdown?.on === 'hit') {
+    return {
+      kind: 'stun',
+      stun: 'down',
+      frames: hit.knockdown.frames,
+      velocity: { vx: hit.pushback, vy: 0 },
+    };
+  }
+  return {
+    kind: 'stun',
+    stun: 'hitstun',
+    frames: hit.hitstun,
+    velocity: { vx: hit.pushback, vy: 0 },
+  };
 }
 
 /**

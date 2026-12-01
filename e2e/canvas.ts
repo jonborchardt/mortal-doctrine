@@ -22,13 +22,23 @@ interface PixelBrowser {
   };
 }
 
-/** Colours at logical canvas points, read from a screenshot (no WebGL readback needed). */
-async function sampleCanvas(page: Page, points: readonly Point[]): Promise<Rgb[]> {
+/** Per-channel tolerance for a colour match. */
+const TOLERANCE = 24;
+
+/**
+ * Reads a screenshot of the canvas (no WebGL readback needed): the colours at logical canvas
+ * points and, given `colour`, how many pixels match it.
+ */
+async function readCanvas(
+  page: Page,
+  points: readonly Point[],
+  colour?: Rgb,
+): Promise<{ colours: Rgb[]; count: number }> {
   const canvas = arenaCanvas(page);
   const logicalWidth = Number(await canvas.getAttribute('width'));
   const png = (await canvas.screenshot()).toString('base64');
   return page.evaluate(
-    async ({ png, points, logicalWidth }) => {
+    async ({ png, points, logicalWidth, colour, tolerance }) => {
       const browser = globalThis as unknown as PixelBrowser;
       const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
       const bitmap = await browser.createImageBitmap(new Blob([bytes], { type: 'image/png' }));
@@ -37,7 +47,7 @@ async function sampleCanvas(page: Page, points: readonly Point[]): Promise<Rgb[]
       const context = new browser.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
       if (!context) throw new Error('No 2D context');
       context.drawImage(bitmap, 0, 0);
-      return points.map(({ x, y }): [number, number, number] => {
+      const colours = points.map(({ x, y }): [number, number, number] => {
         const [r = 0, g = 0, b = 0] = context.getImageData(
           Math.round(x * scale),
           Math.round(y * scale),
@@ -46,9 +56,25 @@ async function sampleCanvas(page: Page, points: readonly Point[]): Promise<Rgb[]
         ).data;
         return [r, g, b];
       });
+      let count = 0;
+      if (colour) {
+        const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+        for (let i = 0; i < data.length; i += 4) {
+          const near = [0, 1, 2].every(
+            (channel) => Math.abs((data[i + channel] ?? 0) - (colour[channel] ?? 0)) <= tolerance,
+          );
+          if (near) count++;
+        }
+      }
+      return { colours, count };
     },
-    { png, points, logicalWidth },
+    { png, points, logicalWidth, colour, tolerance: TOLERANCE },
   );
+}
+
+/** Number of canvas pixels within the colour tolerance of `colour`. */
+export async function countPixels(page: Page, colour: Rgb): Promise<number> {
+  return (await readCanvas(page, [], colour)).count;
 }
 
 /**
@@ -61,7 +87,7 @@ async function sampleCanvas(page: Page, points: readonly Point[]): Promise<Rgb[]
 export const COLOUR_POLL_TIMEOUT_MS = 15_000;
 
 const near = (actual: Rgb, expected: Rgb) =>
-  actual.every((channel, index) => Math.abs(channel - (expected[index] ?? 0)) <= 24);
+  actual.every((channel, index) => Math.abs(channel - (expected[index] ?? 0)) <= TOLERANCE);
 
 /** Polls until every point has (or, with `not`, lacks) its colour. */
 export async function expectColours(
@@ -71,7 +97,7 @@ export async function expectColours(
   await expect
     .poll(
       async () => {
-        const colours = await sampleCanvas(
+        const { colours } = await readCanvas(
           page,
           checks.map(({ point }) => point),
         );

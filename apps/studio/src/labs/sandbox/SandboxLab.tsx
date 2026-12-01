@@ -391,7 +391,7 @@ export function SandboxLab() {
               <td>Y</td>
             </tr>
             <tr>
-              <th scope="row">Heavy</th>
+              <th scope="row">Heavy (sweep when crouching)</th>
               <td>O</td>
               <td>3</td>
               <td>RB</td>
@@ -401,6 +401,12 @@ export function SandboxLab() {
               <td>J</td>
               <td>4</td>
               <td>A</td>
+            </tr>
+            <tr>
+              <th scope="row">Launcher</th>
+              <td>L</td>
+              <td>6</td>
+              <td>RT</td>
             </tr>
           </tbody>
         </table>
@@ -460,8 +466,9 @@ export function SandboxLab() {
         input tick by tick (the dummy is off meanwhile), and Stop loops it as Playback (raw left and
         right, so record on the side you play it on). Startup is the last move&apos;s; Frame
         advantage is the defender&apos;s first free frame minus the attacker&apos;s after the last
-        hit or block (positive: the attacker acts first); Last combo shows the live totals, then
-        those it ended with. Actions read move and frame, or stun and frames left.
+        hit or block (positive: the attacker acts first), and after a knockdown it reads - until the
+        wake-up ends; Last combo shows the live totals, then those it ended with. Actions read move
+        and frame, or stun and frames left.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

@@ -20,7 +20,7 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
-const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A6 } = InputBit;
 /** Player 1 stands on the right: back is RIGHT, and at the right wall holding it moves nothing. */
 const STAND_GUARD = RIGHT;
 const CROUCH_GUARD = RIGHT | DOWN;
@@ -70,6 +70,8 @@ const MOVES: readonly { id: string; start: number; inputs: (frame: number) => In
   { id: 'jump-attack', start: 1, inputs: (f) => (f === 0 ? UP : f === 1 ? A2 : 0) },
   { id: 'overhead', start: 0, inputs: (f) => (f === 0 ? A2 : 0) },
   { id: 'lunge', start: 0, inputs: (f) => (f === 0 ? A4 : 0) },
+  { id: 'sweep', start: 1, inputs: (f) => (f === 1 ? DOWN | A3 : f < 30 ? DOWN : 0) },
+  { id: 'launcher', start: 0, inputs: (f) => (f === 0 ? A6 : 0) },
   {
     id: 'special',
     start: 3,
@@ -91,11 +93,11 @@ const typed = (events: readonly SimulationEvent[], ...types: string[]) =>
   events.filter((event) => types.includes(event.type));
 
 describe('fixture move set', () => {
-  it('has a script for exactly the seven moves', () => {
+  it('has a script for exactly the nine moves', () => {
     expect(MOVES.map(({ id }) => id).sort()).toEqual(
       MOVE_SET_COMBAT_DATA.moves.map(({ id }) => id).sort(),
     );
-    expect(MOVES).toHaveLength(7);
+    expect(MOVES).toHaveLength(9);
   });
 
   describe.each(MOVES)('$id', ({ id, start, inputs }) => {
@@ -138,7 +140,13 @@ describe('fixture move set', () => {
       ]);
       const [attacker, defender] = ticks[firstActive]!.state.combat;
       expect(attacker.action).toMatchObject({ kind: 'move', frame: move.startup, connected: [0] });
-      expect(defender.action).toMatchObject({ kind: 'stun', stun: 'hitstun', frames: box.hitstun });
+      // The launcher launches (`falling`: it goes down when it lands), the sweep knocks down.
+      const reaction = box.launchGrounded
+        ? { stun: box.knockdown ? 'falling' : 'air', frames: 0 }
+        : box.knockdown?.on === 'hit'
+          ? { stun: 'down', frames: box.knockdown.frames }
+          : { stun: 'hitstun', frames: box.hitstun };
+      expect(defender.action).toMatchObject({ kind: 'stun', ...reaction });
       expect(defender.health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - box.damage);
       expect(defender.hitstop).toBe(box.hitstop);
     });

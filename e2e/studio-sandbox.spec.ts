@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arenaCanvas, expectColours, type Rgb } from './canvas';
+import { arenaCanvas, countPixels, expectColours, type Rgb } from './canvas';
 import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
 
 const SANDBOX = '/labs/sandbox';
@@ -849,4 +849,90 @@ test('arrow keys do not scroll the sandbox', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 300 });
   await page.goto(SANDBOX);
   await expectArrowKeysDoNotScroll(page, readout(page, 'frame'));
+});
+
+/** The overlay's hurtbox outline colour (`BOX_COLOURS.hurtbox`, #5aa9ff). */
+const HURTBOX: Rgb = [0x5a, 0xa9, 0xff];
+
+test('a sweep knocks player two down; it wakes up and the advantage shows', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
+  await expect(
+    page
+      .getByTestId('bindings')
+      .getByRole('row', { name: /^Launcher/ })
+      .getByRole('cell'),
+  ).toHaveText(['L', '6', 'RT']);
+  await button(page, 'Reset right corner').click();
+  await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000', advantage: '-' });
+
+  // Crouch (S) for a tick, then the sweep (S + O): it hits on its move frame 6, six ticks on,
+  // and player two is down for 30 (hitstop 4 first). Player one stands up once it is free.
+  await stepHolding(page, ['KeyS'], 1);
+  await stepHolding(page, ['KeyS', 'KeyO'], 1);
+  await stepHolding(page, ['KeyS'], 6);
+  await expectReadouts(page, {
+    contact: 'P1 sweep hit',
+    'p2-action': 'stun down 30',
+    advantage: '-',
+  });
+  // Tick 35 of the knockdown: down 6, both players' boxes drawn but player two has no hurtbox.
+  await stepHolding(page, [], 28);
+  await expectReadouts(page, { 'p1-action': 'neutral', 'p2-action': 'stun down 6' });
+  const downPixels = await countPixels(page, HURTBOX);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-sweep-down.png') });
+  await stepHolding(page, [], 7);
+  await expectReadouts(page, { 'p2-action': 'stun wakeup 11', advantage: '-' });
+  const wakeupPixels = await countPixels(page, HURTBOX);
+  await stepHolding(page, [], 5);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-sweep-wakeup.png') });
+  await stepHolding(page, [], 6);
+  await expectReadouts(page, { 'p2-action': 'stun wakeup 0', advantage: '-' });
+  // Control returns on the next tick: knockdown 30 + wake-up 12 − (27 − 1 − 6) = +22.
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, { 'p2-action': 'neutral', advantage: '+22' });
+  // Standing again, player two's hurtbox is back: its outline about doubles the hurtbox pixels,
+  // which while it was down and waking up were player one's alone.
+  expect(downPixels).toBeGreaterThan(0);
+  const standingPixels = await countPixels(page, HURTBOX);
+  expect(standingPixels).toBeGreaterThan(Math.max(downPixels, wakeupPixels) * 1.5);
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('a launcher launches player two, which falls and goes down on landing', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
+  await button(page, 'Reset right corner').click();
+  await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000' });
+
+  // The launcher (L) hits on its move frame 6; after the hitstop (5) player two lifts off.
+  await stepHolding(page, ['KeyL'], 1);
+  await stepHolding(page, [], 6);
+  await expectReadouts(page, {
+    contact: 'P1 launcher hit',
+    'p2-action': 'stun falling 0',
+    'p2-y': '0',
+  });
+  await stepHolding(page, [], 20);
+  await expect(readout(page, 'p2-action')).toHaveText('stun falling 0');
+  expect(await numberOf(page, 'p2-y')()).toBeGreaterThan(10_000);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-launcher-air.png') });
+  // It lands on the 48th tick after the press and is down for 12 (the launcher's knockdown).
+  await stepHolding(page, [], 22);
+  await expectReadouts(page, { 'p2-y': '0', 'p2-action': 'stun down 12', advantage: '-' });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-launcher-down.png') });
+  // Control on landing + 12 + 1 + 12; the launcher freed player one on tick 28: +45.
+  await stepHolding(page, [], 25);
+  await expectReadouts(page, { 'p2-action': 'neutral', advantage: '+45' });
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
 });

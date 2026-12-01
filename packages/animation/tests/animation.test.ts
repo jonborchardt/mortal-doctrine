@@ -1,4 +1,4 @@
-import { degToRad, radToDeg, type Vec2 } from '@mortal-doctrine/math';
+import { apply, degToRad, radToDeg, type Vec2 } from '@mortal-doctrine/math';
 import { evaluate, loadRig } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG, NON_HUMANOID_RIG } from '@mortal-doctrine/rig/testing';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,15 @@ import {
   type Interpolation,
   type PoseStage,
 } from '../src/index';
-import { INVALID_CLIPS, RAISE_STAFF, SMOOTH, WALK_CYCLE, WING_FLAP } from '../src/testing';
+import {
+  INVALID_CLIPS,
+  KNOCKED_DOWN,
+  RAISE_STAFF,
+  SMOOTH,
+  WAKE_UP,
+  WALK_CYCLE,
+  WING_FLAP,
+} from '../src/testing';
 
 const EPSILON = 1e-9;
 
@@ -376,5 +384,25 @@ describe('pose pipeline', () => {
     expect(runPipeline(mannequin, pose, [blendStage(other, 0.25)])).toEqual(
       blend(mannequin, pose, other, 0.25),
     );
+  });
+});
+
+describe('knockdown clips', () => {
+  /** Lowest world y of any bone's start or end: the floor is y = 0. */
+  const lowest = (pose: AnimatedPose) => {
+    const bones = evaluate(mannequin, pose).bones;
+    return Math.min(
+      ...bones.flatMap(({ transform }, index) => [
+        apply(transform, vec(0, 0)).y,
+        apply(transform, vec(mannequin.bones[index]?.length ?? 0, 0)).y,
+      ]),
+    );
+  };
+
+  it.each([KNOCKED_DOWN, WAKE_UP])('$id keeps the whole body above the floor', (data) => {
+    const clip = loadClip(data);
+    for (let frame = 0; frame <= clip.duration; frame++) {
+      expect(lowest(sample(clip, frame)), `frame ${frame}`).toBeGreaterThanOrEqual(0);
+    }
   });
 });
