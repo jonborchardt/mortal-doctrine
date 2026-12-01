@@ -206,7 +206,7 @@ mount.dispose();
   the poses is in `apps/studio/tests/integration-poses.test.ts`.
 - `tests/grounded.test.ts` keeps the placeholder mannequin standing on its origin (the pushbox
   bottom), standing and crouching: the fixture's rig (`STAGE.rig`) is the rig package's mannequin
-  plus a limb extension (arms, hips and legs, drawn behind the body), whose lowest drawn point is
+  plus a limb extension (arms, hips, a hip joint cover and legs, drawn behind the body), whose lowest drawn point is
   the feet and whose highest is still the bare mannequin's head. `tests/limbs.test.ts` checks a
   slot on every arm and leg bone and that, in every move clip, the right forearm ends where the
   held staff begins.

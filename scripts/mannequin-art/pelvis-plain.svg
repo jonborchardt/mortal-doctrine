@@ -1,0 +1,40 @@
+<!-- Hip joint cover: the top of the trousers. +x runs down from the hip pivot at the origin;
+     the thighs pivot at (0, -8) and (0, 8) and turn under this part. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="56" viewBox="0 -14 9 28">
+  <defs>
+    <path id="s" d="M-2,-13.8 L0,-13.8 C4,-13.8 6.5,-11 6.5,-8 C6.5,-5 7.5,-2.5 8.3,0 C7.5,2.5 6.5,5 6.5,8 C6.5,11 4,13.8 0,13.8 L-2,13.8Z"/>
+    <clipPath id="c"><use href="#s"/></clipPath>
+  </defs>
+  <use href="#s" fill="#9fb0cf"/>
+  <g clip-path="url(#c)" fill="none" stroke-linecap="round">
+    <path d="M-2,4.4 C2,5 5,6 9,5 L9,14 L-2,14Z" fill="#8497bd"/>
+    <path d="M-2,9.6 C2,10 4,10.4 7,9.8 L7,14 L-2,14Z" fill="#6a7da6"/>
+    <path d="M-2,-9.6 C2,-10 4,-10.4 7,-9.8 L7,-14 L-2,-14Z" fill="#bccbe6"/>
+    <path d="M4.6,-4 C6,-2 7,-1 9,0 C7,1 6,2 4.6,4Z" fill="#6a7da6"/>
+    <!-- centre seam and fly stitches -->
+    <line x1="-1" y1="0" x2="8.3" y2="0" stroke="#5b6d96" stroke-width=".4"/>
+    <line x1="1" y1="-.7" x2="1.6" y2=".7" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="2.6" y1="-.7" x2="3.2" y2=".7" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="4.2" y1="-.7" x2="4.8" y2=".7" stroke="#e9eefa" stroke-width=".3"/>
+    <line x1="5.8" y1="-.7" x2="6.4" y2=".7" stroke="#e9eefa" stroke-width=".3"/>
+    <!-- folds running to the crotch -->
+    <path d="M1,-11 C3,-8 5,-4 7.4,-1" stroke="#6a7da6" stroke-width=".45"/>
+    <path d="M.6,-7 C2.4,-5 4,-3 6,-1.2" stroke="#6a7da6" stroke-width=".4"/>
+    <path d="M1,11 C3,8 5,4 7.4,1" stroke="#5b6d96" stroke-width=".45"/>
+    <path d="M.6,7 C2.4,5 4,3 6,1.2" stroke="#5b6d96" stroke-width=".4"/>
+    <path d="M1.6,-11.2 C3.6,-8.2 5.4,-4.4 7.6,-1.6" stroke="#dde6f6" stroke-width=".3"/>
+    <path d="M3.4,-12.6 q2,1.6 2.4,4" stroke="#dde6f6" stroke-width=".35"/>
+    <path d="M3.4,12.6 q2,-1.6 2.4,-4" stroke="#5b6d96" stroke-width=".35"/>
+    <!-- drawstring -->
+    <path d="M0,-1.6 C2,-2.6 3.4,-4 4.4,-5.6" stroke="#e6dcc0" stroke-width=".5"/>
+    <path d="M0,1.6 C1.6,2.8 2.6,4.4 3.2,6.2" stroke="#e6dcc0" stroke-width=".5"/>
+    <circle cx="4.4" cy="-5.6" r=".6" fill="#d3c7a4"/>
+    <circle cx="3.2" cy="6.2" r=".6" fill="#d3c7a4"/>
+    <circle cx=".6" cy="-1.6" r=".4" fill="#5b6d96"/>
+    <circle cx=".6" cy="1.6" r=".4" fill="#5b6d96"/>
+    <!-- side seams -->
+    <line x1="0" y1="-11.6" x2="4.6" y2="-11" stroke="#5b6d96" stroke-width=".3"/>
+    <line x1="0" y1="11.6" x2="4.6" y2="11" stroke="#4d5e86" stroke-width=".3"/>
+    <use href="#s" stroke="#2b3350" stroke-width="1.1"/>
+  </g>
+</svg>

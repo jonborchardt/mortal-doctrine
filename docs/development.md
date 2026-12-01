@@ -16,6 +16,20 @@ Commands are listed in the [README](../README.md#commands). This page covers wor
   Orch's checks never run `pnpm dev`, and agents doing browser verification use Playwright specs
   rather than background dev servers.
 
+## Placeholder mannequin art
+
+The placeholder mannequin's part textures are rasterized from the SVG sources in
+`scripts/mannequin-art/`. After editing a source, regenerate the PNGs and commit them with it:
+
+```sh
+pnpm exec playwright install chromium   # once
+node scripts/mannequin-art.ts
+```
+
+No build or CI step runs the generator: the committed PNGs are what both apps serve. Chromium's
+antialiasing differs between machines, so a re-run elsewhere can change bytes without changing
+the art; commit regenerated PNGs only with a source change.
+
 ## Known technical debt
 
 None recorded.

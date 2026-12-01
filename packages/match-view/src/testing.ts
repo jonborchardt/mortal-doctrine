@@ -152,18 +152,30 @@ const LIMB_BONES = [
   'thigh-right',
   'shin-left',
   'shin-right',
+  'pelvis',
   'hips',
 ];
 
 /**
  * The mannequin's drawn limbs: one slot each on its arms, hips, thighs and shins, behind the
  * body. Without them the staff floats at the hand and the lowest drawn part is the spine, 110
- * world units above the feet.
+ * world units above the feet. `pelvis` is the hip joint cover: a bone pointing down from the
+ * hip pivot, whose part hides the thighs' tops as they turn (a sprite starts at its bone's
+ * pivot, so the `hips` part cannot reach below it).
  */
 const LIMBS: RigData = {
   schemaVersion: 1,
   id: 'limbs',
-  bones: [],
+  bones: [
+    {
+      id: 'pelvis',
+      parent: 'hips',
+      translation: { x: 0, y: 0 },
+      rotation: 180,
+      scale: { x: 1, y: 1 },
+      length: 8,
+    },
+  ],
   slots: LIMB_BONES.map((bone, index) => ({
     id: bone,
     bone,

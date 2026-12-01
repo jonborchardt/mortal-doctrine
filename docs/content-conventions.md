@@ -58,6 +58,8 @@ expected.
 - Visual assets (textures, atlases) live in files referenced by manifest, never inlined into
   TypeScript (small test fixtures excepted).
 - Replacing art must not require engine changes.
+- Part textures (`scripts/mannequin-art/`): the pivot is at the image's left centre, +x along
+  the bone. A parent part overlaps its child with a round cover, drawn under the child.
 
 ## Moves and boxes
 
