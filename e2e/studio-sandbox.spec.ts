@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arenaCanvas, expectColours, type Rgb } from './canvas';
+import { arenaCanvas, countPixels, expectColours, type Rgb } from './canvas';
 import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
 
 const SANDBOX = '/labs/sandbox';
@@ -854,42 +854,6 @@ test('arrow keys do not scroll the sandbox', async ({ page }) => {
 /** The overlay's hurtbox outline colour (`BOX_COLOURS.hurtbox`, #5aa9ff). */
 const HURTBOX: Rgb = [0x5a, 0xa9, 0xff];
 
-/** Canvas pixels within 24 per channel of `colour` (hurtbox outlines drawn on this frame). */
-async function pixelsOf(page: Page, colour: Rgb): Promise<number> {
-  const png = (await arenaCanvas(page).screenshot()).toString('base64');
-  return page.evaluate(
-    async ({ png, colour }) => {
-      const browser = globalThis as unknown as {
-        createImageBitmap(blob: Blob): Promise<{ readonly width: number; readonly height: number }>;
-        OffscreenCanvas: new (
-          width: number,
-          height: number,
-        ) => {
-          getContext(type: '2d'): {
-            drawImage(image: unknown, x: number, y: number): void;
-            getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
-          } | null;
-        };
-      };
-      const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
-      const bitmap = await browser.createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-      const context = new browser.OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
-      if (!context) throw new Error('No 2D context');
-      context.drawImage(bitmap, 0, 0);
-      const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
-      let count = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const near = [0, 1, 2].every(
-          (channel) => Math.abs((data[i + channel] ?? 0) - (colour[channel] ?? 0)) <= 24,
-        );
-        if (near) count++;
-      }
-      return count;
-    },
-    { png, colour },
-  );
-}
-
 test('a sweep knocks player two down; it wakes up and the advantage shows', async ({
   page,
 }, testInfo) => {
@@ -919,11 +883,11 @@ test('a sweep knocks player two down; it wakes up and the advantage shows', asyn
   // Tick 35 of the knockdown: down 6, both players' boxes drawn but player two has no hurtbox.
   await stepHolding(page, [], 28);
   await expectReadouts(page, { 'p1-action': 'neutral', 'p2-action': 'stun down 6' });
-  const downPixels = await pixelsOf(page, HURTBOX);
+  const downPixels = await countPixels(page, HURTBOX);
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-sweep-down.png') });
   await stepHolding(page, [], 7);
   await expectReadouts(page, { 'p2-action': 'stun wakeup 11', advantage: '-' });
-  const wakeupPixels = await pixelsOf(page, HURTBOX);
+  const wakeupPixels = await countPixels(page, HURTBOX);
   await stepHolding(page, [], 5);
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-sweep-wakeup.png') });
   await stepHolding(page, [], 6);
@@ -934,7 +898,7 @@ test('a sweep knocks player two down; it wakes up and the advantage shows', asyn
   // Standing again, player two's hurtbox is back: its outline about doubles the hurtbox pixels,
   // which while it was down and waking up were player one's alone.
   expect(downPixels).toBeGreaterThan(0);
-  const standingPixels = await pixelsOf(page, HURTBOX);
+  const standingPixels = await countPixels(page, HURTBOX);
   expect(standingPixels).toBeGreaterThan(Math.max(downPixels, wakeupPixels) * 1.5);
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);

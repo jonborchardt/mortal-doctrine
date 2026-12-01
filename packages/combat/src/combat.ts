@@ -804,6 +804,7 @@ export function updateCombatLanding(
     if (action.kind === 'stun' && action.stun === 'falling' && fighters[player].grounded) {
       events.push(Object.freeze({ type: 'stun-start', frame, player, kind: 'down' }));
       events.push(...comboEndEvents(slice, frame, player));
+      // The schema requires `down` on a `falling` stun; `?? 0` only satisfies the type.
       return { kind: 'stun', stun: 'down', frames: action.down ?? 0, velocity: null };
     }
     const falling =
@@ -853,13 +854,14 @@ function endCombosOnDown(slice: CombatSlice): CombatSlice {
   const ended = (player: 0 | 1): CombatSlice[number] => {
     const fighter = slice[player];
     const opponent = slice[player === 0 ? 1 : 0];
-    const refill = isDown(player) && opponent.combo !== null && fighter.data.refillOnComboEnd;
-    const own = isDown(player === 0 ? 1 : 0) && fighter.combo !== null;
-    if (!refill && !own) return fighter;
+    const refillsHealth =
+      isDown(player) && opponent.combo !== null && fighter.data.refillOnComboEnd;
+    const endsCombo = isDown(player === 0 ? 1 : 0) && fighter.combo !== null;
+    if (!refillsHealth && !endsCombo) return fighter;
     return {
       ...fighter,
-      ...(refill ? { health: fighter.data.maxHealth } : {}),
-      ...(own ? { combo: null } : {}),
+      ...(refillsHealth ? { health: fighter.data.maxHealth } : {}),
+      ...(endsCombo ? { combo: null } : {}),
     };
   };
   return [ended(0), ended(1)];
@@ -1095,7 +1097,9 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * clamped at 0, and each attacker's action records the groups that hit or were blocked
  * (`connected`) and which of those were blocked (`blocked`). A
  * fighter that was hit reacts to the first unblocked hit it took (event order): its move ends
- * (`move-end` `interrupted`) and it enters the stun of `hitReaction` (`stun-start`); a fighter
+ * (`move-end` `interrupted`) and it enters the hit's stun (`stun-start`): airborne or launched off the ground
+ * (`launchGrounded`), `falling` when the hit knocks down and `air` otherwise; grounded, `down`
+ * for a knockdown on hit and `hitstun` otherwise; a fighter
  * that blocked every hit enters `blockstun`, or `air-blockstun` when
  * airborne, from the first block. A fighter entering a stun stops `guarding`. Both
  * fighters get the largest `hitstop` of the tick's hits and blocks. During hitstop nothing is

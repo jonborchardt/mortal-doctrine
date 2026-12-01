@@ -755,7 +755,7 @@ export const LANDING: ClipData = defineClip('landing', 6, {
  * arms along the body.
  */
 const LYING = {
-  hips: { translation: at(0, 15), rotation: 180 },
+  hips: { translation: at(0, 23), rotation: 180 },
   'upper-arm-left': 170,
   'upper-arm-right': -170,
 };
@@ -785,13 +785,20 @@ export const KNOCKED_DOWN: ClipData = defineClip('down', 1, {
 });
 /**
  * 12 frames, as long as the wake-up (`WAKE_UP_FRAMES` in combat): from lying on the back up to
- * standing in the rest pose.
+ * standing in the rest pose. The hips rise as they turn, a little past standing height at frame
+ * 9, so the feet never sink below the floor.
  */
 export const WAKE_UP: ClipData = defineClip('wakeup', 12, {
   bones: {
     hips: {
-      translation: [key(0, LYING.hips.translation, SMOOTH), key(12, at(0, 90))],
-      rotation: [key(0, LYING.hips.rotation, SMOOTH), key(12, 90)],
+      translation: [
+        key(0, LYING.hips.translation),
+        key(3, at(0, 44)),
+        key(6, at(0, 72)),
+        key(9, at(0, 92)),
+        key(12, at(0, 90)),
+      ],
+      rotation: [key(0, LYING.hips.rotation), key(12, 90)],
     },
     'upper-arm-left': { rotation: [key(0, LYING['upper-arm-left'], SMOOTH), key(12, 90)] },
     'upper-arm-right': { rotation: [key(0, LYING['upper-arm-right'], SMOOTH), key(12, -90)] },

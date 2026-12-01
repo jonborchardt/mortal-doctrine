@@ -30,7 +30,7 @@ const noCrouchingHitstun: ClipTable = {
 };
 
 // @ts-expect-error a clip table needs the wake-up clip
-const noWakeUp: ClipTable = { moves, ...NEUTRAL, ...{ ...STUNS, wakeup: undefined } };
+const noWakeUp: ClipTable = { moves, ...NEUTRAL, ...STUNS, wakeup: undefined };
 
 // @ts-expect-error a clip table needs the walk clip
 const noWalk: ClipTable = { moves, ...STUNS, idle: CLIP, crouch: CLIP, air: CLIP };
