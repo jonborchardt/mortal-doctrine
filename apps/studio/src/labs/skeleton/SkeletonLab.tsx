@@ -312,7 +312,7 @@ export function SkeletonLab() {
         active), yellow dots are anchors. Evaluation is <code>@mortal-doctrine/rig</code>; that
         drawing is a lab-local debug view. The canvas beside it is the production{' '}
         <code>@mortal-doctrine/skeleton-renderer</code> renderable drawing the same rig and pose
-        with solid-colour placeholder textures, mirrored about the rig origin when facing left.
+        with placeholder textures, mirrored about the rig origin when facing left.
       </p>
     </section>
   );

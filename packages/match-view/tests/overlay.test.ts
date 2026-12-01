@@ -2,7 +2,12 @@
 // and release.
 import type { Graphics } from 'pixi.js';
 import { combatBoxes } from '@mortal-doctrine/combat';
-import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  FIXTURE_COMBAT_DATA,
+  FIXTURE_COMMANDS,
+  MOVE_SET_COMBAT_DATA,
+  MOVE_SET_COMMANDS,
+} from '@mortal-doctrine/combat/testing';
 import { pushboxOf } from '@mortal-doctrine/movement';
 import { worldToScreen, type RenderFrame, type View } from '@mortal-doctrine/renderer';
 import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/sim-core';
@@ -10,7 +15,7 @@ import { createInitialState, step, type SimulationState } from '@mortal-doctrine
 import { describe, expect, it } from 'vitest';
 import { createBoxOverlay, screenBoxes, type ScreenBox } from '../src/index';
 
-const { UP, DOWN, A3 } = InputBit;
+const { UP, DOWN, A2, A3 } = InputBit;
 
 /** The one Node API this file uses; the package is typed without Node's types. */
 interface NodeFs {
@@ -115,6 +120,39 @@ describe('screenBoxes', () => {
 
   it.each(CASES)('$name: every box of both players on screen', ({ state, boxes }) => {
     expect(screenBoxes(state, VIEW)).toEqual(boxes);
+  });
+
+  it('draws the proximity box of a move while it projects, under the hurtboxes', () => {
+    // Both players start the move set's overhead (12 startup + 3 active) on frame 0.
+    let state = createInitialState({
+      commands: MOVE_SET_COMMANDS,
+      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+    });
+    const kinds = () => screenBoxes(state, VIEW).map(({ kind, player }) => `${kind} ${player}`);
+    expect(kinds()).toEqual(['pushbox 0', 'hurtbox 0', 'pushbox 1', 'hurtbox 1']);
+    const proximity = () => screenBoxes(state, VIEW).filter(({ kind }) => kind === 'proximity');
+    for (let frame = 0; frame <= 14; frame++) {
+      state = step(state, frame === 0 ? [A2, A2] : [0, 0]).state;
+      expect(state.combat[0].action).toMatchObject({ move: 'overhead', frame });
+      // 16000 × 17500 sub-units in front of each fighter: 320 × 350 px, mirrored for player 1.
+      expect(proximity(), `move frame ${frame}`).toEqual([
+        box('proximity', 0, 580, 150, 320, 350),
+        box('proximity', 1, 1220, 150, 320, 350),
+      ]);
+    }
+    expect(kinds().slice(0, 4)).toEqual(['pushbox 0', 'proximity 0', 'hurtbox 0', 'hitbox 0']);
+    // The first recovery frame: no box any more.
+    state = step(state, [0, 0]).state;
+    expect(state.combat[0].action).toMatchObject({ move: 'overhead', frame: 15 });
+    expect(proximity()).toEqual([]);
+    // A move without a proximity box never has one.
+    state = createInitialState({
+      commands: MOVE_SET_COMMANDS,
+      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+    });
+    state = step(state, [A3, A3]).state;
+    expect(state.combat[0].action).toMatchObject({ move: 'heavy', frame: 0 });
+    expect(proximity()).toEqual([]);
   });
 
   it.each([

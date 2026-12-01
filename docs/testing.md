@@ -89,13 +89,18 @@ Every simulation-layer subsystem must show:
   on the dev-only `/__studio-ready` path, which answers once warmup has finished, so the first
   Studio test does not pay the cold start (ticket 0208). Readiness also waits for the shell entry
   (`src/main.tsx`) and for dependency pre-bundling to finish (ticket 0210).
+- A lazy lab's first assertion waits for the lab heading with a 30 s readiness budget, because
+  `goto` does not wait for the lazy chunk to load (ticket 0335).
 - Playwright runs one worker per four hardware threads, at most 3 and at least 1, because each
   worker renders WebGL in software (SwiftShader); the default of half the threads starved tests
   into timeouts (ticket 0213). The measurements are in the comment above `workers` in
   `playwright.config.ts`.
 - A test that steps a lab many ticks focuses the button once and presses `Enter` per tick: a
   click per tick re-runs the actionability check every time. Long scenarios are split into
-  separate tests rather than given more timeout (ticket 0212).
+  separate tests rather than given more timeout (ticket 0212). When the lab has a multi-tick
+  control (Advance 10 in the Simulation Lab and the Combat Sandbox), prefer it: fewer browser
+  round-trips make the test insensitive to load (ticket 0313). The helpers in
+  `e2e/studio-sandbox.spec.ts` show the pattern (ticket 0336).
 
 ## Visual evidence
 
