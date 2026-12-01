@@ -289,6 +289,9 @@ export function SandboxLab() {
           setPaused(!paused);
         })}
         {button('Step', paused, (actions) => actions.step())}
+        {button('Advance 10', paused, (actions) => {
+          for (let tick = 0; tick < 10; tick++) actions.step();
+        })}
         {button('Reset', true, (actions) => actions.reset())}
         {button('Reset left corner', true, (actions) => actions.reset('left'))}
         {button('Reset right corner', true, (actions) => actions.reset('right'))}
@@ -445,10 +448,10 @@ export function SandboxLab() {
       <p className="text-sm text-neutral-400">
         The full combat composition from the production packages, as on the game screen: a
         fighter&apos;s health refills when the combo against it ends, so play never stops. Pause,
-        then Step runs one tick with the keys held at that moment. Reset returns both fighters to
-        their start positions at full health; Reset left corner and Reset right corner then walk
-        both to that wall. Combat boxes draws each fighter&apos;s pushbox (grey), hurtboxes (blue)
-        and active hitboxes (red).
+        then Step runs one tick with the keys held at that moment and Advance 10 runs ten such
+        ticks. Reset returns both fighters to their start positions at full health; Reset left
+        corner and Reset right corner then walk both to that wall. Combat boxes draws each
+        fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes (red).
       </p>
       <p className="text-sm text-neutral-400">
         Training: a Player 2 dummy replaces player 2&apos;s keys and pad. Block all holds back while
