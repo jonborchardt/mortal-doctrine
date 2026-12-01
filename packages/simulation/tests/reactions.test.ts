@@ -34,6 +34,7 @@ import {
   type SimulationState,
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
+import { sorted } from './sorted-events';
 
 const { LEFT, RIGHT, UP, A1, A2, A3 } = InputBit;
 
@@ -600,9 +601,6 @@ describe('mirror symmetry', () => {
     }
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
-  /** Events of one tick in a player-independent order. */
-  const sorted = (events: readonly SimulationEvent[]) =>
-    events.map((event) => JSON.stringify(event, Object.keys(event).sort())).sort();
 
   const CASES: [name: string, state: SimulationState, inputs: InputProvider, ticks: number][] = [
     ['a hit mid-screen', at(40_000, 46_000), script([0, A1, 0]), 20],

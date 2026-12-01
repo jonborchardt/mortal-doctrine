@@ -25,6 +25,7 @@ import {
   type SimulationState,
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
+import { sorted } from './sorted-events';
 
 const { RIGHT, DOWN, A1, A2, A3 } = InputBit;
 /** Player 1 starts on the right: back is RIGHT. */
@@ -268,8 +269,6 @@ describe('mirror symmetry', () => {
     }
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
-  const sorted = (events: readonly SimulationEvent[]) =>
-    events.map((event) => JSON.stringify(event, Object.keys(event).sort())).sort();
 
   const CASES: [name: string, state: SimulationState, inputs: InputProvider, ticks: number][] = [
     [

@@ -25,6 +25,7 @@ import {
   type SimulationEvent,
   type SimulationState,
 } from '../src/index';
+import { sorted } from './sorted-events';
 
 const { RIGHT, UP, A1 } = InputBit;
 
@@ -275,8 +276,6 @@ describe('the juggle limit through step', () => {
       }
       return { ...mirrorEvent(event), player: swap(event.player) };
     };
-    const sorted = (events: readonly SimulationEvent[]) =>
-      events.map((event) => JSON.stringify(event, Object.keys(event).sort())).sort();
     /** Player 1 with player 0's data and player 0 with player 1's, the arena mirrored. */
     const mirrored = (state: SimulationState, width: number): SimulationState => {
       const [p0, p1] = state.fighters;
