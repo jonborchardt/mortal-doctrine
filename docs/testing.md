@@ -95,7 +95,9 @@ Every simulation-layer subsystem must show:
   `playwright.config.ts`.
 - A test that steps a lab many ticks focuses the button once and presses `Enter` per tick: a
   click per tick re-runs the actionability check every time. Long scenarios are split into
-  separate tests rather than given more timeout (ticket 0212).
+  separate tests rather than given more timeout (ticket 0212). When the lab has a multi-tick
+  control (the Simulation Lab's Advance 10), prefer it: fewer browser round-trips make the test
+  insensitive to load (ticket 0313).
 
 ## Visual evidence
 

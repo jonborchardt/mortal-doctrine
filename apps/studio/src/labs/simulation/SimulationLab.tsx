@@ -202,6 +202,11 @@ export function SimulationLab() {
       else runner.pause();
     });
   const stepFrame = () => control((session) => record(session, session.loop.stepOnce()));
+  // Many ticks per click, so stepping to a distant frame needs few round-trips (ticket 0313).
+  const advanceTen = () =>
+    control((session) => {
+      for (let i = 0; i < 10; i++) record(session, session.loop.stepOnce());
+    });
   const reset = () =>
     control(({ loop: { runner }, log }) => {
       runner.reset();
@@ -236,6 +241,14 @@ export function SimulationLab() {
           onClick={stepFrame}
         >
           Step
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={!ready || !paused}
+          onClick={advanceTen}
+        >
+          Advance 10
         </button>
         <button type="button" className={buttonClass} disabled={!ready} onClick={reset}>
           Reset
@@ -374,7 +387,8 @@ export function SimulationLab() {
       <p className="text-sm text-neutral-400">
         Player 1: ← → or A / D walk, ↑ or W jumps, ↓ or S crouches (buttons U I O J K L are recorded
         only). Player 2: numpad 4 / 6 / 8 / 5 or the first gamepad. Step uses held keys plus any key
-        tapped since the last tick.
+        tapped since the last tick. Advance 10 runs ten such ticks: held keys apply to all ten, a
+        tapped key only to the first.
       </p>
       {error && <p className="text-red-400">Renderer failed: {error}</p>}
     </section>

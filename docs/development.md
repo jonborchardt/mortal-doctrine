@@ -96,7 +96,8 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
 - The Simulation Lab shows target and measured tick rate, render FPS, simulation update time per
   display frame and frame CPU time (`renderer.frameCpuMs`: callbacks + scene update + draw
   submission; GPU time excluded). It also shows the seed, the RNG state, recent raw input
-  history per player (direction and button glyphs) and an event log with frame numbers. Its
+  history per player (direction and button glyphs) and an event log with frame numbers. While
+  paused, Step runs one tick and Advance 10 runs ten through the same path. Its
   rendering controls select the viewport (recreating the loop), toggle interpolation (with an
   alpha readout), register a lab-local fixture renderable in a chosen layer and pick its texture
   resolution; a readout lists every fixture's update count, destroy count and texture release. The game
