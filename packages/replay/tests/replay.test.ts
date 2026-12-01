@@ -1038,8 +1038,10 @@ describe('hashState', () => {
     // Re-pinned for M2.05: combat data gained `buffer` and `cancels`, each fighter's entry
     // `buffered`, and the move action `blocked`.
     // Re-pinned for M2.06: each fighter's combat entry gained `combo`.
-    expect(hashState(initial)).toBe('418e92f9');
-    expect(hashState(later)).toBe('c519b65c');
+    // Re-pinned for M2b.05: `schemaVersion` is 2 (the hashed text is `serializeState`'s); these
+    // two states themselves did not change.
+    expect(hashState(initial)).toBe('fb92522a');
+    expect(hashState(later)).toBe('3640210d');
   });
 });
 

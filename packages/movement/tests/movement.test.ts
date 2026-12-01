@@ -679,6 +679,38 @@ describe('locked fighters', () => {
   });
 });
 
+describe('guarding fighters', () => {
+  const arena = DEFAULT_ARENA_RULES;
+  const [p0, p1] = initialMovement([RAMPED_MOVEMENT_PARAMETERS, RAMPED_MOVEMENT_PARAMETERS], arena);
+  /** Player 0 at x 30000 walking back with `vx` -200 (it faces right); ramped friction is 45. */
+  const moving: MovementSlice = [{ ...p0, x: 30_000, vx: -200 }, p1];
+  const tick = (inputs: FrameInputs, guarding?: readonly [boolean, boolean]) =>
+    updateMovement(moving, { frame: 5, inputs, arena, ...(guarding ? { guarding } : {}) });
+
+  it('a guarding fighter does not walk: a horizontal input only decelerates', () => {
+    const idle = tick([0, 0]).slice[0];
+    expect(idle).toEqual({ ...moving[0], x: 29_845, vx: -155 });
+    for (const input of [LEFT, RIGHT, LEFT | RIGHT]) {
+      expect(tick([input, 0], [true, false]).slice[0], `input ${input}`).toEqual(idle);
+    }
+    // Not guarding, the same inputs walk; only the flagged player is affected.
+    expect(tick([LEFT, 0]).slice[0].vx).toBeLessThan(-200);
+    expect(tick([LEFT, LEFT], [true, false])).toMatchObject({
+      slice: [idle, tick([0, LEFT]).slice[1]],
+    });
+  });
+
+  it('a guarding fighter jumps, crouches and turns as without the flag', () => {
+    for (const input of [UP, UP | LEFT, UP | RIGHT, DOWN, DOWN | LEFT, 0]) {
+      expect(tick([input, 0], [true, false]), `input ${input}`).toEqual(tick([input, 0]));
+    }
+    expect(tick([UP | LEFT, 0], [true, false]).events).toEqual([
+      { type: 'jump', frame: 5, player: 0 },
+    ]);
+    expect(tick([LEFT, RIGHT], [false, false])).toEqual(tick([LEFT, RIGHT]));
+  });
+});
+
 describe('frozen ticks, applied velocities and pushed fighters', () => {
   const arena = DEFAULT_ARENA_RULES;
   const [p0, p1] = initialMovement([RAMPED_MOVEMENT_PARAMETERS, RAMPED_MOVEMENT_PARAMETERS], arena);
