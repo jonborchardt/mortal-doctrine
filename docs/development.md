@@ -166,7 +166,8 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   fixture with `PLAYGROUND_SESSION_OPTIONS`, so a fighter's health refills on the tick the combo
   against it ends and air blocking is on (a jumping fighter holding back blocks everything but
   the air-unblockable overhead; the box overlay shows the overhead's proximity guard box in
-  yellow). Pause/Play, Step (one tick with the keys held at that moment), Reset (start
+  yellow). Pause/Play, Step (one tick with the keys held at that moment), Advance 10 (ten such
+  ticks through the same path, paused only), Reset (start
   positions, full health, cleared effects and audio) and a Combat boxes toggle; readouts show
   the frame, each fighter's x, y, state, health and combo (the HUD's own view model), counts of
   hits, blocks, effects spawned and audio cues, render FPS and frame CPU time. Both players'

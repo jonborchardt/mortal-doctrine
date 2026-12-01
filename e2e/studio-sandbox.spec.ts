@@ -34,11 +34,19 @@ const readout = (page: Page, key: string) => page.getByTestId(`sandbox-${key}`);
 const numberOf = (page: Page, key: string) => async () =>
   Number(await readout(page, key).textContent());
 
-async function expectFixture(page: Page) {
-  for (const [key, text] of Object.entries(FIXTURE)) {
-    await expect(readout(page, key), key).toHaveText(text);
-  }
+/** Every readout in `expected` shows its text; waited for together, not one after another. */
+async function expectReadouts(
+  page: Page,
+  expected: Readonly<Record<string, string | number | RegExp>>,
+) {
+  await Promise.all(
+    Object.entries(expected).map(([key, text]) =>
+      expect(readout(page, key), key).toHaveText(typeof text === 'number' ? String(text) : text),
+    ),
+  );
 }
+
+const expectFixture = (page: Page) => expectReadouts(page, FIXTURE);
 
 /** Loads the lab and waits for its first drawn frame; it is running. */
 async function openLab(page: Page) {
@@ -66,53 +74,62 @@ async function openPaused(page: Page) {
 }
 
 /**
- * Runs one paused tick and waits for its drawn frame. Focus + Enter, not a click: a click per tick
- * waits for stability every time and overran the test timeout on a loaded machine (0333). Focus is
- * taken on every call because `approach()` and `pause()` click other buttons.
+ * Presses a button `times` times: focus once, then Enter each time. Not `click()` or
+ * `locator.press()`, which re-check the button on every call.
  */
+async function pressButton(page: Page, name: string, times: number) {
+  if (times < 1) return;
+  await button(page, name).focus();
+  for (let press = 0; press < times; press++) await page.keyboard.press('Enter');
+}
+
+/** Runs one paused tick and waits for its drawn frame. */
 async function stepTo(page: Page, frame: number) {
-  await button(page, 'Step').focus();
-  await page.keyboard.press('Enter');
+  await pressButton(page, 'Step', 1);
   await expect(readout(page, 'frame')).toHaveText(String(frame));
 }
 
-/** Runs `count` paused ticks with `keys` held throughout. */
+/**
+ * Runs `count` paused ticks with `keys` held throughout (Advance 10 for the tens, Step for the
+ * rest) and waits for the last one's drawn frame only. The ticks and the counts are the same as
+ * `count` single steps. Returns the frame it ends on.
+ */
 async function stepHolding(page: Page, keys: readonly string[], count: number) {
-  const start = await numberOf(page, 'frame')();
-  for (const key of keys) await page.keyboard.down(key);
-  for (let tick = 1; tick <= count; tick++) await stepTo(page, start + tick);
-  for (const key of keys) await page.keyboard.up(key);
+  const [start] = await Promise.all([
+    numberOf(page, 'frame')(),
+    ...keys.map((key) => page.keyboard.down(key)),
+  ]);
+  const end = start + count;
+  await pressButton(page, 'Advance 10', Math.floor(count / 10));
+  await pressButton(page, 'Step', count % 10);
+  await expect(readout(page, 'frame')).toHaveText(String(end));
+  await Promise.all(keys.map((key) => page.keyboard.up(key)));
+  return end;
 }
 
 /**
- * From a paused sandbox: plays while both players walk toward each other until the pushboxes
- * (6000 wide) are about to touch, then pauses. They meet mid-arena however long the pause takes
- * to land, so no later pushback reaches a wall (a wall contact has its own effect and cue). Only
- * the gap is waited for; every value asserted afterwards comes from stepped ticks. Returns the
- * paused frame.
+ * From a paused sandbox at the start positions (48000 apart): both players walk toward each
+ * other, 400 a tick each, for 60 stepped ticks, so their pushboxes (6000 wide) meet mid-arena and
+ * no later pushback reaches a wall (a wall contact has its own effect and cue). Returns the frame
+ * it ends on.
  */
 async function approach(page: Page) {
-  const keys = ['KeyD', 'Numpad4'];
-  for (const key of keys) await page.keyboard.down(key);
-  await button(page, 'Play').click();
-  await expect
-    .poll(async () => (await numberOf(page, 'p2-x')()) - (await numberOf(page, 'p1-x')()))
-    .toBeLessThan(7000);
-  await pause(page);
-  for (const key of keys) await page.keyboard.up(key);
-  return numberOf(page, 'frame')();
+  const frame = await stepHolding(page, ['KeyD', 'Numpad4'], 60);
+  const [p1, p2] = await Promise.all([numberOf(page, 'p1-x')(), numberOf(page, 'p2-x')()]);
+  expect(p2 - p1).toBeLessThan(7000);
+  return frame;
 }
 
 const COUNTS = ['hits', 'blocks', 'effects-spawned', 'cues'] as const;
 type Counts = Record<(typeof COUNTS)[number], number>;
-async function countsOf(page: Page): Promise<Counts> {
-  const entries = await Promise.all(
-    COUNTS.map(async (key) => [key, await numberOf(page, key)()] as const),
-  );
-  return Object.fromEntries(entries) as Counts;
+/** The text of each readout in `keys`, read together. */
+async function readoutsOf(page: Page, keys: readonly string[]): Promise<Record<string, string>> {
+  const texts = await Promise.all(keys.map((key) => readout(page, key).textContent()));
+  return Object.fromEntries(keys.map((key, index) => [key, texts[index] ?? '']));
 }
-async function expectCounts(page: Page, expected: Counts) {
-  for (const key of COUNTS) await expect(readout(page, key), key).toHaveText(String(expected[key]));
+async function countsOf(page: Page): Promise<Counts> {
+  const texts = await readoutsOf(page, COUNTS);
+  return Object.fromEntries(COUNTS.map((key) => [key, Number(texts[key])])) as Counts;
 }
 
 /** Collects page errors and console errors; each test ends expecting none. */
@@ -222,9 +239,9 @@ test('combat sandbox survives leaving and comes back running from the fixture', 
   expect(errors).toEqual([]);
 });
 
-test('both players move on stepped keyboard input, and each lands a light on the other', async ({
-  page,
-}) => {
+// The stepped-input, proximity, chain and training scenarios were one test each until 0336: they
+// timed out under parallel load, so each is split at its resets and steps in runs.
+test('both players move on stepped keyboard input', async ({ page }) => {
   test.slow();
   await openPaused(page);
 
@@ -246,17 +263,17 @@ test('both players move on stepped keyboard input, and each lands a light on the
     await expect(readout(page, `${id}-state`)).toHaveText('air');
     expect(await numberOf(page, `${id}-y`)()).toBeGreaterThan(0);
   }
+});
 
-  // Each player in turn walks in and lands its light (P1 `U`, P2 `1`): it connects on the
-  // fourth tick, for 30 of 1000, with one spark and one cue.
-  const strikes = [
-    { light: 'KeyU', defender: 'p2', attacker: 'p1' },
-    { light: 'Digit1', defender: 'p1', attacker: 'p2' },
-  ] as const;
-  for (const { light, defender, attacker } of strikes) {
-    await button(page, 'Reset').click();
-    await expect(readout(page, 'frame')).toHaveText('0');
-    await expectFixture(page);
+// Each player in turn walks in and lands its light (P1 `U`, P2 `1`): it connects on the fourth
+// tick, for 30 of 1000, with one spark and one cue.
+for (const { light, defender, attacker } of [
+  { light: 'KeyU', defender: 'p2', attacker: 'p1' },
+  { light: 'Digit1', defender: 'p1', attacker: 'p2' },
+] as const) {
+  test(`${attacker} walks in and lands its light on ${defender}`, async ({ page }) => {
+    test.slow();
+    await openPaused(page);
     const start = await approach(page);
     await stepHolding(page, [light], 1);
     await stepHolding(page, [], 2);
@@ -271,17 +288,17 @@ test('both players move on stepped keyboard input, and each lands a light on the
       'effects-spawned': before['effects-spawned'] + 1,
       cues: before.cues + 1,
     };
-    await expectCounts(page, after);
-    await expect(readout(page, `${defender}-health`)).toHaveText('0.970');
-    await expect(readout(page, `${attacker}-combo-hits`)).toHaveText('1');
-    await expect(readout(page, `${attacker}-combo-damage`)).toHaveText('30');
-    // Nothing more comes of the same hit.
-    for (let tick = 5; tick <= 8; tick++) {
-      await stepTo(page, start + tick);
-      await expectCounts(page, after);
-    }
-  }
-});
+    await expectReadouts(page, {
+      ...after,
+      [`${defender}-health`]: '0.970',
+      [`${attacker}-combo-hits`]: '1',
+      [`${attacker}-combo-damage`]: '30',
+    });
+    // Nothing more comes of the same hit in the next four ticks.
+    await stepHolding(page, [], 4);
+    await expectReadouts(page, after);
+  });
+}
 
 test('the lunge carries player one forward with its boxes, in open space and into the corner', async ({
   page,
@@ -337,40 +354,50 @@ test('the lunge carries player one forward with its boxes, in open space and int
   expect(errors).toEqual([]);
 });
 
-test('proximity guard holds player two in place; in the air it blocks the heavy but not the overhead', async ({
+test('outside the proximity guard box, player two walks back', async ({ page }) => {
+  const errors = collectErrors(page);
+  await openPaused(page);
+
+  // Outside the overhead's proximity box (16000 ahead; the fighters start 48000 apart), player
+  // two holding back (numpad 6) walks back as always.
+  await stepHolding(page, ['KeyI', 'Numpad6'], 1);
+  await expectReadouts(page, { 'p1-action': 'move overhead 0', 'p2-x': '72400' });
+  await stepHolding(page, ['Numpad6'], 1);
+  await expect(readout(page, 'p2-x')).toHaveText('72800');
+  expect(errors).toEqual([]);
+});
+
+/** Loads the lab paused at the fixture with the combat boxes shown, for review screenshots. */
+async function openPausedWithBoxes(page: Page) {
+  await openPaused(page);
+  const toggle = button(page, 'Combat boxes');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('proximity guard holds player two in place until it blocks the overhead', async ({
   page,
 }, testInfo) => {
   test.slow();
   const errors = collectErrors(page);
   const canvas = arenaCanvas(page);
-  await openPaused(page);
-  const toggle = button(page, 'Combat boxes');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await openPausedWithBoxes(page);
 
-  // Outside the overhead's proximity box (16000 ahead; the fighters start 48000 apart), player
-  // two holding back (numpad 6) walks back as always.
-  await stepHolding(page, ['KeyI', 'Numpad6'], 1);
-  await expect(readout(page, 'p1-action')).toHaveText('move overhead 0');
-  await expect(readout(page, 'p2-x')).toHaveText('72400');
-  await stepHolding(page, ['Numpad6'], 1);
-  await expect(readout(page, 'p2-x')).toHaveText('72800');
-
-  // Inside it, player two stays put from the overhead's move frame 0 until the hit on frame 12,
-  // which it then blocks standing.
-  await button(page, 'Reset').click();
-  await expect(readout(page, 'frame')).toHaveText('0');
+  // Inside the box, player two stays put from the overhead's move frame 0 until the hit on
+  // frame 12, which it then blocks standing.
   const start = await approach(page);
   await stepHolding(page, [], 1);
-  const guardedAt = await readout(page, 'p2-x').textContent();
+  const guardedAt = (await readout(page, 'p2-x').textContent()) ?? '';
   await page.keyboard.down('Numpad6');
   await stepHolding(page, ['KeyI'], 1);
   await expect(readout(page, 'p1-action')).toHaveText('move overhead 0');
   for (let frame = 1; frame <= 11; frame++) {
     await stepTo(page, start + 2 + frame);
-    await expect(readout(page, 'p1-action')).toHaveText(`move overhead ${frame}`);
-    await expect(readout(page, 'p2-x')).toHaveText(guardedAt ?? '');
-    await expect(readout(page, 'p2-action')).toHaveText('neutral');
+    await expectReadouts(page, {
+      'p1-action': `move overhead ${frame}`,
+      'p2-x': guardedAt,
+      'p2-action': 'neutral',
+    });
     // Review evidence: the yellow proximity box and player two's guard pose.
     if (frame === 6) {
       await canvas.screenshot({ path: testInfo.outputPath('sandbox-proximity-guard.png') });
@@ -378,15 +405,22 @@ test('proximity guard holds player two in place; in the air it blocks the heavy 
   }
   await expect(readout(page, 'blocks')).toHaveText('0');
   await stepTo(page, start + 14);
-  await expect(readout(page, 'blocks')).toHaveText('1');
-  await expect(readout(page, 'hits')).toHaveText('0');
-  await expect(readout(page, 'p2-action')).toHaveText('stun blockstun 10');
+  await expectReadouts(page, { blocks: '1', hits: '0', 'p2-action': 'stun blockstun 10' });
   await page.keyboard.up('Numpad6');
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('in the air, player two blocks the heavy and lands in recovery', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
 
   // Air block: the heavy (O) is out on its move frame 4; player two jumps back one tick before
   // (numpad 8 + 6) and keeps holding back, so it blocks at 3800 up.
-  await button(page, 'Reset').click();
-  await expect(readout(page, 'frame')).toHaveText('0');
   await approach(page);
   await stepHolding(page, [], 1);
   await stepHolding(page, ['KeyO'], 1);
@@ -394,62 +428,66 @@ test('proximity guard holds player two in place; in the air it blocks the heavy 
   await stepHolding(page, ['Numpad8', 'Numpad6'], 1);
   await expect(readout(page, 'p2-y')).toHaveText('1950');
   await stepHolding(page, ['Numpad6'], 1);
-  await expect(readout(page, 'p1-action')).toHaveText('move heavy 4');
-  await expect(readout(page, 'p2-y')).toHaveText('3800');
-  await expect(readout(page, 'blocks')).toHaveText('1');
-  await expect(readout(page, 'hits')).toHaveText('0');
-  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 10');
-  await expect(readout(page, 'p2-health')).toHaveText('0.995');
+  await expectReadouts(page, {
+    'p1-action': 'move heavy 4',
+    'p2-y': '3800',
+    blocks: '1',
+    hits: '0',
+    'p2-action': 'stun air-blockstun 10',
+    'p2-health': '0.995',
+  });
   // Hitstop 5: the next unfrozen tick is 6 ticks on. Review evidence: the block spark and the
   // blockstun pose in the air.
   await stepHolding(page, [], 2);
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-block.png') });
   await stepHolding(page, [], 4);
-  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 9');
-  await expect(readout(page, 'p2-y')).toHaveText('3800');
+  await expectReadouts(page, { 'p2-action': 'stun air-blockstun 9', 'p2-y': '3800' });
   // It falls 100 + 200 + … and lands on the ninth tick after that, still in air blockstun:
   // landing recovery.
   await stepHolding(page, [], 8);
-  await expect(readout(page, 'p2-action')).toHaveText('stun air-blockstun 1');
-  await expect(readout(page, 'p2-y')).toHaveText('200');
+  await expectReadouts(page, { 'p2-action': 'stun air-blockstun 1', 'p2-y': '200' });
   await stepHolding(page, [], 1);
-  await expect(readout(page, 'p2-y')).toHaveText('0');
-  await expect(readout(page, 'p2-action')).toHaveText('stun landing 6');
+  await expectReadouts(page, { 'p2-y': '0', 'p2-action': 'stun landing 6' });
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-block-landing.png') });
   await stepHolding(page, [], 7);
-  await expect(readout(page, 'p2-action')).toHaveText('neutral');
-  await expect(readout(page, 'hits')).toHaveText('0');
+  await expectReadouts(page, { 'p2-action': 'neutral', hits: '0' });
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('in the air, player two cannot block the overhead', async ({ page }, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
 
   // Air-unblockable: the overhead (I) is out on its move frame 12; player two jumps back two
   // ticks before and holds back, and is hit at 5550 up.
-  await button(page, 'Reset').click();
-  await expect(readout(page, 'frame')).toHaveText('0');
   await approach(page);
   await stepHolding(page, [], 1);
   await stepHolding(page, ['KeyI'], 1);
   await stepHolding(page, [], 9);
   await stepHolding(page, ['Numpad8', 'Numpad6'], 1);
   await stepHolding(page, ['Numpad6'], 2);
-  await expect(readout(page, 'p1-action')).toHaveText('move overhead 12');
-  await expect(readout(page, 'p2-y')).toHaveText('5550');
-  await expect(readout(page, 'hits')).toHaveText('1');
-  await expect(readout(page, 'blocks')).toHaveText('0');
-  await expect(readout(page, 'p2-action')).toHaveText('stun air 0');
+  await expectReadouts(page, {
+    'p1-action': 'move overhead 12',
+    'p2-y': '5550',
+    hits: '1',
+    blocks: '0',
+    'p2-action': 'stun air 0',
+  });
   await stepHolding(page, [], 2);
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-air-unblockable.png') });
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
-test('a guarded light is blocked; the unguarded chain shows its combo and the health refills', async ({
-  page,
-}, testInfo) => {
+test('a guarded light is blocked', async ({ page }, testInfo) => {
   test.slow();
   await openPaused(page);
-  const canvas = page.getByTestId('arena').locator('canvas');
 
   // Player two holds back (numpad 6, away from player one) on the tick the light connects.
-  let start = await approach(page);
+  await approach(page);
   await stepHolding(page, ['KeyU'], 1);
   await stepHolding(page, [], 2);
   const before = await countsOf(page);
@@ -460,23 +498,27 @@ test('a guarded light is blocked; the unguarded chain shows its combo and the he
     'effects-spawned': before['effects-spawned'] + 1,
     cues: before.cues + 1,
   };
-  await expectCounts(page, blocked);
   expect(blocked.hits).toBe(0);
-  await expect(readout(page, 'p2-health')).toHaveText('0.998');
-  await expect(readout(page, 'p1-combo-hits')).toHaveText('-');
-  await expect(readout(page, 'p1-combo-damage')).toHaveText('-');
-  for (let tick = 5; tick <= 7; tick++) {
-    await stepTo(page, start + tick);
-    await expectCounts(page, blocked);
-  }
-  await canvas.screenshot({ path: testInfo.outputPath('sandbox-block-spark.png') });
+  await expectReadouts(page, {
+    ...blocked,
+    'p2-health': '0.998',
+    'p1-combo-hits': '-',
+    'p1-combo-damage': '-',
+  });
+  // Nothing more comes of it in the next three ticks.
+  await stepHolding(page, [], 3);
+  await expectReadouts(page, blocked);
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-block-spark.png') });
+});
 
-  // Unguarded, the chain as `combatChainScript` times it: light, heavy four ticks later (in the
-  // light's hitstop, so it waits in the buffer), and the special's motion on ticks 16 to 18.
-  await button(page, 'Reset').click();
-  await expect(readout(page, 'frame')).toHaveText('0');
-  await expectFixture(page);
-  start = await approach(page);
+/**
+ * The chain as `combatChainScript` times it, from `approach()`: light, heavy four ticks later (in
+ * the light's hitstop, so it waits in the buffer), and the special's motion on ticks 16 to 18.
+ * The light hits on tick 3, the heavy on 11 and the special on 24. Returns a function that runs
+ * the ticks up to the drawn frame `offset` after the approach: a tick with keys alone, the ticks
+ * without up to the next one with keys as one run.
+ */
+function chainStepper(page: Page) {
   const keys: Record<number, string[]> = {
     0: ['KeyU'],
     4: ['KeyO'],
@@ -485,10 +527,21 @@ test('a guarded light is blocked; the unguarded chain shows its combo and the he
     18: ['KeyD', 'KeyI'],
   };
   let tick = 0;
-  /** Runs ticks up to the drawn frame `start + offset`, each with its keys held. */
-  const stepThrough = async (offset: number) => {
-    for (; tick < offset; tick++) await stepHolding(page, keys[tick] ?? [], 1);
+  return async (offset: number) => {
+    while (tick < offset) {
+      let next = tick + 1;
+      if (!keys[tick]) while (next < offset && !keys[next]) next++;
+      await stepHolding(page, keys[tick] ?? [], next - tick);
+      tick = next;
+    }
   };
+}
+
+test('the unguarded chain shows its combo', async ({ page }, testInfo) => {
+  test.slow();
+  await openPaused(page);
+  await approach(page);
+  const stepThrough = chainStepper(page);
   /**
    * Steps to just before tick `offset`, then runs it: that tick's hit adds one hit, one spark
    * and one cue. (Button presses flash and sound too, on their own ticks: 0, 4 and 18.)
@@ -497,7 +550,7 @@ test('a guarded light is blocked; the unguarded chain shows its combo and the he
     await stepThrough(offset);
     const before = await countsOf(page);
     await stepThrough(offset + 1);
-    await expectCounts(page, {
+    await expectReadouts(page, {
       ...before,
       hits: before.hits + 1,
       'effects-spawned': before['effects-spawned'] + 1,
@@ -505,131 +558,165 @@ test('a guarded light is blocked; the unguarded chain shows its combo and the he
     });
   };
 
-  // The light hits on tick 3, the heavy on 11 and the special on 24.
   await expect(readout(page, 'hits')).toHaveText('0');
   await expectHitOn(3);
   await expect(readout(page, 'p2-health')).toHaveText('0.970');
   await expectHitOn(11);
   await expect(readout(page, 'p1-combo-damage')).toHaveText('100');
-  await canvas.screenshot({ path: testInfo.outputPath('sandbox-mid-chain.png') });
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-mid-chain.png') });
   await expectHitOn(24);
-  const afterChain = await countsOf(page);
-  expect(afterChain.hits).toBe(3);
-  await expect(readout(page, 'p1-combo-hits')).toHaveText('3');
-  await expect(readout(page, 'p1-combo-damage')).toHaveText('220');
-  await expect(readout(page, 'p2-health')).toHaveText('0.780');
-  await expect(readout(page, 'p1-health')).toHaveText('1.000');
+  await expectReadouts(page, {
+    hits: '3',
+    'p1-combo-hits': '3',
+    'p1-combo-damage': '220',
+    'p2-health': '0.780',
+    'p1-health': '1.000',
+  });
   await page.screenshot({ path: testInfo.outputPath('sandbox-chain.png'), fullPage: true });
-
-  // The combo ends 27 ticks after the special hits, and player two's health is full again.
-  let refilledAfter = 0;
-  for (let step = 1; step <= 40 && !refilledAfter; step++) {
-    await stepTo(page, start + 25 + step);
-    if ((await readout(page, 'p2-health').textContent()) === '1.000') refilledAfter = step;
-    else await expect(readout(page, 'p2-health')).toHaveText('0.780');
-  }
-  expect(refilledAfter).toBe(27);
-  // Nothing more came of the chain meanwhile.
-  await expectCounts(page, afterChain);
 });
 
-test('training: the block dummy guards the heavy, a standing one is hit; recording loops; corner resets', async ({
+test('health refills on the tick the chain combo ends, 27 after its last hit', async ({ page }) => {
+  test.slow();
+  await openPaused(page);
+  const start = await approach(page);
+  await chainStepper(page)(25);
+  const afterChain = await countsOf(page);
+  expect(afterChain.hits).toBe(3);
+
+  // Player two's health is full again on the 27th tick, and on none before. The frame and the
+  // health are read as one list (in page order), so each health is the one drawn with its frame.
+  const frameAndHealth = page.locator(
+    '[data-testid="sandbox-frame"], [data-testid="sandbox-p2-health"]',
+  );
+  await button(page, 'Step').focus();
+  for (let step = 1; step <= 27; step++) {
+    await page.keyboard.press('Enter');
+    await expect(frameAndHealth, `tick ${step}`).toHaveText([
+      String(start + 25 + step),
+      step < 27 ? '0.780' : '1.000',
+    ]);
+  }
+  // Nothing more came of the chain meanwhile.
+  await expectReadouts(page, afterChain);
+});
+
+const dummy = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'Player 2 dummy' }).getByRole('button', { name, exact: true });
+async function selectDummy(page: Page, name: string) {
+  await dummy(page, name).click();
+  await expect(dummy(page, name)).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('training: the block dummy guards the heavy, a standing one is hit; corner resets', async ({
   page,
 }, testInfo) => {
   test.slow();
   await openPaused(page);
-  const dummy = (name: string) =>
-    page.getByRole('group', { name: 'Player 2 dummy' }).getByRole('button', { name, exact: true });
-  const select = async (name: string) => {
-    await dummy(name).click();
-    await expect(dummy(name)).toHaveAttribute('aria-pressed', 'true');
-  };
-  await expect(dummy('Off')).toHaveAttribute('aria-pressed', 'true');
-  for (const key of ['last-move', 'startup', 'contact', 'contact-damage', 'advantage', 'combo']) {
-    await expect(readout(page, key), key).toHaveText('-');
-  }
-  await expect(readout(page, 'p1-action')).toHaveText('neutral');
-  await expect(readout(page, 'p2-action')).toHaveText('neutral');
+  await expect(dummy(page, 'Off')).toHaveAttribute('aria-pressed', 'true');
+  await expectReadouts(page, {
+    'last-move': '-',
+    startup: '-',
+    contact: '-',
+    'contact-damage': '-',
+    advantage: '-',
+    combo: '-',
+    'p1-action': 'neutral',
+    'p2-action': 'neutral',
+  });
 
   // Block all: player one's heavy (`O`, startup 4) at close range is blocked, and is -4.
   await approach(page);
-  await select('Block all');
+  await selectDummy(page, 'Block all');
   const before = await countsOf(page);
   await stepHolding(page, ['KeyO'], 1);
-  await expect(readout(page, 'last-move')).toHaveText('P1 heavy');
-  await expect(readout(page, 'startup')).toHaveText('4');
-  await expect(readout(page, 'p1-action')).toHaveText('move heavy 0');
+  await expectReadouts(page, {
+    'last-move': 'P1 heavy',
+    startup: '4',
+    'p1-action': 'move heavy 0',
+  });
   await stepHolding(page, [], 4);
-  await expect(readout(page, 'blocks')).toHaveText(String(before.blocks + 1));
-  await expect(readout(page, 'contact')).toHaveText('P1 heavy block');
-  await expect(readout(page, 'contact-damage')).toHaveText('5');
-  await expect(readout(page, 'p2-action')).toHaveText('stun blockstun 10');
-  await expect(readout(page, 'advantage')).toHaveText('-');
+  await expectReadouts(page, {
+    blocks: before.blocks + 1,
+    contact: 'P1 heavy block',
+    'contact-damage': '5',
+    'p2-action': 'stun blockstun 10',
+    advantage: '-',
+  });
   await stepHolding(page, [], 30);
-  await expect(readout(page, 'advantage')).toHaveText(/^-\d+$/);
-  await expect(readout(page, 'advantage')).toHaveText('-4');
-  await expect(readout(page, 'blocks')).toHaveText(String(before.blocks + 1));
-  await expect(readout(page, 'hits')).toHaveText(String(before.hits));
-  await expect(readout(page, 'combo')).toHaveText('-');
+  await expectReadouts(page, {
+    advantage: '-4',
+    blocks: before.blocks + 1,
+    hits: before.hits,
+    combo: '-',
+  });
   await page.screenshot({
     path: testInfo.outputPath('sandbox-readouts-block.png'),
     fullPage: true,
   });
 
   // Stand: after walking back in, the same heavy hits, for 70 and +2.
-  await select('Stand');
+  await selectDummy(page, 'Stand');
   await stepHolding(page, ['KeyD'], 12);
   await stepHolding(page, ['KeyO'], 1);
   await stepHolding(page, [], 4);
-  await expect(readout(page, 'hits')).toHaveText(String(before.hits + 1));
-  await expect(readout(page, 'contact')).toHaveText('P1 heavy hit');
-  await expect(readout(page, 'contact-damage')).toHaveText('70');
-  await expect(readout(page, 'combo')).toHaveText('P1 1 hits 70 live');
-  await expect(readout(page, 'p2-action')).toHaveText('stun hitstun 16');
+  await expectReadouts(page, {
+    hits: before.hits + 1,
+    contact: 'P1 heavy hit',
+    'contact-damage': '70',
+    combo: 'P1 1 hits 70 live',
+    'p2-action': 'stun hitstun 16',
+  });
   await stepHolding(page, [], 30);
-  await expect(readout(page, 'advantage')).toHaveText('+2');
-  await expect(readout(page, 'combo')).toHaveText('P1 1 hits 70 ended');
-  await expect(readout(page, 'blocks')).toHaveText(String(before.blocks + 1));
+  await expectReadouts(page, {
+    advantage: '+2',
+    combo: 'P1 1 hits 70 ended',
+    blocks: before.blocks + 1,
+  });
   await page.screenshot({ path: testInfo.outputPath('sandbox-readouts-hit.png'), fullPage: true });
 
-  // Each corner reset leaves both fighters standing at that wall, at full health.
+  // Each corner reset leaves both fighters standing at that wall, at full health. Here, after
+  // the fight above, so the cleared advantage and hits mean something.
   for (const [name, p1, p2] of [
     ['Reset left corner', '3000', '9000'],
     ['Reset right corner', '87000', '93000'],
   ] as const) {
     await button(page, name).click();
-    await expect(readout(page, 'p1-x'), name).toHaveText(p1);
-    await expect(readout(page, 'p2-x'), name).toHaveText(p2);
-    for (const id of ['p1', 'p2']) {
-      await expect(readout(page, `${id}-state`)).toHaveText('idle');
-      await expect(readout(page, `${id}-health`)).toHaveText('1.000');
-    }
-    await expect(readout(page, 'advantage')).toHaveText('-');
-    await expect(readout(page, 'hits')).toHaveText('0');
+    await expectReadouts(page, {
+      'p1-x': p1,
+      'p2-x': p2,
+      'p1-state': 'idle',
+      'p2-state': 'idle',
+      'p1-health': '1.000',
+      'p2-health': '1.000',
+      advantage: '-',
+      hits: '0',
+    });
   }
+});
+
+test('training: a recording of player two loops as Playback', async ({ page }) => {
+  test.slow();
+  await openPaused(page);
+  const sources = ['Off', 'Stand', 'Block all', 'Playback'];
 
   // From the start positions (nobody to push): record three ticks of player two walking left
   // (numpad 4) and two of nothing; Stop plays them back in a loop.
-  await button(page, 'Reset').click();
-  await expect(readout(page, 'frame')).toHaveText('0');
-  await select('Stand');
+  await selectDummy(page, 'Stand');
   await button(page, 'Record').click();
   // The control keeps keyboard focus, and the selector shows what drives player two: its own
   // device, with no other choice until Stop.
   await expect(button(page, 'Stop')).toBeFocused();
-  await expect(dummy('Off')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dummy('Stand')).toHaveAttribute('aria-pressed', 'false');
-  for (const name of ['Off', 'Stand', 'Block all', 'Playback'])
-    await expect(dummy(name), name).toBeDisabled();
+  await expect(dummy(page, 'Off')).toHaveAttribute('aria-pressed', 'true');
+  await expect(dummy(page, 'Stand')).toHaveAttribute('aria-pressed', 'false');
+  for (const name of sources) await expect(dummy(page, name), name).toBeDisabled();
   await expect(readout(page, 'recording')).toHaveText('recording 0');
   await stepHolding(page, ['Numpad4'], 3);
   await expect(readout(page, 'recording')).toHaveText('recording 3');
   await stepHolding(page, [], 2);
   await button(page, 'Stop').click();
   await expect(button(page, 'Record')).toBeFocused();
-  await expect(dummy('Playback')).toHaveAttribute('aria-pressed', 'true');
-  for (const name of ['Off', 'Stand', 'Block all', 'Playback'])
-    await expect(dummy(name), name).toBeEnabled();
+  await expect(dummy(page, 'Playback')).toHaveAttribute('aria-pressed', 'true');
+  for (const name of sources) await expect(dummy(page, name), name).toBeEnabled();
   await stepHolding(page, [], 1);
   await expect(readout(page, 'recording')).toHaveText('5');
   // One step of the loop has run; nine more complete two loops: six ticks walking at 400.
@@ -642,20 +729,6 @@ test('a recorded player 2 fight plays back from Reset to the same frame, health 
   page,
 }, testInfo) => {
   test.slow();
-  /**
-   * `stepHolding` for long runs: Step runs its tick, sampling the held keys, in its click
-   * handler, so the same ticks run when the clicks are dispatched without Playwright's per-click
-   * actionability wait and only the last drawn frame is awaited. Step is checked enabled first.
-   */
-  const step = button(page, 'Step');
-  const stepRun = async (keys: readonly string[], count: number) => {
-    await expect(step).toBeEnabled();
-    const start = await numberOf(page, 'frame')();
-    for (const key of keys) await page.keyboard.down(key);
-    for (let tick = 0; tick < count; tick++) await step.dispatchEvent('click');
-    for (const key of keys) await page.keyboard.up(key);
-    await expect(readout(page, 'frame')).toHaveText(String(start + count));
-  };
   await openPaused(page);
   // Player one holds nothing throughout, so player two's take is the only input.
   await button(page, 'Record').click();
@@ -664,11 +737,11 @@ test('a recorded player 2 fight plays back from Reset to the same frame, health 
   // the light's hitstop, its heavy (3): the light hits on tick 103 and the heavy on 111, a
   // two-hit combo that is still live when the take ends on frame 120.
   const TICKS = 120;
-  await stepRun(['Numpad4'], 100);
+  await stepHolding(page, ['Numpad4'], 100);
   await stepHolding(page, ['Digit1'], 1);
   await stepHolding(page, [], 3);
   await stepHolding(page, ['Digit3'], 1);
-  await stepRun([], TICKS - 105);
+  await stepHolding(page, [], TICKS - 105);
   await expect(readout(page, 'frame')).toHaveText(String(TICKS));
   await expect(readout(page, 'recording')).toHaveText(`recording ${TICKS}`);
 
@@ -684,11 +757,7 @@ test('a recorded player 2 fight plays back from Reset to the same frame, health 
     'blocks',
     'combo',
   ] as const;
-  const read = async () =>
-    Object.fromEntries(
-      await Promise.all(KEYS.map(async (key) => [key, await readout(page, key).textContent()])),
-    ) as Record<(typeof KEYS)[number], string | null>;
-  const recorded = await read();
+  const recorded = await readoutsOf(page, KEYS);
   // Not trivially the fixture: the combo is live and player one has not refilled.
   expect(recorded).toMatchObject({
     'p1-health': '0.900',
@@ -700,19 +769,30 @@ test('a recorded player 2 fight plays back from Reset to the same frame, health 
     blocks: '0',
   });
   await button(page, 'Stop').click();
-  const dummy = page
-    .getByRole('group', { name: 'Player 2 dummy' })
-    .getByRole('button', { name: 'Playback', exact: true });
-  await expect(dummy).toHaveAttribute('aria-pressed', 'true');
+  await expect(dummy(page, 'Playback')).toHaveAttribute('aria-pressed', 'true');
 
   // Reset keeps Playback and restarts its loop: the same ticks give the same readouts.
   await button(page, 'Reset').click();
   await expect(readout(page, 'frame')).toHaveText('0');
   await expectFixture(page);
-  await expect(dummy).toHaveAttribute('aria-pressed', 'true');
-  await stepRun([], TICKS);
-  for (const key of KEYS) await expect(readout(page, key), key).toHaveText(recorded[key] ?? '');
+  await expect(dummy(page, 'Playback')).toHaveAttribute('aria-pressed', 'true');
+  await stepHolding(page, [], TICKS);
+  await expectReadouts(page, recorded);
   await page.screenshot({ path: testInfo.outputPath('sandbox-playback.png'), fullPage: true });
+});
+
+test('Advance 10 runs ten ticks with the held input, and only while paused', async ({ page }) => {
+  await openPaused(page);
+  const advance = button(page, 'Advance 10');
+  await page.keyboard.down('KeyD');
+  await advance.click();
+  await expectReadouts(page, { frame: '10', 'p1-x': '28000', 'p2-x': FIXTURE['p2-x'] });
+
+  // Running, it is disabled like Step, and the held key keeps walking player one.
+  await button(page, 'Play').click();
+  await expect(advance).toBeDisabled();
+  await expect.poll(numberOf(page, 'p1-x')).toBeGreaterThan(28_000);
+  await page.keyboard.up('KeyD');
 });
 
 // The page's global object as the gamepad stub sees it (this file is typechecked without DOM).
