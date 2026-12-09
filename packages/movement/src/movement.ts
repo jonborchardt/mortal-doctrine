@@ -87,6 +87,12 @@ export interface MovementContext {
    * velocity is unchanged. Omitted or `null` = none.
    */
   readonly place?: readonly [number | null, number | null];
+  /**
+   * Per fighter: held this tick (e.g. combat's projectile hitstop on its defender): rules 1–2 do
+   * not run for it, so it keeps its position and velocity and ignores `velocity` and its input;
+   * the rest of the rules still apply. Omitted = nobody.
+   */
+  readonly held?: readonly [boolean, boolean];
 }
 
 /** World-space velocity in sub-units/frame, both int32. */
@@ -208,11 +214,19 @@ export function updateMovement(
   const { frame, inputs, arena, locked = [false, false] } = context;
   if (context.frozen) return { slice, events: [] };
   const { velocity = [null, null], pushed = [false, false], guarding = [false, false] } = context;
+  const { held = [false, false] } = context;
   const { width } = arena;
-  const integrated = [
-    integrate(slice[0], inputs[0], locked[0], velocity[0], guarding[0]),
-    integrate(slice[1], inputs[1], locked[1], velocity[1], guarding[1]),
-  ] as const;
+  const integrateOf = (player: 0 | 1) =>
+    held[player]
+      ? { f: { ...slice[player] }, jumped: false }
+      : integrate(
+          slice[player],
+          inputs[player],
+          locked[player],
+          velocity[player],
+          guarding[player],
+        );
+  const integrated = [integrateOf(0), integrateOf(1)] as const;
   const drafts = [integrated[0].f, integrated[1].f] as const;
   for (const player of PLAYERS) {
     const placed = context.place?.[player];

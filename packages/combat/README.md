@@ -31,12 +31,15 @@ launched defender rebound off the arena wall or the ground, a limited number of 
 blocks, whiffs and being hit fill them, and a move or a cancel can cost an amount of one, so it
 starts only when the fighter has enough (see Resources). A move can be authored to start out of
 `hitstun` or `blockstun`, each under its own cost and restrictions; without that declaration a
-stunned fighter starts nothing (see Actions out of stun).
+stunned fighter starts nothing (see Actions out of stun). A move can spawn a projectile on an
+authored frame: an entity owned by the fighter that flies on its own, carries its own hitbox and
+hit data, and is gone on hit, on block, out of the arena or after its lifetime; opposing
+projectiles cancel each other (see Projectiles).
 
 **Non-goals.** Built elsewhere, on this package's state and events: the hit and block effects,
 sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
 #250), the Combat Sandbox and its training tools (`apps/studio`, M2.11 #251 and M2.12 #252).
-Extended mechanics, each an M2b ticket: projectiles (#327). Which resources a game has, their
+Which resources a game has, their
 sizes and their prices are M4 content decisions, and so is whether it has a burst or a guard
 cancel and what one costs: this package only lets a move be authored to start out of a stun. Not
 planned: moves that start out of `air`, `falling`, `air-blockstun`, `landing`, `down`, `wakeup`
@@ -51,7 +54,10 @@ bounce limits, air throws, command grabs, throw invulnerability on moves, a
 throw break by any input other than the throw command, hitting a downed fighter (OTG), ground
 tech or quick rise, wake-up options other than a buffered reversal, per-fighter wake-up length, guard break,
 parries, kara cancels, negative edge, plinking, per-move scaling modifiers, juggle points and
-proration by starter. KO, rounds and match flow are M4: health stays at 0 and nothing else
+proration by starter. Projectiles: several projectiles per move, homing, gravity or arcs, swept
+(tunnelling-proof) collision, reflecting or absorbing, projectile health or durability classes,
+projectile-invulnerable moves, a projectile started out of a stun, and its own art, animation or
+sound (the placeholder disc is `match-view`'s); per-fighter hitstop for strikes. KO, rounds and match flow are M4: health stays at 0 and nothing else
 happens. No character move lists: move sets are data passed in by the caller, and the ones here
 are `./testing` placeholders.
 
@@ -247,8 +253,8 @@ move and kind, or a kind that is not `hitstun` or `blockstun`).
 ## Phases and timing (D2)
 
 `step` runs: (1) input history, (2) commands, (3) **combat actions**, then the **proximity
-guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect events, then
-`frame + 1`.
+guard**, (4) movement, (5) **combat landing**, then the **projectiles**, (6) **combat hits**, (7)
+collect events, then `frame + 1`.
 
 - **Phase 3, `updateCombatActions`**, per fighter in player order, reads the start-of-tick
   fighters and this tick's `command` events. A running move's `frame` goes up by 1; if it reaches
@@ -282,17 +288,22 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   a grounded fighter in `air` stun or `air-blockstun` enters `landing` stun (`stun-start`, kind
   `landing`), and a grounded fighter in `falling` stun goes `down` for its `down` frames
   (`stun-start` `down`, then `combo-end` for the opponent's combo; see Knockdown and launchers).
-- **Phase 6, `updateCombatHits`**, reads the slice after phase 5, the end-of-tick fighters and
+- **Projectiles, `updateProjectiles`**, between phases 5 and 6, reads the slice after phase 5,
+  the end-of-tick fighters and the arena width: projectiles travel, expire or leave the arena, a
+  move on its spawn frame spawns one, and opposing projectiles clash (see Projectiles).
+- **Phase 6, `updateCombatHits`**, reads the slice after the projectiles, the end-of-tick fighters and
   this tick's raw input frames (for the guard only), so it sees exactly the boxes `combatBoxes`
   returns for the state after the tick (see Hits), connects throws first (see Throws), decides
   which hits are blocked (see
   Blocking), counts and scales combo hits and applies the juggle limit (see Combos), gives
   every fighter that was hit or blocked its reaction (see Hit reactions) and adds the hits' and
-  blocks' resource gains (see Resources).
+  blocks' resource gains (see Resources). It tests each fighter's projectiles after its strikes
+  and counts the projectiles' own hitstop down (see Projectiles).
 - **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
   frozen: phase 3 only records this tick's commands in the buffers, the proximity guard and
-  phase 5 return the slice unchanged, and phase 6 tests nothing and only lowers `hitstop` by 1. Each function decides
-  this from the slice it is given.
+  phase 5 and the projectiles return the slice unchanged, and phase 6 tests nothing and only
+  lowers `hitstop` by 1. Each function decides this from the slice it is given. A projectile's
+  hitstop is not this shared counter: it holds only its defender and itself (see Projectiles).
 
 So for a command that fires on frame F and a move of `T` frames:
 
@@ -516,8 +527,8 @@ rules (walls, separation limit, pushboxes) cut the steps short.
 ```ts
 { type: 'move-start', frame, player, move }
 { type: 'move-end', frame, player, move, reason: 'completed' | 'landed' | 'interrupted' | 'cancelled' }
-{ type: 'hit', frame, attacker, defender, move, damage, contact: { x, y }, counter?: true }
-{ type: 'block', frame, attacker, defender, move, damage, contact: { x, y } }
+{ type: 'hit', frame, attacker, defender, move, damage, contact: { x, y }, counter?: true, projectile?: id }
+{ type: 'block', frame, attacker, defender, move, damage, contact: { x, y }, projectile?: id }
 { type: 'stun-start', frame, player, kind: 'hitstun' | 'blockstun' | 'air-blockstun' | 'air' | 'landing' | 'falling' | 'down' | 'wakeup' | 'thrown' }
 { type: 'stun-end', frame, player }
 { type: 'combo', frame, attacker, defender, hits, damage }
@@ -525,6 +536,8 @@ rules (walls, separation limit, pushboxes) cut the steps short.
 { type: 'throw', frame, attacker, defender, move }
 { type: 'throw-tech', frame, player }
 { type: 'bounce', frame, player, surface: 'wall' | 'ground' }
+{ type: 'projectile-spawn', frame, player, id, move, x, y }
+{ type: 'projectile-remove', frame, player, id, reason: 'hit' | 'block' | 'expired' | 'off-screen' | 'clash' }
 ```
 
 Frozen, stamped with the processed frame; `move` is the move id. `hit` fields: `attacker` and
@@ -550,15 +563,22 @@ combo grew, once per attacker, with the new totals; `combo-end` directly follows
 `throw` is the connect tick of a throw (phase 6) and `throw-tech` the tick it is broken, once
 per breaking `player` (one event for a thrown fighter's break, one per fighter for two throws on
 one tick); a throw's damage is a `hit` (see Throws). `bounce` is the tick a fighter rebounds
-off `surface` (phase 5, see Counter-hits and bounces); it emits no `stun-start`.
+off `surface` (phase 5, see Counter-hits and bounces); it emits no `stun-start`. A projectile's
+`hit` or `block` has the owner as `attacker`, its spawning move as `move` and its `id` as
+`projectile` (absent on a strike's). `projectile-spawn` is the tick a move spawns projectile
+`id` of owner `player` at `x`, `y`; `projectile-remove` the tick it is gone, with the `reason`
+(see Projectiles).
 
 Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
 `stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`; a move started out of a stun is `stun-end`, `combo-end` if the opponent had a combo, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
-player, `bounce`, or `move-end` `landed` or `stun-start` `landing`; phase 6 every `hit` or `block` by
-attacker, within an attacker by the data position of each group's first box active on this
-frame, and then per fighter that was hit or blocked, in player order, `move-end` `interrupted`
+player, `bounce`, or `move-end` `landed` or `stun-start` `landing`; the projectiles by player,
+within a player `projectile-remove` (`expired`, `off-screen`) in list order and then its
+`projectile-spawn`, then the clash's `projectile-remove`s (player 0's first); phase 6 every `hit`
+or `block` by attacker, within an attacker by the data position of each group's first box active
+on this frame and then its projectiles' in list order, and then per fighter that was hit or blocked, in player order, `move-end` `interrupted`
 (if it was in a move) and `stun-start`, and then per attacker whose combo grew, in player order,
-`combo` (and `combo-end` directly after it if its defender went `down`). Phase 3 puts `combo-end`
+`combo` (and `combo-end` directly after it if its defender went `down`), and last the
+`projectile-remove` (`hit`, `block`) of each projectile at 0 hits, by owner. Phase 3 puts `combo-end`
 directly after the defender's `stun-end`, phase 5 directly after its `stun-start` `down`. So `land` precedes `move-end` `landed` and `stun-start`
 `landing`, `land` or `wall-contact` precedes the `bounce` it causes (a fighter already at the
 wall has no new `wall-contact`), a `hit` or `block` precedes the `move-end` and `stun-start` it causes, and player 0 precedes player 1 inside each
@@ -1371,6 +1391,95 @@ the special is counter-hit in its startup. Against a blocked light (tick 3, ende
 guard cancel started on 11 is active on 15, player 0 holding back blocks it, is free on 29 and
 its heavy hits the recovery on 33.
 
+## Projectiles (#327)
+
+A move with `projectile` spawns one projectile on an authored frame: a second kind of attacking
+entity, owned by the fighter, that flies on its own and hits with its own hitbox. It lives in the
+owner's entry of the slice, `projectiles` (spawn order; absent while there is none), so the
+slice stays the two-fighter tuple and the owner is the entry's player index.
+
+**Data.** `projectile: { frame, offset: { x, y }, velocity: { vx, vy }, hitbox, lifetime, hits?,
+limit? }`. `frame` is a move frame (below the move's total); `offset` is from the fighter origin,
+authored facing right and mirrored by facing; `velocity` is in sub-units a tick, `vx` toward the
+fighter's facing and `vy` > 0 up (constant: no gravity); `hitbox` has every field and rule of a
+strike hitbox (its `group` is unused), relative to the projectile position and mirrored by the
+facing it was spawned with; `lifetime` (positive) is the ticks it lives; `hits` (positive,
+default 1) the hits and blocks it has; `limit` (positive, default 1) how many projectiles of this
+move the fighter may have on screen. One projectile per move. A projectile's `gainOnHit` and
+`gainOnBlock` name declared resources like a strike's.
+
+**State.** Each projectile is `{ id, move, x, y, vx, vy, facing, age, hits, hold? }`: `id` is the
+tick it was spawned on (unique per owner: a fighter spawns at most one a tick), `move` the
+spawning move (its data is looked up in the owner's `data.moves`, not copied), `x`/`y` its
+position, `vx`/`vy` its world velocity, `facing` the facing its hitbox is mirrored by, `age` its
+unfrozen ticks since the spawn tick, `hits` what it has left, `hold` its own hitstop (below). The
+schema rejects duplicate ids of one owner, a `move` without `projectile` data and an `age` at or
+past the lifetime.
+
+**The projectile step** (`updateProjectiles`), between phases 5 and 6 on every unfrozen tick,
+from the end-of-tick fighters:
+
+1. **Travel.** Each projectile not held moves by its velocity and ages one tick. It is removed
+   when its age reaches `lifetime` (`expired`: spawned on tick `S`, it is alive after tick
+   `S + lifetime − 1` and gone on `S + lifetime`) or when its hitbox is wholly outside the arena
+   `0..width`, its right edge at or below 0 or its left edge at or above `width` (`off-screen`).
+   The simulation has no camera: off screen means out of the arena.
+2. **Spawn.** A fighter whose move shows its `projectile.frame` (after phase 3) spawns one at its
+   end-of-tick position plus the mirrored offset, with the mirrored velocity, age 0 and the
+   data's `hits`, appended to its list (`projectile-spawn`). If it already has `limit`
+   projectiles of that move, the move runs without spawning and there is no event. A move that
+   ends or is interrupted before its spawn frame spawns nothing.
+3. **Clash.** Each of player 0's projectiles, in list order, against each of player 1's whose
+   hitbox it strictly overlaps: both lose the smaller of their two `hits`, and those at 0 are
+   removed (`clash`). One hit against one removes both; two against one leaves the two-hit one
+   flying with 1. No hitstop and no other event.
+
+**Hits** (phase 6). After an attacker's strikes, each of its projectiles not held at the start of
+the tick is tested against the opponent's hurtboxes (the first overlapping hurtbox, as for a
+strike). A projectile's hit or block is an ordinary `hit` or `block`: the owner is the attacker,
+the spawning move the move, and every strike rule applies with the owner as the attacker — the
+guard (held back from the owner's position, the `level` table, `airUnblockable` of the spawning
+move, chip and blockstun), the counter-hit (a defender in the startup or active frames of its own
+move), the owner's combo, its `scaling` and `maxAirHits`, and the resource gains (to the owner
+for the hitbox's `gainOnHit` / `gainOnBlock`, to the defender for `gainOnBeingHit`). A
+projectile never hits its owner, and it passes through a fighter in a `throw` action or `thrown`
+stun; one that hits a thrower on the tick its throw would connect is the strike that beats the
+throw. It does not touch its owner's action: no `connected` group, no cancel condition. Each hit
+or block costs it one of `hits`; at 0 it is removed (`hit` or `block`).
+
+**Hitstop.** A projectile's hit or block does not set the shared `hitstop`. Instead, for its
+hitbox's `hitstop` `h` unfrozen ticks after the hit:
+
+- the defender is **held** (its stun's `hold`): it keeps its position and velocity (movement's
+  `held`, `heldFighters`), its stun does not count down, its pending velocity waits, its
+  `elapsed` (#339) and its throw protection do not count, phase 5 leaves it alone, and its
+  commands are only recorded in its buffer: no move starts, a `fromStun` move (a burst, a guard
+  cancel) included. The first tick after the hold is the stun's first unfrozen tick, so the stun
+  lasts its authored length after it; a burst pressed during the hold starts on that tick at the
+  earliest;
+- a projectile that survives the hit (hits left) is held too (its `hold`): it neither moves, ages
+  nor hits, and it hits again on the first tick after if it still overlaps;
+- the owner and everything else run on every tick.
+
+Phase 6 counts both holds down on unfrozen ticks only, so a strike's shared hitstop on the same
+ticks pauses them. A new hit on a held defender restarts its reaction (a projectile's with a new
+hold, a strike's with the shared hitstop). With a strike and a projectile on one defender on the
+same tick, the reaction is the first hit's in event order, the strike's. The frame advantage of a
+projectile hit therefore includes `h`, and depends on the distance it flew.
+
+**The corner.** A stun a projectile caused (hit or block; the stun's `projectile` flag) is never
+`pushed`: at a wall the defender is clamped and the owner, not in contact, stays where it is. A
+blocked strike at the wall still pushes the attacker back (see Pushback and the corner).
+
+**The owner.** A released projectile is independent of its owner: the owner being hit, thrown or
+knocked down does not remove it, and it still hits. Guard and pushback use the owner's position
+and facing, like a strike's: if the owner crosses over the defender while the projectile flies,
+the defender blocks and is pushed away from the owner, not along the projectile's travel.
+
+**Limits.** Overlap is tested once a tick, so two projectiles or a thin hurtbox can be skipped at
+high speed (no swept collision): keep a projectile's speed below its hitbox's width plus the
+narrowest hurtbox's (the fixture fireball: 600 a tick against 3000 + 4000).
+
 ## Box query (D6)
 
 `combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes, proximity?, throw? }` as world
@@ -1391,6 +1500,10 @@ keep data order:
   that has one and the move frame is in `0..startup + active − 1`; the key is absent otherwise.
 - `throw`: the move's throw box, placed the same way, while the fighter is in a throw move on
   an active frame; the key is absent otherwise (also during the paired sequence).
+
+`projectileBoxes(slice)` returns per fighter its projectiles' hitboxes in list order, as
+`WorldHitbox`es placed the same way around each projectile's position with the facing it was
+spawned with.
 
 The result is exact: coordinates are sums of int32 values, so they are safe integers but may lie
 outside int32. Nothing stores them. Pushboxes are not part of this query: use
@@ -1429,7 +1542,11 @@ Both messages contain the unknown command id.
 | `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
 | `updateProximityGuard(slice, { fighters, inputs })`                                        | Between phases 3 and 4: the `guarding` flags (#325). Pure        |
 | `updateCombatLanding(slice, { frame, fighters, walls })`                                   | Phase 5: rebounds, end airborne moves, landing recovery. Pure    |
+| `updateProjectiles(slice, { frame, fighters, width })`                                     | Between phases 5 and 6: travel, spawn, clash (#327). Pure        |
 | `updateCombatHits(slice, { frame, fighters, inputs })`                                     | Phase 6: hits, blocks, damage, reactions, hitstop (D8–D10). Pure |
+| `heldFighters(slice)`                                                                      | `[boolean, boolean]` for `MovementContext.held` (#327)           |
+| `projectileBoxes(slice)`, `Projectile`                                                     | Each fighter's projectile hitboxes (D6); the state type (#327)   |
+| `ProjectileSpawnEvent`, `ProjectileRemoveEvent`                                            | Event types (D5, #327)                                           |
 | `lockedFighters(slice)`                                                                    | `[boolean, boolean]` for `MovementContext.locked`: move or stun  |
 | `moveFrames(move)`, `movePhase(move, frame)`                                               | `T`; `startup`, `active` or `recovery` for a move frame          |
 | `combatBoxes(slice, fighters)`, `WorldBox`, `WorldHitbox`, `FighterBoxes`, `CombatFighter` | The box query (D6)                                               |
@@ -1498,6 +1615,14 @@ Out-of-stun fixtures (#339): the chord commands `BURST` (`burst`: A4 + A6 within
 of the move set. Neither has `after` or `limit`, so move-set states have no `elapsed` and no
 `stunUses`; tests add them to copies of the data.
 
+Projectile fixtures (#327): `FIREBALL` (the `fireball` command: quarter-circle forward + A3,
+which also fires `heavy`) in `MOVE_SET_COMMANDS`; `MOVE_SET_FIREBALL` (standing `fireball`,
+12 / 2 / 28, no hitbox of its own; on move frame 12 a projectile from 6000 in front and 10000 up,
+600 a tick forward, a 3000 × 3000 `mid` around it, 60 damage, `lifetime` 160, 1 hit, 1 on
+screen), in the move set ahead of `heavy`; `TWO_HIT_FIREBALL` (the same with `hits: 2`, not in
+the move set, for tests); and `FIREBALL_SCENARIO`, the Combat Lab scenario in which player 1
+throws it across `COMBAT_LAB_ARENA` at a standing player 2.
+
 Throw fixtures (#323): `THROW` (the A5 `throw` command) and `BACK_THROW` (`back-throw`: back on
 the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THROW` and
 `MOVE_SET_BACK_THROW` (standing, 3 / 2 / 20, the throw box `{ x: 1000, y: 5000, width: 5000,
@@ -1541,13 +1666,14 @@ Reaction data of the fixture hitboxes:
 | super             | 10        | 30        | 1800       | 600, 1400             | mid     | 16          | 1200            | 20     |
 | guard-cancel      | 5         | 24        | 1200       | 400, 900              | mid     | 8           | 400             | 2      |
 | burst             | 6         | 20        | 1200       | 500, 900              | mid     | 8           | 300             | 0      |
+| fireball          | 10        | 18        | 900        | 400, 1000             | mid     | 14          | 700             | 6      |
 
 ### The move set
 
 `MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `SUPER`,
-`LUNGE`, `LAUNCHER`, `THROW`, `BACK_THROW`, `GUARD_CANCEL` and `BURST`) is the small, complete
+`FIREBALL`, `LUNGE`, `LAUNCHER`, `THROW`, `BACK_THROW`, `GUARD_CANCEL` and `BURST`) is the small, complete
 move set the placeholder match is played with (`@mortal-doctrine/match-view/testing`, the
-Integration Lab): sixteen moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6 and the two resources (see Resource
+Integration Lab): seventeen moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6 and the two resources (see Resource
 fixtures above). `light` is `CHAIN_LIGHT` unchanged and `heavy` and `special` are
 `MOVE_SET_HEAVY` and `MOVE_SET_SPECIAL`, the chain fixture's with one more cancel each, so the
 chain is the cancel route light → heavy → special and not a seventh move; `MOVE_SET_SUPER` is the
@@ -1558,9 +1684,11 @@ is the one move with a `proximity` box and the one flagged `airUnblockable` (#32
 `MOVE_SET_SWEEP` and `MOVE_SET_LAUNCHER` are the two moves with a `knockdown` (#322), and
 `MOVE_SET_BACK_THROW` and `MOVE_SET_THROW` the two throws (#323), and `MOVE_SET_WALL_BOUNCE`
 and `MOVE_SET_GROUND_BOUNCE` the two moves with a `bounce` (#324), and `MOVE_SET_GUARD_CANCEL`
-and `MOVE_SET_BURST` the two moves with `fromStun` (#339). Move-list order is super,
-special, heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw,
-wall-bounce, ground-bounce, guard-cancel, burst: the super's command also fires `punch`, the special's `kick`, back +
+and `MOVE_SET_BURST` the two moves with `fromStun` (#339), and `MOVE_SET_FIREBALL` the one
+move with a `projectile` (#327). Move-list order is super,
+special, fireball, heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw,
+wall-bounce, ground-bounce, guard-cancel, burst: the super's command also fires `punch`, the special's `kick`, the
+fireball's `heavy`, back +
 A5 also fires `throw`, and the earlier move wins (the super only with 50 meter; without it the
 light starts); the two bounce moves are the only crouching moves of the `lunge` and
 `launcher` commands, so their place decides nothing. The guard cancel's chord (A3 + A4) also
@@ -1572,29 +1700,31 @@ crouching `heavy` and the launcher on its own A6 command on purpose: a crouching
 take the special's quarter-circle input (see Motion finished on its last direction's tick). All
 values are authored placeholders, chosen so each move has one job:
 
-| Move (`id`)     | Command, stance                    | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height)     | Why                                                                                                                                                       |
-| --------------- | ---------------------------------- | ----------------- | ------ | ----- | ------ | -------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `light`         | `punch` (A1), standing             | 3 / 2 / 6 (11)    | 30     | mid   | +5     | +1       | 3000, 8000, 5000, 2000           | Fastest move and the chain starter: safe, low damage, cancels on hit into heavy and special.                                                              |
-| `heavy`         | `heavy` (A3), standing             | 4 / 3 / 12 (19)   | 70     | mid   | +2     | −4       | 3000, 6000, 7000, 3000           | More reach and damage, punishable on block unless cancelled into special (hit or block).                                                                  |
-| `low`           | `punch` (A1), crouching            | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500            | Beats a standing guard; slower and weaker than the light, so guarding low is not free.                                                                    |
-| `jump-attack`   | `kick` (A2), airborne              | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500           | Beats a crouching guard from the air; long active window, reaches below the feet.                                                                         |
-| `overhead`      | `kick` (A2), standing              | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000           | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming. Proximity box 16000 ahead; air-unblockable.                       |
-| `special`       | `special` (↓ ↘ → + A2), standing   | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000           | The chain ender: most reach and damage, never safe on its own; cancels into the super on hit or block (frames 7..14).                                     |
-| `super`         | `super` (↓ ↘ → + A1), standing     | 8 / 4 / 24 (36)   | 200    | mid   | +3     | −11      | 2000, 4000, 11000, 7000          | Costs 50 meter: the biggest hit, and the special's cancel target.                                                                                         |
-| `lunge`         | `lunge` (A4), standing             | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000           | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.                                                                      |
-| `sweep`         | `heavy` (A3), crouching            | 6 / 3 / 18 (27)   | 70     | low   | +22    | −10      | 3000, 0, 7000, 2000              | Knocks down for 30 on hit (knockdown advantage); badly punishable on block.                                                                               |
-| `launcher`      | `launcher` (A6), standing          | 6 / 3 / 14 (23)   | 60     | mid   | —      | −6       | 2500, 5000, 5000, 6000           | Launches a grounded defender for a juggle; it goes down for 12 on landing.                                                                                |
-| `back-throw`    | `back-throw` (back + A5), standing | 3 / 2 / 20 (25)   | 90     | —     | +43    | —        | throw box 1000, 5000, 5000, 6000 | Beats a guard at close range; puts the defender 8000 behind, down for 30.                                                                                 |
-| `throw`         | `throw` (A5), standing             | 3 / 2 / 20 (25)   | 90     | —     | +43    | —        | throw box 1000, 5000, 5000, 6000 | Beats a guard at close range; puts the defender 8000 in front, down for 30.                                                                               |
-| `wall-bounce`   | `lunge` (↓ + A4), crouching        | 7 / 3 / 20 (30)   | 50     | mid   | —      | −12      | 3000, 2000, 6500, 5000           | Launches low toward the wall behind the defender, which rebounds once per combo for a follow-up and goes down for 20; 80 and hitstop 10 on a counter-hit. |
-| `ground-bounce` | `launcher` (↓ + A6), crouching     | 8 / 3 / 16 (27)   | 55     | mid   | —      | −8       | 2500, 3000, 5000, 6000           | Launches; the defender rebounds off the ground once per combo, still juggleable, and goes down for 16 on the next landing.                                |
-| `guard-cancel`  | `guard-cancel` (A3 + A4), standing | 4 / 3 / 20 (27)   | 40     | mid   | +2     | −14      | 2000, 5000, 9000, 6000           | Starts out of blockstun for 25 meter: beats an attacker who keeps attacking into a guard; blocked, it is punished.                                        |
-| `burst`         | `burst` (A4 + A6), standing        | 3 / 3 / 24 (30)   | 20     | mid   | +16    | −18      | −6000, 2000, 17000, 12000        | Starts out of hitstun for 1 focus: hits all around and knocks down for 30, ending the attacker's combo; blocked, it is punished.                          |
+| Move (`id`)     | Command, stance                    | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height)        | Why                                                                                                                                                       |
+| --------------- | ---------------------------------- | ----------------- | ------ | ----- | ------ | -------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `light`         | `punch` (A1), standing             | 3 / 2 / 6 (11)    | 30     | mid   | +5     | +1       | 3000, 8000, 5000, 2000              | Fastest move and the chain starter: safe, low damage, cancels on hit into heavy and special.                                                              |
+| `heavy`         | `heavy` (A3), standing             | 4 / 3 / 12 (19)   | 70     | mid   | +2     | −4       | 3000, 6000, 7000, 3000              | More reach and damage, punishable on block unless cancelled into special (hit or block).                                                                  |
+| `low`           | `punch` (A1), crouching            | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500               | Beats a standing guard; slower and weaker than the light, so guarding low is not free.                                                                    |
+| `jump-attack`   | `kick` (A2), airborne              | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500              | Beats a crouching guard from the air; long active window, reaches below the feet.                                                                         |
+| `overhead`      | `kick` (A2), standing              | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000              | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming. Proximity box 16000 ahead; air-unblockable.                       |
+| `special`       | `special` (↓ ↘ → + A2), standing   | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000              | The chain ender: most reach and damage, never safe on its own; cancels into the super on hit or block (frames 7..14).                                     |
+| `super`         | `super` (↓ ↘ → + A1), standing     | 8 / 4 / 24 (36)   | 200    | mid   | +3     | −11      | 2000, 4000, 11000, 7000             | Costs 50 meter: the biggest hit, and the special's cancel target.                                                                                         |
+| `lunge`         | `lunge` (A4), standing             | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000              | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.                                                                      |
+| `sweep`         | `heavy` (A3), crouching            | 6 / 3 / 18 (27)   | 70     | low   | +22    | −10      | 3000, 0, 7000, 2000                 | Knocks down for 30 on hit (knockdown advantage); badly punishable on block.                                                                               |
+| `launcher`      | `launcher` (A6), standing          | 6 / 3 / 14 (23)   | 60     | mid   | —      | −6       | 2500, 5000, 5000, 6000              | Launches a grounded defender for a juggle; it goes down for 12 on landing.                                                                                |
+| `back-throw`    | `back-throw` (back + A5), standing | 3 / 2 / 20 (25)   | 90     | —     | +43    | —        | throw box 1000, 5000, 5000, 6000    | Beats a guard at close range; puts the defender 8000 behind, down for 30.                                                                                 |
+| `throw`         | `throw` (A5), standing             | 3 / 2 / 20 (25)   | 90     | —     | +43    | —        | throw box 1000, 5000, 5000, 6000    | Beats a guard at close range; puts the defender 8000 in front, down for 30.                                                                               |
+| `wall-bounce`   | `lunge` (↓ + A4), crouching        | 7 / 3 / 20 (30)   | 50     | mid   | —      | −12      | 3000, 2000, 6500, 5000              | Launches low toward the wall behind the defender, which rebounds once per combo for a follow-up and goes down for 20; 80 and hitstop 10 on a counter-hit. |
+| `ground-bounce` | `launcher` (↓ + A6), crouching     | 8 / 3 / 16 (27)   | 55     | mid   | —      | −8       | 2500, 3000, 5000, 6000              | Launches; the defender rebounds off the ground once per combo, still juggleable, and goes down for 16 on the next landing.                                |
+| `guard-cancel`  | `guard-cancel` (A3 + A4), standing | 4 / 3 / 20 (27)   | 40     | mid   | +2     | −14      | 2000, 5000, 9000, 6000              | Starts out of blockstun for 25 meter: beats an attacker who keeps attacking into a guard; blocked, it is punished.                                        |
+| `burst`         | `burst` (A4 + A6), standing        | 3 / 3 / 24 (30)   | 20     | mid   | +16    | −18      | −6000, 2000, 17000, 12000           | Starts out of hitstun for 1 focus: hits all around and knocks down for 30, ending the attacker's combo; blocked, it is punished.                          |
+| `fireball`      | `fireball` (↓ ↘ → + A3), standing  | 12 / 2 / 28 (42)  | 60     | mid   | —      | —        | projectile −1500, −1500, 3000, 3000 | Throws a projectile from move frame 12 (6000 ahead, 10000 up, 600 a tick, 160 ticks): zoning at range; slow to throw, one on screen.                      |
 
 On hit and on block are the frame advantage of a hit on the first active frame:
 `hitstun − (T − 1 − k)` and `blockstun − (T − 1 − k)` with `T` the total and `k` the startup
 (see Hitstun and frame advantage); the sweep's on hit is its knockdown advantage, and a throw's
-is release to wake-up (see Throws; a throw cannot be blocked). The jumping
+is release to wake-up (see Throws; a throw cannot be blocked). The fireball's depends on how far its projectile flew,
+and includes its 10 ticks of hold. The jumping
 attack's depends on when it lands, the launcher's on hit on when the defender lands (+45
 against a standing defender at the wall, see Knockdown and launchers), and the bounce moves' on
 when the defender lands after its rebound (see Counter-hits and bounces). Boxes are in
@@ -1631,7 +1761,9 @@ with how each ended, a P1 buffer readout shows the buffered commands and their f
 the timeline has one row per move, with cancel windows labelled by condition and the cancelled
 frame and the frame a command was buffered on marked; a command buffered while player 1 is
 stunned (`CHAIN_STUN_SCENARIO`) is marked in a last row by its frame number. P1 and P2 combo
-readouts show each fighter's live combo (`3 hits, 220 damage`), or `-` without one.
+readouts show each fighter's live combo (`3 hits, 220 damage`), or `-` without one. Its
+fireball scenario (`FIREBALL_SCENARIO`) draws the projectile's hitbox as player 1's hitbox while
+it flies.
 
 ## Tests
 
@@ -1757,6 +1889,15 @@ start tick, the counterplay of each with exact ticks, a session with `after` and
 restore on every tick, the state round trip and the version-6 rejection) are in
 `packages/simulation/tests/stun-actions.test.ts`, and that session restored mid-stun and
 replayed in `packages/replay/tests/stun-actions.test.ts`.
+Projectiles: `tests/projectiles.test.ts` (the schema rejections with their paths, the step's
+travel, the `expired` and `off-screen` boundaries in both directions, the spawn and its limit,
+the clash, `projectileBoxes`, the hold in phases 3, 5 and 6 and in `reactionMovement`); through
+`step` (spawn in both facings, flight, each removal reason, the limit, combo scaling, the guard
+table per level, the counter-hit, `maxAirHits`, never the owner, the hold with the burst and
+`elapsed`, the corner against a strike, the owner hit or thrown after the release and hit before
+the spawn, the state round trip and the version-7 rejection, restore on every tick) in
+`packages/simulation/tests/projectiles.test.ts`, and a session with fireballs from both players
+restored mid-flight and replayed in `packages/replay/tests/projectiles.test.ts`.
 The whole system with the move set (M2.13 #253): `apps/studio/tests/integration-soak.test.ts`
 (every move of the move set starts in ten simulated minutes, under seeded restores and replay),
 `integration-mirror.test.ts` (a 7,800-frame scripted fight with hits, blocks and combos equals

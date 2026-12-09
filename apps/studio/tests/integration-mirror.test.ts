@@ -10,8 +10,9 @@ import {
 import { expect, it } from 'vitest';
 import { scriptedInputs } from '../src/labs/integration/session';
 
-// The seeded script's blocks in these frames fall on 1471, 2371 and 3917 (`integration-soak`'s
-// run); the first burst starts on 1692 and the guard cancel on 2376.
+// The seeded script's blocks in these frames fall on 389 and 5801 (`integration-soak`'s run); the
+// first burst starts on 1789, the guard cancel on 5220 (out of a throw tech's blockstun), and
+// fireballs spawn on 92, 3222 (player 1's, which leaves the arena), 3475 and 7395.
 const FRAMES = 7800;
 
 const swap = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);
@@ -33,7 +34,25 @@ function mirrorOf(event: SimulationEvent, width: number): SimulationEvent {
   if (event.type === 'combo' || event.type === 'combo-end' || event.type === 'throw') {
     return { ...event, attacker: swap(event.attacker), defender: swap(event.defender) };
   }
+  if (event.type === 'projectile-spawn') {
+    return { ...event, player: swap(event.player), x: width - event.x };
+  }
   return { ...mirrorEvent(event), player: swap(event.player) };
+}
+
+/**
+ * A fighter's combat entry as the mirrored fight has it: its projectiles mirrored like a
+ * fighter.
+ */
+function mirrorCombat(fighter: SimulationState['combat'][number], width: number) {
+  if (!fighter.projectiles) return fighter;
+  const projectiles = fighter.projectiles.map((projectile) => ({
+    ...projectile,
+    x: width - projectile.x,
+    vx: 0 - projectile.vx,
+    facing: projectile.facing === 1 ? (-1 as const) : (1 as const),
+  }));
+  return { ...fighter, projectiles };
 }
 
 /** A tick's events in a canonical order: same-tick events of the two players may swap order. */
@@ -84,7 +103,10 @@ it(
         mirrorFighter(p1, width),
         mirrorFighter(p0, width),
       ]);
-      expect(other.state.combat, `combat after tick ${tick}`).toEqual([c1, c0]);
+      expect(other.state.combat, `combat after tick ${tick}`).toEqual([
+        mirrorCombat(c1, width),
+        mirrorCombat(c0, width),
+      ]);
       expect(sorted(other.events), `events of tick ${tick}`).toEqual(
         sorted(events.map((event) => mirrorOf(event, width))),
       );

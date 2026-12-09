@@ -133,6 +133,20 @@ describe('block', () => {
     };
     expect(dummy.input('block', swapped)).toBe(LEFT);
   });
+
+  it("guards while player 1's fireball flies, after its move has ended", () => {
+    // From the start positions: the fireball starts on 3, ends on 45 and arrives after that.
+    const presses = [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3];
+    const { contacts, events, states } = run((frame) => presses[frame] ?? 0, 'block', 200);
+    expect(states[50]?.combat[0].action).toEqual({ kind: 'neutral' });
+    expect(states[50]?.combat[0].projectiles).toHaveLength(1);
+    expect(contacts).toHaveLength(1);
+    expect(contacts[0]).toMatch(/ block$/);
+    expect(events.find((event) => event.type === 'block')).toMatchObject({
+      move: 'fireball',
+      projectile: 15,
+    });
+  });
 });
 
 describe('block-after-first-hit', () => {

@@ -806,6 +806,32 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
+  /**
+   * 12 / 2 / 28: both hands drawn back to the hip, then pushed out together at chest height on
+   * frame 12, when the projectile leaves them; held through the active frames, then a slow return.
+   */
+  fireball: defineClip('fireball', 42, {
+    bones: {
+      hips: {
+        translation: [
+          key(0, at(0, 90)),
+          key(8, at(-8, 86)),
+          key(12, at(10, 84)),
+          key(14, at(10, 84)),
+          key(42, at(0, 90)),
+        ],
+      },
+      spine: { rotation: [key(0, 0), key(8, 15), key(12, -20), key(14, -20), key(42, 0)] },
+      'upper-arm-left': {
+        rotation: [key(0, -170), key(8, -200), key(12, -95), key(14, -95), key(42, -170)],
+      },
+      'upper-arm-right': {
+        rotation: [key(0, -150), key(8, -200), key(12, -95), key(14, -95), key(42, -150)],
+      },
+      'hand-right': { rotation: [key(0, 60), key(8, 90), key(12, 20), key(14, 20), key(42, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
 };
 
 /**

@@ -1,4 +1,5 @@
 import {
+  assertInt32,
   InputBit,
   int32Schema,
   scaleRatio,
@@ -223,6 +224,27 @@ const throwSchema = z
   })
   .readonly();
 
+/**
+ * A projectile (`Move.projectile`): on move frame `frame` the move spawns one at the fighter's
+ * origin plus `offset` (authored facing right, mirrored by facing). It flies at `velocity`
+ * (sub-units/frame; `vx` toward the fighter's facing, `vy` > 0 up) and carries `hitbox` (a strike
+ * hitbox, relative to the projectile position, mirrored by the facing it was spawned with; its
+ * `group` is unused). It is removed after `lifetime` ticks, once wholly out of the arena, after
+ * `hits` hits or blocks (default 1), or in a clash. A fighter has at most `limit` (default 1)
+ * projectiles of this move on screen; at the limit the move runs without spawning.
+ */
+const projectileDataSchema = z
+  .strictObject({
+    frame: frameCount,
+    offset: z.strictObject({ x: int32Schema, y: int32Schema }).readonly(),
+    velocity: velocitySchema,
+    hitbox: hitboxSchema,
+    lifetime: positive,
+    hits: positive.default(1),
+    limit: positive.default(1),
+  })
+  .readonly();
+
 const stanceSchema = z.enum(['standing', 'crouching', 'airborne']);
 
 export const moveSchema = z
@@ -303,6 +325,11 @@ export const moveSchema = z
       .strictObject({ hitstun: stunEntrySchema.optional(), blockstun: stunEntrySchema.optional() })
       .readonly()
       .optional(),
+    /**
+     * Optional: the move spawns a projectile on one of its frames (see `projectileDataSchema`).
+     * Absent: it never does.
+     */
+    projectile: projectileDataSchema.optional(),
   })
   .superRefine((move, ctx) => {
     if (move.fromStun) {
@@ -329,6 +356,13 @@ export const moveSchema = z
         code: 'custom',
         path: ['recovery'],
         message: `startup + active + recovery is ${total}, not an int32`,
+      });
+    }
+    if (move.projectile && move.projectile.frame >= total) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['projectile', 'frame'],
+        message: `must be below the move's ${total} frames`,
       });
     }
     move.cancels.forEach((cancel, index) => {
@@ -470,6 +504,9 @@ export const fighterCombatDataSchema = z
           gains([...boxAt, 'gainOnBlock'], box.gainOnBlock);
         });
       });
+      const projectile = move.projectile?.hitbox;
+      gains([...at, 'projectile', 'hitbox', 'gainOnHit'], projectile?.gainOnHit);
+      gains([...at, 'projectile', 'hitbox', 'gainOnBlock'], projectile?.gainOnBlock);
     });
     data.moves.forEach((move, index) => {
       if (data.moves.findIndex((other) => other.id === move.id) !== index) {
@@ -533,6 +570,17 @@ const actionSchema = z.discriminatedUnion('kind', [
        * (`updateCombatLanding`).
        */
       bounce: bounceSchema.optional(),
+      /**
+       * Present (`true`) when a projectile caused the stun: the defender is never `pushed`
+       * (`reactionMovement`), so at a wall the projectile's owner does not move.
+       */
+      projectile: z.literal(true).optional(),
+      /**
+       * A projectile's hitstop on its defender: the unfrozen ticks still to come on which this
+       * fighter is held (its position, stun countdown, `elapsed` and pending velocity wait; its
+       * commands only enter its buffer). Counted down in phase 6. Absent: not held.
+       */
+      hold: positive.optional(),
       /**
        * `hitstun` and `blockstun` only, and only for a fighter whose data has a `fromStun` entry
        * of that kind with `after` above 0: the unfrozen ticks this stun has run, counted up to
@@ -604,6 +652,29 @@ const comboSchema = z
   })
   .readonly();
 
+/**
+ * A projectile in flight, owned by the fighter whose entry lists it: `id` (the tick it was
+ * spawned on, unique per owner), the spawning `move` (its `projectile` data is looked up in the
+ * owner's `data.moves`), its position `x`/`y`, world velocity `vx`/`vy`, the `facing` its hitbox
+ * is mirrored by, its `age` in unfrozen ticks since the spawn tick, the `hits` it has left and,
+ * after a hit or block it survives, `hold`: the unfrozen ticks still to come on which it neither
+ * moves, ages nor hits.
+ */
+const projectileSchema = z
+  .strictObject({
+    id: frameCount,
+    move: z.string().min(1),
+    x: int32Schema,
+    y: int32Schema,
+    vx: int32Schema,
+    vy: int32Schema,
+    facing: z.union([z.literal(1), z.literal(-1)]),
+    age: frameCount,
+    hits: positive,
+    hold: positive.optional(),
+  })
+  .readonly();
+
 const fighterCombatSchema = z
   .strictObject({
     data: fighterCombatDataSchema,
@@ -643,6 +714,11 @@ const fighterCombatSchema = z
       .readonly()
       .optional(),
     /**
+     * This fighter's projectiles in flight, in spawn order; absent while there is none. Declared
+     * before the optional flags below for the same reason as `resources`.
+     */
+    projectiles: z.array(projectileSchema).min(1).readonly().optional(),
+    /**
      * The proximity guard, present (`true`) only while it holds: this neutral fighter held back
      * inside the opponent's proximity box on the last unfrozen tick (`updateProximityGuard`), so
      * it did not walk. For presentation.
@@ -657,6 +733,20 @@ const fighterCombatSchema = z
   .superRefine((fighter, ctx) => {
     const { data, action, health, buffered, guarding, throwProtected, resources } = fighter;
     const { stunUses = [] } = fighter;
+    const { projectiles = [] } = fighter;
+    projectiles.forEach((projectile, index) => {
+      const issue = (field: 'id' | 'move' | 'age', message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['projectiles', index, field], message });
+      const spawned = data.moves.find((move) => move.id === projectile.move)?.projectile;
+      if (!spawned) {
+        issue('move', `"${projectile.move}" has no projectile`);
+      } else if (projectile.age >= spawned.lifetime) {
+        issue('age', `must be below the lifetime (${spawned.lifetime})`);
+      }
+      if (projectiles.findIndex((other) => other.id === projectile.id) !== index) {
+        issue('id', `duplicate id ${projectile.id}`);
+      }
+    });
     const stunKind = fromStunKind(action);
     if (action.kind === 'stun' && action.elapsed !== undefined && stunKind) {
       const longest = longestAfter(data, stunKind);
@@ -851,6 +941,8 @@ export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
 export type CombatAction = z.infer<typeof actionSchema>;
 export type CombatSlice = z.infer<typeof combatSliceSchema>;
 export type Combo = z.infer<typeof comboSchema>;
+export type Projectile = z.infer<typeof projectileSchema>;
+type ProjectileData = z.infer<typeof projectileDataSchema>;
 export type MovePhase = 'startup' | 'active' | 'recovery';
 
 /** No moves and no hurtboxes: what a fighter gets when the `combat` option is omitted. */
@@ -894,6 +986,8 @@ export interface HitEvent extends SimulationEventEnvelope<'hit'> {
    * move of its own.
    */
   readonly counter?: true;
+  /** Present only for a projectile's hit: the projectile's `id` (`move` is its spawning move). */
+  readonly projectile?: number;
 }
 /** A hit that `defender` blocked: the fields of `hit`, with `damage` holding the hitbox's `chip`. */
 export interface BlockEvent
@@ -952,6 +1046,27 @@ export interface BounceEvent extends SimulationEventEnvelope<'bounce'> {
   readonly player: 0 | 1;
   readonly surface: (typeof SURFACES)[number];
 }
+/** `player`'s move spawned projectile `id` at `x`/`y` (the projectile step, after phase 5). */
+export interface ProjectileSpawnEvent extends SimulationEventEnvelope<'projectile-spawn'> {
+  /** The owner. */
+  readonly player: 0 | 1;
+  readonly id: number;
+  /** The spawning move's id. */
+  readonly move: string;
+  readonly x: number;
+  readonly y: number;
+}
+/**
+ * `player`'s projectile `id` is gone: its last hit (`hit`) or block (`block`), its lifetime ran out
+ * (`expired`), its hitbox left the arena (`off-screen`) or an opposing projectile cancelled it
+ * (`clash`).
+ */
+export interface ProjectileRemoveEvent extends SimulationEventEnvelope<'projectile-remove'> {
+  /** The owner. */
+  readonly player: 0 | 1;
+  readonly id: number;
+  readonly reason: 'hit' | 'block' | 'expired' | 'off-screen' | 'clash';
+}
 export type CombatEvent =
   | MoveStartEvent
   | MoveEndEvent
@@ -963,7 +1078,9 @@ export type CombatEvent =
   | ComboEndEvent
   | ThrowEvent
   | ThrowTechEvent
-  | BounceEvent;
+  | BounceEvent
+  | ProjectileSpawnEvent
+  | ProjectileRemoveEvent;
 
 /** What combat reads of a fighter (a structural subset of movement's `FighterState`). */
 export interface CombatFighter {
@@ -1110,7 +1227,7 @@ function withStunUse(
   move: string,
   kind: FromStunKind,
 ): CombatSlice[number] {
-  const { stunUses = [], guarding, throwProtected, ...rest } = fighter;
+  const { stunUses = [], projectiles, guarding, throwProtected, ...rest } = fighter;
   const counted = stunUses.some((used) => used.move === move && used.stun === kind)
     ? stunUses.map((used) =>
         used.move === move && used.stun === kind ? { ...used, uses: used.uses + 1 } : used,
@@ -1119,9 +1236,33 @@ function withStunUse(
   return {
     ...rest,
     stunUses: counted,
+    ...(projectiles ? { projectiles } : {}),
     ...(guarding ? { guarding } : {}),
     ...(throwProtected === undefined ? {} : { throwProtected }),
   };
+}
+
+/**
+ * `fighter` with `projectiles` as its list (absent when empty), its keys in the order a parse
+ * gives, as in `withStunUse`.
+ */
+function withProjectiles(
+  fighter: CombatSlice[number],
+  projectiles: readonly Projectile[],
+): CombatSlice[number] {
+  const { projectiles: current, guarding, throwProtected, ...rest } = fighter;
+  if (current === projectiles) return fighter;
+  return {
+    ...rest,
+    ...(projectiles.length > 0 ? { projectiles } : {}),
+    ...(guarding ? { guarding } : {}),
+    ...(throwProtected === undefined ? {} : { throwProtected }),
+  };
+}
+
+/** Is `action` a stun held by a projectile's hitstop (`hold`)? */
+function isHeld(action: CombatAction): boolean {
+  return action.kind === 'stun' && action.hold !== undefined;
 }
 
 /** The move a fighter is in, or `undefined` when neutral. */
@@ -1189,7 +1330,9 @@ function cancelHolds(
  * (not a buffered one), on sequence frame `1..tech.window`, breaks the throw (`techApart`:
  * `throw-tech`, `move-end` `interrupted` for the thrower and `stun-start` `blockstun` for both);
  * otherwise a throw on its `damageFrame` deals its damage (`throwDamage`: `hit`, `combo`,
- * `combo-end`; the defender gains its `gainOnBeingHit`). Pure.
+ * `combo-end`; the defender gains its `gainOnBeingHit`). A fighter held by a projectile's
+ * hitstop (its stun's `hold`) has a frozen tick of its own: its commands only enter its buffer,
+ * and its stun, `elapsed` and throw protection do not count. Pure.
  */
 export function updateCombatActions(
   slice: CombatSlice,
@@ -1217,6 +1360,10 @@ export function updateCombatActions(
   const events: CombatEvent[] = [];
   const advance = (player: 0 | 1): CombatSlice[number] => {
     const { data, buffered } = slice[player];
+    // Held by a projectile's hitstop: a frozen tick for this fighter only.
+    if (isHeld(slice[player].action)) {
+      return { ...slice[player], buffered: record(buffered, firedBy(player), data.buffer) };
+    }
     let self = slice[player];
     let action = self.action;
     const running = currentMove(slice[player]);
@@ -1413,8 +1560,8 @@ export function updateCombatActions(
  * `landing` stun for `LANDING_RECOVERY` frames (`stun-start` `landing`), and one in `falling`
  * stun goes `down` for its `down` frames (`stun-start` `down`), which ends the opponent's combo
  * (`combo-end` directly after; `refillOnComboEnd` applies). A fighter that rebounded does not
- * land. Events in player order. Nothing happens during hitstop.
- * Pure.
+ * land. Events in player order. Nothing happens during hitstop, nor to a fighter held by a
+ * projectile's hitstop. Pure.
  */
 export function updateCombatLanding(
   slice: CombatSlice,
@@ -1458,6 +1605,8 @@ export function updateCombatLanding(
     return { action: { ...stun, velocity }, bounced: true };
   };
   const land = (player: 0 | 1): CombatAction => {
+    // Held by a projectile's hitstop: nothing happens to this fighter on this tick.
+    if (isHeld(slice[player].action)) return slice[player].action;
     const rebounded = rebound(player);
     if (rebounded?.bounced) return rebounded.action;
     const action = rebounded?.action ?? slice[player].action;
@@ -1647,7 +1796,8 @@ export function lockedFighters(slice: CombatSlice): readonly [boolean, boolean] 
  * What the hit reactions in the start-of-tick `slice` ask of movement on this tick: `frozen`
  * during hitstop; otherwise per fighter the pending stun `velocity` in world space (`vx` points
  * the way the opponent faces) and `pushed` for a fighter in `hitstun` or `blockstun` that lasts
- * through this tick (never one in `air` stun or `air-blockstun`).
+ * through this tick (never one in `air` stun or `air-blockstun`, nor a stun a projectile caused).
+ * A fighter held by a projectile's hitstop (`heldFighters`) has no velocity and is not pushed.
  */
 export function reactionMovement(
   slice: CombatSlice,
@@ -1660,7 +1810,7 @@ export function reactionMovement(
   const frozen = slice[0].hitstop > 0;
   const stunOf = (player: 0 | 1) => {
     const { action } = slice[player];
-    return !frozen && action.kind === 'stun' ? action : undefined;
+    return !frozen && !isHeld(action) && action.kind === 'stun' ? action : undefined;
   };
   const velocityOf = (player: 0 | 1): Velocity | null => {
     const velocity = stunOf(player)?.velocity;
@@ -1669,9 +1819,20 @@ export function reactionMovement(
   };
   const pushedOf = (player: 0 | 1) => {
     const stun = stunOf(player);
-    return (stun?.stun === 'hitstun' || stun?.stun === 'blockstun') && stun.frames > 0;
+    const ground = stun?.stun === 'hitstun' || stun?.stun === 'blockstun';
+    return ground && stun.frames > 0 && !stun.projectile;
   };
   return { frozen, velocity: [velocityOf(0), velocityOf(1)], pushed: [pushedOf(0), pushedOf(1)] };
+}
+
+/**
+ * Per fighter in the start-of-tick `slice`: is it held by a projectile's hitstop on this tick (its
+ * stun has a `hold`, and the tick is not frozen)? `step` passes it to movement as
+ * `MovementContext.held`.
+ */
+export function heldFighters(slice: CombatSlice): readonly [boolean, boolean] {
+  const held = (player: 0 | 1) => slice[0].hitstop === 0 && isHeld(slice[player].action);
+  return [held(0), held(1)];
 }
 
 /**
@@ -1755,11 +1916,7 @@ export function combatBoxes(
   const boxesOf = (player: 0 | 1): FighterBoxes => {
     const fighter = fighters[player];
     const { data, action } = slice[player];
-    const toWorld = <B extends Box | Hitbox>(box: B): B => ({
-      ...box,
-      x: fighter.facing === 1 ? fighter.x + box.x : fighter.x - box.x - box.width,
-      y: fighter.y + box.y,
-    });
+    const toWorld = <B extends Box | Hitbox>(box: B): B => placeBox(fighter, box);
     const move = currentMove(slice[player]);
     /** The boxes of the range covering the current move frame, if the fighter is in a move. */
     const boxesAt = <B>(ranges: readonly { from: number; to: number; boxes: readonly B[] }[]) =>
@@ -1788,6 +1945,44 @@ export function combatBoxes(
       ...throwBox,
     };
   };
+  return [boxesOf(0), boxesOf(1)];
+}
+
+/** `box`, authored facing right relative to `origin`, in world space. */
+function placeBox<B extends Box | Hitbox>(
+  origin: { readonly x: number; readonly y: number; readonly facing: 1 | -1 },
+  box: B,
+): B {
+  return {
+    ...box,
+    x: origin.facing === 1 ? origin.x + box.x : origin.x - box.x - box.width,
+    y: origin.y + box.y,
+  };
+}
+
+/** The projectile data of `fighter`'s move `move` (the schema guarantees it exists). */
+function projectileDataOf(fighter: CombatSlice[number], move: string): ProjectileData {
+  const data = fighter.data.moves.find((candidate) => candidate.id === move)?.projectile;
+  if (!data) throw new Error(`Move "${move}" has no projectile data`);
+  return data;
+}
+
+/** `projectile`'s hitbox in world space. */
+function projectileHitbox(fighter: CombatSlice[number], projectile: Projectile): WorldHitbox {
+  return placeBox(projectile, projectileDataOf(fighter, projectile.move).hitbox);
+}
+
+/**
+ * Each fighter's projectiles' hitboxes in world space, in list order: the box relative to the
+ * projectile's position, mirrored by the facing it was spawned with.
+ */
+export function projectileBoxes(
+  slice: CombatSlice,
+): readonly [readonly WorldHitbox[], readonly WorldHitbox[]] {
+  const boxesOf = (player: 0 | 1) =>
+    (slice[player].projectiles ?? []).map((projectile) =>
+      projectileHitbox(slice[player], projectile),
+    );
   return [boxesOf(0), boxesOf(1)];
 }
 
@@ -1919,10 +2114,17 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * `move-end`, `stun-start`; then per attacker whose combo grew `combo` with the new totals,
  * followed by `combo-end` when its defender went `down` (that combo then ends on this tick).
  * Throws are tested first (`connectThrows`): a connecting throw replaces this tick's outcome,
- * which then has no hits. Pure.
+ * which then has no hits. Projectiles (#327): first every held stun's and projectile's `hold`
+ * counts down. After an attacker's groups, each of its projectiles not held at the start of the
+ * tick hits or is blocked under the same rules (the owner is the attacker; the event carries the
+ * projectile `id`), never a defender in a `throw` or `thrown`; its hit does not touch the owner's
+ * action and does not raise the shared `hitstop`. A defender whose reaction comes from a
+ * projectile gets a stun flagged `projectile` with a `hold` of the largest projectile `hitstop`
+ * it took; a projectile with hits left loses one and is held for its hitbox's `hitstop`, one at 0
+ * is removed (`projectile-remove` `hit` or `block`, after the other events, by owner). Pure.
  */
 export function updateCombatHits(
-  slice: CombatSlice,
+  start: CombatSlice,
   context: {
     readonly frame: number;
     /** End-of-tick fighters. */
@@ -1932,31 +2134,26 @@ export function updateCombatHits(
   },
 ): CombatUpdate {
   const { frame, fighters, inputs } = context;
-  if (slice[0].hitstop > 0) {
-    const hitstop = slice[0].hitstop - 1;
+  if (start[0].hitstop > 0) {
+    const hitstop = start[0].hitstop - 1;
     return {
       slice: [
-        { ...slice[0], hitstop },
-        { ...slice[1], hitstop },
+        { ...start[0], hitstop },
+        { ...start[1], hitstop },
       ],
       events: [],
     };
   }
+  // The projectiles' hitstop counts down; a projectile held at the start of the tick does not hit.
+  const slice: CombatSlice = [releaseHolds(start[0]), releaseHolds(start[1])];
   const boxes = combatBoxes(slice, fighters);
   /**
-   * The groups that hit or were blocked, their hitboxes and their events, in event order, and
-   * the attacker's combo after them.
+   * The groups that hit or were blocked, then the projectiles that hit or were blocked, their
+   * hitboxes and their events, in event order, and the attacker's combo after them.
    */
-  const hitsBy = (
-    attacker: 0 | 1,
-  ): {
-    list: { group: number; hitbox: WorldHitbox; event: HitEvent | BlockEvent }[];
-    combo: Combo | null;
-  } => {
+  const hitsBy = (attacker: 0 | 1): { list: Connect[]; combo: Combo | null } => {
     const { action, data } = slice[attacker];
-    const move = currentMove(slice[attacker]);
     let combo = slice[attacker].combo;
-    if (action.kind !== 'move') return { list: [], combo };
     const defender = attacker === 0 ? 1 : 0;
     const airborne = !fighters[defender].grounded;
     // A counter-hit: the defender is in the startup or active frames of a move of its own.
@@ -1966,49 +2163,69 @@ export function updateCombatHits(
       target.kind === 'move' &&
       targetMove !== undefined &&
       movePhase(targetMove, target.frame) !== 'recovery';
-    const { hitboxes } = boxes[attacker];
+    // The juggle limit: no more air hits in this combo.
+    const juggled = () =>
+      airborne && data.maxAirHits !== undefined && (combo?.airHits ?? 0) >= data.maxAirHits;
     const { hurtboxes } = boxes[defender];
-    const groups = [...new Set(hitboxes.map((box) => box.group))];
-    const list = groups.flatMap((group) => {
-      if (action.connected.includes(group)) return [];
-      // The juggle limit: no more air hits in this combo.
-      if (airborne && data.maxAirHits !== undefined && (combo?.airHits ?? 0) >= data.maxAirHits) {
-        return [];
+    /** The hit or block of `box` (of move `id`) on `hurtbox`, the combo grown by a hit. */
+    const connect = (
+      box: WorldHitbox,
+      hurtbox: WorldBox,
+      id: string,
+      projectile?: number,
+    ): { hitbox: WorldHitbox; event: HitEvent | BlockEvent } => {
+      const spawning = data.moves.find((candidate) => candidate.id === id);
+      const blocked = blocks(slice, fighters, inputs, defender, box.level, spawning);
+      const counter = !blocked && counterable;
+      // On a counter-hit the authored `counter` fields replace the hitbox's own.
+      const hitbox = counter && box.counter ? { ...box, ...box.counter } : box;
+      let damage = hitbox.chip;
+      if (!blocked) {
+        const count = (combo?.hits ?? 0) + 1;
+        damage = scaledDamage(hitbox.damage, data.scaling, count);
+        // The rebound counts carry over: the limit is per combo.
+        combo = {
+          ...combo,
+          hits: count,
+          damage: (combo?.damage ?? 0) + damage,
+          airHits: (combo?.airHits ?? 0) + (airborne ? 1 : 0),
+        };
       }
+      const event: HitEvent | BlockEvent = Object.freeze({
+        type: blocked ? 'block' : 'hit',
+        frame,
+        attacker,
+        defender,
+        move: id,
+        damage,
+        contact: contactOf(hitbox, hurtbox),
+        ...(counter ? { counter: true } : {}),
+        ...(projectile === undefined ? {} : { projectile }),
+      });
+      return { hitbox, event };
+    };
+    const { hitboxes } = boxes[attacker];
+    const groups = action.kind === 'move' ? [...new Set(hitboxes.map((box) => box.group))] : [];
+    const list = groups.flatMap((group): Connect[] => {
+      if (action.kind !== 'move' || action.connected.includes(group) || juggled()) return [];
       for (const box of hitboxes) {
         if (box.group !== group) continue;
         const hurtbox = hurtboxes.find((candidate) => overlaps(box, candidate));
         if (!hurtbox) continue;
-        const blocked = blocks(slice, fighters, inputs, defender, box.level, move);
-        const counter = !blocked && counterable;
-        // On a counter-hit the authored `counter` fields replace the hitbox's own.
-        const hitbox = counter && box.counter ? { ...box, ...box.counter } : box;
-        let damage = hitbox.chip;
-        if (!blocked) {
-          const count = (combo?.hits ?? 0) + 1;
-          damage = scaledDamage(hitbox.damage, data.scaling, count);
-          // The rebound counts carry over: the limit is per combo.
-          combo = {
-            ...combo,
-            hits: count,
-            damage: (combo?.damage ?? 0) + damage,
-            airHits: (combo?.airHits ?? 0) + (airborne ? 1 : 0),
-          };
-        }
-        const event: HitEvent | BlockEvent = Object.freeze({
-          type: blocked ? 'block' : 'hit',
-          frame,
-          attacker,
-          defender,
-          move: action.move,
-          damage,
-          contact: contactOf(hitbox, hurtbox),
-          ...(counter ? { counter: true } : {}),
-        });
-        return [{ group, hitbox, event }];
+        return [{ group, ...connect(box, hurtbox, action.move) }];
       }
       return [];
     });
+    // Projectiles pass through a fighter in a throw or held in one. One held at the start of the
+    // tick (in `start`) does not hit.
+    const locked = target.kind === 'throw' || (target.kind === 'stun' && target.stun === 'thrown');
+    for (const projectile of locked ? [] : (start[attacker].projectiles ?? [])) {
+      const box = projectileHitbox(slice[attacker], projectile);
+      if (projectile.hold !== undefined || juggled()) continue;
+      const hurtbox = hurtboxes.find((candidate) => overlaps(box, candidate));
+      if (!hurtbox) continue;
+      list.push({ projectile, ...connect(box, hurtbox, projectile.move, projectile.id) });
+    }
     return { list, combo };
   };
   const results = [hitsBy(0), hitsBy(1)] as const;
@@ -2037,7 +2254,9 @@ export function updateCombatHits(
   if (hits[0].length === 0 && hits[1].length === 0) return { slice, events: [] };
   const all = [...hits[0], ...hits[1]];
   const events: CombatEvent[] = all.map(({ event }) => event);
-  const hitstop = Math.max(...all.map(({ hitbox }) => hitbox.hitstop));
+  // A projectile's hitstop holds only its defender and itself (`hold`), not the shared counter.
+  const strikes = all.filter(({ projectile }) => projectile === undefined);
+  const hitstop = Math.max(0, ...strikes.map(({ hitbox }) => hitbox.hitstop));
   const apply = (player: 0 | 1): CombatSlice[number] => {
     const taken = hits[player === 0 ? 1 : 0];
     const damage = taken.reduce((sum, { event }) => sum + event.damage, 0);
@@ -2062,6 +2281,7 @@ export function updateCombatHits(
     );
     const { action } = fighter;
     const first = taken[0]?.hitbox;
+    const hitTaken = taken.find(({ event }) => event.type === 'hit');
     if (first) {
       if (action.kind === 'move') {
         events.push(
@@ -2074,8 +2294,8 @@ export function updateCombatHits(
           }),
         );
       }
-      const hit = taken.find(({ event }) => event.type === 'hit')?.hitbox;
-      const stun: CombatAction & { kind: 'stun' } = !hit
+      const hit = hitTaken?.hitbox;
+      const reaction: CombatAction & { kind: 'stun' } = !hit
         ? {
             kind: 'stun',
             stun: fighters[player].grounded ? 'blockstun' : 'air-blockstun',
@@ -2083,22 +2303,57 @@ export function updateCombatHits(
             velocity: { vx: first.blockPushback, vy: 0 },
           }
         : hitReaction(hit, fighters[player].grounded);
+      // A stun a projectile caused: never pushed, and held for the projectiles' hitstop.
+      const hold = Math.max(
+        0,
+        ...taken.flatMap(({ projectile, hitbox }) => (projectile ? [hitbox.hitstop] : [])),
+      );
+      const lead = hitTaken ?? taken[0];
+      const stun: CombatAction & { kind: 'stun' } = lead?.projectile
+        ? { ...reaction, projectile: true, ...(hold > 0 ? { hold } : {}) }
+        : reaction;
       events.push(Object.freeze({ type: 'stun-start', frame, player, kind: stun.stun }));
       return { ...withGuarding(fighter, false), action: stun };
     }
-    if (action.kind !== 'move' || hits[player].length === 0) return fighter;
+    // A projectile's hit or block does not touch its owner's action.
+    const struck = hits[player].flatMap(({ group }) => (group === undefined ? [] : [group]));
+    if (action.kind !== 'move' || struck.length === 0) return fighter;
     const sortGroups = (groups: number[]) => groups.sort((a, b) => a - b);
-    const connected = [...action.connected, ...hits[player].map(({ group }) => group)];
+    const connected = [...action.connected, ...struck];
     const blocked = [
       ...action.blocked,
-      ...hits[player].flatMap(({ group, event }) => (event.type === 'block' ? [group] : [])),
+      ...hits[player].flatMap(({ group, event }) =>
+        group !== undefined && event.type === 'block' ? [group] : [],
+      ),
     ];
     return {
       ...fighter,
       action: { ...action, connected: sortGroups(connected), blocked: sortGroups(blocked) },
     };
   };
-  const next = [apply(0), apply(1)] as const;
+  /**
+   * Each projectile that hit or was blocked loses one of its `hits`: at 0 it is removed
+   * (`projectile-remove`, pushed onto `removals`), else it is held for its hitbox's `hitstop`.
+   */
+  const removals: ProjectileRemoveEvent[] = [];
+  const spend = (player: 0 | 1, fighter: CombatSlice[number]): CombatSlice[number] => {
+    const shots = hits[player].filter(({ projectile }) => projectile !== undefined);
+    if (shots.length === 0) return fighter;
+    const left = (fighter.projectiles ?? []).flatMap((projectile): Projectile[] => {
+      const shot = shots.find((candidate) => candidate.projectile?.id === projectile.id);
+      if (!shot) return [projectile];
+      if (projectile.hits > 1) {
+        const { hitstop: hold } = shot.hitbox;
+        return [{ ...projectile, hits: projectile.hits - 1, ...(hold > 0 ? { hold } : {}) }];
+      }
+      const { id } = projectile;
+      const reason = shot.event.type;
+      removals.push(Object.freeze({ type: 'projectile-remove', frame, player, id, reason }));
+      return [];
+    });
+    return withProjectiles(fighter, left);
+  };
+  const next = [spend(0, apply(0)), spend(1, apply(1))] as const;
   for (const attacker of PLAYERS) {
     const { combo } = results[attacker];
     if (!combo || combo === slice[attacker].combo) continue;
@@ -2119,7 +2374,151 @@ export function updateCombatHits(
       events.push(...comboEndEvents(next, frame, defender));
     }
   }
+  events.push(...removals);
   return { slice: endCombosOnDown(next), events };
+}
+
+/**
+ * A hit or block found in phase 6: a strike's hit `group`, or the `projectile` that hit (as it
+ * was at the start of the tick), with the hitbox in effect and the event.
+ */
+interface Connect {
+  readonly group?: number;
+  readonly projectile?: Projectile;
+  readonly hitbox: WorldHitbox;
+  readonly event: HitEvent | BlockEvent;
+}
+
+/** `fighter` with its stun's `hold` and its projectiles' `hold`s one unfrozen tick shorter. */
+function releaseHolds(fighter: CombatSlice[number]): CombatSlice[number] {
+  const { action, projectiles = [] } = fighter;
+  let next = fighter;
+  if (action.kind === 'stun' && action.hold !== undefined) {
+    const { hold, ...stun } = action;
+    next = { ...next, action: hold > 1 ? { ...action, hold: hold - 1 } : stun };
+  }
+  if (projectiles.some(({ hold }) => hold !== undefined)) {
+    const released = projectiles.map((projectile): Projectile => {
+      const { hold, ...flying } = projectile;
+      if (hold === undefined) return projectile;
+      return hold > 1 ? { ...projectile, hold: hold - 1 } : flying;
+    });
+    next = withProjectiles(next, released);
+  }
+  return next;
+}
+
+/**
+ * Phase "projectiles", between combat landing and combat hits, on the end-of-tick fighters. First
+ * each fighter's projectiles travel, in list order: one not held (`hold`) moves by its velocity
+ * and ages one tick; it is removed (`projectile-remove`) when its age reaches its `lifetime`
+ * (`expired`) or when its hitbox is wholly outside the arena, `0..width` (`off-screen`). Then a
+ * fighter whose move is on its `projectile.frame` spawns one (`projectile-spawn`), with `id` the
+ * tick (`frame`), at its position plus the mirrored `offset`, with the mirrored `velocity`, age 0
+ * and the data's `hits`, appended to its list, unless it already has `limit` of that move's
+ * projectiles (the move then runs without spawning, no event). Last the clash: each of player 0's
+ * projectiles, in list order, against each of player 1's whose hitbox it strictly overlaps: both
+ * lose the smaller of their `hits`, and those at 0 are removed (`clash`; player 0's first). Events
+ * per player in player order (removals, then the spawn), then the clash's. Nothing happens during
+ * hitstop. Pure.
+ */
+export function updateProjectiles(
+  slice: CombatSlice,
+  context: {
+    readonly frame: number;
+    /** End-of-tick fighters. */
+    readonly fighters: Fighters;
+    /** The arena width: the arena is `0..width`. */
+    readonly width: number;
+  },
+): CombatUpdate<ProjectileSpawnEvent | ProjectileRemoveEvent> {
+  const { frame, fighters, width } = context;
+  if (slice[0].hitstop > 0) return { slice, events: [] };
+  const events: (ProjectileSpawnEvent | ProjectileRemoveEvent)[] = [];
+  const remove = (player: 0 | 1, id: number, reason: ProjectileRemoveEvent['reason']) =>
+    events.push(Object.freeze({ type: 'projectile-remove', frame, player, id, reason }));
+  const fly = (player: 0 | 1): Projectile[] => {
+    const fighter = slice[player];
+    const flying = (fighter.projectiles ?? []).flatMap((projectile): Projectile[] => {
+      if (projectile.hold !== undefined) return [projectile];
+      const moved = {
+        ...projectile,
+        x: projectile.x + projectile.vx,
+        y: projectile.y + projectile.vy,
+        age: projectile.age + 1,
+      };
+      assertInt32(moved.x, 'projectile x');
+      assertInt32(moved.y, 'projectile y');
+      const { lifetime, hitbox } = projectileDataOf(fighter, moved.move);
+      if (moved.age >= lifetime) {
+        remove(player, moved.id, 'expired');
+        return [];
+      }
+      const box = placeBox(moved, hitbox);
+      if (box.x + box.width <= 0 || box.x >= width) {
+        remove(player, moved.id, 'off-screen');
+        return [];
+      }
+      return [moved];
+    });
+    const { action } = fighter;
+    const spawn = currentMove(fighter)?.projectile;
+    if (action.kind !== 'move' || !spawn || action.frame !== spawn.frame) return flying;
+    if (flying.filter(({ move }) => move === action.move).length >= spawn.limit) return flying;
+    const { x, y, facing } = fighters[player];
+    const projectile: Projectile = {
+      id: frame,
+      move: action.move,
+      x: x + facing * spawn.offset.x,
+      y: y + spawn.offset.y,
+      // `0 - vx`, not `-vx`: a 0 stays +0 (state must compare equal after a round trip).
+      vx: facing === 1 ? spawn.velocity.vx : 0 - spawn.velocity.vx,
+      vy: spawn.velocity.vy,
+      facing,
+      age: 0,
+      hits: spawn.hits,
+    };
+    assertInt32(projectile.x, 'projectile x');
+    assertInt32(projectile.y, 'projectile y');
+    const { id, move } = projectile;
+    events.push(
+      Object.freeze({
+        type: 'projectile-spawn',
+        frame,
+        player,
+        id,
+        move,
+        x: projectile.x,
+        y: projectile.y,
+      }),
+    );
+    return [...flying, projectile];
+  };
+  const lists = [fly(0), fly(1)] as const;
+  // The clash: hits are traded pair by pair, in list order.
+  for (let i = 0; i < lists[0].length; i++) {
+    for (let j = 0; j < lists[1].length; j++) {
+      const a = lists[0][i];
+      const b = lists[1][j];
+      if (!a || !b || a.hits === 0 || b.hits === 0) continue;
+      const boxA = projectileHitbox(slice[0], a);
+      const boxB = projectileHitbox(slice[1], b);
+      if (!overlaps(boxA, boxB)) continue;
+      const traded = Math.min(a.hits, b.hits);
+      lists[0][i] = { ...a, hits: a.hits - traded };
+      lists[1][j] = { ...b, hits: b.hits - traded };
+    }
+  }
+  const survivors = (player: 0 | 1) =>
+    lists[player].filter((projectile) => {
+      if (projectile.hits > 0) return true;
+      remove(player, projectile.id, 'clash');
+      return false;
+    });
+  return {
+    slice: [withProjectiles(slice[0], survivors(0)), withProjectiles(slice[1], survivors(1))],
+    events,
+  };
 }
 
 /** A throw that connects on this tick: its attacker, its move id and its throw data. */

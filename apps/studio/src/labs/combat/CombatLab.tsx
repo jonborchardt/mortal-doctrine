@@ -3,6 +3,7 @@ import {
   combatBoxes,
   moveFrames,
   movePhase,
+  projectileBoxes,
   type BlockEvent,
   type HitEvent,
   type Move,
@@ -14,6 +15,7 @@ import {
   CHAIN_STUN_SCENARIO,
   COMBAT_LAB_ARENA,
   COMBAT_SCENARIOS,
+  FIREBALL_SCENARIO,
   FIXTURE_COMBAT_DATA,
   FIXTURE_COMMANDS,
   type CombatScenario,
@@ -98,6 +100,7 @@ const SCENARIOS: readonly CombatScenario[] = [
   ...COMBAT_SCENARIOS,
   CHAIN_SCENARIO,
   CHAIN_STUN_SCENARIO,
+  FIREBALL_SCENARIO,
 ];
 const DEFAULT_SCENARIO = SCENARIOS[0] as CombatScenario;
 
@@ -426,15 +429,17 @@ export function CombatLab() {
         scenario uses its own data set, with a 5-frame input buffer and cancels. P1 sequence lists
         the moves P1 started since the last load with how each ended, and P1 buffer the buffered
         commands with the unfrozen ticks each has left. Boxes come from <code>combatBoxes</code>{' '}
-        (hurt, hit) and <code>pushboxOf</code> (push), drawn in world units ({SUBUNITS_PER_UNIT}{' '}
-        sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit arena. Player 2 stands
-        still; with P2 guard <code>stand</code> it holds back (right) and with <code>crouch</code>{' '}
-        down-back on every tick. When a hit registers, its contact point is marked with a cross
-        labelled HIT and the Last hit readout names its frame; a blocked hit is labelled BLOCK with
-        its chip damage and named by Last block. Both stay until the next hit or block. P2 stun
-        shows the stun state and the frames it has left, Hitstop left the frozen ticks still to
-        come, and Frame advantage the measured result of the latest hit or block: the frame the
-        defender could act again minus the frame the attacker could (shown once both have happened).
+        (hurt, hit), <code>projectileBoxes</code> (a fireball&apos;s projectile, as its owner&apos;s
+        hit; the fireball scenario uses the move set) and <code>pushboxOf</code> (push), drawn in
+        world units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width}{' '}
+        sub-unit arena. Player 2 stands still; with P2 guard <code>stand</code> it holds back
+        (right) and with <code>crouch</code> down-back on every tick. When a hit registers, its
+        contact point is marked with a cross labelled HIT and the Last hit readout names its frame;
+        a blocked hit is labelled BLOCK with its chip damage and named by Last block. Both stay
+        until the next hit or block. P2 stun shows the stun state and the frames it has left,
+        Hitstop left the frozen ticks still to come, and Frame advantage the measured result of the
+        latest hit or block: the frame the defender could act again minus the frame the attacker
+        could (shown once both have happened).
       </p>
     </section>
   );
@@ -644,12 +649,16 @@ function drawContact(hit: Contact): [mark: SVGElement, label: SVGElement] {
   return [mark, label];
 }
 
-/** Every box's rectangle, then every label on top, and the number of active hitboxes. */
+/**
+ * Every box's rectangle (a projectile's hitbox as its owner's hitbox), then every label on top,
+ * and the number of active hitboxes, projectiles' included.
+ */
 function drawBoxes(
   state: SimulationState,
   contacts: readonly Contact[],
 ): { elements: SVGElement[]; hitboxes: number } {
   const boxes = combatBoxes(state.combat, state.fighters);
+  const projectiles = projectileBoxes(state.combat);
   const drawn = PLAYERS.flatMap((player) => {
     const fighter = state.fighters[player];
     const { width, height } = pushboxOf(fighter);
@@ -660,12 +669,17 @@ function drawBoxes(
       drawBox(pushbox, 'pushbox', player, 'below'),
       ...boxes[player].hurtboxes.map((box) => drawBox(box, 'hurtbox', player, 'inside')),
       ...boxes[player].hitboxes.map((box) => drawBox(box, 'hitbox', player, 'above')),
+      ...projectiles[player].map((box) => drawBox(box, 'hitbox', player, 'above')),
     ];
   });
   drawn.push(...contacts.map(drawContact));
   return {
     elements: [...drawn.map(([rect]) => rect), ...drawn.map(([, label]) => label)],
-    hitboxes: boxes[0].hitboxes.length + boxes[1].hitboxes.length,
+    hitboxes:
+      boxes[0].hitboxes.length +
+      boxes[1].hitboxes.length +
+      projectiles[0].length +
+      projectiles[1].length,
   };
 }
 

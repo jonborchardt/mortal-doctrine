@@ -177,8 +177,8 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   `sandbox-readouts.test.ts`): a Player 2 dummy replaces player 2's device with ordinary input
   frames (Off, Stand, Crouch, Jump, Block all, Block after first hit, Playback), so the
   simulation and the replay format are unchanged. Block all holds back, away from player 1,
-  while player 1 is in a move or the dummy is in blockstun, and down-back against a move with a
-  `low` hitbox; a standing dummy walks back while it guards outside blockstun, except inside
+  while player 1 is in a move or has a projectile in flight or the dummy is in blockstun, and
+  down-back against a move or projectile with a `low` hitbox; a standing dummy walks back while it guards outside blockstun, except inside
   the `proximity` box of player 1's move (the engine's proximity guard; in the placeholder move
   set only the overhead has one), and it cannot stop a high/low mix inside one blockstun. Block after
   first hit guards only once a hit has landed, until the dummy has been neutral for
