@@ -11,16 +11,9 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const readout = (page: Page, key: string) => page.getByTestId(`sandbox-${key}`);
 
-/**
- * The axe violations in the lab's region, as `rule: target html summary` lines. The scan is
- * narrowed to `main`: the Studio shell's navigation fails `color-contrast` (ticket 0440); widen
- * it to the whole page once that is fixed.
- */
+/** The axe violations on the whole page (Studio shell and lab), as `rule: target html summary` lines. */
 async function violations(page: Page): Promise<string[]> {
-  const { violations: found } = await new AxeBuilder({ page })
-    .include('main')
-    .withTags(WCAG)
-    .analyze();
+  const { violations: found } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   return found.flatMap(({ id, nodes }) =>
     nodes.map(
       ({ target, html, failureSummary }) => `${id}: ${target.join(' ')} ${html} ${failureSummary}`,
