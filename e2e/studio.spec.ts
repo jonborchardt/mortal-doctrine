@@ -132,14 +132,12 @@ test('shows seed, RNG state, raw input history and wall-contact events; Reset cl
 
   // Player one starts at x 240 and walks 4 per tick: the 53rd step (frame 52) reaches the edge.
   // Advance 10 five times, then single steps: a round-trip per tick overran the test timeout on a
-  // loaded machine (0313). Each Advance 10 is an Enter on the focused button, not a click, because
-  // every click re-runs the actionability check on a page redrawing WebGL each frame (0345).
-  // Enter is unbound, so it never enters the input history.
-  const advance = page.getByRole('button', { name: 'Advance 10' });
+  // loaded machine (0313). Advance 10 is pressed with Enter on the focused button, not clicked
+  // (0313, 0345). Enter is unbound, so it never enters the input history.
   const step = page.getByRole('button', { name: 'Step' });
   await expect(step).toBeEnabled();
   await page.keyboard.down('KeyA');
-  await advance.focus();
+  await page.getByRole('button', { name: 'Advance 10' }).focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
   await step.focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
