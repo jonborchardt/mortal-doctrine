@@ -1041,8 +1041,9 @@ describe('hashState', () => {
     // Re-pinned for M2b.05: `schemaVersion` is 2 (the hashed text is `serializeState`'s); these
     // two states themselves did not change.
     // Re-pinned for M2b.02: `schemaVersion` is 3; the two states again did not change.
-    expect(hashState(initial)).toBe('0b837093');
-    expect(hashState(later)).toBe('abf39ae6');
+    // Re-pinned for M2b.03: `schemaVersion` is 4; the two states again did not change.
+    expect(hashState(initial)).toBe('e4d3dc44');
+    expect(hashState(later)).toBe('904ed4e7');
   });
 });
 

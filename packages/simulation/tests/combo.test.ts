@@ -57,6 +57,7 @@ const names = (ticks: readonly Tick[]) =>
           `${event.frame} ${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`,
         ];
       }
+      if (event.type === 'throw') return [event.type];
       const detail =
         'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
       return [`${event.frame} ${event.type} P${event.player + 1}${detail}`];
@@ -272,6 +273,9 @@ describe('the juggle limit through step', () => {
         };
       }
       if (event.type === 'combo' || event.type === 'combo-end') {
+        return { ...event, attacker: swap(event.attacker), defender: swap(event.defender) };
+      }
+      if (event.type === 'throw') {
         return { ...event, attacker: swap(event.attacker), defender: swap(event.defender) };
       }
       return { ...mirrorEvent(event), player: swap(event.player) };

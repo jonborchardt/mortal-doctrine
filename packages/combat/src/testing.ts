@@ -783,23 +783,85 @@ export const MOVE_SET_LAUNCHER: Move = {
   cancels: [],
 };
 
+/** A5 press: the move set's `throw`. It also fires with back held (with `BACK_THROW`). */
+export const THROW = press('throw', 'A5');
+
+/**
+ * Back + A5: the move set's `back-throw`. With `maxFrames: 1` the motion reads only the press
+ * frame: it fires iff the facing-relative direction on that frame is exactly `back` (down-back
+ * + A5 is a forward throw).
+ */
+export const BACK_THROW: CommandDefinition = {
+  id: 'back-throw',
+  motion: ['back'],
+  trigger: { buttons: ['A5'], edge: 'press', chordWindow: 0 },
+  maxFrames: 1,
+};
+
+/**
+ * `MOVE_SET_THROW`'s throw data: the throw box reaches 6000 in front of the fighter
+ * (1000..6000, 5000..11000 up); a 40-frame sequence, 90 damage on sequence frame 20, the defender
+ * released 8000 in front and down for 30 frames; the tech an 8-frame window, 12 frames of
+ * recovery and 800 pushback speed.
+ */
+export const MOVE_SET_THROW_DATA: NonNullable<Move['throw']> = {
+  box: { x: 1000, y: 5000, width: 5000, height: 6000 },
+  frames: 40,
+  damageFrame: 20,
+  damage: 90,
+  x: 8000,
+  knockdown: 30,
+  tech: { window: 8, recovery: 12, pushback: 800 },
+};
+
+/**
+ * Standing `throw` (A5): 3 / 2 / 20 (25 frames when it whiffs). Its throw box reaches 6000 in
+ * front of the fighter (1000..6000, 5000..11000 up), so it connects on a standing defender less
+ * than 8000 away. A connected throw lasts 40 frames: 90 damage on sequence frame 20, then the
+ * defender lands 8000 in front of the attacker and is down for 30 frames.
+ */
+export const MOVE_SET_THROW: Move = {
+  id: 'throw',
+  command: 'throw',
+  stance: 'standing',
+  startup: 3,
+  active: 2,
+  recovery: 20,
+  hitboxes: [],
+  hurtboxes: [],
+  cancels: [],
+  throw: MOVE_SET_THROW_DATA,
+};
+
+/** `MOVE_SET_THROW` on back + A5 (`BACK_THROW`): the defender lands 8000 behind the attacker. */
+export const MOVE_SET_BACK_THROW: Move = {
+  ...MOVE_SET_THROW,
+  id: 'back-throw',
+  command: 'back-throw',
+  throw: { ...MOVE_SET_THROW_DATA, x: -8000 },
+};
+
 /**
  * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy`, the `special` motion
- * (quarter-circle forward + A2, which also fires `kick`), A4 `lunge` and A6 `launcher`.
+ * (quarter-circle forward + A2, which also fires `kick`), A4 `lunge`, A6 `launcher`, A5 `throw`
+ * and back + A5 `back-throw` (which also fires `throw`).
  */
 export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
   ...FIXTURE_COMMANDS,
   SPECIAL,
   LUNGE,
   LAUNCHER,
+  THROW,
+  BACK_THROW,
 ];
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): nine moves, a 5-frame buffer and
- * hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105 crouching). `light`, `heavy` and
- * `special` are the chain fixture's moves, so light → heavy → special cancels. `special` comes
- * before `overhead`, so its motion wins over the `kick` it also fires. `sweep` knocks down and
- * `launcher` launches a grounded defender.
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): eleven moves, a 5-frame buffer,
+ * 6 frames of throw protection and hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
+ * crouching). `light`, `heavy` and `special` are the chain fixture's moves, so light → heavy →
+ * special cancels. `special` comes before `overhead`, so its motion wins over the `kick` it also
+ * fires. `sweep` knocks down and `launcher` launches a grounded defender. `back-throw` comes
+ * before `throw`, so back + A5 (which fires both commands) throws backwards.
  */
 export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
   maxHealth: 1000,
@@ -814,7 +876,10 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
     MOVE_SET_OVERHEAD,
     MOVE_SET_SWEEP,
     MOVE_SET_LAUNCHER,
+    MOVE_SET_BACK_THROW,
+    MOVE_SET_THROW,
   ],
+  throwProtection: 6,
   hurtboxes: {
     standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],
     crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
@@ -846,8 +911,11 @@ export const MOTION_HOP: Move = {
 /** `MOVE_SET_COMMANDS` plus `HOP`. */
 export const MOTION_COMMANDS: readonly CommandDefinition[] = [...MOVE_SET_COMMANDS, HOP];
 
-/** `MOVE_SET_COMBAT_DATA` plus `MOTION_HOP`: vertical motion for tests. */
+/**
+ * `MOVE_SET_COMBAT_DATA` plus `MOTION_HOP`: vertical motion for tests. The hop comes first, so A5
+ * hops here (it also fires `throw`).
+ */
 export const MOTION_COMBAT_DATA: FighterCombatData = {
   ...MOVE_SET_COMBAT_DATA,
-  moves: [...MOVE_SET_COMBAT_DATA.moves, MOTION_HOP],
+  moves: [MOTION_HOP, ...MOVE_SET_COMBAT_DATA.moves],
 };

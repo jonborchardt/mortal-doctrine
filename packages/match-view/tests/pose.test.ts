@@ -2,7 +2,7 @@
 // state, and the hold during hitstop. Replay and restore equivalence of the poses is in
 // `apps/studio/tests/integration-poses.test.ts`.
 import { loadClip, sample, type AnimatedPose } from '@mortal-doctrine/animation';
-import { MOVE_CLIPS } from '@mortal-doctrine/animation/testing';
+import { MOVE_CLIPS, THROW_CLIPS } from '@mortal-doctrine/animation/testing';
 import { fighterCombatDataSchema, moveFrames, type CombatAction } from '@mortal-doctrine/combat';
 import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
@@ -17,6 +17,7 @@ const { LEFT, RIGHT, UP, DOWN, A1, A2 } = InputBit;
 const INITIAL = createInitialState(SESSION_OPTIONS);
 const REST = fighterPose(INITIAL, 0);
 const MOVE_IDS = [
+  'back-throw',
   'heavy',
   'jump-attack',
   'launcher',
@@ -26,6 +27,7 @@ const MOVE_IDS = [
   'overhead',
   'special',
   'sweep',
+  'throw',
 ];
 
 const STANCES = {
@@ -47,7 +49,7 @@ function posed(action: CombatAction, stance: Stance, patch: object = {}): Simula
 }
 
 describe('placeholder match fixture', () => {
-  it('carries a valid move set of exactly the nine moves', () => {
+  it('carries a valid move set of exactly the eleven moves', () => {
     const data = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA);
     expect(data.moves.map((move) => move.id).sort()).toEqual(MOVE_IDS);
     expect(INITIAL.combat.map((fighter) => fighter.data)).toEqual([data, data]);
@@ -159,6 +161,36 @@ describe('fighterPose', () => {
         expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
         expect(fighterPose({ ...state, frame: state.frame + 17 }, 0)).toEqual(pose);
       }
+    }
+  });
+
+  it('maps a connected throw to its sequence clip on every sequence frame, and thrown to a held pose', () => {
+    const throwMoves = MOVE_SET_COMBAT_DATA.moves.filter((move) => move.throw);
+    expect(Object.keys(THROW_CLIPS).sort()).toEqual(throwMoves.map((move) => move.id).sort());
+    const sequences = throwMoves.map((move) => {
+      const clip = loadClip(THROW_CLIPS[move.id]);
+      expect(clip.duration, move.id).toBe(move.throw?.frames);
+      const poses = Array.from({ length: clip.duration }, (_, frame) => {
+        const state = posed({ kind: 'throw', move: move.id, frame }, 'standing');
+        expect(fighterClip(state, 0)).toEqual({ clip, frame });
+        const pose = fighterPose(state, 0);
+        expect(pose, `${move.id} ${frame}`).toEqual(sample(clip, frame));
+        expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
+        expect(fighterPose({ ...state, frame: state.frame + 17 }, 0)).toEqual(pose);
+        return JSON.stringify(pose);
+      });
+      expect(new Set(poses).size, move.id).toBeGreaterThan(3);
+      return poses.join();
+    });
+    // The forward and back throws animate differently.
+    expect(new Set(sequences).size).toBe(throwMoves.length);
+    for (const stance of Object.keys(STANCES) as Stance[]) {
+      const thrown = posed({ kind: 'stun', stun: 'thrown', frames: 0, velocity: null }, stance);
+      expect(fighterClip(thrown, 0)).toMatchObject({ frame: 0, clip: { id: 'thrown' } });
+      const pose = fighterPose(thrown, 0);
+      expect(pose, stance).not.toEqual(REST);
+      expect(pose, stance).not.toEqual(fighterPose(posed({ kind: 'neutral' }, stance), 0));
+      expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
     }
   });
 

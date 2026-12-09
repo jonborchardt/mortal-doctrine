@@ -30,7 +30,7 @@ function mirrorOf(event: SimulationEvent, width: number): SimulationEvent {
       contact: { x: width - event.contact.x, y: event.contact.y },
     };
   }
-  if (event.type === 'combo' || event.type === 'combo-end') {
+  if (event.type === 'combo' || event.type === 'combo-end' || event.type === 'throw') {
     return { ...event, attacker: swap(event.attacker), defender: swap(event.defender) };
   }
   return { ...mirrorEvent(event), player: swap(event.player) };

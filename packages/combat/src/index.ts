@@ -11,6 +11,7 @@ export {
   movePhase,
   moveSchema,
   reactionMovement,
+  throwPlacement,
   unknownMoveCommands,
   updateCombatActions,
   updateCombatHits,
@@ -34,6 +35,8 @@ export {
   type MoveStartEvent,
   type StunEndEvent,
   type StunStartEvent,
+  type ThrowEvent,
+  type ThrowTechEvent,
   type WorldBox,
   type WorldHitbox,
 } from './combat';

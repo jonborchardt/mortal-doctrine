@@ -936,3 +936,84 @@ test('a launcher launches player two, which falls and goes down on landing', asy
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('a throw beats the block dummy and puts it down, a back throw behind; out of range it whiffs', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
+  const bindings = page.getByTestId('bindings');
+  await expect(
+    bindings
+      .getByRole('row', { name: /^Throw \(back throw when holding back\)/ })
+      .getByRole('cell'),
+  ).toHaveText(['K', '5', 'B']);
+  await expect(bindings.getByRole('row', { name: /^Back throw/ })).toHaveCount(0);
+  await bindings.screenshot({ path: testInfo.outputPath('sandbox-throw-help.png') });
+  await page
+    .getByText(/active throw boxes \(pink\)/)
+    .screenshot({ path: testInfo.outputPath('sandbox-box-legend.png') });
+  await selectDummy(page, 'Block all');
+  await button(page, 'Reset right corner').click();
+  await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000', 'p2-health': '1.000' });
+
+  // The throw (K) connects on its first active frame, three ticks on, though player two guards.
+  await stepHolding(page, ['KeyK'], 1);
+  await stepHolding(page, [], 3);
+  await expectReadouts(page, {
+    'p1-action': 'throw throw 0',
+    'p2-action': 'stun thrown 40',
+    blocks: '0',
+    contact: '-',
+  });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-throw-held.png') });
+  // Sequence frame 20 deals the 90 damage: a one-hit combo that ends on that tick, so the
+  // sandbox's refilling health is full again on the same tick.
+  await stepHolding(page, [], 20);
+  await expectReadouts(page, {
+    'p1-action': 'throw throw 20',
+    'p2-action': 'stun thrown 20',
+    contact: 'P1 throw hit',
+    'contact-damage': '90',
+    combo: 'P1 1 hits 90 ended',
+    hits: '1',
+    'p2-health': '1.000',
+  });
+  // The release on sequence frame 40: player two is down 8000 in front, clamped at the wall.
+  await stepHolding(page, [], 20);
+  await expectReadouts(page, {
+    'p1-action': 'neutral',
+    'p2-action': 'stun down 30',
+    'p2-x': '93000',
+  });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-throw-down.png') });
+
+  // Back + throw (A + K) from the corner: the back throw, which puts player two 8000 behind.
+  await button(page, 'Reset right corner').click();
+  await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000' });
+  await stepHolding(page, ['KeyA', 'KeyK'], 1);
+  await stepHolding(page, [], 3);
+  await expectReadouts(page, { 'p1-action': 'throw back-throw 0', 'p2-action': 'stun thrown 40' });
+  await stepHolding(page, [], 22);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-back-throw-swing.png') });
+  await stepHolding(page, [], 18);
+  await expectReadouts(page, { 'p2-action': 'stun down 30', 'p1-x': '87000', 'p2-x': '79000' });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-back-throw-down.png') });
+
+  // From the start positions (48000 apart) the same throw whiffs: its box shows on move frames
+  // 3 and 4, nothing connects, and it runs its 25 frames (move frames 0..24, then neutral).
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await stepHolding(page, ['KeyK'], 1);
+  await stepHolding(page, [], 3);
+  await expectReadouts(page, { 'p1-action': 'move throw 3', 'p2-action': 'neutral', hits: '0' });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-throw-whiff.png') });
+  await stepHolding(page, [], 21);
+  await expect(readout(page, 'p1-action')).toHaveText('move throw 24');
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, { 'p1-action': 'neutral', 'p2-action': 'neutral', hits: '0' });
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

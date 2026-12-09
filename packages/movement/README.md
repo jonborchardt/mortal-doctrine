@@ -31,7 +31,7 @@ apart if smaller.
 
 ## Per-tick rule
 
-`updateMovement(slice, { frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding? }) →
+`updateMovement(slice, { frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place? }) →
 { slice, events }`, per fighter, velocity first, then position. `d = resolveDirection(raw frame)`; forward/back are relative to
 start-of-tick facing.
 
@@ -106,6 +106,13 @@ exactly the rules above.
   fighter as having moved away and may move it back, and pushbox separation never sees an
   overlap that the transfer caused, because the transfer only moves the fighters apart.
 
+**Placed fighters.** `place?: [x | null, x | null]` (added by #323; omitted or `null` = none)
+puts a fighter at `x` this tick: after rules 1–2 (its velocity is integrated and kept as it is)
+and before rules 3–5, which still apply, so a placed fighter past a wall is clamped and one on
+top of the other fighter is pushed out by the pushbox rule (left by `x`, then by start-of-tick
+`x`). Facing (rule 7) follows from the result. `simulation` fills it from combat's throw
+placement; movement does not know why.
+
 **Events** (`MovementEvent`, frozen, `{ type, frame, player }`): `jump` on the take-off tick,
 `land` on the landing tick, `wall-contact` (`side: 'left' | 'right'`) on the tick a pushbox edge
 is at a wall at the end of the tick and was not at its start, whatever caused it. Order: player
@@ -119,16 +126,16 @@ an odd excess or overlap in full.
 
 ## API
 
-| Export                                                                       | Purpose                                                                                                       |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `movementParametersSchema`, `MovementParameters`, `pushboxSchema`, `Pushbox` | Zod schemas and types for the per-fighter parameters                                                          |
-| `arenaRulesSchema`, `ArenaRules`                                             | `{ width, maxSeparation? }`                                                                                   |
-| `DEFAULT_MOVEMENT_PARAMETERS`, `DEFAULT_ARENA_RULES`                         | Instant walk at 400 (acceleration = friction = 400), standing box 6000 wide; width 96000                      |
-| `fighterStateSchema`, `FighterState`, `movementSliceSchema`, `MovementSlice` | The fighter and two-fighter slice schemas                                                                     |
-| `initialMovement(params, arena)`                                             | Initial slice (see State)                                                                                     |
-| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update; context `{ frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding? }` |
-| `pushboxOf(fighter)`, `widestPushboxWidth(params)`                           | The box in effect for a fighter's state; the widest of its three widths                                       |
-| `MovementEvent`, `JumpEvent`, `LandEvent`, `WallContactEvent`, `Facing`      | Event and facing types                                                                                        |
+| Export                                                                       | Purpose                                                                                                               |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `movementParametersSchema`, `MovementParameters`, `pushboxSchema`, `Pushbox` | Zod schemas and types for the per-fighter parameters                                                                  |
+| `arenaRulesSchema`, `ArenaRules`                                             | `{ width, maxSeparation? }`                                                                                           |
+| `DEFAULT_MOVEMENT_PARAMETERS`, `DEFAULT_ARENA_RULES`                         | Instant walk at 400 (acceleration = friction = 400), standing box 6000 wide; width 96000                              |
+| `fighterStateSchema`, `FighterState`, `movementSliceSchema`, `MovementSlice` | The fighter and two-fighter slice schemas                                                                             |
+| `initialMovement(params, arena)`                                             | Initial slice (see State)                                                                                             |
+| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update; context `{ frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place? }` |
+| `pushboxOf(fighter)`, `widestPushboxWidth(params)`                           | The box in effect for a fighter's state; the widest of its three widths                                               |
+| `MovementEvent`, `JumpEvent`, `LandEvent`, `WallContactEvent`, `Facing`      | Event and facing types                                                                                                |
 
 `@mortal-doctrine/movement/testing` (tests and labs only): `RAMPED_MOVEMENT_PARAMETERS` (ramped
 walk, forward ≠ back, wider crouch box, landing that overshoots y = 0), `PARAMETER_SETS`,
@@ -166,6 +173,6 @@ Games use it through `createInitialState({ movement, arena })` and `step` in
 crouch and neutral/forward/back jumps with both parameter sets, the closed-form apex, a 658-frame
 no-drift run, locked fighters, guarding fighters (no walk; jump and crouch unchanged), frozen ticks, applied velocities (a grounded `vy > 0` leaving
 the ground and landing), the pushed-fighter wall transfer
-(with its mirror) and schema validation. Integration through `step` (facing, bounds, pushboxes,
+(with its mirror), placed fighters (the open, the wall, onto the other fighter) and schema validation. Integration through `step` (facing, bounds, pushboxes,
 separation, events, symmetry, determinism, validation) is in
 `packages/simulation/tests/movement.test.ts`.
