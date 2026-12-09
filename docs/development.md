@@ -189,7 +189,9 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   so the frame readout starts above 0. Frame-data readouts are folded from the events: last
   move and its startup, last hit or block with its damage and frame advantage (defender's first
   free frame minus the attacker's), the last combo (live, then its final totals) and each
-  fighter's action (move and frame, or stun and frames left).
+  fighter's action (move and frame, or stun and frames left), its proximity guard (`guarding`
+  while it holds back inside an attack's proximity box, when its action still reads neutral)
+  and its projectiles in flight (move, x and y).
 - Diagnostics are measured by the host app around simulation calls; the simulation itself never
   reads clocks.
 - `pnpm bench` runs headless Vitest benchmarks (`tests/*.bench.ts`). Compare results only on the

@@ -101,6 +101,10 @@ Every simulation-layer subsystem must show:
   control (Advance 10 in the Simulation Lab and the Combat Sandbox), prefer it: fewer browser
   round-trips make the test insensitive to load (ticket 0313). The helpers in
   `e2e/studio-sandbox.spec.ts` show the pattern (ticket 0336).
+- Accessibility: `e2e/studio-sandbox-axe.spec.ts` runs axe (`@axe-core/playwright`, the WCAG
+  2.0, 2.1 and 2.2 A and AA tags, no rule disabled) on the Combat Sandbox at rest and paused
+  mid-scenario, and expects no violations. It scans the lab's `main` region while the Studio
+  navigation's heading contrast is open (ticket 0440).
 
 ## Visual evidence
 

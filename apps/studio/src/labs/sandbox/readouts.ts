@@ -116,6 +116,17 @@ function resourcesText(state: SimulationState, player: Player): string {
   return data.resources.map(({ id, max }) => `${id} ${resources?.[id] ?? 0}/${max}`).join(' ');
 }
 
+/** A fighter's projectiles in flight, `<move> <x> <y>` each (sub-units); `-` without any. */
+function projectilesText(state: SimulationState, player: Player): string {
+  const { projectiles = [] } = state.combat[player];
+  if (!projectiles.length) return '-';
+  return projectiles.map(({ move, x, y }) => `${move} ${x} ${y}`).join(', ');
+}
+
+/** `guarding` while a fighter holds back inside an attack's proximity box; `-` otherwise. */
+const guardText = (state: SimulationState, player: Player) =>
+  state.combat[player].guarding ? 'guarding' : '-';
+
 /** The text of every frame-data readout, by readout key; `-` for what has not happened yet. */
 export function readoutTexts(readouts: Readouts, state: SimulationState): Record<string, string> {
   const { lastMove, contact, combo, tech } = readouts;
@@ -136,5 +147,9 @@ export function readoutTexts(readouts: Readouts, state: SimulationState): Record
     'p2-action': actionText(state, 1),
     'p1-resources': resourcesText(state, 0),
     'p2-resources': resourcesText(state, 1),
+    'p1-guard': guardText(state, 0),
+    'p2-guard': guardText(state, 1),
+    'p1-projectiles': projectilesText(state, 0),
+    'p2-projectiles': projectilesText(state, 1),
   };
 }
