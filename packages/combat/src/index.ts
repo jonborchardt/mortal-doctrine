@@ -23,6 +23,7 @@ export {
   type CombatEvent,
   type CombatFighter,
   type CombatSlice,
+  type BounceEvent,
   type Combo,
   type ComboEndEvent,
   type ComboEvent,
@@ -38,5 +39,6 @@ export {
   type ThrowEvent,
   type ThrowTechEvent,
   type WorldBox,
+  type WallSide,
   type WorldHitbox,
 } from './combat';

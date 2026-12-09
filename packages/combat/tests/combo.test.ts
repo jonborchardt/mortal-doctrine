@@ -264,7 +264,11 @@ describe('the end of a combo', () => {
     });
     expect(counting.events).toEqual([]);
     expect(counting.slice[0].combo).toEqual(combo);
-    const landed = updateCombatLanding(stunned(stun('air')), { frame: 20, fighters: GROUNDED });
+    const landed = updateCombatLanding(stunned(stun('air')), {
+      frame: 20,
+      fighters: GROUNDED,
+      walls: [null, null],
+    });
     expect(landed.events.map((event) => event.type)).toEqual(['stun-start']);
     expect(landed.slice[0].combo).toEqual(combo);
     expect(combatSliceSchema.parse(landed.slice)).toEqual(landed.slice);

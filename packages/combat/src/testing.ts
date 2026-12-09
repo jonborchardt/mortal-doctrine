@@ -783,6 +783,84 @@ export const MOVE_SET_LAUNCHER: Move = {
   cancels: [],
 };
 
+/**
+ * Crouching `lunge` (down + A4): 7 / 3 / 20 (30 frames), a `mid` from the crouch, 50 damage. A hit
+ * launches a grounded defender low and fast toward the wall behind it (`launch: { vx: 1000,
+ * vy: 700 }`); one that touches a wall in that stun rebounds once per combo (`bounce` `wall`, 700
+ * away from the wall and 1300 up) and goes down for 20 frames when it lands. On a counter-hit it
+ * deals 80 with 10 frames of hitstop (`counter`).
+ */
+export const MOVE_SET_WALL_BOUNCE: Move = {
+  id: 'wall-bounce',
+  command: 'lunge',
+  stance: 'crouching',
+  startup: 7,
+  active: 3,
+  recovery: 20,
+  hitboxes: [
+    {
+      from: 7,
+      to: 9,
+      boxes: [
+        {
+          x: 3000,
+          y: 2000,
+          width: 6500,
+          height: 5000,
+          group: 0,
+          damage: 50,
+          ...reaction(6, 18, 800, 1000, 700),
+          ...guard('mid', 10, 800, 4),
+          launchGrounded: true,
+          knockdown: { on: 'landing', frames: 20 },
+          bounce: { surface: 'wall', vx: 700, vy: 1300, max: 1 },
+          counter: { damage: 80, hitstop: 10 },
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
+/**
+ * Crouching `launcher` (down + A6): 8 / 3 / 20 (31 frames), a rising `mid` from the crouch, 55
+ * damage. A hit launches a grounded defender (`launch: { vx: 300, vy: 1000 }`); when it comes
+ * down it rebounds off the ground once per combo (`bounce` `ground`, 300 away from the attacker
+ * and 1400 up), still juggleable, and goes down for 16 frames when it lands again.
+ */
+export const MOVE_SET_GROUND_BOUNCE: Move = {
+  id: 'ground-bounce',
+  command: 'launcher',
+  stance: 'crouching',
+  startup: 8,
+  active: 3,
+  recovery: 20,
+  hitboxes: [
+    {
+      from: 8,
+      to: 10,
+      boxes: [
+        {
+          x: 2500,
+          y: 3000,
+          width: 5000,
+          height: 6000,
+          group: 0,
+          damage: 55,
+          ...reaction(5, 16, 600, 300, 1000),
+          ...guard('mid', 10, 800, 4),
+          launchGrounded: true,
+          knockdown: { on: 'landing', frames: 16 },
+          bounce: { surface: 'ground', vx: 300, vy: 1400, max: 1 },
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+};
+
 /** A5 press: the move set's `throw`. It also fires with back held (with `BACK_THROW`). */
 export const THROW = press('throw', 'A5');
 
@@ -856,12 +934,14 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
 ];
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): eleven moves, a 5-frame buffer,
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): thirteen moves, a 5-frame buffer,
  * 6 frames of throw protection and hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
  * crouching). `light`, `heavy` and `special` are the chain fixture's moves, so light → heavy →
  * special cancels. `special` comes before `overhead`, so its motion wins over the `kick` it also
  * fires. `sweep` knocks down and `launcher` launches a grounded defender. `back-throw` comes
- * before `throw`, so back + A5 (which fires both commands) throws backwards.
+ * before `throw`, so back + A5 (which fires both commands) throws backwards. `wall-bounce` and
+ * `ground-bounce` are the crouching moves of the `lunge` and `launcher` commands (no other move
+ * has those command and stance pairs, so their place in the list decides nothing).
  */
 export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
   maxHealth: 1000,
@@ -878,6 +958,8 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
     MOVE_SET_LAUNCHER,
     MOVE_SET_BACK_THROW,
     MOVE_SET_THROW,
+    MOVE_SET_WALL_BOUNCE,
+    MOVE_SET_GROUND_BOUNCE,
   ],
   throwProtection: 6,
   hurtboxes: {

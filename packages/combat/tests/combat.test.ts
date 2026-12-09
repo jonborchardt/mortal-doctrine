@@ -187,11 +187,21 @@ describe('updateCombatLanding', () => {
   it('ends only airborne moves of grounded fighters, with reason landed', () => {
     const airborne = { ...FIGHTERS[0], grounded: false, y: 800 };
     const slice = withActions(inMove(AIR_KICK, 20), inMove(JAB, 2));
-    expect(updateCombatLanding(slice, { frame: 3, fighters: [airborne, FIGHTERS[1]] })).toEqual({
+    expect(
+      updateCombatLanding(slice, {
+        frame: 3,
+        fighters: [airborne, FIGHTERS[1]],
+        walls: [null, null],
+      }),
+    ).toEqual({
       slice,
       events: [],
     });
-    const landed = updateCombatLanding(slice, { frame: 3, fighters: FIGHTERS });
+    const landed = updateCombatLanding(slice, {
+      frame: 3,
+      fighters: FIGHTERS,
+      walls: [null, null],
+    });
     expect(landed.slice.map((fighter) => fighter.action)).toEqual([NEUTRAL, inMove(JAB, 2)]);
     expect(landed.events).toEqual([
       { type: 'move-end', frame: 3, player: 0, move: 'air-kick', reason: 'landed' },

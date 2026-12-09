@@ -18,6 +18,7 @@ const INITIAL = createInitialState(SESSION_OPTIONS);
 const REST = fighterPose(INITIAL, 0);
 const MOVE_IDS = [
   'back-throw',
+  'ground-bounce',
   'heavy',
   'jump-attack',
   'launcher',
@@ -28,6 +29,7 @@ const MOVE_IDS = [
   'special',
   'sweep',
   'throw',
+  'wall-bounce',
 ];
 
 const STANCES = {
@@ -49,7 +51,7 @@ function posed(action: CombatAction, stance: Stance, patch: object = {}): Simula
 }
 
 describe('placeholder match fixture', () => {
-  it('carries a valid move set of exactly the eleven moves', () => {
+  it('carries a valid move set of exactly the thirteen moves', () => {
     const data = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA);
     expect(data.moves.map((move) => move.id).sort()).toEqual(MOVE_IDS);
     expect(INITIAL.combat.map((fighter) => fighter.data)).toEqual([data, data]);

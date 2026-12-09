@@ -62,6 +62,7 @@ it(
       'crouch',
       'down',
       'falling',
+      'ground-bounce',
       'heavy',
       'hitstun-air',
       'hitstun-crouching',
@@ -82,6 +83,7 @@ it(
       'thrown',
       'wakeup',
       'walk-cycle',
+      'wall-bounce',
     ]);
     expect(frozen).toBeGreaterThan(50);
 

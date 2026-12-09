@@ -61,8 +61,9 @@ function close(): SimulationState {
 
 /**
  * Player 0's inputs for each move from its command in its stance, and the tick the move starts
- * on. The low crouches first, the jumping attack jumps first, and the special's button follows
- * its motion one tick after the first forward tick.
+ * on. The crouching moves (low, sweep, wall bounce, ground bounce) crouch first, the jumping
+ * attack jumps first, and the special's button follows its motion one tick after the first
+ * forward tick.
  */
 const MOVES: readonly { id: string; start: number; inputs: (frame: number) => InputFrame }[] = [
   { id: 'light', start: 0, inputs: (f) => (f === 0 ? A1 : 0) },
@@ -78,6 +79,8 @@ const MOVES: readonly { id: string; start: number; inputs: (frame: number) => In
     start: 3,
     inputs: (f) => [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A2][f] ?? 0,
   },
+  { id: 'wall-bounce', start: 1, inputs: (f) => (f === 1 ? DOWN | A4 : f < 40 ? DOWN : 0) },
+  { id: 'ground-bounce', start: 1, inputs: (f) => (f === 1 ? DOWN | A6 : f < 40 ? DOWN : 0) },
 ];
 
 /** The throws (no hitboxes): player 0 faces right, so back is LEFT. */
@@ -100,11 +103,11 @@ const typed = (events: readonly SimulationEvent[], ...types: string[]) =>
   events.filter((event) => types.includes(event.type));
 
 describe('fixture move set', () => {
-  it('has a script for exactly the eleven moves', () => {
+  it('has a script for exactly the thirteen moves', () => {
     expect([...MOVES, ...THROWS].map(({ id }) => id).sort()).toEqual(
       MOVE_SET_COMBAT_DATA.moves.map(({ id }) => id).sort(),
     );
-    expect(MOVES).toHaveLength(9);
+    expect(MOVES).toHaveLength(11);
     expect(THROWS).toHaveLength(2);
   });
 

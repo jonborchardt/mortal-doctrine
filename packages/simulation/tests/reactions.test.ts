@@ -527,14 +527,15 @@ describe('a hit interrupts the defender’s move', () => {
   // 11500 apart: player 0's two-hit whiffs with group 0 and hits with group 1 on tick 5; player
   // 1's own moves cannot reach on the ticks used here. Player 1 presses `button` on frame
   // `press`, so on the hit tick its move is on frame 5 − press: jab frame 1 (startup), jab frame
-  // 3 (active) and flick frame 3 (recovery; 0 / 3 / 2).
+  // 3 (active) and flick frame 3 (recovery; 0 / 3 / 2). A hit in startup or active frames is a
+  // counter-hit (`counter: true`, ticket 0324); one in recovery is not.
   it.each([
-    ['startup', 4, A1, 'jab', 'jab 0'],
-    ['active', 2, A1, 'jab', 'jab 2'],
-    ['recovery', 2, A2, 'flick', 'flick 2'],
+    ['startup', 4, A1, 'jab', 'jab 0', { counter: true }],
+    ['active', 2, A1, 'jab', 'jab 2', { counter: true }],
+    ['recovery', 2, A2, 'flick', 'flick 2', {}],
   ])(
     'during its %s: hit, move-end interrupted, stun-start',
-    (_phase, press, button, move, before) => {
+    (_phase, press, button, move, before, counter) => {
       const ticks = trace(
         at(40_000, 51_500),
         (frame) => [frame === 0 ? A3 : 0, frame === press ? button : 0],
@@ -552,6 +553,7 @@ describe('a hit interrupts the defender’s move', () => {
           damage: 60,
           // Hitbox x 43000..49000, y 5000..8000 against hurtbox x 48500..53500.
           contact: { x: 48_750, y: 6500 },
+          ...counter,
         },
         { type: 'move-end', frame: 5, player: 1, move, reason: 'interrupted' },
         { type: 'stun-start', frame: 5, player: 1, kind: 'hitstun' },

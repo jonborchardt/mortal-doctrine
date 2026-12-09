@@ -186,7 +186,11 @@ function integrate(
   return { f, jumped };
 }
 
-function wallAt(fighter: FighterState, width: number): 'left' | 'right' | null {
+/**
+ * The arena wall `fighter`'s pushbox is at in an arena `width` wide: `left` when its left edge is
+ * at 0, `right` when its right edge is at `width`, else `null`.
+ */
+export function wallAt(fighter: FighterState, width: number): 'left' | 'right' | null {
   const half = pushboxOf(fighter).width / 2;
   if (fighter.x - half === 0) return 'left';
   if (fighter.x + half === width) return 'right';
