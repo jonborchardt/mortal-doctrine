@@ -1,11 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { arenaCanvas, expectColours, type Point, type Rgb } from './canvas';
-import { openLab as openSharedLab } from './lab';
+import { openLab } from './lab';
 
 const SKELETON_LAB = '/labs/skeleton';
-
-/** Loads the lab and waits for it to mount. */
-const openLab = (page: Page) => openSharedLab(page, SKELETON_LAB, 'Skeleton Lab');
 
 test('skeleton lab is listed as available and loads directly with one debug view', async ({
   page,
@@ -15,7 +12,7 @@ test('skeleton lab is listed as available and loads directly with one debug view
     page.getByRole('navigation', { name: 'Labs' }).getByRole('link', { name: 'Skeleton Lab' }),
   ).toHaveAttribute('href', SKELETON_LAB);
 
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   await expect(page.getByRole('heading', { name: 'Skeleton Lab' })).toBeVisible();
   await expect(page.getByRole('main').locator('svg')).toHaveCount(1);
   const view = page.getByTestId('skeleton-view');
@@ -32,7 +29,7 @@ test('skeleton lab is listed as available and loads directly with one debug view
 });
 
 test('rotating a bone moves the reported anchor; reset restores the fixture', async ({ page }) => {
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   const grip = page.getByTestId('skeleton-anchor-grip-right');
   const forearm = page.getByLabel('forearm-right rotation');
 
@@ -52,7 +49,7 @@ test('rotating a bone moves the reported anchor; reset restores the fixture', as
 });
 
 test('toggling an attachment changes the reported active attachment', async ({ page }) => {
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   const body = page.getByTestId('skeleton-slot-body');
   const held = page.getByTestId('skeleton-slot-held-right');
   await expect(body).toHaveText('body-plain');
@@ -72,7 +69,7 @@ test('toggling an attachment changes the reported active attachment', async ({ p
 });
 
 test('the fixture picker switches between the three rigs', async ({ page }, testInfo) => {
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   const picker = page.getByLabel('Fixture rig');
   const view = page.getByTestId('skeleton-view');
   await expect(view.locator('[data-bone]')).toHaveCount(14);
@@ -134,7 +131,7 @@ const MANNEQUIN_AT_REST = [
 test('the rendered view is one canvas beside the one debug view, across fixtures and reset', async ({
   page,
 }) => {
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   const main = page.getByRole('main');
   // React StrictMode remounts in development: a leaked renderer would leave a second canvas.
   await expect(main.locator('canvas')).toHaveCount(1);
@@ -153,7 +150,7 @@ test('the rendered view is one canvas beside the one debug view, across fixtures
 });
 
 test('the canvas draws each attachment placeholder on its bone', async ({ page }, testInfo) => {
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   await expectColours(page, MANNEQUIN_AT_REST);
   // Review evidence: the rendered view next to the debug view.
   await page.screenshot({ path: testInfo.outputPath('rendered-mannequin.png'), fullPage: true });
@@ -178,7 +175,7 @@ test('the canvas draws each attachment placeholder on its bone', async ({ page }
 });
 
 test('facing left mirrors the rendered rig about its origin', async ({ page }, testInfo) => {
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   await page.getByLabel('held-right attachment').selectOption('staff');
   await expectColours(page, [
     { point: STAFF_RIGHT, colour: STAFF },
@@ -209,7 +206,7 @@ test('switching fixtures back and forth without waiting reloads the released tex
 }) => {
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
-  await openLab(page);
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
   await expectColours(page, MANNEQUIN_AT_REST);
 
   const picker = page.getByLabel('Fixture rig');
