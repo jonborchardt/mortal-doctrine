@@ -5,7 +5,6 @@
 // packages/combat/tests/throw.test.ts.
 import { combatBoxes, type FighterCombatData, type Move } from '@mortal-doctrine/combat';
 import {
-  MOVE_SET_BACK_THROW,
   MOVE_SET_COMBAT_DATA,
   MOVE_SET_COMMANDS,
   MOVE_SET_THROW,

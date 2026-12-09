@@ -65,7 +65,8 @@ describe('schema', () => {
     expect(combatSliceSchema.parse(JSON.parse(JSON.stringify(value)))).toEqual(value);
     // A strike move has no `throw`, data without `throwProtection` none either.
     expect(moveSchema.parse(MOVE_SET_SWEEP)).not.toHaveProperty('throw');
-    const { throwProtection: _omitted, ...rest } = MOVE_SET_COMBAT_DATA;
+    const rest: Record<string, unknown> = { ...MOVE_SET_COMBAT_DATA };
+    delete rest.throwProtection;
     expect(fighterCombatDataSchema.parse(rest)).not.toHaveProperty('throwProtection');
   });
 

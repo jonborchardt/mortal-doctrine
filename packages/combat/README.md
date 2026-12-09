@@ -21,14 +21,18 @@ retreats; movement applies it under its own rules (see Move motion). Consecutive
 tracked per attacker: later hits can deal scaled-down damage and an airborne defender can only be
 hit a limited number of times (see Combos). A hit can launch a grounded defender into the air or
 knock it down: it lies down for authored frames, cannot be hit, and gets up through a fixed
-wake-up (see Knockdown and launchers).
+wake-up (see Knockdown and launchers). A throw is an unblockable close-range move with a throw box
+instead of hitboxes: it locks both fighters in a paired sequence that deals its damage, places the
+defender and knocks it down, and the defender can break it with its own throw command (see
+Throws).
 
 **Non-goals.** Built elsewhere, on this package's state and events: the hit and block effects,
 sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
 #250), the Combat Sandbox and its training tools (`apps/studio`, M2.11 #251 and M2.12 #252).
-Extended mechanics, each an M2b ticket: throws (#323); counter-hit and wall bounce (#324);
-meter (#326); projectiles (#327). Not planned: hitting a downed fighter (OTG), tech or quick
-rise, wake-up options other than a buffered reversal, per-fighter wake-up length, guard break,
+Extended mechanics, each an M2b ticket: counter-hit and wall bounce (#324); meter (#326);
+projectiles (#327). Not planned: air throws, command grabs, throw invulnerability on moves, a
+throw break by any input other than the throw command, hitting a downed fighter (OTG), ground
+tech or quick rise, wake-up options other than a buffered reversal, per-fighter wake-up length, guard break,
 parries, kara cancels, negative edge, plinking, per-move scaling modifiers, juggle points and
 proration by starter. KO, rounds and match flow are M4: health stays at 0 and nothing else
 happens. No character move lists: move sets are data passed in by the caller, and the ones here
@@ -84,8 +88,17 @@ motion?, proximity?, airUnblockable? }`. `id` and
   guard).
 - `airUnblockable` (optional boolean; absent = `false`): `true` means an airborne defender
   cannot block this move (see Air blocking). It changes nothing on the ground.
+- `throw` (optional; absent = the move never throws) makes the move a throw (see Throws):
+  `{ box, frames, damageFrame, damage, x, knockdown, tech: { window, recovery, pushback } }`.
+  `box` is one **Box**, authored facing right, the throw box of the active frames; `frames` (> 0)
+  is the length of the paired sequence, `damageFrame` (> 0, below `frames`) the sequence frame
+  that deals `damage` (≥ 0), `x` (any int32) where the defender lands relative to the attacker
+  (along the attacker's facing; negative is behind it), `knockdown` (≥ 0) its `down` frames, and
+  `tech` the throw break: `window` (> 0, below `damageFrame`) the sequence frames it may come on,
+  `recovery` (≥ 0) the blockstun both fighters get and `pushback` (≥ 0) their speed apart. A
+  throw move has no hitboxes (`hitboxes: []`) and is not `airborne`.
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
-airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock? }`: the starting health (> 0), the input buffer length
+airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock?, throwProtection? }`: the starting health (> 0), the input buffer length
   `buffer` in frames (≥ 0, required; `0` means no buffering), the move list (ids unique, order is
   priority) and the default hurtboxes per stance. Optional, for this fighter's combos (see
   Combos): `scaling`, a non-empty list of integer percentages in `0..100` (absent: 100 % for
@@ -98,10 +111,14 @@ airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock? }`: the starting
   the next combo against the fighter ends; a fighter chipped to 0 stays at 0. Optional, the
   air-blocking rule switch: `airBlock` (boolean; absent = off). When it is `true` on a fighter,
   that fighter can block in the air (see Air blocking); a game ships with it on or off per
-  fighter data.
-- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, guarding? }, …]`.
+  fighter data. Optional, for throws: `throwProtection` (frames ≥ 0; absent = 0), the ticks this
+  fighter cannot be thrown after each of its `stun-end`s (see Throws).
+- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, guarding?,
+throwProtected? }, …]`.
   `guarding` is the proximity guard flag: `true` while it holds and absent otherwise (never
-  `false`), and only allowed on a neutral fighter (see Proximity guard). `combo` is this
+  `false`), and only allowed on a neutral fighter (see Proximity guard). `throwProtected` is the
+  throw protection left, `1..data.throwProtection` unfrozen ticks with this one, absent when
+  there is none (see Throws). `combo` is this
   fighter's live combo on the opponent, `{ hits, damage, airHits }` (`hits` > 0, `damage` ≥ 0 and a safe integer rather than an int32, as it sums hits,
   `0 ≤ airHits ≤ hits`), or `null`; it is only allowed while the opponent is in `hitstun`, `air`,
   `falling` or `landing` stun. `health` starts at
@@ -116,14 +133,18 @@ airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock? }`: the starting
     move instance (ascending, unique, each a group of the move) and `blocked` lists the ones of
     them that were blocked (ascending, unique, a subset of `connected`). A new move instance
     starts with both `[]`;
+  - `{ kind: 'throw', move, frame }`: in the paired sequence of a connected throw; `move` names
+    a move of `data` that has `throw`, and `0 ≤ frame < throw.frames` is the sequence frame (0 on
+    the connect tick). Allowed exactly when the opponent is in `thrown` stun;
   - `{ kind: 'stun', stun, frames, velocity, down? }`: no control. `stun` is `hitstun` (hit on
     the ground), `blockstun` (blocked on the ground), `air-blockstun` (blocked in the air), `air`
     (hit in the air or launched, lasts until landing), `landing` (recovery after landing in `air`
-    or `air-blockstun`), `falling` (`air` with a knockdown pending), `down` (knocked down) or
-    `wakeup` (getting up from `down`).
+    or `air-blockstun`), `falling` (`air` with a knockdown pending), `down` (knocked down),
+    `wakeup` (getting up from `down`) or `thrown` (held in the opponent's throw; allowed exactly
+    when the opponent is in a `throw` action).
     `frames` (≥ 0) counts the unfrozen stunned ticks still to come: at most `LANDING_RECOVERY`
-    for `landing`, at most `WAKE_UP_FRAMES − 1` for `wakeup` and always 0 for `air` and
-    `falling`. `velocity` is `{ vx, vy }` while the hit's pushback or launch has not been handed
+    for `landing`, at most `WAKE_UP_FRAMES − 1` for `wakeup` and always 0 for `air`, `falling`
+    and `thrown`. `velocity` is `{ vx, vy }` while the hit's pushback or launch has not been handed
     to movement yet (`vx` away from the attacker), else `null`. `down` (frames ≥ 0) is required
     on `falling` and rejected on every other kind: the `down` length it lands into.
 
@@ -136,7 +157,13 @@ Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.
 `…moves.0.proximity.width`, `…moves.0.airUnblockable`, `state.combat.0.data.airBlock`,
 `…hitboxes.0.boxes.0.launch.vy` (`launchGrounded` with `vy` ≤ 0), `…boxes.0.knockdown.on`,
 `…boxes.0.knockdown.frames`, `state.combat.1.action.down` (missing on `falling`, present on
-another kind),
+another kind), `…moves.0.throw` (on an `airborne` move, or with hitboxes),
+`…moves.0.throw.damageFrame` (not below `frames`), `…moves.0.throw.tech.window` (0, or not below
+`damageFrame`), `state.combat.0.data.throwProtection`, `state.combat.1.action` (`thrown` without
+the opponent in a `throw`) or `state.combat.0.action` (a `throw` without the opponent `thrown`),
+`state.combat.0.action.frame` (a sequence frame not below `throw.frames`),
+`state.combat.0.action.move` (a `throw` action on a move without `throw`),
+`state.combat.1.throwProtected` (0, or above `data.throwProtection`),
 `state.combat.0.guarding` (`false`, or `true` on a fighter that is not neutral),
 `state.combat.0.buffered.0.frames`,
 `state.combat.0.action.blocked.0`, `state.combat.0.data.scaling.1`,
@@ -158,10 +185,14 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   ends with it (`combo-end`, `combo` becomes `null`, and the fighter's health returns to
   `maxHealth` if its data has `refillOnComboEnd`); otherwise `frames` goes
   down by 1 (an `air` or `falling` stun just continues) and a pending `velocity` is cleared, because movement
-  gets it on this tick. Then move selection runs for a fighter that is neutral (also when its
+  gets it on this tick. A `stun-end` also starts the fighter's throw protection, which counts
+  down by 1 on every unfrozen tick. A `throw` sequence advances by 1; on its last tick the
+  attacker is neutral (`move-end` `completed`) and the defender goes `down` (`stun-start`
+  `down`), and on its damage frame the damage is dealt (see Throws). Then move selection runs for a fighter that is neutral (also when its
   move or stun just ended) or still in a move with an open cancel window, over this tick's
   commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
-  cancels).
+  cancels). A fighter in a `throw` or `thrown` selects nothing. Last, a thrown fighter whose own
+  throw command fired on this tick inside the tech window breaks the throw (see Throws).
 - **Proximity guard, `updateProximityGuard`**, between phases 3 and 4, reads the slice after
   phase 3, the start-of-tick fighters and this tick's raw input frames, and sets or removes each
   fighter's `guarding` flag; `step` hands the flags to movement (see Proximity guard). No events.
@@ -172,7 +203,8 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   (`stun-start` `down`, then `combo-end` for the opponent's combo; see Knockdown and launchers).
 - **Phase 6, `updateCombatHits`**, reads the slice after phase 5, the end-of-tick fighters and
   this tick's raw input frames (for the guard only), so it sees exactly the boxes `combatBoxes`
-  returns for the state after the tick (see Hits), decides which hits are blocked (see
+  returns for the state after the tick (see Hits), connects throws first (see Throws), decides
+  which hits are blocked (see
   Blocking), counts and scales combo hits and applies the juggle limit (see Combos) and gives
   every fighter that was hit or blocked its reaction (see Hit reactions).
 - **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
@@ -326,7 +358,7 @@ a new move, not as a cancel.
 
 ## Movement lock (D4)
 
-`lockedFighters(slice)` is `[boolean, boolean]`: the action is a move or a stun. `step` computes
+`lockedFighters(slice)` is `[boolean, boolean]`: the action is a move, a throw or a stun. `step` computes
 it after phase 3 and passes it to movement as `MovementContext.locked`; combat never writes the
 `fighters` slice and movement never reads the `combat` slice. A locked grounded fighter does not
 jump or walk, keeps `crouching` as it is and only decelerates by `groundFriction`. A locked
@@ -350,6 +382,10 @@ spreads into the same `MovementContext`:
 `moveMotion(slice, fighters)` is the third: the velocity a fighter's own move gives it on this
 tick (see Move motion). `step` passes it in the same `MovementContext.velocity`; where a stun's
 reaction velocity is also set for the fighter, the reaction velocity wins.
+
+`throwPlacement(slice, fighters)` is the fourth: on a throw's last tick, the `x` the thrown
+fighter is put at, from the start-of-tick slice and fighters (see Throws). `step` passes it as
+`MovementContext.place`; movement sets that `x` before its walls, separation limit and pushboxes.
 
 ## Move motion (#321)
 
@@ -394,10 +430,12 @@ rules (walls, separation limit, pushboxes) cut the steps short.
 { type: 'move-end', frame, player, move, reason: 'completed' | 'landed' | 'interrupted' | 'cancelled' }
 { type: 'hit', frame, attacker, defender, move, damage, contact: { x, y } }
 { type: 'block', frame, attacker, defender, move, damage, contact: { x, y } }
-{ type: 'stun-start', frame, player, kind: 'hitstun' | 'blockstun' | 'air-blockstun' | 'air' | 'landing' | 'falling' | 'down' | 'wakeup' }
+{ type: 'stun-start', frame, player, kind: 'hitstun' | 'blockstun' | 'air-blockstun' | 'air' | 'landing' | 'falling' | 'down' | 'wakeup' | 'thrown' }
 { type: 'stun-end', frame, player }
 { type: 'combo', frame, attacker, defender, hits, damage }
 { type: 'combo-end', frame, attacker, defender, hits, damage }
+{ type: 'throw', frame, attacker, defender, move }
+{ type: 'throw-tech', frame, player }
 ```
 
 Frozen, stamped with the processed frame; `move` is the move id. `hit` fields: `attacker` and
@@ -418,6 +456,9 @@ turning into `wakeup` emit no `stun-end`. `combo` is on each tick an attacker's
 combo grew, once per attacker, with the new totals; `combo-end` directly follows the defender's
 `stun-end` with the final totals, or, when the defender goes down, its `stun-start` `down`
 (phase 5) or the attacker's `combo` (phase 6, a knockdown on hit). A one-hit combo emits both.
+`throw` is the connect tick of a throw (phase 6) and `throw-tech` the tick it is broken, once
+per breaking `player` (one event for a thrown fighter's break, one per fighter for two throws on
+one tick); a throw's damage is a `hit` (see Throws).
 
 Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
 `stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
@@ -428,7 +469,12 @@ frame, and then per fighter that was hit or blocked, in player order, `move-end`
 `combo` (and `combo-end` directly after it if its defender went `down`). Phase 3 puts `combo-end`
 directly after the defender's `stun-end`, phase 5 directly after its `stun-start` `down`. So `land` precedes `move-end` `landed` and `stun-start`
 `landing`, a `hit` or `block` precedes the `move-end` and `stun-start` it causes, and player 0 precedes player 1 inside each
-phase.
+phase. Throws (see Throws): phase 3 puts a throw's release `move-end` and `stun-start` `down`
+in player order with the rest, then a tech's `throw-tech`, `move-end` `interrupted` (the
+thrower) and both `stun-start` `blockstun`, or a damage tick's `hit`, `combo`, `combo-end`; a
+phase 6 that connects a throw emits only `throw`, `move-end` `interrupted` (a defender in a move)
+and `stun-start` `thrown`, or, for two throws, both `throw-tech`, then per player `move-end`
+`interrupted` and `stun-start` `blockstun`.
 
 ## Hits (D8)
 
@@ -885,9 +931,115 @@ parameters):
 
 Control on `L + 12 + 1 + 12 = 73`; the attacker was free on 28, so the advantage is +45.
 
+## Throws (#323)
+
+A move with `throw` data (see Data) is a throw: an unblockable close-range attack that beats
+blocking. It runs like any move (startup, active, recovery, the lock, `move-start`), but instead
+of hitboxes it has one **throw box**, exposed on its active frames (`combatBoxes` `throw`). If
+the box connects, both fighters are locked in a paired sequence; if not, the move whiffs and ends
+`completed` after its `T` frames like any other.
+
+**Throwable.** Phase 6, on the end-of-tick fighters, before any hit is applied: a throw connects
+when its move is on an active frame, its throw box strictly overlaps one of the defender's
+hurtboxes (the hitbox overlap rule), and the defender is all of
+
+- grounded (no air throws);
+- neutral or in a move, in any phase (a move it is in ends `move-end` `interrupted`);
+- not stunned, in any kind (`hitstun`, `blockstun`, `landing`, …; `down`, `wakeup` and `thrown`
+  also have no hurtboxes);
+- without throw protection (`throwProtected` absent).
+
+Holding back does not matter: there is no `block` of a throw and no guard level. A move whose
+hurtbox override removes every hurtbox is therefore throw-invulnerable on those frames too.
+
+**Throw protection.** Every `stun-end` of a fighter (the end of `hitstun`, `blockstun`,
+`landing`, a tech's recovery, and the wake-up's `stun-end`) gives it `data.throwProtection`
+ticks of protection: it cannot be thrown on the `stun-end` tick `E` through `E +
+throwProtection − 1` and can again on `E + throwProtection`. The counter counts unfrozen ticks
+(phase 3) and is absent at 0. One length covers every case; a separate wake-up length is not
+built.
+
+**Strike versus throw.** The strike wins: a throw does not connect if its thrower takes a hit on
+the same tick; the thrower reacts to the hit as usual (`hit`, `move-end` `interrupted`,
+`stun-start`). A throw move has no hitboxes, so a throw and a hit never both land on one tick.
+**Two throws** that connect on the same tick tech each other (below), and the result is the
+player-swapped mirror of itself.
+
+**The paired sequence.** On the connect tick `H`: `throw`, then (a defender in a move) `move-end`
+`interrupted` and `stun-start` `thrown`. The attacker's action becomes `{ kind: 'throw', move,
+frame: 0 }`, the defender's `{ kind: 'stun', stun: 'thrown', frames: 0, velocity: null }` (no
+hurtboxes, its `guarding` flag cleared). There is no hitstop. Each later tick phase 3 advances the
+sequence frame; both fighters stay locked and only decelerate, and neither selects a move (their
+commands are buffered as for any stunned fighter).
+
+- On `H + damageFrame` the throw deals `damage` as a `hit` (`attacker`, `defender`, `move`,
+  `damage` scaled as hit 1 of the attacker's `scaling`, `contact` the defender's origin at the
+  start of the tick) and counts as a **one-hit combo that ends on that tick**: `combo` then
+  `combo-end` with `hits: 1`; `combo` stays `null` and a defender with `refillOnComboEnd` is back
+  at `maxHealth` on that tick. This matches the sweep. There is no combo continuation after a
+  throw (no OTG) and no per-throw scaling option; throws are not blockable and scale like any
+  first hit.
+- On the release tick `H + frames` the attacker is neutral (`move-end` `completed`; it may start
+  a move on that tick) and the defender goes `down` for `knockdown` frames (`stun-start` `down`,
+  no pending velocity), then wakes up as in Knockdown and launchers. Movement puts the defender
+  at `attacker.x + facing × x` (start-of-tick attacker, `throwPlacement`) before the walls, the
+  separation limit and pushboxes, so a forward throw (`x` > 0) lands it in front and a back throw
+  (`x` < 0) behind. In a corner movement's rules decide: a back throw with the attacker's back to
+  the wall places the defender past the wall, the clamp puts it on the attacker's `x`, and the
+  pushbox rule (left by start-of-tick `x` on a tie) pushes it out in front again. The attacker,
+  neutral again, turns to face a defender behind it; the downed defender keeps its old facing
+  until control returns (a locked fighter does not turn), which is cosmetic.
+
+**Tech.** A throw is broken on tick `T` in one of two ways:
+
+- the thrown fighter's command for one of its own throw moves fires (this tick's `command`
+  events only, not the buffer) on a tick `H + 1 .. H + tech.window`, which is phase 3 of that
+  tick; several of its throw commands on one tick (back + A5 fires both `throw` and
+  `back-throw`) are one tech;
+- two throws connect on the same tick (phase 6).
+
+The result on `T`: `throw-tech` (the breaker's `player`; one per fighter for two throws), then per
+fighter in player order `move-end` `interrupted` (for the thrower, or both connecting moves) and
+`stun-start` `blockstun`: each fighter gets the grounded blockstun `{ stun: 'blockstun', frames:
+tech.recovery, velocity: { vx: tech.pushback, vy: 0 } }` with `tech` from the opponent's throw
+(for a thrown fighter's break, the thrower's for the breaker and the breaker's first fired throw
+move in move-list order for the thrower). Nothing new in movement: `reactionMovement` hands the
+velocity over on `T + 1` (away from the opponent) and sets `pushed` while the blockstun lasts, so
+the corner transfer applies; from `T + 2` the fighters decelerate by ground friction. With no
+hitstop the `stun-end`s are on `T + 1 + tech.recovery` (the blockstun rule), and they grant throw
+protection. No damage is dealt. Presentation tells a tech from a block by the `throw-tech` event.
+
+The tech command still enters the defender's buffer (a stunned fighter buffers its commands). The
+buffer is not changed for throws: keep `tech.recovery` above `data.buffer` (the move set: 12 and 5) so that entry expires before the `stun-end` and cannot start a throw; with a shorter recovery
+it can.
+
+**Back throw input.** The move set's back throw is its own command, `BACK_THROW` (`motion:
+['back']`, A5 press, `maxFrames: 1`): it reads only the press frame, so it fires iff the
+facing-relative direction on that frame is exactly `back` (down-back + A5 is a forward throw).
+A5 also fires `throw`, so `MOVE_SET_BACK_THROW` comes before `MOVE_SET_THROW` in the move list
+and wins (Move selection).
+
+**Timing.** The move set's throws (`MOVE_SET_THROW` and `MOVE_SET_BACK_THROW`: 3 / 2 / 20, `T`
+25, `frames` 40, `damageFrame` 20, `damage` 90, `x` ±8000, `knockdown` 30, `tech: { window: 8,
+recovery: 12, pushback: 800 }`, `throwProtection` 6) pressed on frame 0 against a standing
+defender 7000 away (`packages/simulation/tests/throw.test.ts`):
+
+| Tick     | 3 (H)                          | 4 … 22   | 23 (H + 20)                 | 24 … 42  | 43 (H + 40)                     | 74                    | 86         |
+| -------- | ------------------------------ | -------- | --------------------------- | -------- | ------------------------------- | --------------------- | ---------- |
+| Attacker | `throw` 0                      | 1 … 19   | 20                          | 21 … 39  | neutral                         |                       |            |
+| Defender | `thrown`                       | `thrown` | `thrown`, health 910        | `thrown` | `down` 30, at `x` ± 8000        | `wakeup` 11           | neutral    |
+| Events   | `throw`, `stun-start` `thrown` |          | `hit`, `combo`, `combo-end` |          | `move-end`, `stun-start` `down` | `stun-start` `wakeup` | `stun-end` |
+
+The attacker is free on 43 and the defender on 86: +43. A whiff (the defender 8000 or more away)
+ends `completed` on 25. A tech on `H + 1 .. H + 8` (ticks 4 … 11) gives blockstun 12 to both:
+`stun-end` on `T + 13`. Mid-screen, from 7000 apart, each fighter's `vx` is ±800 on `T + 1` (the
+gap grows by 1600), ±400 on `T + 2` and 0 from `T + 3`; with the defender's back to the wall it
+stays put and the attacker moves 1600 on `T + 1` (its own step plus the transferred one) and 800
+on `T + 2`.
+
 ## Box query (D6)
 
-`combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes, proximity? }` as world
+`combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes, proximity?, throw? }` as world
 rectangles `{ x, y, width, height }` with `x` the left and `y` the bottom edge; hitboxes
 (`WorldHitbox`) also carry the rest of their data unchanged (`group`, `damage`, `hitstop`,
 `hitstun`, `pushback`, `launch`, `level`, `blockstun`, `blockPushback`, `chip`), and both lists
@@ -898,10 +1050,12 @@ keep data order:
 - In a move: the hitboxes of the range covering the move frame (none otherwise), and the
   override hurtboxes if a hurtbox range covers the frame, otherwise the default hurtboxes of the
   fighter's current stance.
-- Neutral or stunned: the default hurtboxes of the current stance and no hitboxes; in `down`
-  or `wakeup` stun no hurtboxes at all.
+- Neutral, stunned or in a throw sequence: the default hurtboxes of the current stance and no
+  hitboxes; in `down`, `wakeup` or `thrown` stun no hurtboxes at all.
 - `proximity`: the move's proximity box, placed the same way, while the fighter is in a move
   that has one and the move frame is in `0..startup + active − 1`; the key is absent otherwise.
+- `throw`: the move's throw box, placed the same way, while the fighter is in a throw move on
+  an active frame; the key is absent otherwise (also during the paired sequence).
 
 The result is exact: coordinates are sums of int32 values, so they are safe integers but may lie
 outside int32. Nothing stores them. Pushboxes are not part of this query: use
@@ -933,6 +1087,7 @@ Both messages contain the unknown command id.
 | `WAKE_UP_FRAMES`                                                                           | 12: ticks of the `wakeup` stun after `down` (#322)               |
 | `reactionMovement(slice, fighters)`                                                        | `{ frozen, velocity, pushed }` for `MovementContext` (D4)        |
 | `moveMotion(slice, fighters)`                                                              | Per fighter, its move's velocity this tick, or `null` (#321)     |
+| `throwPlacement(slice, fighters)`                                                          | Per fighter, the `x` a throw puts it at this tick, or `null`     |
 | `Move`, `FighterCombatData`, `MovePhase`                                                   | Data types                                                       |
 | `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                         |
 | `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop, no combo       |
@@ -946,6 +1101,7 @@ Both messages contain the unknown command id.
 | `unknownMoveCommands(data, commandIds)`                                                    | The cross-check (D7)                                             |
 | `CombatEvent`, `MoveStartEvent`, `MoveEndEvent`, `HitEvent`, `BlockEvent`                  | Event types (D5)                                                 |
 | `StunStartEvent`, `StunEndEvent`, `ComboEvent`, `ComboEndEvent`                            | Event types (D5)                                                 |
+| `ThrowEvent`, `ThrowTechEvent`                                                             | Event types (D5, #323)                                           |
 | `Combo`                                                                                    | A live combo `{ hits, damage, airHits }` (D12)                   |
 
 `@mortal-doctrine/combat/testing` (tests and labs only): the one-button commands `PUNCH` (A1),
@@ -970,7 +1126,8 @@ Motion fixtures: `LUNGE` (the A4 `lunge` command) and `MOVE_SET_LUNGE` (in the m
 `HOP` (the A5 `hop` command) and `MOTION_HOP` (standing, 0 / 1 / 39, no hitbox; move frame 0
 moves 300 forward and 1500 up, so it leaves the ground and lands 30 ticks later, inside the
 move), which is not in the move set; `MOTION_COMMANDS` (`MOVE_SET_COMMANDS` plus `HOP`) and
-`MOTION_COMBAT_DATA` (`MOVE_SET_COMBAT_DATA` plus `MOTION_HOP`).
+`MOTION_COMBAT_DATA` (`MOVE_SET_COMBAT_DATA` with `MOTION_HOP` first, so A5, which also fires
+`throw`, hops there).
 
 Proximity guard and air blocking fixtures (#325): `MOVE_SET_OVERHEAD` carries the one
 `proximity` box (`{ x: 0, y: 0, width: 16000, height: 17500 }`) and is the one `airUnblockable`
@@ -981,6 +1138,12 @@ Knockdown fixtures (#322): `MOVE_SET_SWEEP` (crouching `heavy`, A3, a `low` with
 'hit', frames: 30 }`), `LAUNCHER` (the A6 `launcher` command) and `MOVE_SET_LAUNCHER` (standing
 `launcher`, `launchGrounded` with `knockdown: { on: 'landing', frames: 12 }`), both in the move
 set. The older `SWEEP` fixture (crouching punch) has no knockdown and stays as it was.
+
+Throw fixtures (#323): `THROW` (the A5 `throw` command) and `BACK_THROW` (`back-throw`: back on
+the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THROW` and
+`MOVE_SET_BACK_THROW` (standing, 3 / 2 / 20, the throw box `{ x: 1000, y: 5000, width: 5000,
+height: 6000 }`, `x` 8000 and −8000), in the move set with the back throw first, and
+`throwProtection: 6` in `MOVE_SET_COMBAT_DATA` (see Throws).
 
 The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
 A2) and `CHAIN_COMMANDS` (`PUNCH`, `HEAVY`, `SPECIAL`); the moves `CHAIN_LIGHT` (`light`,
@@ -1016,35 +1179,40 @@ Reaction data of the fixture hitboxes:
 
 ### The move set
 
-`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `LUNGE` and
-`LAUNCHER`) is the small, complete move set the placeholder match is played with
-(`@mortal-doctrine/match-view/testing`, the Integration Lab): nine moves, `buffer: 5`, `maxHealth` 1000. `light`, `heavy` and `special`
+`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `LUNGE`,
+`LAUNCHER`, `THROW` and `BACK_THROW`) is the small, complete move set the placeholder match is
+played with (`@mortal-doctrine/match-view/testing`, the Integration Lab): eleven moves, `buffer:
+5`, `maxHealth` 1000, `throwProtection` 6. `light`, `heavy` and `special`
 are `CHAIN_LIGHT`, `CHAIN_HEAVY` and `CHAIN_SPECIAL` unchanged, so the chain is the cancel route
 light → heavy → special and not a seventh move; `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
 `MOVE_SET_OVERHEAD` are new, `MOVE_SET_LUNGE` (#321) is the one move with `motion`, and the
 overhead is the one move with a `proximity` box and the one flagged `airUnblockable` (#325), and
-`MOVE_SET_SWEEP` and `MOVE_SET_LAUNCHER` are the two moves with a `knockdown` (#322). Move-list
-order is special, heavy, light, lunge, low, jump-attack, overhead, sweep, launcher: the special's
-command also fires `kick`, and the earlier move wins. The sweep is on crouching `heavy` and the
+`MOVE_SET_SWEEP` and `MOVE_SET_LAUNCHER` are the two moves with a `knockdown` (#322), and
+`MOVE_SET_BACK_THROW` and `MOVE_SET_THROW` the two throws (#323). Move-list order is special,
+heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw: the
+special's command also fires `kick`, back + A5 also fires `throw`, and the earlier move wins. The sweep is on crouching `heavy` and the
 launcher on its own A6 command on purpose: a crouching `kick` move would take the special's
 quarter-circle input (see Motion finished on its last direction's tick). All values are
 authored placeholders, chosen so each move has one job:
 
-| Move (`id`)   | Command, stance                  | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height) | Why                                                                                                                                 |
-| ------------- | -------------------------------- | ----------------- | ------ | ----- | ------ | -------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `light`       | `punch` (A1), standing           | 3 / 2 / 6 (11)    | 30     | mid   | +5     | +1       | 3000, 8000, 5000, 2000       | Fastest move and the chain starter: safe, low damage, cancels on hit into heavy and special.                                        |
-| `heavy`       | `heavy` (A3), standing           | 4 / 3 / 12 (19)   | 70     | mid   | +2     | −4       | 3000, 6000, 7000, 3000       | More reach and damage, punishable on block unless cancelled into special (hit or block).                                            |
-| `low`         | `punch` (A1), crouching          | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500        | Beats a standing guard; slower and weaker than the light, so guarding low is not free.                                              |
-| `jump-attack` | `kick` (A2), airborne            | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500       | Beats a crouching guard from the air; long active window, reaches below the feet.                                                   |
-| `overhead`    | `kick` (A2), standing            | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000       | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming. Proximity box 16000 ahead; air-unblockable. |
-| `special`     | `special` (↓ ↘ → + A2), standing | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000       | The chain ender: most reach and damage, never safe on its own.                                                                      |
-| `lunge`       | `lunge` (A4), standing           | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000       | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.                                                |
-| `sweep`       | `heavy` (A3), crouching          | 6 / 3 / 18 (27)   | 70     | low   | +22    | −10      | 3000, 0, 7000, 2000          | Knocks down for 30 on hit (knockdown advantage); badly punishable on block.                                                         |
-| `launcher`    | `launcher` (A6), standing        | 6 / 3 / 14 (23)   | 60     | mid   | —      | −6       | 2500, 5000, 5000, 6000       | Launches a grounded defender for a juggle; it goes down for 12 on landing.                                                          |
+| Move (`id`)   | Command, stance                    | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height)     | Why                                                                                                                                 |
+| ------------- | ---------------------------------- | ----------------- | ------ | ----- | ------ | -------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `light`       | `punch` (A1), standing             | 3 / 2 / 6 (11)    | 30     | mid   | +5     | +1       | 3000, 8000, 5000, 2000           | Fastest move and the chain starter: safe, low damage, cancels on hit into heavy and special.                                        |
+| `heavy`       | `heavy` (A3), standing             | 4 / 3 / 12 (19)   | 70     | mid   | +2     | −4       | 3000, 6000, 7000, 3000           | More reach and damage, punishable on block unless cancelled into special (hit or block).                                            |
+| `low`         | `punch` (A1), crouching            | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500            | Beats a standing guard; slower and weaker than the light, so guarding low is not free.                                              |
+| `jump-attack` | `kick` (A2), airborne              | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500           | Beats a crouching guard from the air; long active window, reaches below the feet.                                                   |
+| `overhead`    | `kick` (A2), standing              | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000           | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming. Proximity box 16000 ahead; air-unblockable. |
+| `special`     | `special` (↓ ↘ → + A2), standing   | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000           | The chain ender: most reach and damage, never safe on its own.                                                                      |
+| `lunge`       | `lunge` (A4), standing             | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000           | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.                                                |
+| `sweep`       | `heavy` (A3), crouching            | 6 / 3 / 18 (27)   | 70     | low   | +22    | −10      | 3000, 0, 7000, 2000              | Knocks down for 30 on hit (knockdown advantage); badly punishable on block.                                                         |
+| `launcher`    | `launcher` (A6), standing          | 6 / 3 / 14 (23)   | 60     | mid   | —      | −6       | 2500, 5000, 5000, 6000           | Launches a grounded defender for a juggle; it goes down for 12 on landing.                                                          |
+| `back-throw`  | `back-throw` (back + A5), standing | 3 / 2 / 20 (25)   | 90     | —     | +43    | —        | throw box 1000, 5000, 5000, 6000 | Beats a guard at close range; puts the defender 8000 behind, down for 30.                                                           |
+| `throw`       | `throw` (A5), standing             | 3 / 2 / 20 (25)   | 90     | —     | +43    | —        | throw box 1000, 5000, 5000, 6000 | Beats a guard at close range; puts the defender 8000 in front, down for 30.                                                         |
 
 On hit and on block are the frame advantage of a hit on the first active frame:
 `hitstun − (T − 1 − k)` and `blockstun − (T − 1 − k)` with `T` the total and `k` the startup
-(see Hitstun and frame advantage); the sweep's on hit is its knockdown advantage. The jumping
+(see Hitstun and frame advantage); the sweep's on hit is its knockdown advantage, and a throw's
+is release to wake-up (see Throws; a throw cannot be blocked). The jumping
 attack's depends on when it lands, and the launcher's on hit on when the defender lands (+45
 against a standing defender at the wall, see Knockdown and launchers). Boxes are in
 sub-units from the fighter origin, facing right; each one lies over the staff in the move's
@@ -1112,7 +1280,12 @@ blocks in the air (the switch, back, levels, stuns, the unblockable move), and `
 `falling`, `down` and `wakeup`, the launch of a grounded defender (`falling` or `air`, a ground
 hit, the next one an air hit; without the flag `hitstun`, blocked `blockstun`), each knockdown
 cell, `falling` → `down` on landing with `combo-end`, re-hit of `falling`, `down` → `wakeup` →
-neutral and no hurtboxes in `down` and `wakeup`.
+neutral and no hurtboxes in `down` and `wakeup`; `tests/throw.test.ts`: the `throw` and
+`throwProtection` data round trip and each rejection with its path (air throw, throw with
+hitboxes, tech window, damage frame, negative protection, `thrown` without a `throw` and the
+reverse, a sequence frame at or above `frames`, the protection counter's range), the throw box
+on active frames only, `throwPlacement`, a buffered command that does not tech, the protection
+countdown across hitstop, and a protected or stunned defender that is not thrown.
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,
@@ -1144,6 +1317,14 @@ table with `buffer` 5 and 0, a launcher juggle with scaling and the juggle limit
 `combo` and `combo-end`, both frame tables above, mirror symmetry, determinism and restore on
 every tick) is in `packages/simulation/tests/knockdown.test.ts`, and its replay in
 `packages/replay/tests/knockdown.test.ts`.
+Throws through `step` (connect, a guarding defender, a defender in a move, a whiff; one named
+test per protection rule with both sides of each boundary; the forward and back throw frame
+tables and the back throw in the corner; the tech window edges, back + A5 as one tech, the tech
+tick's events and the pushback tables mid-screen and against the wall; two throws on one tick
+and their mirror; strike versus throw; a session with a connect, a whiff, a back throw and a
+tech under restore on every tick and mirroring; schema version 4) are in
+`packages/simulation/tests/throw.test.ts`, the move set's two throws in `move-set.test.ts`, and
+that session's replay in `packages/replay/tests/throw.test.ts`.
 The whole system with the move set (M2.13 #253): `apps/studio/tests/integration-soak.test.ts`
 (every move of the move set starts in ten simulated minutes, under seeded restores and replay),
 `integration-mirror.test.ts` (a 7,800-frame scripted fight with hits, blocks and combos equals

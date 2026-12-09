@@ -896,7 +896,14 @@ describe('placed fighters', () => {
     slice: MovementSlice,
     place: MovementContext['place'],
     inputs: FrameInputs = [0, 0],
-  ) => updateMovement(slice, { frame: 5, inputs, arena, locked: [false, true], place });
+  ) =>
+    updateMovement(slice, {
+      frame: 5,
+      inputs,
+      arena,
+      locked: [false, true],
+      ...(place ? { place } : {}),
+    });
 
   it('sets x after integration, keeps the velocity, and walls and pushboxes still apply', () => {
     const slice: MovementSlice = [
