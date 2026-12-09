@@ -30,31 +30,35 @@ const SEGMENT_FRAMES = 12;
  * back throw for a fighter facing right), down + A4 the wall bounce, down + A6 the ground bounce,
  * a quarter circle with A1 on the first forward frame, the super for a fighter facing right with
  * 50 meter (the light without), and a quarter circle with A2 one frame after the first forward
- * frame, the special for a fighter facing right. The order picks each segment's action from the
- * seeded mix: it was chosen so the seeded fight (`SEED`) shows every clip (the super's included,
- * once meter has built up), a hit and a block in its first 6000 frames, and only even contact
- * intersections in the mirror run (the `integration-*` tests).
+ * frame, the special for a fighter facing right. The A4 segment also taps A6 on its first frame
+ * and the A3 segment A4: the chords of the burst and the guard cancel, which start only for a
+ * fighter in hitstun with 1 focus or in a standing blockstun with 25 meter (a neutral fighter
+ * starts the lunge or the heavy as without the tap; the second button is not held, so the next
+ * segment's press of it is a new press). The order picks each segment's action from the
+ * seeded mix: it was chosen so the seeded fight (`SEED`) shows every clip (the super's, the
+ * burst's and the guard cancel's included), a hit and a block in its first 6000 frames, and only
+ * even contact intersections in the mirror run (the `integration-*` tests).
  */
 const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [
-  0,
-  LEFT,
-  A6,
-  (phase) => (phase === 3 ? DOWN | A4 : DOWN),
-  RIGHT,
-  A4,
-  UP,
-  UP | LEFT,
-  UP | RIGHT,
-  A5,
-  DOWN,
-  A2,
+  (phase) => (phase === 0 ? A4 | A6 : A4),
+  (phase) => (phase === 3 ? DOWN | A6 : DOWN),
   (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 6 ? RIGHT | A1 : RIGHT),
   A1,
-  A3,
-  (phase) => (phase === 3 ? DOWN | A6 : DOWN),
-  (phase) => (phase === 3 ? DOWN | A1 : DOWN),
-  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 7 ? RIGHT | A2 : RIGHT),
+  A5,
+  0,
+  UP,
+  (phase) => (phase === 0 ? A3 | A4 : A3),
+  LEFT,
   LEFT | A5,
+  UP | RIGHT,
+  DOWN,
+  (phase) => (phase === 3 ? DOWN | A4 : DOWN),
+  A6,
+  (phase) => (phase === 3 ? DOWN | A1 : DOWN),
+  A2,
+  RIGHT,
+  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 7 ? RIGHT | A2 : RIGHT),
+  UP | LEFT,
 ];
 
 /** FNV-1a with a final avalanche, over numbers. Audio and effects keep the same mix private. */
