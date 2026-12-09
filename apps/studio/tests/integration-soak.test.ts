@@ -57,8 +57,8 @@ it(
     expect(session.recorded).toEqual({ frame: FRAMES, hash: finalHash });
 
     // The script exercises every subsystem that emits events: commands, movement and, with the
-    // fixture move set (ticket 0248), every combat event (throws, a throw tech and a rebound
-    // included).
+    // fixture move set (ticket 0248), every combat event (throws, a throw tech, a rebound and
+    // projectiles included).
     const types = new Set(events.flat().map((event) => event.type));
     expect([...types].sort()).toEqual([
       'block',
@@ -71,6 +71,8 @@ it(
       'land',
       'move-end',
       'move-start',
+      'projectile-remove',
+      'projectile-spawn',
       'stun-end',
       'stun-start',
       'throw',

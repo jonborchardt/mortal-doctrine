@@ -84,7 +84,7 @@ const starts = (ticks: readonly Tick[]) =>
   typed(ticks, 'move-start').map((event) => 'move' in event && `${event.frame} ${event.move}`);
 
 describe('the state', () => {
-  it('starts both fighters at the declared starts and round-trips at version 7', () => {
+  it('starts both fighters at the declared starts and round-trips at version 8', () => {
     const initial = createInitialState(OPTIONS);
     expect(initial.combat.map((fighter) => fighter.resources)).toEqual([
       { meter: 0, focus: 1 },
@@ -102,8 +102,8 @@ describe('the state', () => {
       { meter: 5, focus: 1 },
     ]);
     const json = serializeState(state);
-    expect(SCHEMA_VERSION).toBe(7);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 7 });
+    expect(SCHEMA_VERSION).toBe(8);
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 8 });
     expect(deserializeState(json)).toEqual(state);
     expect(serializeState(deserializeState(json))).toBe(json);
   });
@@ -111,13 +111,13 @@ describe('the state', () => {
   it('refuses version 5, the shape before resources, and an amount above max', () => {
     const state = createInitialState(OPTIONS);
     expect(() => deserializeState(JSON.stringify({ schemaVersion: 5, state }))).toThrow(
-      'Unsupported simulation state schemaVersion 5; supported: 7',
+      'Unsupported simulation state schemaVersion 5; supported: 8',
     );
     const over = {
       ...state,
       combat: [{ ...state.combat[0], resources: { meter: 101, focus: 1 } }, state.combat[1]],
     };
-    expect(() => deserializeState(JSON.stringify({ schemaVersion: 7, state: over }))).toThrow(
+    expect(() => deserializeState(JSON.stringify({ schemaVersion: 8, state: over }))).toThrow(
       'state.combat.0.resources.meter: must be at most max (100)',
     );
   });

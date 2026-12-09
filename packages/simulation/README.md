@@ -58,14 +58,22 @@ order and then increments `frame`:
    `velocity` (pushback, block pushback or launch on the first unfrozen tick after a hit or
    block) and `pushed` (the corner rule). On a throw's last tick it passes
    `place: throwPlacement(state.combat, state.fighters)`: the thrown fighter's `x` relative to
-   the thrower, before walls and pushboxes.
+   the thrower, before walls and pushboxes. It passes `held: heldFighters(state.combat)`: a
+   fighter held by a projectile's hitstop keeps its position and velocity.
 5. **Combat landing** — `updateCombatLanding` with the end-of-tick fighters and, per fighter,
    the wall its pushbox is at (`walls`, from movement's `wallAt` and the arena width): first a
    fighter in `air` or `falling` stun with a pending rebound that touches its surface (a wall,
    or the ground) rebounds within its combo's limit (`bounce`, no landing); then an airborne
    move of a grounded fighter ends (`move-end` `landed`), a fighter in `falling` stun that
    landed goes `down` (`stun-start` `down`, `combo-end`), and a fighter in `air` stun or
-   `air-blockstun` that landed enters landing recovery (`stun-start` `landing`).
+   `air-blockstun` that landed enters landing recovery (`stun-start` `landing`). A fighter held
+   by a projectile's hitstop is left alone.
+   Then the **projectiles**, `updateProjectiles` with the end-of-tick fighters and the arena
+   width: each projectile not held moves and ages, and is removed when its lifetime runs out or
+   its hitbox is wholly out of the arena (`projectile-remove`); a fighter whose move is on its
+   spawn frame spawns one at its position plus the mirrored offset (`projectile-spawn`) unless it
+   is at the move's limit; opposing projectiles that overlap clash (`projectile-remove`
+   `clash`).
 6. **Combat hits** — `updateCombatHits` with the end-of-tick fighters and this tick's validated
    inputs (for the guard): first throws, an active throw box overlapping the hurtbox of a
    grounded, unstunned, unprotected defender that is neutral or in a move connects (`throw`,
@@ -82,12 +90,18 @@ order and then increments `frame`:
    hit on a defender in the startup or active frames of its own move is a counter-hit
    (`counter: true` on its `hit`, and the hitbox's `counter` bonus applies). Each unblocked hit extends
    the attacker's combo (damage scaled by its `scaling`, airborne hits capped by `maxAirHits`),
-   and an attacker whose combo grew emits `combo`.
+   and an attacker whose combo grew emits `combo`. After each attacker's strikes, its
+   projectiles are tested against the opponent's hurtboxes under the same rules (the owner is
+   the attacker; the event carries the projectile `id`); one passes through a fighter in a
+   throw. Its hit holds only its defender and itself for its hitstop, counted down here on
+   unfrozen ticks, never the shared `hitstop`; a stun it causes is never `pushed`. A projectile
+   at 0 hits is removed (`projectile-remove` `hit` or `block`).
 
 7. **Collect events** — concatenate in phase order; within a phase by player index, then emission.
 
 During hitstop (the `combat` slice's `hitstop` is above 0 at the start of the tick) phases 1 and
-2 run as usual, phases 3 to 5 change nothing and phase 6 only counts the hitstop down.
+2 run as usual, phases 3 to 5 and the projectiles change nothing and phase 6 only counts the
+hitstop down.
 
 A command that fires on frame F therefore gives move frame `k` in the state after tick `F + k`
 and neutral after tick `F + T`; frame tables, move selection and the landing-tick case are in
@@ -107,7 +121,7 @@ Adding a subsystem means adding one explicit call in `step` and one slice to the
 | `step(state, inputs)`, `StepResult`                        | Pure: `{ state, events }` one tick later. Throws (no state) unless `inputs` is exactly two valid `InputFrame`s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `playerFacing(state)`                                      | `['right' \| 'left', …]`: each fighter's stored `facing`, which the next `step` uses for command recognition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `SimulationEvent`                                          | `CommandEvent` (`@mortal-doctrine/commands`), `MovementEvent` (`@mortal-doctrine/movement`: `jump`, `land`, `wall-contact` with `side`) or `CombatEvent` (`@mortal-doctrine/combat`: `move-start`, `move-end` with `reason`, `hit` and `block` with `attacker`, `defender`, `move`, `damage`, `contact` (and `counter` on a counter-hit `hit`), `stun-start` with `kind`, `stun-end`, `combo` and `combo-end` with `attacker`, `defender`, `hits`, `damage`, `throw`, `throw-tech`, `bounce` with `player` and `surface`). Events arrays are new and frozen                                                                                                                                                                                                                            |
-| `serializeState` / `deserializeState`, `SCHEMA_VERSION`    | JSON `{ schemaVersion: 7, state }`; deserialization throws naming the found/supported version or the failing path, never returning partial state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `serializeState` / `deserializeState`, `SCHEMA_VERSION`    | JSON `{ schemaVersion: 8, state }`; deserialization throws naming the found/supported version or the failing path, never returning partial state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `simulationStateSchema`, `SimulationState`, `FighterState` | Zod schema and types (`FighterState` is re-exported from `movement`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `createSimulationRunner(options?)`                         | Fixed-step driver: `advance(elapsedMs, provider) → { ticks, events }`, `stepOnce(provider) → events`, `alpha`, `pause`, `resume`, `reset`, `setResource`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `InputProvider`, `AdvanceResult`, `SimulationRunner`       | `InputProvider` is `(frame) => FrameInputs`, called once per tick with the frame about to be processed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -187,7 +201,10 @@ it, both surfaces in one combo, the juggle limit, the phase-5 event order, the s
 mirror symmetry, restore on every tick, the version-4 rejection). `tests/stun-actions.test.ts`
 covers moves that start out of hitstun and blockstun through `step` (the move set's burst and
 guard cancel, a hit on the start tick, the counterplay of each, a session with `after` and
-`limit` under restore on every tick, the version-6 rejection). `tests/buffer-cancels.test.ts`, `tests/combo.test.ts`
+`limit` under restore on every tick, the version-6 rejection). `tests/projectiles.test.ts`
+covers projectiles through `step` (the fireball's spawn, flight and each removal, the limit, the
+hit rules, the defender hold, the corner, the clash, the owner hit or thrown, the round trip,
+the version-7 rejection and restore on every tick). `tests/buffer-cancels.test.ts`, `tests/combo.test.ts`
 and `tests/move-set.test.ts` cover buffering and cancels, combos and the fixture move set the
 same way (combat README, Tests). The whole system with the move set (soak, player-swapped
 mirror of a whole fight, replay with the HUD) is tested in `apps/studio/tests/integration-*`.

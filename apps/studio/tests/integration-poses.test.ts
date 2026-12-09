@@ -51,9 +51,9 @@ it(
     }
     session.stop();
 
-    // The fight showed every move (the burst and the guard cancel out of stun included), every
-    // hit reaction (knockdown and wake-up included), both throws' sequences and the thrown pose,
-    // both blocks and every movement clip, and froze for hits.
+    // The fight showed every move (the burst and the guard cancel out of stun and the fireball
+    // included), every hit reaction (knockdown and wake-up included), both throws' sequences and
+    // the thrown pose, both blocks and every movement clip, and froze for hits.
     expect([...clips].sort()).toEqual([
       'back-throw',
       'back-throw-sequence',
@@ -63,6 +63,7 @@ it(
       'crouch',
       'down',
       'falling',
+      'fireball',
       'ground-bounce',
       'guard-cancel',
       'heavy',

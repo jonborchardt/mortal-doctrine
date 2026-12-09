@@ -419,7 +419,7 @@ describe('a session with after and limit', () => {
     ]);
   });
 
-  it('round-trips the counters at version 7 and refuses version 6', () => {
+  it('round-trips the counters at version 8 and refuses version 6', () => {
     const counted = ticks[138]!.state;
     expect(counted.combat[1].action).toMatchObject({ stun: 'hitstun', elapsed: 2 });
     const used = ticks[339]!.state;
@@ -429,13 +429,13 @@ describe('a session with after and limit', () => {
     ]);
     for (const state of [counted, used]) {
       const json = serializeState(state);
-      expect(JSON.parse(json)).toMatchObject({ schemaVersion: 7 });
+      expect(JSON.parse(json)).toMatchObject({ schemaVersion: 8 });
       expect(deserializeState(json)).toEqual(state);
       expect(serializeState(deserializeState(json))).toBe(json);
     }
-    expect(SCHEMA_VERSION).toBe(7);
+    expect(SCHEMA_VERSION).toBe(8);
     expect(() => deserializeState(JSON.stringify({ schemaVersion: 6, state: used }))).toThrow(
-      'Unsupported simulation state schemaVersion 6; supported: 7',
+      'Unsupported simulation state schemaVersion 6; supported: 8',
     );
   });
 
@@ -443,12 +443,12 @@ describe('a session with after and limit', () => {
     const { state } = ticks[138]!;
     const [p0, p1] = state.combat;
     const elapsed = { ...state, combat: [p0, { ...p1, action: { ...p1.action, elapsed: 3 } }] };
-    expect(() => deserializeState(JSON.stringify({ schemaVersion: 7, state: elapsed }))).toThrow(
+    expect(() => deserializeState(JSON.stringify({ schemaVersion: 8, state: elapsed }))).toThrow(
       'state.combat.1.action.elapsed',
     );
     const uses = [{ move: 'burst', stun: 'hitstun', uses: 2 }];
     const over = { ...state, combat: [p0, { ...p1, stunUses: uses }] };
-    expect(() => deserializeState(JSON.stringify({ schemaVersion: 7, state: over }))).toThrow(
+    expect(() => deserializeState(JSON.stringify({ schemaVersion: 8, state: over }))).toThrow(
       'state.combat.1.stunUses.0.uses',
     );
   });

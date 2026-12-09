@@ -1050,8 +1050,11 @@ describe('hashState', () => {
     // Re-pinned for M2b.09: `schemaVersion` is 7; the two states again did not change (no move
     // of theirs has `fromStun`; with version 6 in the text they still hash to efaaa0ce and
     // 976cc761).
-    expect(hashState(initial)).toBe('7bcbf0f7');
-    expect(hashState(later)).toBe('4c70556a');
+    // Re-pinned for M2b.07: `schemaVersion` is 8; the two states again did not change (no move
+    // of theirs has a `projectile`; with version 7 in the text they still hash to 7bcbf0f7 and
+    // 4c70556a).
+    expect(hashState(initial)).toBe('6eb76238');
+    expect(hashState(later)).toBe('5279a9fb');
   });
 });
 

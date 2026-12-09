@@ -647,6 +647,71 @@ test('training: refill and empty set the resources, and a super spends its meter
   await page.screenshot({ path: testInfo.outputPath('sandbox-resources.png'), fullPage: true });
 });
 
+/** Quarter circle forward + heavy, one frame per step: the fireball's input. */
+async function pressFireball(page: Page) {
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyO']]) {
+    await stepHolding(page, keys, 1);
+  }
+}
+// The placeholder disc of player one's projectiles (`match-view`'s warm tint).
+const P1_PROJECTILE: Rgb = [0xff, 0xa0, 0x40];
+
+test('the fireball crosses the arena and hits; the block dummy blocks it', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPaused(page);
+  const toggle = button(page, 'Combat boxes');
+
+  // From the start positions, 48000 apart: the fireball starts on the fourth tick, and its
+  // projectile leaves on move frame 12 and flies 600 a tick.
+  await pressFireball(page);
+  await expectReadouts(page, { 'last-move': 'P1 fireball', 'p1-action': 'move fireball 0' });
+  await stepHolding(page, [], 31);
+  await expectReadouts(page, { 'p1-action': 'move fireball 31', hits: '0', 'p2-health': '1.000' });
+  const flying = await countPixels(page, P1_PROJECTILE);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-fireball-flying.png') });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await stepHolding(page, [], 1);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-fireball-boxes.png') });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  // It reaches player two on tick 79 (frame 80), after the move has ended.
+  await stepHolding(page, [], 44);
+  await expectReadouts(page, {
+    frame: '80',
+    hits: '1',
+    contact: 'P1 fireball hit',
+    'contact-damage': '60',
+    'p2-health': '0.940',
+    'p1-action': 'neutral',
+  });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-fireball-hit.png') });
+  // The projectile is gone: its disc is no longer drawn.
+  expect(flying).toBeGreaterThan(0);
+  await stepHolding(page, [], 1);
+  expect(await countPixels(page, P1_PROJECTILE)).toBeLessThan(flying);
+
+  // Block all: the dummy guards while the projectile flies and blocks it at the wall.
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await selectDummy(page, 'Block all');
+  await pressFireball(page);
+  await stepHolding(page, [], 150);
+  await expectReadouts(page, {
+    hits: '0',
+    blocks: '1',
+    contact: 'P1 fireball block',
+    'contact-damage': '6',
+    'p2-health': '0.994',
+  });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-fireball-block.png') });
+  expect(errors).toEqual([]);
+});
+
 test('training: Set puts one resource at a typed amount; its keys stay out of play', async ({
   page,
 }, testInfo) => {

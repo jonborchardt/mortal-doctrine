@@ -16,6 +16,7 @@ import {
   type SkeletonRenderable,
 } from '@mortal-doctrine/skeleton-renderer';
 import type { DrawFrame } from './presenter';
+import { createProjectileRenderable } from './projectiles';
 
 export interface MatchStageOptions {
   /** Canvas size in logical pixels. */
@@ -54,8 +55,9 @@ export interface MatchStageMount {
 let mounts: Promise<unknown> = Promise.resolve();
 
 /**
- * Builds the match canvas in `host`: a renderer without placeholders, the arena, two skeletons
- * and the effects. Mounts are queued; one disposed while waiting or loading builds nothing more.
+ * Builds the match canvas in `host`: a renderer without placeholders, the arena, two skeletons,
+ * the placeholder projectiles and the effects. Mounts are queued; one disposed while waiting or
+ * loading builds nothing more.
  */
 export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): MatchStageMount {
   const { viewport, arena, rig } = options;
@@ -103,6 +105,8 @@ export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): 
       skeletons.push(skeleton);
     }
     if (disposed) return undefined;
+    // After the skeletons: the projectiles are drawn over the fighters.
+    created.register(createProjectileRenderable());
     const effects = createEffectsRenderable(options.effects);
     created.register(effects);
 

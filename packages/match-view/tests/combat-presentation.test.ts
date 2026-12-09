@@ -33,7 +33,7 @@ import {
   toneAudio,
 } from '../src/testing';
 
-const { RIGHT, A1 } = InputBit;
+const { RIGHT, DOWN, A1, A3 } = InputBit;
 const HIT_SPARK = 'core/hit-spark';
 const BLOCK_SPARK = 'core/block-spark';
 // Frames per run: enough to walk in, strike and let the shake settle.
@@ -60,6 +60,22 @@ function strike(guard: boolean): Tick[] {
     const result = step(state, inputs);
     state = result.state;
     blocked ||= result.events.some((event) => event.type === 'block');
+    ticks.push(result);
+  }
+  return ticks;
+}
+
+/**
+ * Player one throws the fireball (quarter-circle forward + A3) from the start positions. With
+ * `guard`, player two holds back throughout (it walks to the wall, where it blocks).
+ */
+function fireball(guard: boolean): Tick[] {
+  const ticks: Tick[] = [];
+  let state = createInitialState(SESSION_OPTIONS);
+  const motion = [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3];
+  for (let i = 0; i < STRIKE_FRAMES; i++) {
+    const result = step(state, [motion[i] ?? 0, guard ? RIGHT : 0]);
+    state = result.state;
     ticks.push(result);
   }
   return ticks;
@@ -138,10 +154,30 @@ describe('the fixture mappings', () => {
 });
 
 describe.each([
-  { type: 'hit', guard: false, spark: HIT_SPARK, cue: 'hit', sound: 'hit-thump' },
-  { type: 'block', guard: true, spark: BLOCK_SPARK, cue: 'block', sound: 'block-clack' },
-] as const)('one $type', ({ type, guard, spark, cue, sound }) => {
-  const event = first(strike(guard), type);
+  { type: 'hit', guard: false, spark: HIT_SPARK, cue: 'hit', sound: 'hit-thump', by: strike },
+  {
+    type: 'block',
+    guard: true,
+    spark: BLOCK_SPARK,
+    cue: 'block',
+    sound: 'block-clack',
+    by: strike,
+  },
+  { type: 'hit', guard: false, spark: HIT_SPARK, cue: 'hit', sound: 'hit-thump', by: fireball },
+  {
+    type: 'block',
+    guard: true,
+    spark: BLOCK_SPARK,
+    cue: 'block',
+    sound: 'block-clack',
+    by: fireball,
+  },
+] as const)('one $type by $by.name', ({ type, guard, spark, cue, sound, by }) => {
+  const event = first(by(guard), type);
+
+  it('is the projectile event when thrown, else the strike event', () => {
+    expect('projectile' in event).toBe(by === fireball);
+  });
 
   it('spawns one spark and triggers one cue, once', () => {
     const { effects, context, buffers, audio } = createHeadless();

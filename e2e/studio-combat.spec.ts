@@ -544,3 +544,39 @@ test('a command buffered in hitstun is marked on the timeline by its frame and c
   await button(page, 'Reset').click();
   await expect(stunRow).toHaveCount(0);
 });
+
+test('fireball: the projectile hitbox flies as player 1 hitbox until it hits', async ({
+  page,
+}, testInfo) => {
+  await page.goto(COMBAT_LAB);
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('fireball');
+  await expectNeutralAtFrameZero(page);
+  const hitbox = boxes(page, 'hitbox');
+
+  // The fireball starts on frame 3 and spawns its projectile on move frame 12: after 16 steps.
+  await stepTo(page, 15);
+  await expect(hitbox).toHaveCount(0);
+  await stepTo(page, 16);
+  await expect(page.getByTestId('combat-p1-move-frame')).toHaveText('12');
+  await expect(hitbox).toHaveCount(1);
+  await expect(hitbox).toHaveAttribute('data-player', '1');
+  await expect(page.getByTestId('combat-hitboxes')).toHaveText('1');
+  // 3000 × 3000 around the projectile, 10000 up: 30 wide, top at -(8500 + 3000) / 100.
+  await expect(hitbox).toHaveAttribute('width', '30');
+  await expect(hitbox).toHaveAttribute('y', '-115');
+  const spawnX = Number(await hitbox.getAttribute('x'));
+  // 600 a tick: 6 world units.
+  await stepTo(page, 20);
+  await expect(hitbox).toHaveAttribute('x', String(spawnX + 24));
+  await page.screenshot({
+    path: testInfo.outputPath('combat-fireball-flying.png'),
+    fullPage: true,
+  });
+
+  // It reaches player 2 and is gone: player 2 loses the fireball's 60.
+  await stepTo(page, 40);
+  await expect(hitbox).toHaveCount(0);
+  await expect(page.getByTestId('combat-hitboxes')).toHaveText('0');
+  await expect(page.getByTestId('combat-hit')).not.toHaveText('-');
+  await expect(page.getByTestId('combat-p2-health')).toContainText('940');
+});

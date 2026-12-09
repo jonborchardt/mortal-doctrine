@@ -119,14 +119,16 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 7, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `{ "schemaVersion": 8, "state": … }` (2 since M2b.05 #325: the combat slice gained the
   `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
   `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
   `knockdown`; 4 since M2b.03 #323: the `throw` action, the `thrown` stun, the fighter's
   `throwProtected` counter, the moves' optional `throw` and the data's optional
   `throwProtection`; 5 since M2b.04 #324: counter-hits and bounces; 6 since M2b.06 #326:
   resources; 7 since M2b.09 #339: the moves' optional `fromStun`, the stun's optional `elapsed`
-  and the fighter's optional `stunUses`); an unsupported version throws naming the found and
+  and the fighter's optional `stunUses`; 8 since M2b.07 #327: projectiles — the moves' optional
+  `projectile`, the fighter's optional `projectiles` list and the stun's optional `projectile`
+  flag and `hold`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists.
 - State is typed `readonly` and treated as immutable: `step` returns a new state. Presentation
@@ -144,12 +146,12 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   recognition (stored start-of-tick facing), (3) combat actions, then the proximity guard
   (which fighters guard instead of walking, from the slice after phase 3), (4) movement (walk, crouch,
   jump, gravity and landing, wall clamp, optional max separation, pushbox separation, facing;
-  rules in the `movement` README), (5) combat landing, (6) combat hits, (7) collect events; then
-  `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
+  rules in the `movement` README), (5) combat landing, then the projectiles (travel, removal,
+  spawn, clash), (6) combat hits, (7) collect events; then `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
   where the fighter ended up afterwards, and hits are tested on the boxes of the state after the
   tick (see Combat below). During hitstop phases 1 and 2 run as usual, phase 3 only records the
-  tick's commands in the input buffers, the proximity guard and phases 4 and 5 change nothing and phase 6 only counts
-  the hitstop down. The `rng` slice has no phase yet
+  tick's commands in the input buffers, the proximity guard, phases 4 and 5 and the projectiles
+  change nothing and phase 6 only counts the hitstop down. The `rng` slice has no phase yet
   (no gameplay draws), so `step` leaves it unchanged. The `arena` rules are read-only during a
   run; `createInitialState` and `deserializeState` check them against both fighters' pushboxes
   (width ≥ the two widest pushbox widths; `maxSeparation` above the two widest half-widths and
@@ -212,7 +214,12 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   fighter in an `airborne` move who is grounded becomes neutral (`move-end`, `landed`), one in
   `air` stun or `air-blockstun` enters `landing` stun (`stun-start`, `landing`), and one in
   `falling` stun goes `down` (`stun-start` `down`, then `combo-end`).
-- **Phase 6, combat hits.** From the slice after phase 5, the end-of-tick `fighters` and this
+- **Projectiles (M2b.07 #327), between phases 5 and 6.** Combat's `updateProjectiles(slice
+after phase 5, end-of-tick fighters, arena width)` moves and ages each projectile not held,
+  removes it at its `lifetime` or once its hitbox is wholly outside the arena (the simulation
+  has no camera), spawns one for a fighter whose move is on its spawn frame (within the move's
+  `limit`), then cancels overlapping opposing projectiles (the clash). See Projectiles below.
+- **Phase 6, combat hits.** From the slice after the projectiles, the end-of-tick `fighters` and this
   tick's validated `inputs` (only for the guard): per
   attacker, each hit group of the active hitboxes that has not hit yet in this move instance hits
   if one of its boxes strictly overlaps (touching is not overlap, the pushbox rule) one of the
@@ -355,8 +362,25 @@ and `move-start`, in that order, and starts throw protection; no new event. A mo
 declaration, and data without one, behave and serialize as before. Whether a game has a burst
 or a guard cancel, and its price, is M4 content; the move set's two are placeholders.
 
-**Intended (not built).** The rest of the extended mechanics are the M2b tickets:
-projectiles (#327), integrated by #328. KO, rounds and match flow are M4: today health stops
+**Projectiles (#327).** A move may declare `projectile: { frame, offset, velocity, hitbox,
+lifetime, hits?, limit? }`: on that move frame it spawns a projectile, kept in the owner's entry
+of the combat slice (`projectiles`, so the slice stays the two-fighter tuple), with an `id` (the
+spawn tick, unique per owner), the spawning move, its position, world velocity, facing, age,
+remaining hits and an optional `hold`. It flies on its own and is independent of its owner once
+released (the owner being hit, thrown or knocked down does not remove it). In phase 6, after its
+owner's strikes, it hits or is blocked under the strike rules with the owner as the attacker
+(guard, counter-hit, combo, scaling, juggle limit, gains), never its owner and never a fighter in
+a throw; it does not touch its owner's action. Its hitstop is not the shared counter: its
+defender is held (the stun's `hold`: position, stun countdown, `elapsed`, pending velocity and
+move starts wait; movement's per-fighter `held`) and the projectile, if it survives, is held too,
+both for the hitbox's `hitstop` unfrozen ticks, while the owner runs. A stun a projectile caused
+is never `pushed` (the corner rule moves the owner only for strikes). Opposing projectiles that
+overlap each lose the smaller hit count (the clash). New events `projectile-spawn` and
+`projectile-remove` (`hit`, `block`, `expired`, `off-screen`, `clash`); a projectile's `hit` and
+`block` carry its `id`. Presentation draws a placeholder disc per projectile from the snapshot
+(`match-view`).
+
+**Intended (not built).** The extended mechanics are integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
 
@@ -491,7 +515,8 @@ type SimulationEvent =
       readonly damage: number; // the hitbox's damage, not the health lost
       readonly contact: { readonly x: number; readonly y: number }; // integer intersection centre
       readonly counter?: true; // present only on a counter-hit
-    } // the tick whose resulting boxes first overlap, once per hit group and move instance
+      readonly projectile?: number; // present only for a projectile's hit: its id
+    } // the tick whose resulting boxes first overlap, once per hit group and move instance (or per projectile hit)
   | {
       readonly type: 'block';
       readonly frame: number;
@@ -533,7 +558,23 @@ type SimulationEvent =
       readonly frame: number;
       readonly player: 0 | 1;
       readonly surface: 'wall' | 'ground';
-    }; // the tick the fighter rebounds off the surface (phase 5)
+    } // the tick the fighter rebounds off the surface (phase 5)
+  | {
+      readonly type: 'projectile-spawn';
+      readonly frame: number;
+      readonly player: 0 | 1; // the owner
+      readonly id: number;
+      readonly move: string; // the spawning move
+      readonly x: number;
+      readonly y: number;
+    } // the tick a move on its spawn frame spawns the projectile
+  | {
+      readonly type: 'projectile-remove';
+      readonly frame: number;
+      readonly player: 0 | 1; // the owner
+      readonly id: number;
+      readonly reason: 'hit' | 'block' | 'expired' | 'off-screen' | 'clash';
+    }; // the tick the projectile is gone
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -547,10 +588,13 @@ type SimulationEvent =
   by player, within a player `move-end` (`completed`) or `stun-end` (and `combo-end` directly
   after it), then `move-start`; movement
   events; combat landing `bounce`, or `move-end` (`landed`) or `stun-start` (`landing`, or `down`
-  then `combo-end`), by player; combat
+  then `combo-end`), by player; the projectiles by player, `projectile-remove` (`expired`,
+  `off-screen`) then `projectile-spawn`, then the clash's `projectile-remove`s; combat
   hits: every `hit` or `block` by attacker, within an attacker by the data position of each hit
-  group's first active box, then per fighter that was hit or blocked, by player, `move-end`
-  (`interrupted`) and `stun-start`, then `combo` per attacker whose combo grew, by player. So
+  group's first active box and then its projectiles' in list order, then per fighter that was
+  hit or blocked, by player, `move-end` (`interrupted`) and `stun-start`, then `combo` per
+  attacker whose combo grew, by player, then the `projectile-remove` (`hit`, `block`) of each
+  projectile used up, by owner. So
   `land` precedes `move-end` `landed`, `land` or `wall-contact` precedes the `bounce` it causes,
   and a `hit` or
   `block` precedes the `move-end` and `stun-start` it causes.
