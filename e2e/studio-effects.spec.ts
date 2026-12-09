@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectColours, type Rgb } from './canvas';
+import { openLab } from './lab';
 
 const EFFECTS_LAB = '/labs/effects';
 // `core/land-ring` (fixture colour), drawn at player one's feet: x 24000 → 240 px, ground y 460.
@@ -23,7 +24,7 @@ test('effects lab is listed, loads with one canvas and tears down', async ({ pag
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Labs' });
   await expect(nav.getByRole('link', { name: 'Effects Lab' })).toHaveAttribute('href', EFFECTS_LAB);
-  await page.goto(EFFECTS_LAB);
+  await openLab(page, EFFECTS_LAB, 'Effects Lab');
   await expect(page.getByRole('heading', { name: 'Effects Lab' })).toBeVisible();
   // StrictMode mounts twice in development: a leaked renderer would leave a second canvas.
   await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
@@ -35,7 +36,7 @@ test('effects lab is listed, loads with one canvas and tears down', async ({ pag
 });
 
 test('fire, re-feed, pause and step, restore, expire and reset', async ({ page }, testInfo) => {
-  await page.goto(EFFECTS_LAB);
+  await openLab(page, EFFECTS_LAB, 'Effects Lab');
   await expectFixture(page);
 
   // Paused, so nothing expires while the counts are checked.

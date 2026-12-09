@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { arenaCanvas } from './canvas';
+import { openLab } from './lab';
 
 const CAMERA_LAB = '/labs/camera';
 // The fixture camera's visual bounds, in sub-units.
@@ -38,7 +39,7 @@ test('camera lab is listed under Presentation and loads directly, paused at the 
   const nav = page.getByRole('navigation', { name: 'Labs' });
   await expect(nav.getByRole('link', { name: 'Camera Lab' })).toHaveAttribute('href', CAMERA_LAB);
 
-  await page.goto(CAMERA_LAB);
+  await openLab(page, CAMERA_LAB, 'Camera Lab');
   await expect(page.getByRole('heading', { name: 'Camera Lab' })).toBeVisible();
   // StrictMode mounts twice in development: a leaked renderer would leave a second canvas.
   await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
@@ -66,7 +67,7 @@ test('camera lab is listed under Presentation and loads directly, paused at the 
 test('separating fighters zooms out inside the bounds; Reset restores frame 0', async ({
   page,
 }) => {
-  await page.goto(CAMERA_LAB);
+  await openLab(page, CAMERA_LAB, 'Camera Lab');
   await page.getByRole('combobox', { name: 'Scenario' }).selectOption('walk-back');
   await expect(readout(page, 'scale')).toHaveText('1.3714');
 
@@ -97,7 +98,7 @@ test('separating fighters zooms out inside the bounds; Reset restores frame 0', 
 test('a jump zooms out while airborne and returns to the grounded framing after landing', async ({
   page,
 }) => {
-  await page.goto(CAMERA_LAB);
+  await openLab(page, CAMERA_LAB, 'Camera Lab');
   await page.getByRole('combobox', { name: 'Scenario' }).selectOption('neutral-jump');
   await expect(readout(page, 'frame')).toHaveText('0');
   await expect(readout(page, 'scale')).toHaveText('1.3714');
@@ -124,7 +125,7 @@ test('a jump zooms out while airborne and returns to the grounded framing after 
 test('a shake trigger shows on Step, decays to 0 after its duration and is cleared by Reset', async ({
   page,
 }, testInfo) => {
-  await page.goto(CAMERA_LAB);
+  await openLab(page, CAMERA_LAB, 'Camera Lab');
   const shake = readout(page, 'shake');
   await expect(readout(page, 'frame')).toHaveText('0');
 
@@ -158,7 +159,7 @@ test('a shake trigger shows on Step, decays to 0 after its duration and is clear
 });
 
 test('review evidence: far framing with overlays', async ({ page }, testInfo) => {
-  await page.goto(CAMERA_LAB);
+  await openLab(page, CAMERA_LAB, 'Camera Lab');
   await page.getByRole('combobox', { name: 'Scenario' }).selectOption('walk-back');
   await expect(readout(page, 'frame')).toHaveText('0');
   // Player 1 walks back to 8000 by frame 40; the scene is still from then on and the camera
@@ -175,7 +176,7 @@ test('review evidence: far framing with overlays', async ({ page }, testInfo) =>
 test('review evidence: near framing at a bound with overlays, and a shake there', async ({
   page,
 }, testInfo) => {
-  await page.goto(CAMERA_LAB);
+  await openLab(page, CAMERA_LAB, 'Camera Lab');
   // Player 1 pushes player 2 into the right corner (frame 209): closest zoom, at the bound.
   await page.getByRole('combobox', { name: 'Scenario' }).selectOption('corner-push');
   await expect(readout(page, 'frame')).toHaveText('0');

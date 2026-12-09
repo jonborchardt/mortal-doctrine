@@ -1,17 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arenaCanvas, expectColours, type Point, type Rgb } from './canvas';
+import { openLab as openSharedLab } from './lab';
 
 const SKELETON_LAB = '/labs/skeleton';
 
 /** Loads the lab and waits for it to mount. */
-async function openLab(page: Page) {
-  await page.goto(SKELETON_LAB);
-  // The lab is a lazy chunk: `goto` resolves before it is fetched and evaluated, which can take
-  // longer than the default 5 s `expect` budget under full-suite load (ticket 0335).
-  await expect(page.getByRole('heading', { name: 'Skeleton Lab' })).toBeVisible({
-    timeout: 30_000,
-  });
-}
+const openLab = (page: Page) => openSharedLab(page, SKELETON_LAB, 'Skeleton Lab');
 
 test('skeleton lab is listed as available and loads directly with one debug view', async ({
   page,

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arenaCanvas, expectColours, type Point, type Rgb } from './canvas';
+import { openLab } from './lab';
 
 const ARENA_LAB = '/labs/arena';
 // The 960×540 viewport, its ground line (80 px above the bottom) and the placeholder arena's
@@ -115,7 +116,7 @@ test('arena lab is listed under Presentation, loads paused at the fixture and to
   const nav = page.getByRole('navigation', { name: 'Labs' });
   await expect(nav.getByRole('link', { name: 'Arena Lab' })).toHaveAttribute('href', ARENA_LAB);
 
-  await page.goto(ARENA_LAB);
+  await openLab(page, ARENA_LAB, 'Arena Lab');
   await expect(page.getByRole('heading', { name: 'Arena Lab' })).toBeVisible();
   // StrictMode mounts twice in development: a leaked renderer would leave a second canvas.
   await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
@@ -176,7 +177,7 @@ test('arena lab is listed under Presentation, loads paused at the fixture and to
 test('panning moves each layer by its parallax factor, the ground line stays put, Reset restores', async ({
   page,
 }, testInfo) => {
-  await page.goto(ARENA_LAB);
+  await openLab(page, ARENA_LAB, 'Arena Lab');
   await expectFixture(page);
   const before = await readCamera(page);
   const fixtureChecks = [
