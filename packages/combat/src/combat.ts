@@ -807,33 +807,24 @@ export function updateCombatActions(
     let action = slice[player].action;
     const running = currentMove(slice[player]);
     let protection = Math.max(0, (slice[player].throwProtected ?? 0) - 1);
-    if (action.kind === 'throw') {
-      // The sequence advances; on its last tick the attacker is free (the defender goes down).
-      const next = action.frame + 1;
-      if (next < (throwOf(slice[player])?.frames ?? 0)) {
-        action = { ...action, frame: next };
-      } else {
-        events.push(
-          Object.freeze({
-            type: 'move-end',
-            frame,
-            player,
-            move: action.move,
-            reason: 'completed',
-          }),
-        );
-        action = NEUTRAL;
-      }
-    } else if (action.kind === 'stun' && action.stun === 'thrown') {
+    if (action.kind === 'stun' && action.stun === 'thrown') {
       const opponent = slice[player === 0 ? 1 : 0];
       const held = throwOf(opponent);
       if (opponent.action.kind === 'throw' && held && opponent.action.frame + 1 >= held.frames) {
         events.push(Object.freeze({ type: 'stun-start', frame, player, kind: 'down' }));
         action = { kind: 'stun', stun: 'down', frames: held.knockdown, velocity: null };
       }
-    } else if (action.kind === 'move') {
+    } else if (action.kind === 'move' || action.kind === 'throw') {
+      // A move or a throw sequence advances; on its last tick the fighter is free (a thrown
+      // defender goes down in its own branch).
       const next = action.frame + 1;
-      if (running && next < moveFrames(running)) {
+      const length =
+        action.kind === 'move'
+          ? running
+            ? moveFrames(running)
+            : 0
+          : (throwOf(slice[player])?.frames ?? 0);
+      if (next < length) {
         action = { ...action, frame: next };
       } else {
         events.push(
