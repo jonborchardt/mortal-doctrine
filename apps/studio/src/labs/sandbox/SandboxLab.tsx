@@ -436,7 +436,7 @@ export function SandboxLab() {
           </tbody>
         </table>
         <p>
-          Special: down, down-forward, forward, then the overhead button; Super: the same motion,
+          Special: down, down-forward, forward, then the overhead button. Super: the same motion,
           then the light button, with 50 meter (without it, the light). The special cancels into the
           super; the heavy cancels into the special out of its recovery for 30 meter. Block: hold
           back (away from the opponent). Throw: close in; it beats a block. Pressing throw within
