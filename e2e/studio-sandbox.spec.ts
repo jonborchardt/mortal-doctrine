@@ -621,9 +621,7 @@ test('training: refill and empty set the resources, and a super spends its meter
   });
   // Without meter, the super's input starts the light.
   await approach(page);
-  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
-    await stepHolding(page, keys, 1);
-  }
+  await pressSuper(page);
   await expectReadouts(page, { 'last-move': 'P1 light', 'p1-resources': 'meter 0/100 focus 1/3' });
   // It hits: player 2 gains 5 meter for being hit.
   await stepHolding(page, [], 40);
@@ -635,9 +633,7 @@ test('training: refill and empty set the resources, and a super spends its meter
   const before = await countsOf(page);
   // Quarter circle forward + light with 100 meter: the super starts on the last of the four
   // ticks and spends 50.
-  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
-    await stepHolding(page, keys, 1);
-  }
+  await pressSuper(page);
   await expectReadouts(page, { 'last-move': 'P1 super', 'p1-resources': 'meter 50/100 focus 3/3' });
   // 8 frames of startup: it hits, and player 2 gains 5 more meter.
   await stepHolding(page, [], 9);
@@ -668,9 +664,7 @@ test('training: Set puts one resource at a typed amount; its keys stay out of pl
   await stepTo(page, 1);
   await expectReadouts(page, { 'last-move': '-', 'p2-action': 'neutral' });
   // At 49 the super's input starts the light; set to 50 (Enter submits), it is the super.
-  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
-    await stepHolding(page, keys, 1);
-  }
+  await pressSuper(page);
   await expectReadouts(page, { 'last-move': 'P1 light', 'p1-resources': 'meter 49/100 focus 1/3' });
   await stepHolding(page, [], 20);
   await amount.fill('50');
@@ -678,9 +672,7 @@ test('training: Set puts one resource at a typed amount; its keys stay out of pl
   await expectReadouts(page, { 'p1-resources': 'meter 50/100 focus 1/3' });
   // Out of the field again: keys typed while it has focus would stay in it.
   await button(page, 'Step').focus();
-  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
-    await stepHolding(page, keys, 1);
-  }
+  await pressSuper(page);
   await expectReadouts(page, { 'last-move': 'P1 super', 'p1-resources': 'meter 0/100 focus 1/3' });
   // Focus, above its max of 3: clamped.
   await form.getByRole('combobox', { name: 'P1 resource' }).selectOption('focus');
@@ -692,6 +684,13 @@ test('training: Set puts one resource at a typed amount; its keys stay out of pl
 
 const dummy = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Player 2 dummy' }).getByRole('button', { name, exact: true });
+/** Quarter circle forward + light, one frame per step: the super's input. */
+async function pressSuper(page: Page) {
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
+    await stepHolding(page, keys, 1);
+  }
+}
+
 async function selectDummy(page: Page, name: string) {
   await dummy(page, name).click();
   await expect(dummy(page, name)).toHaveAttribute('aria-pressed', 'true');
