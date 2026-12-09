@@ -1961,17 +1961,15 @@ function placeBox<B extends Box | Hitbox>(
 }
 
 /** The projectile data of `fighter`'s move `move` (the schema guarantees it exists). */
-function projectileDataOf(fighter: CombatSlice[number], move: string): ProjectileData | undefined {
-  return fighter.data.moves.find((candidate) => candidate.id === move)?.projectile;
+function projectileDataOf(fighter: CombatSlice[number], move: string): ProjectileData {
+  const data = fighter.data.moves.find((candidate) => candidate.id === move)?.projectile;
+  if (!data) throw new Error(`Move "${move}" has no projectile data`);
+  return data;
 }
 
-/** `projectile`'s hitbox in world space, or `undefined` if its move has no projectile data. */
-function projectileHitbox(
-  fighter: CombatSlice[number],
-  projectile: Projectile,
-): WorldHitbox | undefined {
-  const hitbox = projectileDataOf(fighter, projectile.move)?.hitbox;
-  return hitbox && placeBox(projectile, hitbox);
+/** `projectile`'s hitbox in world space. */
+function projectileHitbox(fighter: CombatSlice[number], projectile: Projectile): WorldHitbox {
+  return placeBox(projectile, projectileDataOf(fighter, projectile.move).hitbox);
 }
 
 /**
@@ -1982,8 +1980,8 @@ export function projectileBoxes(
   slice: CombatSlice,
 ): readonly [readonly WorldHitbox[], readonly WorldHitbox[]] {
   const boxesOf = (player: 0 | 1) =>
-    (slice[player].projectiles ?? []).flatMap(
-      (projectile) => projectileHitbox(slice[player], projectile) ?? [],
+    (slice[player].projectiles ?? []).map((projectile) =>
+      projectileHitbox(slice[player], projectile),
     );
   return [boxesOf(0), boxesOf(1)];
 }
@@ -2223,7 +2221,7 @@ export function updateCombatHits(
     const locked = target.kind === 'throw' || (target.kind === 'stun' && target.stun === 'thrown');
     for (const projectile of locked ? [] : (start[attacker].projectiles ?? [])) {
       const box = projectileHitbox(slice[attacker], projectile);
-      if (projectile.hold !== undefined || !box || juggled()) continue;
+      if (projectile.hold !== undefined || juggled()) continue;
       const hurtbox = hurtboxes.find((candidate) => overlaps(box, candidate));
       if (!hurtbox) continue;
       list.push({ projectile, ...connect(box, hurtbox, projectile.move, projectile.id) });
@@ -2450,13 +2448,13 @@ export function updateProjectiles(
       };
       assertInt32(moved.x, 'projectile x');
       assertInt32(moved.y, 'projectile y');
-      const box = projectileHitbox(fighter, moved);
-      const lifetime = projectileDataOf(fighter, moved.move)?.lifetime ?? 0;
+      const { lifetime, hitbox } = projectileDataOf(fighter, moved.move);
       if (moved.age >= lifetime) {
         remove(player, moved.id, 'expired');
         return [];
       }
-      if (!box || box.x + box.width <= 0 || box.x >= width) {
+      const box = placeBox(moved, hitbox);
+      if (box.x + box.width <= 0 || box.x >= width) {
         remove(player, moved.id, 'off-screen');
         return [];
       }
@@ -2504,7 +2502,7 @@ export function updateProjectiles(
       if (!a || !b || a.hits === 0 || b.hits === 0) continue;
       const boxA = projectileHitbox(slice[0], a);
       const boxB = projectileHitbox(slice[1], b);
-      if (!boxA || !boxB || !overlaps(boxA, boxB)) continue;
+      if (!overlaps(boxA, boxB)) continue;
       const traded = Math.min(a.hits, b.hits);
       lists[0][i] = { ...a, hits: a.hits - traded };
       lists[1][j] = { ...b, hits: b.hits - traded };
