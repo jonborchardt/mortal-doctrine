@@ -29,13 +29,20 @@ flagged on the `hit` event, and can carry authored bonuses; a hit can also make 
 launched defender rebound off the arena wall or the ground, a limited number of times per combo
 (see Counter-hits and bounces). A fighter's data can declare named resources (meters): hits,
 blocks, whiffs and being hit fill them, and a move or a cancel can cost an amount of one, so it
-starts only when the fighter has enough (see Resources).
+starts only when the fighter has enough (see Resources). A move can be authored to start out of
+`hitstun` or `blockstun`, each under its own cost and restrictions; without that declaration a
+stunned fighter starts nothing (see Actions out of stun).
 
 **Non-goals.** Built elsewhere, on this package's state and events: the hit and block effects,
 sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
 #250), the Combat Sandbox and its training tools (`apps/studio`, M2.11 #251 and M2.12 #252).
 Extended mechanics, each an M2b ticket: projectiles (#327). Which resources a game has, their
-sizes and their prices are M4 content decisions. Not planned: shared or tug-of-war resources,
+sizes and their prices are M4 content decisions, and so is whether it has a burst or a guard
+cancel and what one costs: this package only lets a move be authored to start out of a stun. Not
+planned: moves that start out of `air`, `falling`, `air-blockstun`, `landing`, `down`, `wakeup`
+or `thrown` stun, invulnerability rules for moves started out of a stun, a cancel out of a stun
+into a move without `fromStun`, per-combo limits on such moves (round resets come with rounds,
+M4), shared or tug-of-war resources,
 decay, regeneration, formula gains, resources carried over between rounds, resource-dependent
 damage, gains that change on a counter-hit, gains or costs on throws, a resource event, a
 counter-hit on recovery frames (a punish is not a counter), counter-hit effects, sounds or a
@@ -83,7 +90,7 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   listed before a sourspot) and may span several ranges (one hit with a changing shape); a
   multi-hit move uses one group per hit.
 - **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes, cancels,
-motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff? }`. `id` and
+motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff?, fromStun? }`. `id` and
   `command` are non-empty; `command` is the id of the command definition that starts the move;
   `stance` is `standing`, `crouching` or `airborne`; `startup ≥ 0`, `active ≥ 1`, `recovery ≥ 0`
   and the total `T = startup + active + recovery` is an int32. Move frames are numbered
@@ -121,6 +128,13 @@ motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff? }`. `id` and
   the fighter has at least `amount` of `resource`, and spends it on the tick it starts.
   `gainOnWhiff` (optional, a non-empty list of amounts): what the fighter gains when the move
   ends `completed` or `landed` with no group connected. Neither is allowed on a throw move.
+- `fromStun` (optional; absent = the move never starts out of a stun):
+  `{ hitstun?: entry, blockstun?: entry }` with at least one of the two keys, and no other. Each
+  **entry** is `{ cost?, after?, limit? }`: `cost` one amount, spent on top of the move's own
+  `cost`; `after` (frames ≥ 0; absent = 0) the number of unfrozen ticks of the stun on which the
+  move cannot start yet; `limit` (> 0; absent = none) how often this fighter may start this move
+  out of this stun kind in a round. `{}` is a valid entry: free and unrestricted. Not allowed on
+  an `airborne` move or a throw move (see Actions out of stun).
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
 airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock?, throwProtection?, resources?,
 gainOnBeingHit? }`: the starting health (> 0), the input buffer length
@@ -141,12 +155,16 @@ gainOnBeingHit? }`: the starting health (> 0), the input buffer length
   (see Resources): `resources`, a non-empty list of `{ id, max, start }` in display order (`id`
   non-empty and unique, `max` > 0, `0 ≤ start ≤ max`; absent = no resources), and
   `gainOnBeingHit`, a non-empty list of amounts this fighter gains on every `hit` it takes. Every
-  amount anywhere in the data (move and cancel costs, the hitboxes' and the move's gains,
-  `gainOnBeingHit`) must name one of these resources.
-- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, resources?, guarding?,
-throwProtected? }, …]`. `resources` is present exactly when `data.resources` is: an object with
-  one integer amount per declared id, `0 ≤ amount ≤ max`, and no other key; `initialCombat` sets
-  each to its `start`. `guarding` is the proximity guard flag: `true` while it holds and
+  amount anywhere in the data (move, cancel and `fromStun` costs, the hitboxes' and the move's
+  gains, `gainOnBeingHit`) must name one of these resources.
+- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, resources?, stunUses?,
+guarding?, throwProtected? }, …]`. `resources` is present exactly when `data.resources` is: an
+  object with one integer amount per declared id, `0 ≤ amount ≤ max`, and no other key;
+  `initialCombat` sets each to its `start`. `stunUses` counts the starts out of a stun that a
+  `limit` restricts: a non-empty list of `{ move, stun, uses }` in first-use order, one entry per
+  move and stun kind (`stun` is `hitstun` or `blockstun`, the move's `fromStun[stun]` must have a
+  `limit`, and `1 ≤ uses ≤ limit`), absent while there is none (see Actions out of stun).
+  `guarding` is the proximity guard flag: `true` while it holds and
   absent otherwise (never `false`), and only allowed on a neutral fighter (see Proximity guard).
   `throwProtected` is the throw protection left, `1..data.throwProtection` unfrozen ticks with
   this one, absent when there is none (see Throws). `combo` is this fighter's live combo on the
@@ -168,7 +186,8 @@ throwProtected? }, …]`. `resources` is present exactly when `data.resources` i
   - `{ kind: 'throw', move, frame }`: in the paired sequence of a connected throw; `move` names
     a move of `data` that has `throw`, and `0 ≤ frame < throw.frames` is the sequence frame (0 on
     the connect tick). Allowed exactly when the opponent is in `thrown` stun;
-  - `{ kind: 'stun', stun, frames, velocity, down?, bounce? }`: no control. `stun` is `hitstun` (hit on
+  - `{ kind: 'stun', stun, frames, velocity, down?, bounce?, elapsed? }`: no control (but see
+    Actions out of stun). `stun` is `hitstun` (hit on
     the ground), `blockstun` (blocked on the ground), `air-blockstun` (blocked in the air), `air`
     (hit in the air or launched, lasts until landing), `landing` (recovery after landing in `air`
     or `air-blockstun`), `falling` (`air` with a knockdown pending), `down` (knocked down),
@@ -180,7 +199,10 @@ throwProtected? }, …]`. `resources` is present exactly when `data.resources` i
     to movement yet (`vx` away from the attacker), else `null`. `down` (frames ≥ 0) is required
     on `falling` and rejected on every other kind: the `down` length it lands into. `bounce`
     (the hitbox's `bounce`) is allowed on `air` and `falling` only: the rebound not happened
-    yet.
+    yet. `elapsed` (> 0; absent = 0) is the number of unfrozen ticks this stun has run, for
+    `fromStun`'s `after`: allowed on `hitstun` and `blockstun` only, and only up to the largest
+    `after` of the data's `fromStun` entries for that kind, so a fighter whose data has no such
+    `after` never has it.
 
 Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.1.startup`,
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.hitstun`,
@@ -213,7 +235,14 @@ the opponent in a `throw`) or `state.combat.0.action` (a `throw` without the opp
 `state.combat.0.data.gainOnBeingHit.0.resource` (an undeclared resource), `…moves.0.cost.amount`
 (not above 0), `…moves.0.cost` and `…moves.0.gainOnWhiff` (on a throw), or
 `state.combat.0.resources` (present without `data.resources` or missing with them) and
-`state.combat.0.resources.meter` (missing, unknown, or outside `0..max`).
+`state.combat.0.resources.meter` (missing, unknown, or outside `0..max`), `…moves.0.fromStun`
+(empty, an unknown stun key, on an `airborne` move or on a throw), `…fromStun.hitstun.after`
+(below 0), `…fromStun.blockstun.limit` (not above 0), `…fromStun.hitstun.cost.resource` (an
+undeclared resource), `state.combat.1.action.elapsed` (0, on another stun kind, or above the
+data's largest `after` for the kind), or `state.combat.1.stunUses` (empty),
+`state.combat.1.stunUses.0.move` (unknown, or its entry for that kind has no `limit`),
+`…stunUses.0.uses` (0, or above the `limit`) and `…stunUses.1.stun` (a second entry for the same
+move and kind, or a kind that is not `hitstun` or `blockstun`).
 
 ## Phases and timing (D2)
 
@@ -236,7 +265,8 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   frame the damage is dealt (see Throws). A move that ends `completed` with no group connected
   gives its `gainOnWhiff` first (see Resources). Then move selection runs for a fighter that is
   neutral
-  (also when its move or stun just ended) or still in a move with an open cancel window, over this
+  (also when its move or stun just ended), still in a move with an open cancel window, or still
+  in `hitstun` or `blockstun` (only its `fromStun` moves, see Actions out of stun), over this
   tick's commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
   cancels). A fighter in a `throw` or `thrown` selects nothing. Last, a thrown fighter whose own
   throw command fired on this tick inside the tech window breaks the throw (see Throws).
@@ -330,9 +360,13 @@ in its `buffered` list. Then exactly one of three things happens:
    stance must match as always. A target is open only through an entry whose `cost` plus the
    target's `cost` the fighter can pay; of several entries into it, the first in list order that
    is open is used. If one starts, that is a **cancel**.
-3. **Stunned:** nothing can start.
+3. **Still stunned:** nothing can start, with one exception. In a `hitstun` or `blockstun` that
+   goes on after this tick, the D3 rule runs over the candidates, restricted to the moves whose
+   `fromStun` has an entry for that stun kind that is past its `after`, under its `limit` and
+   whose `cost` plus the move's `cost` the fighter can pay (see Actions out of stun). A fighter
+   whose data has no such move, and one in any other stun, starts nothing.
 
-If a move starts, by 1 or 2, the fighter's buffer is emptied and this tick's other commands are
+If a move starts, by 1, 2 or 3, the fighter's buffer is emptied and this tick's other commands are
 not kept: one press gives at most one move, and a mash cannot queue two. Otherwise the buffer is
 updated: every entry's `frames` goes down by 1 and an entry at 0 is removed; then each of this
 tick's commands is recorded with `frames = data.buffer`, a new one at the end of the list and one
@@ -505,8 +539,9 @@ follows directly on the same tick.
 `stun-start` is on the tick a stun state begins (the hit or block tick for `hitstun`,
 `blockstun`, `air-blockstun`, `air`, `falling` and a `down` on hit, the landing tick for
 `landing` and a `down` on landing, the tick phase 3 finds `down` at 0 for `wakeup`);
-`stun-end` is on the tick control returns (the fighter is neutral and may start a move on that
-same tick). A hit on a fighter that is already stunned emits a new `stun-start` only, and an
+`stun-end` is on the tick the stun ends: control returns (the fighter is neutral and may start a
+move on that same tick), or the fighter starts a move out of the stun (`fromStun`), whose
+`move-start` follows. A hit on a fighter that is already stunned emits a new `stun-start` only, and an
 `air` stun or `air-blockstun` turning into `landing`, `falling` turning into `down` and `down`
 turning into `wakeup` emit no `stun-end`. `combo` is on each tick an attacker's
 combo grew, once per attacker, with the new totals; `combo-end` directly follows the defender's
@@ -518,7 +553,7 @@ one tick); a throw's damage is a `hit` (see Throws). `bounce` is the tick a figh
 off `surface` (phase 5, see Counter-hits and bounces); it emits no `stun-start`.
 
 Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
-`stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
+`stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`; a move started out of a stun is `stun-end`, `combo-end` if the opponent had a combo, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
 player, `bounce`, or `move-end` `landed` or `stun-start` `landing`; phase 6 every `hit` or `block` by
 attacker, within an attacker by the data position of each group's first box active on this
 frame, and then per fighter that was hit or blocked, in player order, `move-end` `interrupted`
@@ -1246,6 +1281,96 @@ free window 5..9: 100 → 70), and the special (hits on 22) cancels into the sup
 (70 → 20). With 50 the costed cancel leaves 20 and the super's input is refused; a super first
 (50 → 0) leaves the heavy's costed window closed.
 
+## Actions out of stun (#339)
+
+A move with `fromStun` can start while its fighter is still stunned: `fromStun.hitstun` lets it
+start in `hitstun`, `fromStun.blockstun` in `blockstun`, each under its own entry
+`{ cost?, after?, limit? }`. This is the capability a burst (out of hitstun) or a guard cancel
+(out of blockstun) is authored with; whether a game has one, and its price, is content (M4). A
+move without `fromStun` behaves exactly as before, and data without any `fromStun` gives states
+of exactly the earlier shape.
+
+**Which stuns.** Only `hitstun` and `blockstun`. Never, and not authorable (the schema knows no
+other key):
+
+| Stun kind                         | Why no move starts out of it                                              |
+| --------------------------------- | ------------------------------------------------------------------------- |
+| `air`, `falling`, `air-blockstun` | It would need airborne moves out of a stun and rules for their landing    |
+| `landing`                         | It is the short fixed recovery (`LANDING_RECOVERY`) that ends an air stun |
+| `down`, `wakeup`                  | They already have an answer: the buffered reversal (see Knockdown)        |
+| `thrown`                          | It already has an answer: the throw tech (see Throws)                     |
+
+`fromStun` is rejected on an `airborne` move (a fighter in `hitstun` or `blockstun` is on the
+ground) and on a throw move.
+
+**When a move starts.** In phase 3, on an unfrozen tick, for a fighter whose `hitstun` or
+`blockstun` goes on after this tick's countdown (case 3 of Buffer and cancels). A stun that ends
+on this tick makes the fighter neutral first: the plain rule applies, any move can start, and no
+`fromStun` cost is paid. The first move in move-list order starts for which all of these hold:
+
+- its `command` is a candidate (fired on this tick or buffered);
+- its `stance` is the start-of-tick stance, as always: a fighter that blocked crouching needs a
+  `crouching` move, and a `standing` one does not start for it;
+- it has a `fromStun` entry for the current stun kind;
+- the fighter can pay the entry's `cost` plus the move's own `cost`, summed per resource (as for
+  a costed cancel);
+- the entry's `after` has passed;
+- the entry's `limit` is not used up.
+
+**Restrictions.** Two are structural and two are data:
+
+- **Never during hitstop.** A frozen tick starts nothing, as always.
+- **Never while thrown.** `thrown` is not a kind a move starts out of; the throw tech is the way
+  out and is not affected.
+- **`after: n`.** With `U` the stun's first unfrozen tick (the tick after the hit's or block's
+  hitstop), the move starts no earlier than tick `U + n`; `n` 0 or absent allows `U` itself. The
+  attacker so has `n` ticks in which the move is known not to come. The count is the stun
+  action's `elapsed`: unfrozen ticks since this stun began, so a new hit or block, which begins a
+  new stun, starts it again at 0. It is kept only for a fighter whose data has an entry of that
+  kind with `after` above 0, and only up to the largest such `after`.
+- **`limit: n`.** The fighter may start this move out of this stun kind `n` times a round. Until
+  rounds exist (M4) a session is one round, so the count never resets. It is kept per fighter,
+  per move and per stun kind in the slice's `stunUses`, and only entries with a `limit` are
+  counted. A start from neutral is not a use. A per-combo limit would mean nothing: the move ends
+  the combo (below).
+
+**The start tick.** The fighter's events in phase 3 are `stun-end`, then `combo-end` if the
+opponent had a combo on it, then `move-start`. The move **always ends the opponent's combo**: a
+combo is live only while its defender is in a combo stun, and the defender is now in a move
+(`combo` becomes `null`; `refillOnComboEnd` applies). The `stun-end` starts the fighter's throw
+protection like every other. The cost is spent and the use counted on this tick. A pushback the
+stun had not handed to movement yet still applies on this tick (movement reads the start-of-tick
+slice).
+
+**A hit on the start tick.** The opponent's hitbox can hit the fighter on the very tick its move
+starts. Phase 3 emits the three events above; phase 6 then emits `hit` (a counter-hit,
+`counter: true`, since move frame 0 is startup or active), `move-end` `interrupted`,
+`stun-start` and a new `combo` of 1 hit. The cost and the use are not refunded.
+
+**The buffer.** Buffered commands are candidates in a stun too. A command pressed during the
+hitstop of the hit or block is in the buffer with its full life on `U` and starts its move there
+when `after` allows. A command that is refused (no entry for the kind, the cost, `after` or
+`limit`) is not consumed: it ages and is recorded as always, so it starts the move on a later
+tick of the stun if it is still buffered (with `after: 2` and `buffer: 5`, a press on `U` starts
+the move on `U + 2`), or another move once the stun ends. A start empties the buffer. Mind the
+other direction: a command still in the buffer when the fighter is hit (pressed up to `buffer`
+ticks earlier, while it could not act) starts its `fromStun` move on `U`. A game that prices
+such a move should give it a command no other move shares.
+
+**Counterplay**, with the move set's two fixtures through `step`
+(`packages/simulation/tests/stun-actions.test.ts`; player 1 at the right wall, player 0 7000
+away). The **burst** (A4 + A6, out of `hitstun` for 1 focus): player 0's light hits on tick 3
+(`U` = 7). Pressed in the hitstop, the burst starts on 7 and is active on 10: if player 0 keeps
+attacking (the light cancelled into the heavy on 7), the heavy is counter-hit in its startup and
+player 0 knocked down. If player 0 stops instead, its light ends on tick 14; a burst started on
+12 is active on 15, player 0 holding back blocks it, is free on tick 30 and its heavy hits the
+burst's recovery on 34. The **guard cancel** (A3 + A4, out of `blockstun` for 25 meter): player
+0's heavy is blocked on tick 4 (`U` = 10). Pressed in the hitstop, the guard cancel starts on 10
+and is active on 14: if player 0 keeps attacking (the heavy cancelled into the special on 10),
+the special is counter-hit in its startup. Against a blocked light (tick 3, ended on 14), a
+guard cancel started on 11 is active on 15, player 0 holding back blocks it, is free on 29 and
+its heavy hits the recovery on 33.
+
 ## Box query (D6)
 
 `combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes, proximity?, throw? }` as world
@@ -1363,7 +1488,15 @@ meter on hit and 10 on block, and the overhead 1 focus on whiff; `SUPER` (the `s
 quarter-circle forward + A1) and `MOVE_SET_SUPER` (standing `super`, 8 / 4 / 24, 200 damage,
 costs 50 meter); `MOVE_SET_SPECIAL` (`CHAIN_SPECIAL` that cancels into the super on hit or block
 on move frames 7..14) and `MOVE_SET_HEAVY` (`CHAIN_HEAVY` with a costed entry into the special
-on hit or block on move frames 10..16 for 30 meter). Nothing spends focus.
+on hit or block on move frames 10..16 for 30 meter).
+
+Out-of-stun fixtures (#339): the chord commands `BURST` (`burst`: A4 + A6 within 3 frames) and
+`GUARD_CANCEL` (`guard-cancel`: A3 + A4 within 3 frames), both in `MOVE_SET_COMMANDS`;
+`MOVE_SET_BURST` (standing `burst`, 3 / 3 / 24, a box all around the fighter, knockdown on hit,
+`fromStun: { hitstun: { cost: 1 focus } }`) and `MOVE_SET_GUARD_CANCEL` (standing
+`guard-cancel`, 4 / 3 / 20, `fromStun: { blockstun: { cost: 25 meter } }`), the last two moves
+of the move set. Neither has `after` or `limit`, so move-set states have no `elapsed` and no
+`stunUses`; tests add them to copies of the data.
 
 Throw fixtures (#323): `THROW` (the A5 `throw` command) and `BACK_THROW` (`back-throw`: back on
 the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THROW` and
@@ -1406,13 +1539,15 @@ Reaction data of the fixture hitboxes:
 | wall-bounce       | 6         | 18        | 800        | 1000, 700             | mid     | 10          | 800             | 4      |
 | ground-bounce     | 5         | 16        | 600        | 150, 1000             | mid     | 10          | 800             | 4      |
 | super             | 10        | 30        | 1800       | 600, 1400             | mid     | 16          | 1200            | 20     |
+| guard-cancel      | 5         | 24        | 1200       | 400, 900              | mid     | 8           | 400             | 2      |
+| burst             | 6         | 20        | 1200       | 500, 900              | mid     | 8           | 300             | 0      |
 
 ### The move set
 
 `MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `SUPER`,
-`LUNGE`, `LAUNCHER`, `THROW` and `BACK_THROW`) is the small, complete move set the placeholder
-match is played with (`@mortal-doctrine/match-view/testing`, the Integration Lab): fourteen
-moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6 and the two resources (see Resource
+`LUNGE`, `LAUNCHER`, `THROW`, `BACK_THROW`, `GUARD_CANCEL` and `BURST`) is the small, complete
+move set the placeholder match is played with (`@mortal-doctrine/match-view/testing`, the
+Integration Lab): sixteen moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6 and the two resources (see Resource
 fixtures above). `light` is `CHAIN_LIGHT` unchanged and `heavy` and `special` are
 `MOVE_SET_HEAVY` and `MOVE_SET_SPECIAL`, the chain fixture's with one more cancel each, so the
 chain is the cancel route light → heavy → special and not a seventh move; `MOVE_SET_SUPER` is the
@@ -1422,12 +1557,17 @@ cancel (#326); `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
 is the one move with a `proximity` box and the one flagged `airUnblockable` (#325), and
 `MOVE_SET_SWEEP` and `MOVE_SET_LAUNCHER` are the two moves with a `knockdown` (#322), and
 `MOVE_SET_BACK_THROW` and `MOVE_SET_THROW` the two throws (#323), and `MOVE_SET_WALL_BOUNCE`
-and `MOVE_SET_GROUND_BOUNCE` the two moves with a `bounce` (#324). Move-list order is super,
+and `MOVE_SET_GROUND_BOUNCE` the two moves with a `bounce` (#324), and `MOVE_SET_GUARD_CANCEL`
+and `MOVE_SET_BURST` the two moves with `fromStun` (#339). Move-list order is super,
 special, heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw,
-wall-bounce, ground-bounce: the super's command also fires `punch`, the special's `kick`, back +
+wall-bounce, ground-bounce, guard-cancel, burst: the super's command also fires `punch`, the special's `kick`, back +
 A5 also fires `throw`, and the earlier move wins (the super only with 50 meter; without it the
 light starts); the two bounce moves are the only crouching moves of the `lunge` and
-`launcher` commands, so their place decides nothing. The sweep is on
+`launcher` commands, so their place decides nothing. The guard cancel's chord (A3 + A4) also
+fires `heavy` and `lunge`, and the burst's (A4 + A6) `lunge` and `launcher`: a neutral standing
+fighter always starts the heavy or the lunge with them (a crouching one the sweep or the wall
+bounce), which come first and are free, so in the move set the two `fromStun` moves start only
+out of their stun, where no other move can. The sweep is on
 crouching `heavy` and the launcher on its own A6 command on purpose: a crouching `kick` move would
 take the special's quarter-circle input (see Motion finished on its last direction's tick). All
 values are authored placeholders, chosen so each move has one job:
@@ -1448,6 +1588,8 @@ values are authored placeholders, chosen so each move has one job:
 | `throw`         | `throw` (A5), standing             | 3 / 2 / 20 (25)   | 90     | —     | +43    | —        | throw box 1000, 5000, 5000, 6000 | Beats a guard at close range; puts the defender 8000 in front, down for 30.                                                                               |
 | `wall-bounce`   | `lunge` (↓ + A4), crouching        | 7 / 3 / 20 (30)   | 50     | mid   | —      | −12      | 3000, 2000, 6500, 5000           | Launches low toward the wall behind the defender, which rebounds once per combo for a follow-up and goes down for 20; 80 and hitstop 10 on a counter-hit. |
 | `ground-bounce` | `launcher` (↓ + A6), crouching     | 8 / 3 / 16 (27)   | 55     | mid   | —      | −8       | 2500, 3000, 5000, 6000           | Launches; the defender rebounds off the ground once per combo, still juggleable, and goes down for 16 on the next landing.                                |
+| `guard-cancel`  | `guard-cancel` (A3 + A4), standing | 4 / 3 / 20 (27)   | 40     | mid   | +2     | −14      | 2000, 5000, 9000, 6000           | Starts out of blockstun for 25 meter: beats an attacker who keeps attacking into a guard; blocked, it is punished.                                        |
+| `burst`         | `burst` (A4 + A6), standing        | 3 / 3 / 24 (30)   | 20     | mid   | +16    | −18      | −6000, 2000, 17000, 12000        | Starts out of hitstun for 1 focus: hits all around and knocks down for 30, ending the attacker's combo; blocked, it is punished.                          |
 
 On hit and on block are the frame advantage of a hit on the first active frame:
 `hitstun − (T − 1 − k)` and `blockstun − (T − 1 − k)` with `T` the total and `k` the startup
@@ -1545,7 +1687,16 @@ source, the slice (`start`, data order, absent without data, each rejection with
 gain source (hit, block, counter-hit, trade, whiff completed and landed, none when cancelled or
 interrupted, a throw's damage), the clamp, costs (refused and kept in the buffer, ageing, spent
 on start, a buffered command starting on the tick its whiff gain arrives, the next move on an
-unaffordable command), free and costed cancel entries with list order, and `setResource`.
+unaffordable command), free and costed cancel entries with list order, and `setResource`;
+`tests/stun-actions.test.ts`: the `fromStun` schema (each rejection with its path: empty, an
+unknown stun key, `after` below 0, `limit` not above 0, an undeclared resource, an airborne or
+throw move), the stun's `elapsed` and the slice's `stunUses` (the round trip with its key order,
+each rejection with its path), a hitstun entry out of hitstun only and a blockstun entry out of
+blockstun only, no start in any other stun kind, the stance, move-list order, a stun ending on
+the tick, the cost (refused and kept in the buffer, spent on start, summed with the move's), a
+press during hitstop, `thrown` with the tech still working, `after` (the boundary, a buffered
+command, frozen ticks, the cap, a new hit), `limit` (per move and kind, not counted without
+one), the start tick's events with and without a combo, and a hit on the start tick.
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,
@@ -1600,6 +1751,12 @@ state round trip and the version-5 rejection, a session that gains, spends and c
 restore on every tick, the runner's `setResource`) are in
 `packages/simulation/tests/resources.test.ts`, and that session restored mid-sequence and
 replayed in `packages/replay/tests/resources.test.ts`.
+Actions out of stun through `step` (the burst and the guard cancel from a press during hitstop,
+each refused without its resource and out of the other stun, neither from neutral, a hit on the
+start tick, the counterplay of each with exact ticks, a session with `after` and `limit` under
+restore on every tick, the state round trip and the version-6 rejection) are in
+`packages/simulation/tests/stun-actions.test.ts`, and that session restored mid-stun and
+replayed in `packages/replay/tests/stun-actions.test.ts`.
 The whole system with the move set (M2.13 #253): `apps/studio/tests/integration-soak.test.ts`
 (every move of the move set starts in ten simulated minutes, under seeded restores and replay),
 `integration-mirror.test.ts` (a 7,800-frame scripted fight with hits, blocks and combos equals

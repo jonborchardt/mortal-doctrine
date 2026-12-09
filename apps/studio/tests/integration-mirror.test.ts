@@ -10,8 +10,8 @@ import {
 import { expect, it } from 'vitest';
 import { scriptedInputs } from '../src/labs/integration/session';
 
-// The seeded script's blocks in these frames fall on 312, 2501 and 4314 (`integration-soak`'s
-// run).
+// The seeded script's blocks in these frames fall on 1471, 2371 and 3917 (`integration-soak`'s
+// run); the first burst starts on 1692 and the guard cancel on 2376.
 const FRAMES = 7800;
 
 const swap = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);

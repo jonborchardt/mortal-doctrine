@@ -138,6 +138,16 @@ Combos).
   this fighter's own resources; throws take no cost or whiff gain. To make a cheaper fallback,
   give the costed move a motion input and list it before the plain-button move it also fires.
   Sizes and prices are M4 design decisions; the `./testing` values are placeholders.
+- **Actions out of stun (#339).** Move field `fromStun: { hitstun?: entry, blockstun?: entry }`
+  (at least one) lets a grounded, non-throw move start while its fighter is in that stun; each
+  entry is `{ cost?, after?, limit? }`: a cost on top of the move's own, the unfrozen ticks of
+  the stun to wait first, and the uses per round. Give such a move a command no other move
+  shares (a buffered press starts it on the first eligible tick of a stun) and a stance for
+  each guard it should answer (a crouching guard needs a `crouching` move). It can also start
+  from neutral like any move, without the entry's cost: list it after the moves its input also
+  fires, or give it a `cost` of its own. It always ends the opponent's combo. Whether a
+  character has such a move is an M4 design decision. Details in the combat README's Actions
+  out of stun section.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and

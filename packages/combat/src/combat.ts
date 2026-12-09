@@ -163,6 +163,24 @@ const STUN_KINDS = [
   'thrown',
 ] as const;
 
+/** The stun kinds a move can be authored to start out of (`Move.fromStun`). */
+const FROM_STUN_KINDS = ['hitstun', 'blockstun'] as const;
+type FromStunKind = (typeof FROM_STUN_KINDS)[number];
+
+/**
+ * One `Move.fromStun` entry, the conditions for starting the move out of that stun: `cost` is
+ * spent on top of the move's own, `after` (absent = 0) is the number of unfrozen ticks of the
+ * stun on which the move cannot start yet, and `limit` the number of times this fighter may start
+ * this move out of this stun kind in a round.
+ */
+const stunEntrySchema = z
+  .strictObject({
+    cost: resourceAmountSchema.optional(),
+    after: frameCount.optional(),
+    limit: positive.optional(),
+  })
+  .readonly();
+
 /**
  * A throw (`Move.throw`): `box` (authored facing right like a hitbox) is tested against the
  * defender's hurtboxes on the move's active frames. On a connect the pair is locked for `frames`
@@ -276,8 +294,24 @@ export const moveSchema = z
      * connected (a whiff). Not on a throw.
      */
     gainOnWhiff: gainsSchema.optional(),
+    /**
+     * Optional: the move can also start while its fighter is in `hitstun` and/or `blockstun`, each
+     * under its own entry's conditions (see `stunEntrySchema`); at least one of the two. Not on
+     * an `airborne` move or a throw. Absent: the move never starts out of a stun.
+     */
+    fromStun: z
+      .strictObject({ hitstun: stunEntrySchema.optional(), blockstun: stunEntrySchema.optional() })
+      .readonly()
+      .optional(),
   })
   .superRefine((move, ctx) => {
+    if (move.fromStun) {
+      const issue = (message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['fromStun'], message });
+      if (!move.fromStun.hitstun && !move.fromStun.blockstun) issue('needs hitstun or blockstun');
+      if (move.stance === 'airborne') issue('is not supported on an airborne move');
+      if (move.throw) issue('is not supported on a throw move');
+    }
     for (const key of ['cost', 'gainOnWhiff'] as const) {
       if (move.throw && move[key]) {
         ctx.addIssue({ code: 'custom', path: [key], message: 'is not supported on a throw move' });
@@ -423,6 +457,9 @@ export const fighterCombatDataSchema = z
       const at = ['moves', index];
       named([...at, 'cost'], move.cost);
       gains([...at, 'gainOnWhiff'], move.gainOnWhiff);
+      for (const kind of FROM_STUN_KINDS) {
+        named([...at, 'fromStun', kind, 'cost'], move.fromStun?.[kind]?.cost);
+      }
       move.cancels.forEach((cancel, cancelIndex) => {
         named([...at, 'cancels', cancelIndex, 'cost'], cancel.cost);
       });
@@ -496,8 +533,21 @@ const actionSchema = z.discriminatedUnion('kind', [
        * (`updateCombatLanding`).
        */
       bounce: bounceSchema.optional(),
+      /**
+       * `hitstun` and `blockstun` only, and only for a fighter whose data has a `fromStun` entry
+       * of that kind with `after` above 0: the unfrozen ticks this stun has run, counted up to
+       * the largest such `after`. Absent: 0.
+       */
+      elapsed: positive.optional(),
     })
     .superRefine((action, ctx) => {
+      if (action.elapsed !== undefined && fromStunKind(action) === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['elapsed'],
+          message: 'is only for hitstun and blockstun',
+        });
+      }
       const max =
         action.stun === 'air' || action.stun === 'falling' || action.stun === 'thrown'
           ? 0
@@ -578,6 +628,21 @@ const fighterCombatSchema = z
      */
     resources: z.record(z.string(), int32Schema.nonnegative()).readonly().optional(),
     /**
+     * The moves this fighter has started out of a stun under a `limit`, in first-use order: `uses`
+     * times `move` out of `stun` in this round (a session is one round until rounds exist, so it
+     * never resets). One entry per move and stun kind; absent while there is none. Declared
+     * before the optional flags below for the same reason as `resources`.
+     */
+    stunUses: z
+      .array(
+        z
+          .strictObject({ move: z.string().min(1), stun: z.enum(FROM_STUN_KINDS), uses: positive })
+          .readonly(),
+      )
+      .min(1)
+      .readonly()
+      .optional(),
+    /**
      * The proximity guard, present (`true`) only while it holds: this neutral fighter held back
      * inside the opponent's proximity box on the last unfrozen tick (`updateProximityGuard`), so
      * it did not walk. For presentation.
@@ -589,7 +654,36 @@ const fighterCombatSchema = z
      */
     throwProtected: positive.optional(),
   })
-  .superRefine(({ data, action, health, buffered, guarding, throwProtected, resources }, ctx) => {
+  .superRefine((fighter, ctx) => {
+    const { data, action, health, buffered, guarding, throwProtected, resources } = fighter;
+    const stunKind = fromStunKind(action);
+    if (action.kind === 'stun' && action.elapsed !== undefined && stunKind) {
+      const longest = longestAfter(data, stunKind);
+      if (action.elapsed > longest) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['action', 'elapsed'],
+          message: `must be at most the longest fromStun.${stunKind}.after in data (${longest})`,
+        });
+      }
+    }
+    (fighter.stunUses ?? []).forEach((entry, index) => {
+      const issue = (field: 'move' | 'stun' | 'uses', message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['stunUses', index, field], message });
+      const limit = data.moves.find((move) => move.id === entry.move)?.fromStun?.[entry.stun]
+        ?.limit;
+      if (limit === undefined) {
+        issue('move', `"${entry.move}" has no fromStun.${entry.stun}.limit`);
+      } else if (entry.uses > limit) {
+        issue('uses', `must be at most the limit (${limit})`);
+      }
+      const first = (fighter.stunUses ?? []).findIndex(
+        (other) => other.move === entry.move && other.stun === entry.stun,
+      );
+      if (first !== index) {
+        issue('stun', `duplicate entry for "${entry.move}" out of ${entry.stun}`);
+      }
+    });
     const declared = data.resources;
     if ((declared === undefined) !== (resources === undefined)) {
       ctx.addIssue({
@@ -813,7 +907,11 @@ export interface StunStartEvent extends SimulationEventEnvelope<'stun-start'> {
   readonly player: 0 | 1;
   readonly kind: (typeof STUN_KINDS)[number];
 }
-/** Control returned: the fighter is neutral again and may start a move on this tick. */
+/**
+ * The stun ended. Control returned: the fighter is neutral again and may start a move on this
+ * tick; or the fighter started a move out of the stun (`Move.fromStun`), whose `move-start`
+ * follows on this tick.
+ */
 export interface StunEndEvent extends SimulationEventEnvelope<'stun-end'> {
   readonly player: 0 | 1;
 }
@@ -980,6 +1078,50 @@ export function setResource(
   return next;
 }
 
+/** The stun kind of `action` if a move can be authored to start out of it, else `undefined`. */
+function fromStunKind(action: CombatAction): FromStunKind | undefined {
+  if (action.kind !== 'stun') return undefined;
+  return FROM_STUN_KINDS.find((kind) => kind === action.stun);
+}
+
+/**
+ * The largest `after` among `data`'s `fromStun` entries for `kind`: how far the `elapsed` of a
+ * stun of that kind counts (0: it is not counted).
+ */
+function longestAfter(data: FighterCombatData, kind: FromStunKind): number {
+  return Math.max(0, ...data.moves.map((move) => move.fromStun?.[kind]?.after ?? 0));
+}
+
+/** How often `fighter` has started `move` out of `kind` stun under a `limit` (`stunUses`). */
+function stunUsesOf(fighter: CombatSlice[number], move: string, kind: FromStunKind): number {
+  const entry = fighter.stunUses?.find((used) => used.move === move && used.stun === kind);
+  return entry?.uses ?? 0;
+}
+
+/**
+ * `fighter` with one more use of `move` out of `kind` stun counted, its keys in the order a parse
+ * gives (`stunUses` before the optional flags), so serialized state is the same text after a
+ * round trip.
+ */
+function withStunUse(
+  fighter: CombatSlice[number],
+  move: string,
+  kind: FromStunKind,
+): CombatSlice[number] {
+  const { stunUses = [], guarding, throwProtected, ...rest } = fighter;
+  const counted = stunUses.some((used) => used.move === move && used.stun === kind)
+    ? stunUses.map((used) =>
+        used.move === move && used.stun === kind ? { ...used, uses: used.uses + 1 } : used,
+      )
+    : [...stunUses, { move, stun: kind, uses: 1 }];
+  return {
+    ...rest,
+    stunUses: counted,
+    ...(guarding ? { guarding } : {}),
+    ...(throwProtected === undefined ? {} : { throwProtected }),
+  };
+}
+
 /** The move a fighter is in, or `undefined` when neutral. */
 function currentMove(fighter: CombatSlice[number]): Move | undefined {
   const { action } = fighter;
@@ -1032,7 +1174,11 @@ function cancelHolds(
  * whose `command` is a candidate and whose `stance` is the fighter's start-of-tick stance; a
  * fighter still in a move does the same among the targets of that move's cancels whose window
  * covers the new move frame and whose condition holds (`move-end` `cancelled`, then
- * `move-start`). A move whose cost (in a cancel, the first open entry's cost plus the move's) the
+ * `move-start`); a fighter still in `hitstun` or `blockstun` does the same among the moves whose
+ * `fromStun` has an entry for that stun kind, past its `after` (the stun's `elapsed`, which this
+ * phase counts) and under its `limit` (`stun-end`, `combo-end` for the opponent's combo, which
+ * ends, then `move-start`; throw protection starts and a limited use is counted in `stunUses`).
+ * A move whose cost (in a cancel or out of a stun, the entry's cost plus the move's) the
  * fighter cannot pay is skipped; the one that starts spends it. Starting a move empties the
  * buffer. Otherwise the buffered commands age by one tick and this tick's commands enter the
  * buffer, whatever the fighter is doing (a neutral fighter's command that fits no move in its
@@ -1121,18 +1267,29 @@ export function updateCombatActions(
         // The pending velocity goes to movement on this tick (`reactionMovement`).
         const frames = Math.max(0, action.frames - 1);
         action = { ...action, frames, velocity: null };
+        const kind = fromStunKind(action);
+        const longest = kind ? longestAfter(data, kind) : 0;
+        if (longest > 0) {
+          action = { ...action, elapsed: Math.min(longest, (action.elapsed ?? 0) + 1) };
+        }
       }
     }
     const fired = firedBy(player);
-    if (action.kind === 'neutral' || action.kind === 'move') {
+    // A hitstun or blockstun that goes on after this tick: `fromStun` moves can start out of it.
+    const stunKind = fromStunKind(action);
+    if (action.kind === 'neutral' || action.kind === 'move' || stunKind) {
       const current = action;
       const stance = stanceOf(fighters[player]);
+      /** The stun's unfrozen ticks before this one (see `after`). */
+      const elapsed =
+        slice[player].action.kind === 'stun' ? (slice[player].action.elapsed ?? 0) : 0;
       /**
        * What starting `move` costs on this tick, or `undefined` when it cannot start: its command
        * is no candidate, its stance is not the fighter's or the fighter cannot afford it. Neutral:
        * the move's own `cost`. In a move: that plus the cost of the first cancel entry into it
        * whose window covers the new move frame, whose condition holds and whose total is
-       * affordable.
+       * affordable. In a stun: that plus the cost of the move's `fromStun` entry for the stun
+       * kind, which must exist, be past its `after` and be under its `limit`.
        */
       const costsOf = (move: Move) => {
         if (move.stance !== stance) return undefined;
@@ -1140,6 +1297,15 @@ export function updateCombatActions(
           fired.includes(move.command) || buffered.some((entry) => entry.command === move.command);
         if (!candidate) return undefined;
         if (current.kind === 'neutral') return affords(self, [move.cost]) ? [move.cost] : undefined;
+        if (stunKind) {
+          const out = move.fromStun?.[stunKind];
+          if (!out || elapsed < (out.after ?? 0)) return undefined;
+          if (out.limit !== undefined && stunUsesOf(self, move.id, stunKind) >= out.limit) {
+            return undefined;
+          }
+          return affords(self, [out.cost, move.cost]) ? [out.cost, move.cost] : undefined;
+        }
+        if (current.kind !== 'move') return undefined;
         const entry = running?.cancels.find(
           (cancel) =>
             cancel.into === move.id &&
@@ -1163,13 +1329,27 @@ export function updateCombatActions(
             }),
           );
         }
+        if (stunKind) {
+          // Starting a move ends the stun, and with it the opponent's combo (`comboEnds` below).
+          events.push(Object.freeze({ type: 'stun-end', frame, player }));
+          events.push(...comboEndEvents(slice, frame, player));
+          protection = data.throwProtection ?? 0;
+        }
         events.push(Object.freeze({ type: 'move-start', frame, player, move: start.id }));
-        const started: CombatSlice[number] = {
-          ...self,
-          action: { kind: 'move', move: start.id, frame: 0, connected: [], blocked: [] },
-          buffered: [],
-        };
-        return withProtection(adjustResources(started, costsOf(start) ?? [], -1), protection);
+        const started = adjustResources(
+          {
+            ...self,
+            action: { kind: 'move', move: start.id, frame: 0, connected: [], blocked: [] },
+            buffered: [],
+          },
+          costsOf(start) ?? [],
+          -1,
+        );
+        const limited = stunKind && start.fromStun?.[stunKind]?.limit !== undefined;
+        return withProtection(
+          limited ? withStunUse(started, start.id, stunKind) : started,
+          protection,
+        );
       }
     }
     // Nothing started: the buffered commands age, and this tick's commands enter the buffer.

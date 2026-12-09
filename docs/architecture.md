@@ -119,12 +119,14 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 4, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `{ "schemaVersion": 7, "state": … }` (2 since M2b.05 #325: the combat slice gained the
   `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
   `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
   `knockdown`; 4 since M2b.03 #323: the `throw` action, the `thrown` stun, the fighter's
   `throwProtected` counter, the moves' optional `throw` and the data's optional
-  `throwProtection`); an unsupported version throws naming the found and
+  `throwProtection`; 5 since M2b.04 #324: counter-hits and bounces; 6 since M2b.06 #326:
+  resources; 7 since M2b.09 #339: the moves' optional `fromStun`, the stun's optional `elapsed`
+  and the fighter's optional `stunUses`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists.
 - State is typed `readonly` and treated as immutable: `step` returns a new state. Presentation
@@ -193,7 +195,9 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   this tick's commands are buffered, also by a neutral fighter for whose stance no move fits
   them; on a frozen tick commands are only recorded. A stun that runs out ends (`stun-end`) and
   ends the opponent's combo with it (`combo-end` directly after, with the final totals); a
-  `down` stun that runs out becomes `wakeup` instead (`stun-start` `wakeup`).
+  `down` stun that runs out becomes `wakeup` instead (`stun-start` `wakeup`). A fighter still in
+  `hitstun` or `blockstun` starts nothing, unless a move of its data is authored to start out of
+  that stun (`fromStun`, see Actions out of stun below).
 - **Proximity guard (M2b.05 #325), between phases 3 and 4.** A move may carry a `proximity`
   box (authored like a hitbox), in effect on its startup and active frames. Combat's
   `updateProximityGuard(slice after phase 3, start-of-tick fighters, inputs)` flags a fighter
@@ -340,8 +344,19 @@ cancel entry can cost an amount, checked in selection and spent on the start tic
 the snapshot. The only write from outside the inputs is the pure `setResource` operation (the
 runner's training method). Which resources a game has and their prices are M4 content.
 
+**Actions out of stun (#339).** A move may declare `fromStun: { hitstun?, blockstun? }`, each
+entry `{ cost?, after?, limit? }`: phase 3 then lets it start while its fighter is still in that
+stun, on an unfrozen tick, if its command is fired or buffered, its stance fits, the fighter can
+pay the entry's cost plus the move's, the stun has run `after` unfrozen ticks (the stun action's
+`elapsed`) and the fighter has started it fewer than `limit` times out of that stun kind this
+round (the slice's `stunUses`; a session is one round until M4). No other stun kind is
+authorable. The start emits `stun-end`, `combo-end` (the move always ends the opponent's combo)
+and `move-start`, in that order, and starts throw protection; no new event. A move without the
+declaration, and data without one, behave and serialize as before. Whether a game has a burst
+or a guard cancel, and its price, is M4 content; the move set's two are placeholders.
+
 **Intended (not built).** The rest of the extended mechanics are the M2b tickets:
-projectiles (#327), defensive actions out of stun (#339), integrated by #328. KO, rounds and match flow are M4: today health stops
+projectiles (#327), integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
 

@@ -504,9 +504,13 @@ export function SandboxLab() {
           super; the heavy cancels into the special out of its recovery for 30 meter. Block: hold
           back (away from the opponent). Throw: close in; it beats a block. Pressing throw within
           the throw&apos;s tech window after being thrown breaks it (a throw tech): both fighters
-          are pushed apart. Player 2&apos;s attack buttons are the top-row digits 1 to 6; the numpad
-          drives walk, jump and crouch. Gamepads: the first pad drives player 2, the second pad
-          player 1. Sound plays after the first key or pointer press.
+          are pushed apart. Burst: lunge + launcher together while in hitstun, for 1 focus; it hits
+          all around, knocks down and ends the combo against you. Guard cancel: heavy + lunge
+          together while in blockstun from a standing guard, for 25 meter. Neither starts from
+          neutral (the lunge or the heavy does), and both are punishable when blocked. Player
+          2&apos;s attack buttons are the top-row digits 1 to 6; the numpad drives walk, jump and
+          crouch. Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
+          after the first key or pointer press.
         </p>
       </div>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">

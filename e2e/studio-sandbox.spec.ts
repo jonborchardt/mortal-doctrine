@@ -1195,3 +1195,83 @@ test('a crouching launcher ground-bounces player two, which goes down on the sec
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('player two bursts out of hitstun for 1 focus and guard cancels out of blockstun for 25 meter', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
+  await expect(page.getByTestId('bindings')).toContainText(
+    'Burst: lunge + launcher together while in hitstun, for 1 focus',
+  );
+  await expect(page.getByTestId('bindings')).toContainText(
+    'Guard cancel: heavy + lunge together while in blockstun from a standing guard, for 25 meter.',
+  );
+
+  // Player one's light hits on the fourth tick; 3 frames of hitstop follow. Player two presses
+  // lunge + launcher (4 + 6) in the hitstop: nothing starts while frozen.
+  await approach(page);
+  await stepHolding(page, ['KeyU'], 1);
+  await stepHolding(page, [], 3);
+  await expectReadouts(page, { contact: 'P1 light hit', 'p2-action': 'stun hitstun 12' });
+  await stepHolding(page, [], 1);
+  await stepHolding(page, ['Digit4', 'Digit6'], 1);
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, {
+    'p2-action': 'stun hitstun 12',
+    'p2-resources': 'meter 5/100 focus 1/3',
+  });
+  // The first unfrozen tick: the burst starts out of the hitstun and spends the focus.
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, {
+    'last-move': 'P2 burst',
+    'p2-action': 'move burst 0',
+    'p2-resources': 'meter 5/100 focus 0/3',
+  });
+  // Its third frame is active: it hits player one in the light's recovery and knocks it down.
+  await stepHolding(page, [], 3);
+  await expectReadouts(page, {
+    contact: 'P2 burst hit',
+    'contact-damage': '20',
+    'p1-action': 'stun down 30',
+  });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-burst.png') });
+
+  // Again with player two guarding (numpad 6) and 100 meter: player one's heavy is blocked on
+  // its fifth tick; 5 frames of hitstop follow. Heavy + lunge (3 + 4) in the hitstop.
+  await button(page, 'Reset').click();
+  await expectFixture(page);
+  await page
+    .getByRole('group', { name: 'Resources' })
+    .getByRole('button', { name: 'P2 refill', exact: true })
+    .click();
+  await expectReadouts(page, { 'p2-resources': 'meter 100/100 focus 3/3' });
+  await approach(page);
+  await stepHolding(page, ['KeyO'], 1);
+  await stepHolding(page, [], 3);
+  await stepHolding(page, ['Numpad6'], 1);
+  await expectReadouts(page, { contact: 'P1 heavy block', 'p2-action': 'stun blockstun 10' });
+  await stepHolding(page, [], 1);
+  await stepHolding(page, ['Digit3', 'Digit4'], 1);
+  await stepHolding(page, [], 3);
+  await expectReadouts(page, { 'p2-action': 'stun blockstun 10' });
+  // The first unfrozen tick: the guard cancel starts out of the blockstun and spends 25 meter.
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, {
+    'last-move': 'P2 guard-cancel',
+    'p2-action': 'move guard-cancel 0',
+    'p2-resources': 'meter 75/100 focus 3/3',
+  });
+  // Its fifth frame is active: it hits player one in the heavy's recovery.
+  await stepHolding(page, [], 4);
+  await expectReadouts(page, {
+    contact: 'P2 guard-cancel hit',
+    'contact-damage': '40',
+    'p1-action': 'stun hitstun 24',
+  });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-guard-cancel.png') });
+  await page.screenshot({ path: testInfo.outputPath('sandbox-out-of-stun.png'), fullPage: true });
+  expect(errors).toEqual([]);
+});
