@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { createReadouts, foldReadouts, readoutTexts } from '../src/labs/sandbox/readouts';
 
-const { RIGHT, DOWN, A1, A2, A3, A6 } = InputBit;
+const { RIGHT, DOWN, A1, A2, A3, A5, A6 } = InputBit;
 const FIXTURE_OPTIONS = {
   commands: FIXTURE_COMMANDS,
   combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
@@ -103,6 +103,7 @@ describe('over the sandbox move set', () => {
       'contact-damage': '-',
       advantage: '-',
       combo: '-',
+      tech: '-',
       'p1-action': 'neutral',
       'p2-action': 'neutral',
     });
@@ -114,6 +115,7 @@ describe('over the sandbox move set', () => {
       'contact-damage': '70',
       advantage: '-',
       combo: 'P1 1 hits 70 live',
+      tech: '-',
       'p1-action': 'move heavy 4',
       'p2-action': 'stun hitstun 16',
     });
@@ -196,5 +198,47 @@ describe('knockdown over the sandbox move set', () => {
     const advantage = free - frameOf(run, 'move-end', 0);
     expect(run[free]?.texts.advantage).toBe(`+${advantage}`);
     expect([landed, free, advantage]).toEqual([48, 73, 45]);
+  });
+
+  it('a throw: the sequence, the damage as a one-hit combo, then down and the advantage', () => {
+    // Connect on 3, damage on 23, release on 43 (down 30), wake-up from 74, P2 free on 86.
+    const run = ticks((frame) => [frame === 0 ? A5 : 0, STAND_GUARD], 90);
+    expect(run[3]?.texts).toMatchObject({
+      'p1-action': 'throw throw 0',
+      'p2-action': 'stun thrown 40',
+      contact: '-',
+    });
+    expect(run[23]?.texts).toMatchObject({
+      'p1-action': 'throw throw 20',
+      'p2-action': 'stun thrown 20',
+      contact: 'P1 throw hit',
+      'contact-damage': '90',
+      combo: 'P1 1 hits 90 ended',
+    });
+    expect(run[43]?.texts).toMatchObject({ 'p1-action': 'neutral', 'p2-action': 'stun down 30' });
+    expect(frameOf(run, 'stun-end', 1)).toBe(86);
+    expect(run[86]?.texts).toMatchObject({ 'p2-action': 'neutral', advantage: '+43' });
+    expect(run[89]?.texts.tech).toBe('-');
+  });
+
+  it('a throw tech names the fighter that broke it, and a block does not', () => {
+    // P1 throws on 0 and connects on 3; P2 presses throw on 4 and breaks it.
+    const run = ticks((frame) => [frame === 0 ? A5 : 0, frame === 4 ? A5 : 0], 30);
+    const tick = run.findIndex(({ events }) => events.some(({ type }) => type === 'throw-tech'));
+    const frame = run[tick]?.events.find(({ type }) => type === 'throw-tech')?.frame;
+    expect(tick).toBe(4);
+    expect(run[tick]?.texts).toMatchObject({
+      tech: `P2 frame ${frame}`,
+      'p1-action': 'stun blockstun 12',
+      'p2-action': 'stun blockstun 12',
+    });
+    expect(run[tick - 1]?.texts.tech).toBe('-');
+    // Both throw on the same tick: both tech, one readout naming both.
+    const both = ticks((frame) => [frame === 0 ? A5 : 0, frame === 0 ? A5 : 0], 10);
+    const last = both.at(-1)?.texts.tech;
+    expect(last).toMatch(/^P1 P2 frame \d+$/);
+    // A blocked light: the same blockstun, but no tech.
+    const blocked = ticks((frame) => [frame === 0 ? A1 : 0, STAND_GUARD], 30);
+    expect(blocked.at(-1)?.texts).toMatchObject({ contact: 'P1 light block', tech: '-' });
   });
 });

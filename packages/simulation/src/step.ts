@@ -2,6 +2,7 @@ import {
   lockedFighters,
   moveMotion,
   reactionMovement,
+  throwPlacement,
   updateCombatActions,
   updateCombatHits,
   updateCombatLanding,
@@ -71,7 +72,8 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   //    move or stunned is locked: no walk, jump, crouch change or turn. A guarding fighter does
   //    not walk. The start-of-tick hit reactions add the freeze, the pushback or launch velocity
   //    and the corner transfer. A move whose current frame (after phase 3) has authored motion
-  //    sets its fighter's velocity; a stun's reaction velocity wins over it.
+  //    sets its fighter's velocity; a stun's reaction velocity wins over it. On a throw's last
+  //    tick the thrown fighter is placed relative to the thrower before walls and pushboxes.
   const reaction = reactionMovement(state.combat, state.fighters);
   const motion = moveMotion(guarded, state.fighters);
   const fighters = updateMovement(state.fighters, {
@@ -82,11 +84,14 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     guarding: [guarded[0].guarding === true, guarded[1].guarding === true],
     ...reaction,
     velocity: [reaction.velocity[0] ?? motion[0], reaction.velocity[1] ?? motion[1]],
+    place: throwPlacement(state.combat, state.fighters),
   });
   // 5. Combat landing: an airborne move ends, and an air stun or air blockstun becomes landing
   //    recovery, when the fighter is grounded at the end of the tick.
   const landing = updateCombatLanding(guarded, { frame, fighters: fighters.slice });
-  // 6. Combat hits: active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
+  // 6. Combat hits: throw boxes first (a throw connects on a throwable defender unless its
+  //    thrower is struck on this tick; two throws tech), then
+  //    active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
   //    all hits are found first, then damage, stun and hitstop are applied (trades are
   //    order-independent). Unblocked hits extend the attacker's combo (scaled damage, juggle
   //    limit); phase 3 ends a combo when the defender's stun ends.

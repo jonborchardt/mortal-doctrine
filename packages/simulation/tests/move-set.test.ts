@@ -1,5 +1,6 @@
 // The fixture move set through `step`: each move's frame table and its hit and block results, the
-// light → heavy → special chain as one combo, and the guard levels.
+// light → heavy → special chain as one combo, the guard levels, and the two throws' whiff and
+// connect (their sequences are in throw.test.ts).
 import { combatBoxes, moveFrames } from '@mortal-doctrine/combat';
 import {
   COMBAT_LAB_ARENA,
@@ -20,7 +21,7 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
-const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A6 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 /** Player 1 stands on the right: back is RIGHT, and at the right wall holding it moves nothing. */
 const STAND_GUARD = RIGHT;
 const CROUCH_GUARD = RIGHT | DOWN;
@@ -79,6 +80,12 @@ const MOVES: readonly { id: string; start: number; inputs: (frame: number) => In
   },
 ];
 
+/** The throws (no hitboxes): player 0 faces right, so back is LEFT. */
+const THROWS: readonly { id: string; inputs: (frame: number) => InputFrame }[] = [
+  { id: 'throw', inputs: (f) => (f === 0 ? A5 : 0) },
+  { id: 'back-throw', inputs: (f) => (f === 0 ? LEFT | A5 : 0) },
+];
+
 const moveOf = (id: string) => {
   const move = MOVE_SET_COMBAT_DATA.moves.find((candidate) => candidate.id === id);
   if (!move) throw new Error(`No move ${id}`);
@@ -93,11 +100,44 @@ const typed = (events: readonly SimulationEvent[], ...types: string[]) =>
   events.filter((event) => types.includes(event.type));
 
 describe('fixture move set', () => {
-  it('has a script for exactly the nine moves', () => {
-    expect(MOVES.map(({ id }) => id).sort()).toEqual(
+  it('has a script for exactly the eleven moves', () => {
+    expect([...MOVES, ...THROWS].map(({ id }) => id).sort()).toEqual(
       MOVE_SET_COMBAT_DATA.moves.map(({ id }) => id).sort(),
     );
     expect(MOVES).toHaveLength(9);
+    expect(THROWS).toHaveLength(2);
+  });
+
+  describe.each(THROWS)('$id', ({ id, inputs }) => {
+    const move = moveOf(id);
+    const total = moveFrames(move);
+
+    it('starts from its command and whiffs out of range: its throw box only on active frames', () => {
+      const ticks = trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], total + 2);
+      expect(ticks.flatMap(({ events }) => typed(events, 'move-start', 'move-end'))).toEqual([
+        { type: 'move-start', frame: 0, player: 0, move: id },
+        { type: 'move-end', frame: total, player: 0, move: id, reason: 'completed' },
+      ]);
+      const active = ticks.flatMap(({ state }, tick) =>
+        combatBoxes(state.combat, state.fighters)[0].throw ? [tick] : [],
+      );
+      expect(active).toEqual(Array.from({ length: move.active }, (_, i) => move.startup + i));
+      expect(ticks.flatMap(({ events }) => typed(events, 'throw', 'hit'))).toEqual([]);
+    });
+
+    it.each([
+      ['an unguarded', 0],
+      ['a standing-guard', STAND_GUARD],
+      ['a crouching-guard', CROUCH_GUARD],
+    ])('throws %s defender on its first active frame', (_name, guard) => {
+      const ticks = trace(close(), (f) => [inputs(f), guard], move.startup + 1);
+      expect(ticks.flatMap(({ events }) => typed(events, 'throw', 'hit', 'block'))).toEqual([
+        { type: 'throw', frame: move.startup, attacker: 0, defender: 1, move: id },
+      ]);
+      const [attacker, defender] = ticks[move.startup]!.state.combat;
+      expect(attacker.action).toEqual({ kind: 'throw', move: id, frame: 0 });
+      expect(defender.action).toEqual({ kind: 'stun', stun: 'thrown', frames: 0, velocity: null });
+    });
   });
 
   describe.each(MOVES)('$id', ({ id, start, inputs }) => {

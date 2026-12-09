@@ -19,6 +19,8 @@ import {
   LANDING,
   MOVE_CLIPS,
   RAISE_STAFF,
+  THROW_CLIPS,
+  THROWN,
   WAKE_UP,
   WALK_CYCLE,
 } from '@mortal-doctrine/animation/testing';
@@ -109,7 +111,10 @@ export const CUES: readonly CueDefinition[] = [
   { id: 'block', bus: 'sfx', variations: ['block-clack'], events: ['block'] },
 ];
 
-/** The placeholder clip table: the animation fixtures' clips, moves by move id (`MOVE_CLIPS`). */
+/**
+ * The placeholder clip table: the animation fixtures' clips, moves by move id (`MOVE_CLIPS`) and
+ * throw sequences by move id (`THROW_CLIPS`).
+ */
 export const CLIPS: ClipTable = {
   moves: new Map(Object.entries(MOVE_CLIPS).map(([id, data]) => [id, loadClip(data)])),
   hitstun: { standing: loadClip(HITSTUN_STANDING), crouching: loadClip(HITSTUN_CROUCHING) },
@@ -119,6 +124,8 @@ export const CLIPS: ClipTable = {
   falling: loadClip(FALLING),
   down: loadClip(KNOCKED_DOWN),
   wakeup: loadClip(WAKE_UP),
+  throws: new Map(Object.entries(THROW_CLIPS).map(([id, data]) => [id, loadClip(data)])),
+  thrown: loadClip(THROWN),
   idle: loadClip(defineClip('idle', 1, {})),
   walk: loadClip(WALK_CYCLE),
   crouch: loadClip(

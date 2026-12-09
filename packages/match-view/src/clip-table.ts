@@ -33,6 +33,10 @@ export interface ClipTable {
   readonly down: Clip;
   /** Getting up from `down`, sampled like the other stuns by the frames left. */
   readonly wakeup: Clip;
+  /** The paired sequence of each throw move, by move id, sampled at the sequence frame. */
+  readonly throws: ReadonlyMap<string, Clip>;
+  /** The one held pose of a `thrown` stun (held in the opponent's throw). */
+  readonly thrown: Clip;
   readonly idle: Clip;
   readonly walk: Clip;
   readonly crouch: Clip;
@@ -50,17 +54,18 @@ export function fighterActivity(fighter: FighterState): 'idle' | 'walk' | 'crouc
  * The clip of `table` fighter `player` is shown in and the clip frame it is sampled at. A
  * function of the snapshot only, not an animation state machine:
  *
- * - in a move, the move's clip (by move id) at the action's own `frame`;
+ * - in a move, the move's clip (by move id) at the action's own `frame` (a throw's whiff too);
+ * - in a connected throw, the throw's sequence clip (`throws`, by move id) at the sequence frame;
  * - stunned, the stun's clip at `duration - frames left`, not below 0 (hitstun and blockstun by
  *   the `crouching` flag, air blockstun in the standing blockstun clip, the landing and wake-up
- *   clips), or the air-stun, falling or down clip at frame 0;
+ *   clips), or the air-stun, falling, down or thrown clip at frame 0;
  * - `guarding` (the proximity guard), the blockstun clip of its stance at frame 0;
  * - otherwise neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
  *   frame (`duration`), the crouch or the idle clip at frame 0.
  *
  * Neither a move frame nor a stun count changes during hitstop, and the walk clip is held on
  * frame 0 then, so the pose holds for as long as the simulation is frozen. Throws for a move
- * without a clip.
+ * or a connected throw without a clip.
  */
 export function clipFor(
   table: ClipTable,
@@ -75,9 +80,14 @@ export function clipFor(
     if (!clip) throw new Error(`No clip for move "${action.move}"`);
     return { clip, frame: action.frame };
   }
+  if (action.kind === 'throw') {
+    const clip = table.throws.get(action.move);
+    if (!clip) throw new Error(`No throw clip for move "${action.move}"`);
+    return { clip, frame: action.frame };
+  }
   if (action.kind === 'stun') {
     if (action.stun === 'air') return { clip: table.airStun, frame: 0 };
-    if (action.stun === 'falling' || action.stun === 'down') {
+    if (action.stun === 'falling' || action.stun === 'down' || action.stun === 'thrown') {
       return { clip: table[action.stun], frame: 0 };
     }
     const clip =
@@ -109,7 +119,8 @@ export function poseFor(table: ClipTable, state: SimulationState, player: 0 | 1)
 
 /**
  * The problems that keep `table` from covering `moves`, empty when covered: a move with no clip,
- * and a move clip whose duration is not `moveFrames(move)`. Stun and neutral clips are the
+ * a move clip whose duration is not `moveFrames(move)`, and the same for a throw move's sequence
+ * clip (`throws`) against its `throw.frames`. Stun and neutral clips are the
  * `ClipTable` type's guarantee; a clip for a move outside `moves` is not a problem.
  */
 export function clipCoverage(moves: readonly Move[], table: ClipTable): string[] {
@@ -124,6 +135,13 @@ export function clipCoverage(moves: readonly Move[], table: ClipTable): string[]
     if (clip.duration !== frames)
       problems.push(
         `Clip for move "${move.id}" is ${clip.duration} frames long; the move is ${frames}`,
+      );
+    if (!move.throw) continue;
+    const sequence = table.throws.get(move.id);
+    if (!sequence) problems.push(`No throw clip for move "${move.id}"`);
+    else if (sequence.duration !== move.throw.frames)
+      problems.push(
+        `Throw clip for move "${move.id}" is ${sequence.duration} frames long; the throw is ${move.throw.frames}`,
       );
   }
   return problems;

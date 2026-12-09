@@ -886,6 +886,54 @@ describe('frozen ticks, applied velocities and pushed fighters', () => {
   });
 });
 
+describe('placed fighters', () => {
+  const arena = DEFAULT_ARENA_RULES;
+  const [p0, p1] = initialMovement(
+    [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
+    arena,
+  );
+  const tick = (
+    slice: MovementSlice,
+    place: MovementContext['place'],
+    inputs: FrameInputs = [0, 0],
+  ) =>
+    updateMovement(slice, {
+      frame: 5,
+      inputs,
+      arena,
+      locked: [false, true],
+      ...(place ? { place } : {}),
+    });
+
+  it('sets x after integration, keeps the velocity, and walls and pushboxes still apply', () => {
+    const slice: MovementSlice = [
+      { ...p0, x: 40_000 },
+      { ...p1, x: 47_000, vx: -400 },
+    ];
+    // In the open: exactly the placed x, behind player 0; the velocity is untouched (friction
+    // ran on it), and player 0, unlocked, turns to face it.
+    const behind = tick(slice, [null, 32_000]);
+    expect(behind.slice.map((f) => [f.x, f.vx, f.facing])).toEqual([
+      [40_000, 0, -1],
+      [32_000, 0, -1],
+    ]);
+    // Past the wall: clamped to the wall (standing half-width 3000), with `wall-contact`.
+    const wall = tick(slice, [null, -5000]);
+    expect(wall.slice[1].x).toBe(3000);
+    expect(wall.events).toEqual([{ type: 'wall-contact', frame: 5, player: 1, side: 'left' }]);
+    // Onto the other fighter: the pushbox rule separates them (left by x).
+    const onto = tick(slice, [null, 39_000]);
+    expect(onto.slice.map((f) => f.x)).toEqual([42_500, 36_500]);
+    // Player 0 walking this tick still walks: only the placed fighter's x is set.
+    expect(tick(slice, [null, 32_000], [RIGHT, 0]).slice[0].x).toBe(40_400);
+  });
+
+  it('omitting place is the same as passing nulls', () => {
+    const slice: MovementSlice = [p0, { ...p1, vx: -400 }];
+    expect(tick(slice, [null, null], [RIGHT, LEFT])).toEqual(tick(slice, undefined, [RIGHT, LEFT]));
+  });
+});
+
 describe('schemas', () => {
   it('accept both placeholder sets and the default arena', () => {
     expect(movementParametersSchema.parse(DEFAULT_MOVEMENT_PARAMETERS)).toEqual(

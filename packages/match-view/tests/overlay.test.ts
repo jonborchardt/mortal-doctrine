@@ -13,9 +13,9 @@ import { worldToScreen, type RenderFrame, type View } from '@mortal-doctrine/ren
 import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
-import { createBoxOverlay, screenBoxes, type ScreenBox } from '../src/index';
+import { BOX_COLOURS, createBoxOverlay, screenBoxes, type ScreenBox } from '../src/index';
 
-const { UP, DOWN, A2, A3 } = InputBit;
+const { UP, DOWN, A2, A3, A5 } = InputBit;
 
 /** The one Node API this file uses; the package is typed without Node's types. */
 interface NodeFs {
@@ -153,6 +153,39 @@ describe('screenBoxes', () => {
     state = step(state, [A3, A3]).state;
     expect(state.combat[0].action).toMatchObject({ move: 'heavy', frame: 0 });
     expect(proximity()).toEqual([]);
+  });
+
+  it('draws the throw box of a throw on its active frames, on top, in its own colour', () => {
+    // Both players start the move set's throw (3 startup + 2 active) on frame 0, far apart.
+    let state = createInitialState({
+      commands: MOVE_SET_COMMANDS,
+      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+    });
+    const throwBoxes = () => screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw');
+    for (let frame = 0; frame <= 5; frame++) {
+      state = step(state, frame === 0 ? [A5, A5] : [0, 0]).state;
+      expect(state.combat[0].action).toMatchObject({ move: 'throw', frame });
+      // 5000 × 6000 sub-units from 1000 in front and 5000 up: 100 × 120 px, mirrored for player 1.
+      expect(throwBoxes(), `move frame ${frame}`).toEqual(
+        frame === 3 || frame === 4
+          ? [box('throw', 0, 600, 280, 100, 120), box('throw', 1, 1420, 280, 100, 120)]
+          : [],
+      );
+      if (frame === 3) {
+        const kinds = screenBoxes(state, VIEW).map(({ kind, player }) => `${kind} ${player}`);
+        expect(kinds).toEqual([
+          'pushbox 0',
+          'hurtbox 0',
+          'throw 0',
+          'pushbox 1',
+          'hurtbox 1',
+          'throw 1',
+        ]);
+      }
+    }
+    expect(BOX_COLOURS.throw).toBe('#ff9cf0');
+    const others = Object.entries(BOX_COLOURS).filter(([kind]) => kind !== 'throw');
+    expect(others.map(([, colour]) => colour)).not.toContain(BOX_COLOURS.throw);
   });
 
   it.each([

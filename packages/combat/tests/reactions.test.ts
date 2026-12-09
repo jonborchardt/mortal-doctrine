@@ -57,7 +57,7 @@ const slice = (p0: CombatAction, p1: CombatAction, hitstop = 0): CombatSlice => 
 const actions = (value: CombatSlice) => value.map((fighter) => fighter.action);
 const types = (events: readonly CombatEvent[]) =>
   events.map((event) =>
-    event.type === 'hit' || event.type === 'block'
+    event.type === 'hit' || event.type === 'block' || event.type === 'throw'
       ? `${event.type} P${event.attacker + 1}`
       : event.type === 'combo' || event.type === 'combo-end'
         ? `${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`

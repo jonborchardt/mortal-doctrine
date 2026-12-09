@@ -2,7 +2,7 @@
 // its own move id and its own clips, each of a different length.
 import { defineClip, key, loadClip, sample, type Clip } from '@mortal-doctrine/animation';
 import type { CombatAction, Move } from '@mortal-doctrine/combat';
-import { CHAIN_LIGHT } from '@mortal-doctrine/combat/testing';
+import { CHAIN_LIGHT, MOVE_SET_THROW } from '@mortal-doctrine/combat/testing';
 import { createInitialState, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { clipCoverage, clipFor, poseFor, type ClipTable } from '../src/index';
@@ -16,9 +16,14 @@ const clip = (id: string, duration: number): Clip =>
 
 /** A move of 3 + 2 + 4 = 9 frames with an id no fixture has. */
 const POKE: Move = { ...CHAIN_LIGHT, id: 'poke', startup: 3, active: 2, recovery: 4 };
+/** A throw of 1 + 1 + 3 = 5 frames whose connected sequence lasts 40 frames. */
+const THROW: Move = { ...MOVE_SET_THROW, id: 'test-throw', startup: 1, active: 1, recovery: 3 };
 
 const TABLE: ClipTable = {
-  moves: new Map([['poke', clip('my-poke', 9)]]),
+  moves: new Map([
+    ['poke', clip('my-poke', 9)],
+    ['test-throw', clip('my-throw', 5)],
+  ]),
   hitstun: { standing: clip('my-hit-stand', 10), crouching: clip('my-hit-crouch', 11) },
   blockstun: { standing: clip('my-block-stand', 12), crouching: clip('my-block-crouch', 13) },
   airStun: clip('my-air-stun', 14),
@@ -26,6 +31,8 @@ const TABLE: ClipTable = {
   falling: clip('my-falling', 3),
   down: clip('my-down', 4),
   wakeup: clip('my-wakeup', 12),
+  throws: new Map([['test-throw', clip('my-throw-sequence', 40)]]),
+  thrown: clip('my-thrown', 2),
   idle: clip('my-idle', 16),
   walk: clip('my-walk', 7),
   crouch: clip('my-crouch', 18),
@@ -145,6 +152,27 @@ describe('clipFor', () => {
     expect(shown(posed(stun('wakeup', 0), 'crouching'))).toEqual(['my-wakeup', 12]);
   });
 
+  it('shows a connected throw in its sequence clip at the sequence frame, the whiff as a move', () => {
+    const sequence = (frame: number): CombatAction => ({
+      kind: 'throw',
+      move: 'test-throw',
+      frame,
+    });
+    expect(shown(posed(sequence(0), 'standing'))).toEqual(['my-throw-sequence', 0]);
+    expect(shown({ ...posed(sequence(39), 'standing'), frame: 7 })).toEqual([
+      'my-throw-sequence',
+      39,
+    ]);
+    expect(shown(posed(move('test-throw', 2), 'standing'))).toEqual(['my-throw', 2]);
+    const unknown = posed({ kind: 'throw', move: 'poke', frame: 0 }, 'standing');
+    expect(() => clipFor(TABLE, unknown, 1)).toThrow('No throw clip for move "poke"');
+  });
+
+  it('holds the thrown stun on frame 0', () => {
+    expect(shown(posed(stun('thrown', 0), 'standing'))).toEqual(['my-thrown', 0]);
+    expect(shown({ ...posed(stun('thrown', 0), 'crouching'), frame: 9 })).toEqual(['my-thrown', 0]);
+  });
+
   it('shows a neutral fighter by its movement state', () => {
     const walking = posed(NEUTRAL, 'standing', { vx: -400 });
     expect(shown(walking)).toEqual(['my-walk', 0]);
@@ -214,6 +242,17 @@ describe('clipCoverage', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('"poke"');
     expect(problems[0]).toContain(`${frames} frames`);
+  });
+
+  it("checks a throw move's sequence clip against its throw frames", () => {
+    expect(clipCoverage([POKE, THROW], TABLE)).toEqual([]);
+    expect(clipCoverage([THROW], { ...TABLE, throws: new Map() })).toEqual([
+      'No throw clip for move "test-throw"',
+    ]);
+    const short = { ...TABLE, throws: new Map([['test-throw', clip('my-throw-sequence', 39)]]) };
+    expect(clipCoverage([THROW], short)).toEqual([
+      'Throw clip for move "test-throw" is 39 frames long; the throw is 40',
+    ]);
   });
 
   it('ignores a clip for a move outside the set', () => {

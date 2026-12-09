@@ -15,14 +15,17 @@ const STUNS = {
   falling: CLIP,
   down: CLIP,
   wakeup: CLIP,
+  thrown: CLIP,
 };
 const NEUTRAL = { idle: CLIP, walk: CLIP, crouch: CLIP, air: CLIP };
 const moves = new Map<string, typeof CLIP>();
+const throws = new Map<string, typeof CLIP>();
 
-const complete: ClipTable = { moves, ...STUNS, ...NEUTRAL };
+const complete: ClipTable = { moves, throws, ...STUNS, ...NEUTRAL };
 
 const noCrouchingHitstun: ClipTable = {
   moves,
+  throws,
   ...STUNS,
   ...NEUTRAL,
   // @ts-expect-error a clip table needs the crouching hitstun clip
@@ -30,11 +33,17 @@ const noCrouchingHitstun: ClipTable = {
 };
 
 // @ts-expect-error a clip table needs the wake-up clip
-const noWakeUp: ClipTable = { moves, ...NEUTRAL, ...STUNS, wakeup: undefined };
+const noWakeUp: ClipTable = { moves, throws, ...NEUTRAL, ...STUNS, wakeup: undefined };
+
+// @ts-expect-error a clip table needs the thrown clip
+const noThrown: ClipTable = { moves, throws, ...NEUTRAL, ...STUNS, thrown: undefined };
+
+// @ts-expect-error a clip table needs the throw sequence clips
+const noThrows: ClipTable = { moves, ...NEUTRAL, ...STUNS };
 
 // @ts-expect-error a clip table needs the walk clip
-const noWalk: ClipTable = { moves, ...STUNS, idle: CLIP, crouch: CLIP, air: CLIP };
+const noWalk: ClipTable = { moves, throws, ...STUNS, idle: CLIP, crouch: CLIP, air: CLIP };
 
 it('accepts a clip table with every stun and neutral clip', () => {
-  expect([complete, noCrouchingHitstun, noWakeUp, noWalk]).toHaveLength(4);
+  expect([complete, noCrouchingHitstun, noWakeUp, noThrown, noThrows, noWalk]).toHaveLength(6);
 });

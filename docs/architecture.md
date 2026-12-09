@@ -119,10 +119,12 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 3, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `{ "schemaVersion": 4, "state": … }` (2 since M2b.05 #325: the combat slice gained the
   `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
   `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
-  `knockdown`); an unsupported version throws naming the found and
+  `knockdown`; 4 since M2b.03 #323: the `throw` action, the `thrown` stun, the fighter's
+  `throwProtected` counter, the moves' optional `throw` and the data's optional
+  `throwProtection`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists.
 - State is typed `readonly` and treated as immutable: `step` returns a new state. Presentation
@@ -243,6 +245,18 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   ticks and ends with `stun-end`; in both the fighter has no hurtboxes, so nothing hits it. The
   combo ends on the tick the defender goes down (`combo-end`), and a reversal is the ordinary
   buffered move on the `stun-end` tick.
+- **Throws (M2b.03 #323).** A move's optional `throw` gives it a throw box (no hitboxes) on its
+  active frames. In phase 6 it connects on a defender that is grounded, neutral or in a move,
+  not stunned and without throw protection (the fighter data's `throwProtection` ticks after
+  each `stun-end`), whatever it holds: no block. A strike on the thrower that tick wins. The
+  attacker enters the `throw` action and the defender `thrown` stun (no hurtboxes), no hitstop;
+  on sequence frame `damageFrame` the damage is a `hit` and a one-hit combo that ends on that
+  tick, and on the last frame the attacker is neutral and the defender goes `down`. Combat never
+  writes positions: `step` passes `throwPlacement` as `MovementContext.place`, which sets the
+  defender's `x` (`attacker.x + facing × throw.x`, so behind for a back throw) before walls and
+  pushboxes. The defender's own throw command in the tech window, or two throws on one tick,
+  break it (`throw-tech`): both fighters get grounded `blockstun` with the tech's recovery and
+  pushback, through the usual `reactionMovement`.
 - **Timing.** A command firing on frame F gives the action `{ move, frame: k }` in the state
   after tick `F + k` for `k = 0..T−1` and neutral after tick `F + T`. Movement is locked on
   exactly ticks `F..F+T−1`, and a new move can start on tick `F + T`. An airborne move cut short
@@ -254,8 +268,8 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   looks ahead at movement: a fighter airborne at the start of tick L who lands during L starts
   its airborne move and phase 5 ends it in the same tick, so frame L carries `move-start`,
   `land` and `move-end` `landed` and the state after it is neutral.
-- **Movement lock.** `step` derives `locked: [boolean, boolean]` (the action is a move or a stun
-  after phase 3) with combat's `lockedFighters` and passes it in `MovementContext`: this is how
+- **Movement lock.** `step` derives `locked: [boolean, boolean]` (the action is a move, a throw
+  or a stun after phase 3) with combat's `lockedFighters` and passes it in `MovementContext`: this is how
   movement learns that a fighter is not controllable, and neither slice reads or writes the
   other. A locked grounded fighter does not jump or walk, keeps `crouching` and decelerates by
   `groundFriction`; a locked airborne fighter integrates as usual; a locked fighter keeps its
@@ -291,8 +305,8 @@ fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a
   (`replay.options.combat.<player>.moves.<move>.command`).
 - **Combat events** (fields under Simulation events): `move-start`, `move-end` (`completed`,
   `cancelled`, `landed`, `interrupted`), `hit`, `block`, `stun-start` (`hitstun`, `blockstun`,
-  `air-blockstun`, `air`, `landing`, `falling`, `down`, `wakeup`), `stun-end`, `combo` and
-  `combo-end`. Presentation keys its effects, cues,
+  `air-blockstun`, `air`, `landing`, `falling`, `down`, `wakeup`, `thrown`), `stun-end`, `combo`,
+  `combo-end`, `throw` and `throw-tech`. Presentation keys its effects, cues,
   shake and HUD on them; none feeds back into gameplay.
 - **Mirror symmetry.** A fight equals its mirror with the players swapped (fighters mirrored,
   combat slices swapped, events mirrored with `player`, `attacker` and `defender` swapped) on
@@ -304,7 +318,7 @@ fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a
   even (`W − x − 1` when odd; combat README, Hits).
 
 **Intended (not built).** The rest of the extended mechanics are the M2b tickets: knockdown,
-wake-up and launching a grounded defender (#322), throws (#323),
+wake-up and launching a grounded defender (#322),
 counter-hit and wall bounce (#324), meter (#326) and
 projectiles (#327), defensive actions out of stun (#339), integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the

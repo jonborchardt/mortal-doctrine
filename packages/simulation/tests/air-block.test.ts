@@ -79,6 +79,7 @@ const names = (events: readonly SimulationEvent[]) =>
     if (event.type === 'command' || event.type === 'move-start') return [];
     if (event.type === 'hit' || event.type === 'block') return [`${event.type} ${event.damage}`];
     if (event.type === 'combo' || event.type === 'combo-end') return [event.type];
+    if (event.type === 'throw') return [event.type];
     const detail = 'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
     return [`${event.type} P${event.player + 1}${detail}`];
   });
