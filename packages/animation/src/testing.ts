@@ -721,7 +721,7 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
 
 /**
  * The paired sequence of each throw of the move set, by move id, each as long as the throw's
- * `frames` (40): from the grab, the arms lift the opponent until the damage frame (20), swing it
+ * `frames` (40): from the hold, the arms lift the opponent until the damage frame (20), swing it
  * away, and return by frame 40. The forward throw swings it down in front, the back throw over
  * the head to behind.
  */

@@ -1278,7 +1278,7 @@ export function combatBoxes(
       move?.proximity && action.kind === 'move' && action.frame < move.startup + move.active
         ? { proximity: toWorld(move.proximity) }
         : {};
-    const grab =
+    const throwBox =
       move?.throw && action.kind === 'move' && movePhase(move, action.frame) === 'active'
         ? { throw: toWorld(move.throw.box) }
         : {};
@@ -1286,7 +1286,7 @@ export function combatBoxes(
       hurtboxes: hurtboxes.map(toWorld),
       hitboxes: hitboxes.map(toWorld),
       ...proximity,
-      ...grab,
+      ...throwBox,
     };
   };
   return [boxesOf(0), boxesOf(1)];
@@ -1602,11 +1602,10 @@ interface Thrower {
 
 /**
  * Phase 6 for the tick's connecting throws (`first`, and `second` when both players' connect).
- * One:
- * `throw`, then for the defender `move-end` `interrupted` if it was in a move and `stun-start`
- * `thrown`; the attacker enters the `throw` action on sequence frame 0 and the defender `thrown`
- * stun (its `guarding` flag cleared). Two: they tech each other (`techApart`, a `throw-tech` for
- * each player), each fighter taking the opponent's throw's tech. No hitstop.
+ * One: `throw`, then for the defender `move-end` `interrupted` if it was in a move and
+ * `stun-start` `thrown`; the attacker enters the `throw` action on sequence frame 0 and the
+ * defender `thrown` stun (its `guarding` flag cleared). Two: they tech each other (`techApart`, a
+ * `throw-tech` for each player), each fighter taking the opponent's throw's tech. No hitstop.
  */
 function connectThrows(
   slice: CombatSlice,

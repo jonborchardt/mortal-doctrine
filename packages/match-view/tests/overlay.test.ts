@@ -161,12 +161,12 @@ describe('screenBoxes', () => {
       commands: MOVE_SET_COMMANDS,
       combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
     });
-    const grabs = () => screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw');
+    const throwBoxes = () => screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw');
     for (let frame = 0; frame <= 5; frame++) {
       state = step(state, frame === 0 ? [A5, A5] : [0, 0]).state;
       expect(state.combat[0].action).toMatchObject({ move: 'throw', frame });
       // 5000 × 6000 sub-units from 1000 in front and 5000 up: 100 × 120 px, mirrored for player 1.
-      expect(grabs(), `move frame ${frame}`).toEqual(
+      expect(throwBoxes(), `move frame ${frame}`).toEqual(
         frame === 3 || frame === 4
           ? [box('throw', 0, 600, 280, 100, 120), box('throw', 1, 1420, 280, 100, 120)]
           : [],
@@ -183,6 +183,7 @@ describe('screenBoxes', () => {
         ]);
       }
     }
+    expect(BOX_COLOURS.throw).toBe('#ff9cf0');
     const others = Object.entries(BOX_COLOURS).filter(([kind]) => kind !== 'throw');
     expect(others.map(([, colour]) => colour)).not.toContain(BOX_COLOURS.throw);
   });

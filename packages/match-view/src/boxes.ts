@@ -23,7 +23,7 @@ export const BOX_COLOURS: Readonly<Record<BoxKind, string>> = {
   proximity: '#e6c84a',
   hurtbox: '#5aa9ff',
   hitbox: '#ff7a66',
-  throw: '#c77dff',
+  throw: '#ff9cf0',
 };
 
 /**

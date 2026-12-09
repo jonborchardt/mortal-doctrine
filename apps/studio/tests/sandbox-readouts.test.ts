@@ -237,5 +237,8 @@ describe('knockdown over the sandbox move set', () => {
     const both = ticks((frame) => [frame === 0 ? A5 : 0, frame === 0 ? A5 : 0], 10);
     const last = both.at(-1)?.texts.tech;
     expect(last).toMatch(/^P1 P2 frame \d+$/);
+    // A blocked light: the same blockstun, but no tech.
+    const blocked = ticks((frame) => [frame === 0 ? A1 : 0, STAND_GUARD], 30);
+    expect(blocked.at(-1)?.texts).toMatchObject({ contact: 'P1 light block', tech: '-' });
   });
 });

@@ -953,7 +953,7 @@ test('a throw beats the block dummy and puts it down, a back throw behind; out o
   await expect(bindings.getByRole('row', { name: /^Back throw/ })).toHaveCount(0);
   await bindings.screenshot({ path: testInfo.outputPath('sandbox-throw-help.png') });
   await page
-    .getByText(/active throw boxes \(purple\)/)
+    .getByText(/active throw boxes \(pink\)/)
     .screenshot({ path: testInfo.outputPath('sandbox-box-legend.png') });
   await selectDummy(page, 'Block all');
   await button(page, 'Reset right corner').click();

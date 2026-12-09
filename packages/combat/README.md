@@ -1008,10 +1008,10 @@ the corner transfer applies; from `T + 2` the fighters decelerate by ground fric
 hitstop the `stun-end`s are on `T + 1 + tech.recovery` (the blockstun rule), and they grant throw
 protection. No damage is dealt. Presentation tells a tech from a block by the `throw-tech` event.
 
-The tech command still enters the defender's buffer (a stunned fighter buffers its commands). The
-buffer is not changed for throws: keep `tech.recovery` above `data.buffer` (the move set: 12 and 5)
-so that entry expires before the `stun-end` and cannot start a throw; with a shorter recovery it
-can.
+The tech command still enters the defender's buffer (a stunned fighter buffers its commands), and
+the buffer is not changed for throws. Keep `tech.recovery` above `data.buffer` (the move set: 12
+and 5) so that entry expires before the `stun-end` and cannot start a throw; with a shorter
+recovery it can.
 
 **Back throw input.** The move set's back throw is its own command, `BACK_THROW` (`motion:
 ['back']`, A5 press, `maxFrames: 1`): it reads only the press frame, so it fires iff the

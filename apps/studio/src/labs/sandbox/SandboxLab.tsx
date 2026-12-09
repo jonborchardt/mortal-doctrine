@@ -418,10 +418,11 @@ export function SandboxLab() {
         </table>
         <p>
           Special: down, down-forward, forward, then the overhead button. Block: hold back (away
-          from the opponent). Throw: close in; it beats a block. Pressing throw within 8 frames of
-          being thrown breaks it (a throw tech): both fighters are pushed apart. Player 2&apos;s
-          numbers are the top-row digits, not the numpad. Gamepads: the first pad drives player 2,
-          the second pad player 1. Sound plays after the first key or pointer press.
+          from the opponent). Throw: close in; it beats a block. Pressing throw within the
+          throw&apos;s tech window after being thrown breaks it (a throw tech): both fighters are
+          pushed apart. Player 2&apos;s attack buttons are the top-row digits 1 to 6; the numpad
+          drives walk, jump and crouch. Gamepads: the first pad drives player 2, the second pad
+          player 1. Sound plays after the first key or pointer press.
         </p>
       </div>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
@@ -467,7 +468,7 @@ export function SandboxLab() {
         ticks. Reset returns both fighters to their start positions at full health; Reset left
         corner and Reset right corner then walk both to that wall. Combat boxes draws each
         fighter&apos;s pushbox (grey), hurtboxes (blue), active hitboxes (red) and active throw
-        boxes (purple).
+        boxes (pink).
       </p>
       <p className="text-sm text-neutral-400">
         Training: a Player 2 dummy replaces player 2&apos;s keys and pad. Block all holds back while

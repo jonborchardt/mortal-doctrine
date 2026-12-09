@@ -17,12 +17,12 @@ const clip = (id: string, duration: number): Clip =>
 /** A move of 3 + 2 + 4 = 9 frames with an id no fixture has. */
 const POKE: Move = { ...CHAIN_LIGHT, id: 'poke', startup: 3, active: 2, recovery: 4 };
 /** A throw of 1 + 1 + 3 = 5 frames whose connected sequence lasts 40 frames. */
-const GRAB: Move = { ...MOVE_SET_THROW, id: 'grab', startup: 1, active: 1, recovery: 3 };
+const THROW: Move = { ...MOVE_SET_THROW, id: 'test-throw', startup: 1, active: 1, recovery: 3 };
 
 const TABLE: ClipTable = {
   moves: new Map([
     ['poke', clip('my-poke', 9)],
-    ['grab', clip('my-grab', 5)],
+    ['test-throw', clip('my-throw', 5)],
   ]),
   hitstun: { standing: clip('my-hit-stand', 10), crouching: clip('my-hit-crouch', 11) },
   blockstun: { standing: clip('my-block-stand', 12), crouching: clip('my-block-crouch', 13) },
@@ -31,7 +31,7 @@ const TABLE: ClipTable = {
   falling: clip('my-falling', 3),
   down: clip('my-down', 4),
   wakeup: clip('my-wakeup', 12),
-  throws: new Map([['grab', clip('my-grab-sequence', 40)]]),
+  throws: new Map([['test-throw', clip('my-throw-sequence', 40)]]),
   thrown: clip('my-thrown', 2),
   idle: clip('my-idle', 16),
   walk: clip('my-walk', 7),
@@ -153,13 +153,17 @@ describe('clipFor', () => {
   });
 
   it('shows a connected throw in its sequence clip at the sequence frame, the whiff as a move', () => {
-    const sequence = (frame: number): CombatAction => ({ kind: 'throw', move: 'grab', frame });
-    expect(shown(posed(sequence(0), 'standing'))).toEqual(['my-grab-sequence', 0]);
+    const sequence = (frame: number): CombatAction => ({
+      kind: 'throw',
+      move: 'test-throw',
+      frame,
+    });
+    expect(shown(posed(sequence(0), 'standing'))).toEqual(['my-throw-sequence', 0]);
     expect(shown({ ...posed(sequence(39), 'standing'), frame: 7 })).toEqual([
-      'my-grab-sequence',
+      'my-throw-sequence',
       39,
     ]);
-    expect(shown(posed(move('grab', 2), 'standing'))).toEqual(['my-grab', 2]);
+    expect(shown(posed(move('test-throw', 2), 'standing'))).toEqual(['my-throw', 2]);
     const unknown = posed({ kind: 'throw', move: 'poke', frame: 0 }, 'standing');
     expect(() => clipFor(TABLE, unknown, 1)).toThrow('No throw clip for move "poke"');
   });
@@ -241,13 +245,13 @@ describe('clipCoverage', () => {
   });
 
   it("checks a throw move's sequence clip against its throw frames", () => {
-    expect(clipCoverage([POKE, GRAB], TABLE)).toEqual([]);
-    expect(clipCoverage([GRAB], { ...TABLE, throws: new Map() })).toEqual([
-      'No throw clip for move "grab"',
+    expect(clipCoverage([POKE, THROW], TABLE)).toEqual([]);
+    expect(clipCoverage([THROW], { ...TABLE, throws: new Map() })).toEqual([
+      'No throw clip for move "test-throw"',
     ]);
-    const short = { ...TABLE, throws: new Map([['grab', clip('my-grab-sequence', 39)]]) };
-    expect(clipCoverage([GRAB], short)).toEqual([
-      'Throw clip for move "grab" is 39 frames long; the throw is 40',
+    const short = { ...TABLE, throws: new Map([['test-throw', clip('my-throw-sequence', 39)]]) };
+    expect(clipCoverage([THROW], short)).toEqual([
+      'Throw clip for move "test-throw" is 39 frames long; the throw is 40',
     ]);
   });
 
