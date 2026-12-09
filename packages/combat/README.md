@@ -1233,8 +1233,8 @@ are read from the snapshot (the match-view HUD draws them).
 **Setting from outside.** `setResource(slice, player, id, amount)` returns the slice with that
 fighter's resource at `amount`, clamped to `0..max`; it throws for an id the fighter's data does
 not declare or an amount that is not an integer. It is the training tool behind the simulation
-runner's `setResource` and the Combat Sandbox's Refill and Empty buttons; a set is not an input,
-so a session with one no longer replays from its inputs alone.
+runner's `setResource` and the Combat Sandbox's Refill, Empty and Set controls; a set is not an
+input, so a session with one no longer replays from its inputs alone.
 
 The move set's resources, worked through `step` (`packages/simulation/tests/resources.test.ts`):
 `meter` (0 of 100) and `focus` (1 of 3). The lunge hit gains the attacker 20 meter (10 on block)

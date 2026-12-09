@@ -651,6 +651,45 @@ test('training: refill and empty set the resources, and a super spends its meter
   await page.screenshot({ path: testInfo.outputPath('sandbox-resources.png'), fullPage: true });
 });
 
+test('training: Set puts one resource at a typed amount; its keys stay out of play', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openPaused(page);
+  const form = page.getByRole('form', { name: 'P1 set resource' });
+  const amount = form.getByRole('spinbutton', { name: 'P1 amount' });
+  // 49 meter: one short of the super. Typing 4 and 9 (player 2's lunge and nothing) into the
+  // field must not reach player 2's key capture.
+  await form.getByRole('combobox', { name: 'P1 resource' }).selectOption('meter');
+  await amount.fill('');
+  await amount.pressSequentially('49');
+  await form.getByRole('button', { name: 'P1 set' }).click();
+  await expectReadouts(page, { 'p1-resources': 'meter 49/100 focus 1/3', frame: '0' });
+  await stepTo(page, 1);
+  await expectReadouts(page, { 'last-move': '-', 'p2-action': 'neutral' });
+  // At 49 the super's input starts the light; set to 50 (Enter submits), it is the super.
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
+    await stepHolding(page, keys, 1);
+  }
+  await expectReadouts(page, { 'last-move': 'P1 light', 'p1-resources': 'meter 49/100 focus 1/3' });
+  await stepHolding(page, [], 20);
+  await amount.fill('50');
+  await amount.press('Enter');
+  await expectReadouts(page, { 'p1-resources': 'meter 50/100 focus 1/3' });
+  // Out of the field again: keys typed while it has focus would stay in it.
+  await button(page, 'Step').focus();
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
+    await stepHolding(page, keys, 1);
+  }
+  await expectReadouts(page, { 'last-move': 'P1 super', 'p1-resources': 'meter 0/100 focus 1/3' });
+  // Focus, above its max of 3: clamped.
+  await form.getByRole('combobox', { name: 'P1 resource' }).selectOption('focus');
+  await amount.fill('9');
+  await form.getByRole('button', { name: 'P1 set' }).click();
+  await expectReadouts(page, { 'p1-resources': 'meter 0/100 focus 3/3' });
+  await page.screenshot({ path: testInfo.outputPath('sandbox-resource-set.png'), fullPage: true });
+});
+
 const dummy = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Player 2 dummy' }).getByRole('button', { name, exact: true });
 async function selectDummy(page: Page, name: string) {

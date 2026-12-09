@@ -49,7 +49,19 @@ interface Actions {
   showBoxes(visible: boolean): void;
   /** Sets every resource of `player` to its max (`full`) or to 0 (`empty`). */
   setResources(player: 0 | 1, level: 'full' | 'empty'): void;
+  /** Sets `player`'s resource `id` to `amount` (clamped to its `0..max`). */
+  setResource(player: 0 | 1, id: string, amount: number): void;
 }
+
+/** Each player's resource ids, in data order, for the training controls. */
+const RESOURCE_IDS = PLAYGROUND_SESSION_OPTIONS.combat.map(
+  (data) => data.resources?.map(({ id }) => id) ?? [],
+);
+/**
+ * Keys typed into a training field stay in it: stopped here, they never reach the players'
+ * window-level key capture.
+ */
+const keepKeys = (event: { stopPropagation(): void }) => event.stopPropagation();
 
 export function SandboxLab() {
   const rootRef = useRef<HTMLElement>(null);
@@ -177,6 +189,9 @@ export function SandboxLab() {
             for (const { id, max } of runner.state.combat[player].data.resources ?? []) {
               runner.setResource(player, id, level === 'full' ? max : 0);
             }
+          },
+          setResource(player, id, amount) {
+            runner.setResource(player, id, amount);
           },
         };
 
@@ -358,6 +373,49 @@ export function SandboxLab() {
         {button('P1 empty', true, (actions) => actions.setResources(0, 'empty'))}
         {button('P2 refill', true, (actions) => actions.setResources(1, 'full'))}
         {button('P2 empty', true, (actions) => actions.setResources(1, 'empty'))}
+        {([0, 1] as const).map((player) => (
+          <form
+            key={player}
+            aria-label={`P${player + 1} set resource`}
+            className="flex items-center gap-1"
+            onKeyDown={keepKeys}
+            onKeyUp={keepKeys}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const resource = form.get('resource');
+              const amount = Number(form.get('amount'));
+              if (typeof resource !== 'string' || !Number.isInteger(amount)) return;
+              actionsRef.current?.setResource(player, resource, amount);
+            }}
+          >
+            <select
+              name="resource"
+              aria-label={`P${player + 1} resource`}
+              className="rounded bg-neutral-800 px-1 py-1"
+              disabled={!ready}
+            >
+              {RESOURCE_IDS[player]?.map((id) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+            </select>
+            <input
+              name="amount"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={0}
+              aria-label={`P${player + 1} amount`}
+              className="w-16 rounded bg-neutral-800 px-1 py-1"
+              disabled={!ready}
+            />
+            <button type="submit" className={buttonClass} disabled={!ready}>
+              P{player + 1} set
+            </button>
+          </form>
+        ))}
       </div>
       <div
         ref={hostRef}
@@ -509,7 +567,9 @@ export function SandboxLab() {
         fighter that broke a throw and the frame. Resources read each player&apos;s meter and focus
         as amount/max (the HUD bars under the health bars): a lunge hit gains 20 meter, its block
         10, being hit 5, and a whiffed overhead 1 focus. Refill sets every resource of that player
-        to its maximum and Empty to 0; neither is an input, so a recording does not repeat them.
+        to its maximum and Empty to 0; Set puts the chosen resource at the typed amount (clamped to
+        its maximum; keys typed there do not drive the fighters). None of them is an input, so a
+        recording does not repeat them.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

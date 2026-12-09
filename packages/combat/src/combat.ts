@@ -572,8 +572,9 @@ const fighterCombatSchema = z
     combo: comboSchema.nullable(),
     /**
      * Each resource's amount by id (`0..max`), present exactly when `data.resources` is: one entry
-     * per declared resource. Before the optional flags below: a spread copy keeps the key order a
-     * parse gives.
+     * per declared resource. Declared before the optional flags below so that a fighter copied
+     * by spreading keeps the key order a parse gives: serialized state (and so the replay hash)
+     * must be the same text after a deserialize round trip.
      */
     resources: z.record(z.string(), int32Schema.nonnegative()).readonly().optional(),
     /**
@@ -1033,9 +1034,9 @@ function cancelHolds(
  * covers the new move frame and whose condition holds (`move-end` `cancelled`, then
  * `move-start`). A move whose cost (in a cancel, the first open entry's cost plus the move's) the
  * fighter cannot pay is skipped; the one that starts spends it. Starting a move empties the
- * buffer. Otherwise the buffered commands age by one
- * tick and this tick's commands enter the buffer, whatever the fighter is doing (a neutral
- * fighter's command that fits no move in its stance can start one on a later tick). A fighter in
+ * buffer. Otherwise the buffered commands age by one tick and this tick's commands enter the
+ * buffer, whatever the fighter is doing (a neutral fighter's command that fits no move in its
+ * stance can start one on a later tick). A fighter in
  * a throw or `thrown` selects nothing. Last, the throws: a thrown fighter one of whose own throw
  * moves' commands fired on this tick (not a buffered one), on sequence frame `1..tech.window`,
  * breaks the throw (`techApart`: `throw-tech`, `move-end` `interrupted` for the thrower and
@@ -1226,11 +1227,11 @@ export function updateCombatActions(
  * `velocity` (a wall rebound's `vx` turned away from that wall), and a `bounce` event is emitted.
  * At the limit the pending rebound is dropped. Then the landings: a fighter in an `airborne` move
  * who is grounded at the end of the tick becomes neutral (`move-end` `landed`; with no group
- * connected it gains the move's `gainOnWhiff`), one in `air` stun
- * or `air-blockstun` enters `landing` stun for `LANDING_RECOVERY` frames (`stun-start`
- * `landing`), and one in `falling` stun goes `down` for its `down` frames (`stun-start` `down`),
- * which ends the opponent's combo (`combo-end` directly after; `refillOnComboEnd` applies). A
- * fighter that rebounded does not land. Events in player order. Nothing happens during hitstop.
+ * connected it gains the move's `gainOnWhiff`), one in `air` stun or `air-blockstun` enters
+ * `landing` stun for `LANDING_RECOVERY` frames (`stun-start` `landing`), and one in `falling`
+ * stun goes `down` for its `down` frames (`stun-start` `down`), which ends the opponent's combo
+ * (`combo-end` directly after; `refillOnComboEnd` applies). A fighter that rebounded does not
+ * land. Events in player order. Nothing happens during hitstop.
  * Pure.
  */
 export function updateCombatLanding(
@@ -1719,13 +1720,12 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * attacker's combo (hit 1 without one): its `damage` is scaled by the attacker's `scaling`, and it
  * is an air hit when the defender is airborne. Once the combo has `maxAirHits` air hits, the
  * attacker's groups do not test the airborne defender at all (checked hit by hit in event
- * order). All hits are found before any is applied, so
- * trades do not depend on order. Each attacker gains its hit groups' `gainOnHit` and its blocked
- * groups' `gainOnBlock`, and each fighter its own `gainOnBeingHit` per `hit` it took. Each
- * defender's `health` then drops by the damage and chip,
- * clamped at 0, and each attacker's action records the groups that hit or were blocked
- * (`connected`) and which of those were blocked (`blocked`). A
- * fighter that was hit reacts to the first unblocked hit it took (event order): its move ends
+ * order). All hits are found before any is applied, so trades do not depend on order. Each
+ * attacker gains its hit groups' `gainOnHit` and its blocked groups' `gainOnBlock`, and each
+ * fighter its own `gainOnBeingHit` per `hit` it took. Each defender's `health` then drops by the
+ * damage and chip, clamped at 0, and each attacker's action records the groups that hit or were
+ * blocked (`connected`) and which of those were blocked (`blocked`). A fighter that was hit
+ * reacts to the first unblocked hit it took (event order): its move ends
  * (`move-end` `interrupted`) and it enters the hit's stun (`stun-start`): airborne or launched off the ground
  * (`launchGrounded`), `falling` when the hit knocks down and `air` otherwise; grounded, `down`
  * for a knockdown on hit and `hitstun` otherwise; a fighter

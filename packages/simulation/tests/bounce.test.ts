@@ -1,6 +1,6 @@
 // Wall and ground bounces through `step` with the fixture move set (ticket 0324): the wall bounce
 // away from the corner and at it, a follow-up air hit, the ground bounce and both surfaces in one
-// combo, the juggle limit, the phase-5 event order, the state round trip and version 5, mirror
+// combo, the juggle limit, the phase-5 event order, the state round trip and version 6, mirror
 // symmetry, and determinism with restore on every tick. The pure rules and the schema are in
 // packages/combat/tests/bounce.test.ts.
 import type { FighterCombatData } from '@mortal-doctrine/combat';

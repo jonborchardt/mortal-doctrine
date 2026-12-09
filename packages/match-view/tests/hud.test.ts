@@ -453,28 +453,55 @@ describe('createHud', () => {
     expect(results[1]).toEqual(results[0]);
   });
 
-  it("draws each resource as a bar under its player's health bar and moves the readout down", () => {
+  it("draws each resource as an outlined, labelled bar under its player's health bar", () => {
     const hud = createHud(960);
     hud.update({ state: WITH_RESOURCES, previous: undefined, alpha: 0, events: [], view: VIEW });
     const { rects, texts } = drawn(hud);
-    // The health bars' 4 rectangles each, then per resource its back and its fill, half as long
-    // (200), 5 high, in rows 44 and 52, from the outer end.
+    // The health bars' 4 rectangles each, then per resource its back, its fill and its outline
+    // (the frame colour, so an empty track still shows), half as long (200), 6 high, in rows 44
+    // and 56, from the outer end.
     expect(rects).toEqual([
       ...rects.slice(0, 4),
-      ['fill', 'rect', 60, 44, 200, 5],
-      ['fill', 'rect', 60, 44, 100, 5],
-      ['fill', 'rect', 60, 52, 200, 5],
-      ['fill', 'rect', 60, 52, 200 * (1 / 3), 5],
-      ...rects.slice(8, 12),
-      ['fill', 'rect', 700, 44, 200, 5],
-      ['fill', 'rect', 900, 44, 0, 5],
-      ['fill', 'rect', 700, 52, 200, 5],
-      ['fill', 'rect', 700, 52, 200, 5],
+      ['fill', 'rect', 60, 44, 200, 6],
+      ['fill', 'rect', 60, 44, 100, 6],
+      ['stroke', 'rect', 60, 44, 200, 6],
+      ['fill', 'rect', 60, 56, 200, 6],
+      ['fill', 'rect', 60, 56, 200 * (1 / 3), 6],
+      ['stroke', 'rect', 60, 56, 200, 6],
+      ...rects.slice(10, 14),
+      ['fill', 'rect', 700, 44, 200, 6],
+      ['fill', 'rect', 900, 44, 0, 6],
+      ['stroke', 'rect', 700, 44, 200, 6],
+      ['fill', 'rect', 700, 56, 200, 6],
+      ['fill', 'rect', 700, 56, 200, 6],
+      ['stroke', 'rect', 700, 56, 200, 6],
     ]);
-    expect(rects).toHaveLength(16);
-    // Two resource rows: the combo readouts sit two rows lower.
-    expect(texts.map(({ y }) => y)).toEqual([64, 64]);
+    expect(rects).toHaveLength(20);
+    // The two combo readouts sit two rows lower; each bar's id is written beside its inner end
+    // (player 1's to the right of 260, player 2's to the left of 700), centred on its row.
+    expect(texts).toEqual([
+      { text: '', visible: false, x: 60, y: 72, anchor: 0 },
+      { text: '', visible: false, x: 900, y: 72, anchor: 1 },
+      { text: 'meter', visible: true, x: 266, y: 47, anchor: 0 },
+      { text: 'focus', visible: true, x: 266, y: 59, anchor: 0 },
+      { text: 'meter', visible: true, x: 694, y: 47, anchor: 1 },
+      { text: 'focus', visible: true, x: 694, y: 59, anchor: 1 },
+    ]);
+    // Drawn again without resources: the labels hide, the readouts move back up.
+    hud.update({ state: INITIAL, previous: undefined, alpha: 0, events: [], view: VIEW });
+    expect(drawn(hud).texts.map(({ visible, y }) => [visible, y])).toEqual([
+      [false, 48],
+      [false, 48],
+      [false, 47],
+      [false, 59],
+      [false, 47],
+      [false, 59],
+    ]);
+    // Every label is a child of the container, so destroy releases them too.
+    const children = [...hud.container.children];
+    expect(children).toHaveLength(7);
     hud.destroy();
+    expect(children.every((child) => child.destroyed)).toBe(true);
   });
 
   it('destroy() destroys every Pixi object it created; again is a no-op', () => {
