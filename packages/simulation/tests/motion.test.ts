@@ -15,7 +15,7 @@ import {
 import type { FighterState } from '@mortal-doctrine/movement';
 import { mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createInitialState,
   deserializeState,
@@ -336,7 +336,10 @@ describe('determinism', () => {
   // (de)serialization costs more, and the 1,200 round trips of one test neared Vitest's 5 s
   // default on a loaded runner.
   const count = 600;
-  const uninterrupted = trace(createInitialState(OPTIONS), script, count);
+  let uninterrupted: Tick[] = [];
+  beforeAll(() => {
+    uninterrupted = trace(createInitialState(OPTIONS), script, count);
+  });
 
   it('a run with the lunge and the hop is identical uninterrupted and restored every tick', () => {
     let state = createInitialState(OPTIONS);

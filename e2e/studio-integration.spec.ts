@@ -361,9 +361,10 @@ test('a move shows its clip on the move frame, and the idle clip again when it e
 const HITBOX: Rgb = [0xff, 0x7a, 0x66];
 // The fixture move set (`MOVE_SET_COMBAT_DATA` in `@mortal-doctrine/combat/testing`), for player
 // one on the keyboard. `keys`: the keys held on each tick up to the one the move starts on (the
-// low and the two bounce moves crouch first, the jumping attack jumps first, the special's button follows its motion
-// one tick after the first forward tick, inside the motion's 12 frames). `startup`: the first active move frame. `box`: the
-// hitbox on that frame, in sub-units from the fighter's origin, facing right.
+// low and the two bounce moves crouch first, the jumping attack jumps first, the special's
+// button follows its motion one tick after the first forward tick, inside the motion's 12
+// frames). `startup`: the first active move frame. `box`: the hitbox on that frame, in sub-units
+// from the fighter's origin, facing right.
 const MOVES = [
   {
     id: 'light',

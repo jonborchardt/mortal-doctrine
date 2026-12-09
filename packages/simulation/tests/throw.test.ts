@@ -602,7 +602,7 @@ describe('determinism and restore', () => {
     expectMirrored(start(), SESSION, COUNT);
   });
 
-  it('writes the current schemaVersion (5) and rejects version-3 input with the found and supported versions', () => {
+  it('writes the current schemaVersion and rejects version-3 input with the found and supported versions', () => {
     const json = serializeState(ticks[30]!.state);
     expect(JSON.parse(json)).toMatchObject({ schemaVersion: 5 });
     expect(() =>

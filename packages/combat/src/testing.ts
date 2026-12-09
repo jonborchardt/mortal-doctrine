@@ -824,10 +824,10 @@ export const MOVE_SET_WALL_BOUNCE: Move = {
 };
 
 /**
- * Crouching `launcher` (down + A6): 8 / 3 / 20 (31 frames), a rising `mid` from the crouch, 55
- * damage. A hit launches a grounded defender (`launch: { vx: 300, vy: 1000 }`); when it comes
- * down it rebounds off the ground once per combo (`bounce` `ground`, 300 away from the attacker
- * and 1400 up), still juggleable, and goes down for 16 frames when it lands again.
+ * Crouching `launcher` (down + A6): 8 / 3 / 16 (27 frames), a rising `mid` from the crouch, 55
+ * damage. A hit launches a grounded defender (`launch: { vx: 150, vy: 1000 }`); when it comes
+ * down it rebounds off the ground once per combo (`bounce` `ground`, 100 away from the attacker
+ * and 1200 up), still juggleable, and goes down for 16 frames when it lands again.
  */
 export const MOVE_SET_GROUND_BOUNCE: Move = {
   id: 'ground-bounce',
