@@ -135,6 +135,21 @@ describe('over the sandbox move set', () => {
     });
   });
 
+  it('marks a counter-hit contact, and only the latest contact', () => {
+    // P2's overhead on 0 (12 frames of startup); P1's light on 1 hits it on 4, in that startup.
+    // P1's second light on 40 hits P2 standing (no counter).
+    const script = (frame: number) =>
+      [frame === 1 || frame === 40 ? A1 : 0, frame === 0 ? A2 : 0] as const;
+    const counter = fold(start(), script, 10);
+    expect(counter.readouts.contact).toMatchObject({ type: 'hit', move: 'light', counter: true });
+    expect(readoutTexts(counter.readouts, counter.state)).toMatchObject({
+      contact: 'P1 light hit counter',
+    });
+    const later = fold(start(), script, 50);
+    expect(later.readouts.contact).toMatchObject({ type: 'hit', move: 'light', counter: false });
+    expect(readoutTexts(later.readouts, later.state).contact).toBe('P1 light hit');
+  });
+
   it('counts the chain as one live combo, then keeps its totals', () => {
     // Light, heavy buffered in its hitstop, the special's motion: timed as `combatChainScript`.
     const chain: Record<number, number> = {

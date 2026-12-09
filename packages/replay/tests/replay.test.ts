@@ -1042,8 +1042,10 @@ describe('hashState', () => {
     // two states themselves did not change.
     // Re-pinned for M2b.02: `schemaVersion` is 3; the two states again did not change.
     // Re-pinned for M2b.03: `schemaVersion` is 4; the two states again did not change.
-    expect(hashState(initial)).toBe('e4d3dc44');
-    expect(hashState(later)).toBe('904ed4e7');
+    // Re-pinned for M2b.04: `schemaVersion` is 5; the two states again did not change (with
+    // version 4 in the text they still hash to e4d3dc44 and 904ed4e7).
+    expect(hashState(initial)).toBe('07dc2c5d');
+    expect(hashState(later)).toBe('3aa12e60');
   });
 });
 

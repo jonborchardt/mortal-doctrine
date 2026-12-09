@@ -15,7 +15,7 @@ import {
 import type { FighterState } from '@mortal-doctrine/movement';
 import { mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   createInitialState,
   deserializeState,
@@ -332,9 +332,16 @@ describe('determinism', () => {
     return [p0, p1];
   };
 
+  // Split in two (ticket 0324): with two more moves in the fixture data each state
+  // (de)serialization costs more, and the 1,200 round trips of one test neared Vitest's 5 s
+  // default on a loaded runner.
+  const count = 600;
+  let uninterrupted: Tick[] = [];
+  beforeAll(() => {
+    uninterrupted = trace(createInitialState(OPTIONS), script, count);
+  });
+
   it('a run with the lunge and the hop is identical uninterrupted and restored every tick', () => {
-    const count = 600;
-    const uninterrupted = trace(createInitialState(OPTIONS), script, count);
     let state = createInitialState(OPTIONS);
     const restored: Tick[] = [];
     for (let i = 0; i < count; i++) {
@@ -347,7 +354,9 @@ describe('determinism', () => {
       uninterrupted.map(({ state }) => serializeState(state)),
     );
     expect(restored.map(({ events }) => events)).toEqual(uninterrupted.map(({ events }) => events));
-    // Every state round-trips exactly, -0 included, and the run used both moves and hit.
+  });
+
+  it('every state of that run round-trips exactly, -0 included, and it used both moves and hit', () => {
     for (const { state } of uninterrupted) {
       expect(deserializeState(serializeState(state))).toEqual(state);
     }

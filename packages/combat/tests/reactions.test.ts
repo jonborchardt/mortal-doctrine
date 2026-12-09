@@ -76,7 +76,7 @@ function tick(
     fighters,
     commands: commands.map(([player, command]) => ({ player, command })),
   });
-  const second = updateCombatLanding(first.slice, { frame, fighters });
+  const second = updateCombatLanding(first.slice, { frame, fighters, walls: [null, null] });
   const third = updateCombatHits(second.slice, { inputs: NO_INPUT, frame, fighters });
   return { slice: third.slice, events: [...first.events, ...second.events, ...third.events] };
 }
@@ -301,7 +301,9 @@ describe('hitstop', () => {
       slice: frozen,
       events: [],
     });
-    expect(updateCombatLanding(frozen, { frame: 5, fighters: FIGHTERS })).toEqual({
+    expect(
+      updateCombatLanding(frozen, { frame: 5, fighters: FIGHTERS, walls: [null, null] }),
+    ).toEqual({
       slice: frozen,
       events: [],
     });

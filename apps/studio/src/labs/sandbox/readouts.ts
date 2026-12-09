@@ -8,14 +8,16 @@ export interface Readouts {
   /** The move of the latest `move-start` (either player) and its data `startup`. */
   lastMove: { player: Player; move: string; startup: number } | null;
   /**
-   * The latest hit or block, and the frame each fighter could act again after it: the first
-   * `stun-end`, or `move-end` other than `interrupted`, of that fighter since.
+   * The latest hit or block, whether it was a counter-hit, and the frame each fighter could act
+   * again after it: the first `stun-end`, or `move-end` other than `interrupted`, of that
+   * fighter since.
    */
   contact: {
     type: 'hit' | 'block';
     attacker: Player;
     move: string;
     damage: number;
+    counter: boolean;
     free: [number | null, number | null];
   } | null;
   /** The latest combo: its totals so far while `live`, then those of its `combo-end`. */
@@ -50,7 +52,8 @@ export function foldReadouts(
       case 'hit':
       case 'block': {
         const { type, attacker, move, damage } = event;
-        readouts.contact = { type, attacker, move, damage, free: [null, null] };
+        const counter = event.type === 'hit' && event.counter === true;
+        readouts.contact = { type, attacker, move, damage, counter, free: [null, null] };
         break;
       }
       case 'move-end':
@@ -113,7 +116,9 @@ export function readoutTexts(readouts: Readouts, state: SimulationState): Record
   return {
     'last-move': lastMove ? `${name(lastMove.player)} ${lastMove.move}` : '-',
     startup: lastMove ? String(lastMove.startup) : '-',
-    contact: contact ? `${name(contact.attacker)} ${contact.move} ${contact.type}` : '-',
+    contact: contact
+      ? `${name(contact.attacker)} ${contact.move} ${contact.type}${contact.counter ? ' counter' : ''}`
+      : '-',
     'contact-damage': contact ? String(contact.damage) : '-',
     advantage: advantage === null ? '-' : advantage > 0 ? `+${advantage}` : String(advantage),
     combo: combo

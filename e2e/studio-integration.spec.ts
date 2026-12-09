@@ -361,9 +361,10 @@ test('a move shows its clip on the move frame, and the idle clip again when it e
 const HITBOX: Rgb = [0xff, 0x7a, 0x66];
 // The fixture move set (`MOVE_SET_COMBAT_DATA` in `@mortal-doctrine/combat/testing`), for player
 // one on the keyboard. `keys`: the keys held on each tick up to the one the move starts on (the
-// low crouches first, the jumping attack jumps first, the special's button follows its motion
-// one tick after the first forward tick, inside the motion's 12 frames). `startup`: the first active move frame. `box`: the
-// hitbox on that frame, in sub-units from the fighter's origin, facing right.
+// low and the two bounce moves crouch first, the jumping attack jumps first, the special's
+// button follows its motion one tick after the first forward tick, inside the motion's 12
+// frames). `startup`: the first active move frame. `box`: the hitbox on that frame, in sub-units
+// from the fighter's origin, facing right.
 const MOVES = [
   {
     id: 'light',
@@ -407,6 +408,20 @@ const MOVES = [
     keys: [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyI']],
     startup: 6,
     box: { x: 3000, y: 5000, width: 9000, height: 4000 },
+  },
+  {
+    // The crouching lunge (#324).
+    id: 'wall-bounce',
+    keys: [['KeyS'], ['KeyS', 'KeyJ']],
+    startup: 7,
+    box: { x: 3000, y: 2000, width: 6500, height: 5000 },
+  },
+  {
+    // The crouching launcher (#324).
+    id: 'ground-bounce',
+    keys: [['KeyS'], ['KeyS', 'KeyL']],
+    startup: 8,
+    box: { x: 2500, y: 3000, width: 5000, height: 6000 },
   },
 ];
 

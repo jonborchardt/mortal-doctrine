@@ -167,7 +167,7 @@ tools: dummies, player 2 recording, corner resets and frame-data readouts). Each
 (`maxHealth`, the input `buffer` length, a move list, default hurtboxes per stance and the
 optional combo `scaling` percentages and `maxAirHits` limit,
 `createInitialState({ combat: [p0, p1] })`), `health`, the shared `hitstop` counter, the
-`buffered` commands, its `combo` on the opponent (`{ hits, damage, airHits }` or `null`, only
+`buffered` commands, its `combo` on the opponent (`{ hits, damage, airHits, bounces? }` or `null`, only
 while the opponent is in `hitstun`, `air`, `falling` or `landing` stun) and an
 action: neutral, a move with its frame counter and the hit groups that already hit or were
 blocked, or a stun
@@ -202,10 +202,12 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   movement as `MovementContext.guarding`: the fighter does not walk (its `vx` decays by
   friction), while jumping and crouching are unchanged. The flag stays in the slice for the
   guard pose; a stun removes it. A hit that then arrives is blocked by the ordinary rules.
-- **Phase 5, combat landing.** From the end-of-tick `fighters`: a fighter in an `airborne` move
-  who is grounded becomes neutral (`move-end`, `landed`), one in `air` stun or
-  `air-blockstun` enters `landing` stun (`stun-start`, `landing`), and one in `falling` stun goes
-  `down` (`stun-start` `down`, then `combo-end`).
+- **Phase 5, combat landing.** From the end-of-tick `fighters` and the wall each one's pushbox
+  is at (`step` passes `walls` from movement's `wallAt`): first a fighter in `air` or `falling`
+  stun with a pending rebound that touches its surface rebounds (`bounce`, see below); then a
+  fighter in an `airborne` move who is grounded becomes neutral (`move-end`, `landed`), one in
+  `air` stun or `air-blockstun` enters `landing` stun (`stun-start`, `landing`), and one in
+  `falling` stun goes `down` (`stun-start` `down`, then `combo-end`).
 - **Phase 6, combat hits.** From the slice after phase 5, the end-of-tick `fighters` and this
   tick's validated `inputs` (only for the guard): per
   attacker, each hit group of the active hitboxes that has not hit yet in this move instance hits
@@ -257,6 +259,18 @@ air-blocking rule switch of that fighter (off when absent; on in the playground 
   pushboxes. The defender's own throw command in the tech window, or two throws on one tick,
   break it (`throw-tech`): both fighters get grounded `blockstun` with the tech's recovery and
   pushback, through the usual `reactionMovement`.
+- **Counter-hits and bounces (M2b.04 #324).** An unblocked hit on a defender in the startup or
+  active frames of its own move (not recovery) is a counter-hit: its `hit` event has
+  `counter: true`, and the hitbox's optional `counter` (a partial override of its reaction fields)
+  replaces those fields for that hit; without one only the flag differs. A trade in active frames
+  is a counter-hit for both; a throw's damage never is. A hitbox's optional
+  `bounce: { surface: 'wall' | 'ground', vx, vy, max }` rides on the `air` or `falling` stun its
+  hit causes; in phase 5 the fighter rebounds when it touches that surface at the end of an
+  unfrozen tick (wall: its pushbox at an arena wall; ground: grounded) and the attacker's combo
+  has fewer than `max` rebounds off it (`combo.bounces`, per surface): the stun goes on with the
+  rebound as its pending velocity (wall `vx` away from that wall, ground `vx` away from the
+  attacker) and no landing happens. A wall bounce requires `knockdown`, so it ends down. A
+  rebound is not a hit; past `maxAirHits` the fighter still rebounds but is not hit again.
 - **Timing.** A command firing on frame F gives the action `{ move, frame: k }` in the state
   after tick `F + k` for `k = 0..T−1` and neutral after tick `F + T`. Movement is locked on
   exactly ticks `F..F+T−1`, and a new move can start on tick `F + T`. An airborne move cut short
@@ -306,7 +320,7 @@ fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a
 - **Combat events** (fields under Simulation events): `move-start`, `move-end` (`completed`,
   `cancelled`, `landed`, `interrupted`), `hit`, `block`, `stun-start` (`hitstun`, `blockstun`,
   `air-blockstun`, `air`, `landing`, `falling`, `down`, `wakeup`, `thrown`), `stun-end`, `combo`,
-  `combo-end`, `throw` and `throw-tech`. Presentation keys its effects, cues,
+  `combo-end`, `throw`, `throw-tech` and `bounce`. Presentation keys its effects, cues,
   shake and HUD on them; none feeds back into gameplay.
 - **Mirror symmetry.** A fight equals its mirror with the players swapped (fighters mirrored,
   combat slices swapped, events mirrored with `player`, `attacker` and `defender` swapped) on
@@ -454,6 +468,7 @@ type SimulationEvent =
       readonly move: string; // the attacker's move id
       readonly damage: number; // the hitbox's damage, not the health lost
       readonly contact: { readonly x: number; readonly y: number }; // integer intersection centre
+      readonly counter?: true; // present only on a counter-hit
     } // the tick whose resulting boxes first overlap, once per hit group and move instance
   | {
       readonly type: 'block';
@@ -490,7 +505,13 @@ type SimulationEvent =
       readonly defender: 0 | 1;
       readonly hits: number;
       readonly damage: number; // scaled, before the health clamp
-    }; // combo: the attacker's combo grew on this tick; combo-end: right after the defender's stun-end
+    } // combo: the attacker's combo grew on this tick; combo-end: right after the defender's stun-end
+  | {
+      readonly type: 'bounce';
+      readonly frame: number;
+      readonly player: 0 | 1;
+      readonly surface: 'wall' | 'ground';
+    }; // the tick the fighter rebounds off the surface (phase 5)
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -503,12 +524,13 @@ type SimulationEvent =
 - Combat events come from three phases. Order within a frame: `command` events; combat actions
   by player, within a player `move-end` (`completed`) or `stun-end` (and `combo-end` directly
   after it), then `move-start`; movement
-  events; combat landing `move-end` (`landed`) or `stun-start` (`landing`, or `down` then
-  `combo-end`) by player; combat
+  events; combat landing `bounce`, or `move-end` (`landed`) or `stun-start` (`landing`, or `down`
+  then `combo-end`), by player; combat
   hits: every `hit` or `block` by attacker, within an attacker by the data position of each hit
   group's first active box, then per fighter that was hit or blocked, by player, `move-end`
   (`interrupted`) and `stun-start`, then `combo` per attacker whose combo grew, by player. So
-  `land` precedes `move-end` `landed`, and a `hit` or
+  `land` precedes `move-end` `landed`, `land` or `wall-contact` precedes the `bounce` it causes,
+  and a `hit` or
   `block` precedes the `move-end` and `stun-start` it causes.
 - The array (and each event) is new and frozen every step. Nothing a consumer does with it can
   affect the simulation: the only inputs to `step` are state and `FrameInputs`.

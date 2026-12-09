@@ -717,6 +717,43 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
   throw: throwWhiff('throw'),
   /** 3 / 2 / 20: the back throw's whiff (`throwWhiff`), the same as the forward throw's. */
   'back-throw': throwWhiff('back-throw'),
+  /**
+   * 7 / 3 / 20, crouched: a shoulder-high shove from the crouch, the staff thrust flat at waist
+   * height to drive the opponent back, the face angry.
+   */
+  'wall-bounce': defineClip('wall-bounce', 30, {
+    bones: {
+      root: CROUCHED,
+      hips: {
+        translation: [
+          key(0, at(0, 90)),
+          key(7, at(15, 70)),
+          key(9, at(15, 70)),
+          key(30, at(0, 90)),
+        ],
+      },
+      spine: { rotation: [key(0, 0), key(7, -35), key(9, -35), key(30, 0)] },
+      'upper-arm-right': { rotation: [key(0, -160), key(7, -125), key(9, -125), key(30, -150)] },
+      'hand-right': { rotation: [key(0, 60), key(7, 95), key(9, 95), key(30, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
+  /**
+   * 8 / 3 / 16, crouched: an upward swing out of the crouch, the staff rising forward at chest
+   * height.
+   */
+  'ground-bounce': defineClip('ground-bounce', 27, {
+    bones: {
+      root: CROUCHED,
+      hips: {
+        translation: [key(0, at(0, 90)), key(8, at(5, 80)), key(10, at(5, 80)), key(27, at(0, 90))],
+      },
+      spine: { rotation: [key(0, -25), key(8, 20), key(10, 20), key(27, 0)] },
+      'upper-arm-right': { rotation: [key(0, -160), key(8, -115), key(10, -115), key(27, -150)] },
+      'hand-right': { rotation: [key(0, 80), key(8, 50), key(10, 50), key(27, 60)] },
+    },
+    attachments: STAFF,
+  }),
 };
 
 /**

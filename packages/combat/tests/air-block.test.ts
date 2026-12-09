@@ -230,11 +230,19 @@ describe('air blockstun', () => {
   it('becomes landing recovery when the fighter is grounded at the end of the tick', () => {
     const value = slice(NEUTRAL, stun('air-blockstun', 4));
     const grounded: CombatFighter = { ...AIRBORNE, y: 0, grounded: true };
-    const landed = updateCombatLanding(value, { frame: 3, fighters: [P0, grounded] });
+    const landed = updateCombatLanding(value, {
+      frame: 3,
+      fighters: [P0, grounded],
+      walls: [null, null],
+    });
     expect(landed.slice[1].action).toEqual(stun('landing', LANDING_RECOVERY));
     expect(landed.events).toEqual([{ type: 'stun-start', frame: 3, player: 1, kind: 'landing' }]);
     // Still in the air: nothing changes.
-    const falling = updateCombatLanding(value, { frame: 3, fighters: FIGHTERS });
+    const falling = updateCombatLanding(value, {
+      frame: 3,
+      fighters: FIGHTERS,
+      walls: [null, null],
+    });
     expect(falling).toEqual({ slice: value, events: [] });
   });
 });

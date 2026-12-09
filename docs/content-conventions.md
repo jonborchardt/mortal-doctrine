@@ -110,6 +110,13 @@ Combos).
   for a grounded, unlaunched defender with `on: 'hit'`, else when it lands); a fixed 12-frame
   wake-up follows, and nothing hits a downed fighter. Use a short `frames` for a soft knockdown
   and a long one for a hard knockdown.
+- **Counter-hit bonus and bounces (#324).** Optional hitbox fields: `counter` overrides any of
+  the reaction fields (`damage`, `hitstop`, `hitstun`, `pushback`, `launch`, `launchGrounded`,
+  `knockdown`, `bounce`) when the hit lands on an opponent in the startup or active frames of
+  its own move; leave it out when a counter-hit should only be flagged. `bounce: { surface:
+'wall' | 'ground', vx, vy, max }` makes an airborne or launched opponent rebound off the wall
+  or the ground, at most `max` times per combo per surface; a wall bounce needs `knockdown`, a
+  ground bounce `vy` above 0. Details in the combat README's Counter-hits and bounces section.
 - **Throws (#323).** Optional move field
   `throw: { box, frames, damageFrame, damage, x, knockdown, tech: { window, recovery, pushback } }`.
   `box` is one box authored facing right, live on the move's active frames; a grounded,
