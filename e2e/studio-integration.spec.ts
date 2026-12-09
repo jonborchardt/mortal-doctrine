@@ -318,8 +318,12 @@ test('the combat boxes toggle draws the pushboxes over the match and they follow
 });
 
 /** Runs one paused tick and waits for its drawn frame. */
+// Focus and Enter, not click: a click re-runs the actionability check on a page redrawing WebGL
+// every frame, which overran the test timeout under load (0345). Re-focused per call because
+// callers click other buttons in between.
 async function stepTo(page: Page, frame: number) {
-  await button(page, 'Step').click();
+  await button(page, 'Step').focus();
+  await page.keyboard.press('Enter');
   await expect(readout(page, 'frame')).toHaveText(String(frame));
 }
 
