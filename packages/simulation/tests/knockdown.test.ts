@@ -568,11 +568,11 @@ describe('determinism and restore', () => {
     });
   });
 
-  it('writes the current schemaVersion (4) and rejects version-2 input', () => {
+  it('writes the current schemaVersion (5) and rejects version-2 input', () => {
     const json = serializeState(ticks[50]!.state);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 4 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 5 });
     expect(() =>
       deserializeState(JSON.stringify({ schemaVersion: 2, state: ticks[50]!.state })),
-    ).toThrow('Unsupported simulation state schemaVersion 2; supported: 4');
+    ).toThrow('Unsupported simulation state schemaVersion 2; supported: 5');
   });
 });

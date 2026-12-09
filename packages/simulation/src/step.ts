@@ -10,7 +10,7 @@ import {
   type CombatEvent,
 } from '@mortal-doctrine/combat';
 import { updateCommands, type CommandEvent, type Facing } from '@mortal-doctrine/commands';
-import { updateMovement, type MovementEvent } from '@mortal-doctrine/movement';
+import { updateMovement, wallAt, type MovementEvent } from '@mortal-doctrine/movement';
 import { assertInt32, parseFrameInputs, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { updateInput } from './input';
 import type { SimulationState } from './state';
@@ -86,9 +86,16 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     velocity: [reaction.velocity[0] ?? motion[0], reaction.velocity[1] ?? motion[1]],
     place: throwPlacement(state.combat, state.fighters),
   });
-  // 5. Combat landing: an airborne move ends, and an air stun or air blockstun becomes landing
-  //    recovery, when the fighter is grounded at the end of the tick.
-  const landing = updateCombatLanding(guarded, { frame, fighters: fighters.slice });
+  // 5. Combat landing: a pending rebound off a wall or the ground happens when the fighter touches
+  //    it at the end of the tick (within the combo's limit); otherwise an airborne move ends, and
+  //    an air stun or air blockstun becomes landing recovery (a falling stun goes down), when the
+  //    fighter is grounded at the end of the tick.
+  const { width } = state.arena;
+  const landing = updateCombatLanding(guarded, {
+    frame,
+    fighters: fighters.slice,
+    walls: [wallAt(fighters.slice[0], width), wallAt(fighters.slice[1], width)],
+  });
   // 6. Combat hits: throw boxes first (a throw connects on a throwable defender unless its
   //    thrower is struck on this tick; two throws tech), then
   //    active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;

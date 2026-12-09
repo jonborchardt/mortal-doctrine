@@ -250,7 +250,11 @@ describe('knockdown', () => {
   it('a falling fighter that lands goes down and the combo ends', () => {
     const combo = { hits: 3, damage: 150, airHits: 2 };
     const value = slice(NEUTRAL, stun('falling', 0, { down: 12 }), { combo });
-    const result = updateCombatLanding(value, { frame: 20, fighters: [P0, GROUNDED] });
+    const result = updateCombatLanding(value, {
+      frame: 20,
+      fighters: [P0, GROUNDED],
+      walls: [null, null],
+    });
     expect(result.events).toEqual([
       { type: 'stun-start', frame: 20, player: 1, kind: 'down' },
       { type: 'combo-end', frame: 20, attacker: 0, defender: 1, hits: 3, damage: 150 },
@@ -258,9 +262,10 @@ describe('knockdown', () => {
     expect(result.slice[1].action).toEqual(stun('down', 12));
     expect(result.slice[0].combo).toBeNull();
     // Still airborne: nothing happens.
-    expect(updateCombatLanding(value, { frame: 20, fighters: [P0, AIRBORNE] }).slice).toEqual(
-      value,
-    );
+    expect(
+      updateCombatLanding(value, { frame: 20, fighters: [P0, AIRBORNE], walls: [null, null] })
+        .slice,
+    ).toEqual(value);
   });
 
   it('a re-hit without a knockdown turns `falling` into `air`', () => {

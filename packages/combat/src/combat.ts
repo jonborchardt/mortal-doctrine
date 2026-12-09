@@ -26,6 +26,58 @@ const boxListSchema = z.array(boxSchema).readonly();
 /** Sub-units/frame; `vx` is away from the attacker, `vy` > 0 is up. */
 const velocitySchema = z.strictObject({ vx: int32Schema, vy: int32Schema }).readonly();
 
+const knockdownSchema = z
+  .strictObject({ on: z.enum(['hit', 'landing']), frames: frameCount })
+  .readonly();
+
+const SURFACES = ['wall', 'ground'] as const;
+
+/**
+ * A rebound (`Hitbox.bounce`): off `surface`, at most `max` times per combo of the attacker per
+ * surface, leaving with `{ vx, vy }` (sub-units/frame; `vy` > 0 is up). For `wall`, `vx` > 0 is
+ * away from the wall touched; for `ground`, `vx` > 0 is away from the attacker and `vy` must be
+ * above 0.
+ */
+const bounceSchema = z
+  .strictObject({ surface: z.enum(SURFACES), vx: int32Schema, vy: int32Schema, max: positive })
+  .superRefine((bounce, ctx) => {
+    if (bounce.surface === 'ground' && bounce.vy <= 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['vy'],
+        message: 'must be above 0 for a ground bounce',
+      });
+    }
+  })
+  .readonly();
+
+/** The rules of a hitbox's reaction fields, checked at `at` (the hitbox, or its counter merge). */
+function checkReaction(
+  hitbox: {
+    readonly launch: Velocity;
+    readonly launchGrounded?: boolean | undefined;
+    readonly knockdown?: unknown;
+    readonly bounce?: Bounce | undefined;
+  },
+  ctx: z.RefinementCtx,
+  at: readonly PropertyKey[],
+): void {
+  if (hitbox.launchGrounded && hitbox.launch.vy <= 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [...at, 'launch', 'vy'],
+      message: 'must be above 0 with launchGrounded',
+    });
+  }
+  if (hitbox.bounce?.surface === 'wall' && hitbox.knockdown === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [...at, 'knockdown'],
+      message: 'is required with a wall bounce',
+    });
+  }
+}
+
 /**
  * A box that hits: `group` is its hit group, `damage` what a hit by this box deals. The rest is
  * the reaction to that hit: `hitstop` frames both fighters freeze, `hitstun` frames a grounded
@@ -33,8 +85,11 @@ const velocitySchema = z.strictObject({ vx: int32Schema, vy: int32Schema }).read
  * velocity an airborne defender gets instead. If the hit is blocked: `level` decides which guard
  * stops it, `blockstun` and `blockPushback` replace `hitstun` and `pushback`, and `chip`
  * (default 0) replaces `damage`. Optional: `launchGrounded` (an unblocked hit gives a grounded
- * defender `launch` too; needs `launch.vy` > 0) and `knockdown` (the defender goes `down` for
- * `frames`: on the hit if grounded and `on` is `hit`, else when it lands).
+ * defender `launch` too; needs `launch.vy` > 0), `knockdown` (the defender goes `down` for
+ * `frames`: on the hit if grounded and `on` is `hit`, else when it lands), `bounce` (a defender
+ * sent into `air` or `falling` stun rebounds off a wall or the ground once it touches it; a wall
+ * bounce needs `knockdown`) and `counter` (on a counter-hit, these reaction fields replace the
+ * hitbox's own; the merged hitbox follows the same rules).
  */
 const hitboxSchema = z
   .strictObject({
@@ -50,19 +105,25 @@ const hitboxSchema = z
     blockPushback: int32Schema.nonnegative(),
     chip: int32Schema.nonnegative().default(0),
     launchGrounded: z.boolean().optional(),
-    knockdown: z
-      .strictObject({ on: z.enum(['hit', 'landing']), frames: frameCount })
+    knockdown: knockdownSchema.optional(),
+    bounce: bounceSchema.optional(),
+    counter: z
+      .strictObject({
+        damage: int32Schema.nonnegative().exactOptional(),
+        hitstop: frameCount.exactOptional(),
+        hitstun: frameCount.exactOptional(),
+        pushback: int32Schema.nonnegative().exactOptional(),
+        launch: velocitySchema.exactOptional(),
+        launchGrounded: z.boolean().exactOptional(),
+        knockdown: knockdownSchema.exactOptional(),
+        bounce: bounceSchema.exactOptional(),
+      })
       .readonly()
       .optional(),
   })
   .superRefine((hitbox, ctx) => {
-    if (hitbox.launchGrounded && hitbox.launch.vy <= 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['launch', 'vy'],
-        message: 'must be above 0 with launchGrounded',
-      });
-    }
+    checkReaction(hitbox, ctx, []);
+    if (hitbox.counter) checkReaction({ ...hitbox, ...hitbox.counter }, ctx, ['counter']);
   })
   .readonly();
 
@@ -344,6 +405,11 @@ const actionSchema = z.discriminatedUnion('kind', [
       velocity: velocitySchema.nullable(),
       /** `falling` only (and required there): the `down` frames it lands into. */
       down: frameCount.optional(),
+      /**
+       * `air` and `falling` only: the rebound of the hit that caused the stun, not happened yet
+       * (`updateCombatLanding`).
+       */
+      bounce: bounceSchema.optional(),
     })
     .superRefine((action, ctx) => {
       const max =
@@ -369,13 +435,28 @@ const actionSchema = z.discriminatedUnion('kind', [
             action.stun === 'falling' ? 'is required for falling stun' : 'is only for falling stun',
         });
       }
+      if (action.bounce && action.stun !== 'air' && action.stun !== 'falling') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bounce'],
+          message: 'is only for air and falling stun',
+        });
+      }
     })
     .readonly(),
 ]);
 
-/** A live combo: unblocked `hits` (scaled `damage` in total), `airHits` of them in the air. */
+/**
+ * A live combo: unblocked `hits` (scaled `damage` in total), `airHits` of them in the air, and,
+ * once the defender has rebounded in it, the rebounds per surface (`bounces`).
+ */
 const comboSchema = z
-  .strictObject({ hits: positive, damage: z.int().nonnegative(), airHits: frameCount })
+  .strictObject({
+    hits: positive,
+    damage: z.int().nonnegative(),
+    airHits: frameCount,
+    bounces: z.strictObject({ wall: frameCount, ground: frameCount }).readonly().optional(),
+  })
   .superRefine((combo, ctx) => {
     if (combo.airHits > combo.hits) {
       ctx.addIssue({
@@ -546,6 +627,7 @@ type Box = z.infer<typeof boxSchema>;
 type Hitbox = z.infer<typeof hitboxSchema>;
 type Stance = z.infer<typeof stanceSchema>;
 type Velocity = z.infer<typeof velocitySchema>;
+type Bounce = z.infer<typeof bounceSchema>;
 type ThrowData = z.infer<typeof throwSchema>;
 export type Move = z.infer<typeof moveSchema>;
 export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
@@ -590,9 +672,15 @@ export interface HitEvent extends SimulationEventEnvelope<'hit'> {
   readonly damage: number;
   /** Centre of the chosen hitbox/hurtbox intersection, floored on both axes. */
   readonly contact: { readonly x: number; readonly y: number };
+  /**
+   * Present (`true`) only on a counter-hit: `defender` was in the startup or active frames of a
+   * move of its own.
+   */
+  readonly counter?: true;
 }
 /** A hit that `defender` blocked: the fields of `hit`, with `damage` holding the hitbox's `chip`. */
-export interface BlockEvent extends Omit<HitEvent, 'type'>, SimulationEventEnvelope<'block'> {}
+export interface BlockEvent
+  extends Omit<HitEvent, 'type' | 'counter'>, SimulationEventEnvelope<'block'> {}
 /**
  * A stun state began: `hitstun` (hit on the ground), `blockstun` (blocked on the ground),
  * `air-blockstun` (blocked in the air), `air` (hit in the air or launched), `landing`,
@@ -635,6 +723,14 @@ export interface ThrowEvent extends SimulationEventEnvelope<'throw'> {
 export interface ThrowTechEvent extends SimulationEventEnvelope<'throw-tech'> {
   readonly player: 0 | 1;
 }
+/**
+ * `player`, in `air` or `falling` stun with a pending rebound, touched `surface` and rebounded
+ * (phase 5): its stun goes on and it leaves with the rebound's velocity on the next unfrozen tick.
+ */
+export interface BounceEvent extends SimulationEventEnvelope<'bounce'> {
+  readonly player: 0 | 1;
+  readonly surface: (typeof SURFACES)[number];
+}
 export type CombatEvent =
   | MoveStartEvent
   | MoveEndEvent
@@ -645,7 +741,8 @@ export type CombatEvent =
   | ComboEvent
   | ComboEndEvent
   | ThrowEvent
-  | ThrowTechEvent;
+  | ThrowTechEvent
+  | BounceEvent;
 
 /** What combat reads of a fighter (a structural subset of movement's `FighterState`). */
 export interface CombatFighter {
@@ -656,6 +753,8 @@ export interface CombatFighter {
   readonly facing: 1 | -1;
 }
 type Fighters = readonly [CombatFighter, CombatFighter];
+/** An arena wall: the one at `x` 0 or the one at the arena width. */
+export type WallSide = 'left' | 'right';
 
 interface CombatUpdate<E extends CombatEvent = CombatEvent> {
   readonly slice: CombatSlice;
@@ -713,16 +812,6 @@ function currentMove(fighter: CombatSlice[number]): Move | undefined {
   const { action } = fighter;
   if (action.kind !== 'move') return undefined;
   return fighter.data.moves.find((move) => move.id === action.move);
-}
-
-function replaceActions(
-  slice: CombatSlice,
-  actions: readonly [CombatAction, CombatAction],
-): CombatSlice {
-  return [
-    { ...slice[0], action: actions[0] },
-    { ...slice[1], action: actions[1] },
-  ];
 }
 
 type Buffered = CombatSlice[number]['buffered'];
@@ -947,12 +1036,19 @@ export function updateCombatActions(
 }
 
 /**
- * Phase "combat landing", after movement: a fighter in an `airborne` move who is grounded at the
- * end of the tick becomes neutral (`move-end` `landed`), one in `air` stun or `air-blockstun`
- * enters `landing` stun for `LANDING_RECOVERY` frames (`stun-start` `landing`), and one in
- * `falling` stun goes `down` for its `down` frames (`stun-start` `down`), which ends the
- * opponent's combo (`combo-end` directly after; `refillOnComboEnd` applies). Nothing happens
- * during hitstop. Pure.
+ * Phase "combat landing", after movement. First the rebounds: a fighter in `air` or `falling`
+ * stun with a pending `bounce` that touches its surface at the end of the tick (`ground`: it is
+ * grounded; `wall`: its pushbox is at a wall, `walls`) rebounds if the opponent's combo has fewer
+ * than `max` rebounds off that surface: the pending rebound is consumed, the combo's count for the
+ * surface goes up by 1, the stun (and its `down`) goes on with the rebound as its pending
+ * `velocity` (a wall rebound's `vx` turned away from that wall), and a `bounce` event is emitted.
+ * At the limit the pending rebound is dropped. Then the landings: a fighter in an `airborne` move
+ * who is grounded at the end of the tick becomes neutral (`move-end` `landed`), one in `air` stun
+ * or `air-blockstun` enters `landing` stun for `LANDING_RECOVERY` frames (`stun-start`
+ * `landing`), and one in `falling` stun goes `down` for its `down` frames (`stun-start` `down`),
+ * which ends the opponent's combo (`combo-end` directly after; `refillOnComboEnd` applies). A
+ * fighter that rebounded does not land. Events in player order. Nothing happens during hitstop.
+ * Pure.
  */
 export function updateCombatLanding(
   slice: CombatSlice,
@@ -960,13 +1056,43 @@ export function updateCombatLanding(
     readonly frame: number;
     /** End-of-tick fighters. */
     readonly fighters: Fighters;
+    /** Per fighter: the arena wall its pushbox is at at the end of the tick, or `null`. */
+    readonly walls: readonly [WallSide | null, WallSide | null];
   },
 ): CombatUpdate {
-  const { frame, fighters } = context;
+  const { frame, fighters, walls } = context;
   if (slice[0].hitstop > 0) return { slice, events: [] };
   const events: CombatEvent[] = [];
-  const land = (player: 0 | 1): CombatAction => {
+  const combos: [Combo | null, Combo | null] = [slice[0].combo, slice[1].combo];
+  /**
+   * The rebound of `player`'s pending `bounce` on its surface: the stun going on (`bounced`), or
+   * the action without the pending rebound when it was at the limit; `null` without contact.
+   */
+  const rebound = (player: 0 | 1): { action: CombatAction; bounced: boolean } | null => {
     const { action } = slice[player];
+    if (action.kind !== 'stun' || !action.bounce) return null;
+    const { bounce, ...stun } = action;
+    const wall = walls[player];
+    const touched = bounce.surface === 'ground' ? fighters[player].grounded : wall !== null;
+    if (!touched) return null;
+    const attacker = player === 0 ? 1 : 0;
+    const combo = combos[attacker];
+    const bounces = { wall: 0, ground: 0, ...combo?.bounces };
+    if (!combo || bounces[bounce.surface] >= bounce.max) return { action: stun, bounced: false };
+    bounces[bounce.surface] += 1;
+    combos[attacker] = { ...combo, bounces };
+    events.push(Object.freeze({ type: 'bounce', frame, player, surface: bounce.surface }));
+    // Stored like every pending stun velocity, relative to the attacker's facing on the next
+    // tick (`reactionMovement`), which is its facing now; `0 - vx` keeps a 0 at +0.
+    const away = wall === 'right' ? -1 : 1;
+    const turned = bounce.surface === 'wall' && away !== fighters[attacker].facing;
+    const velocity = { vx: turned ? 0 - bounce.vx : bounce.vx, vy: bounce.vy };
+    return { action: { ...stun, velocity }, bounced: true };
+  };
+  const land = (player: 0 | 1): CombatAction => {
+    const rebounded = rebound(player);
+    if (rebounded?.bounced) return rebounded.action;
+    const action = rebounded?.action ?? slice[player].action;
     const move = currentMove(slice[player]);
     if (action.kind === 'stun' && action.stun === 'falling' && fighters[player].grounded) {
       events.push(Object.freeze({ type: 'stun-start', frame, player, kind: 'down' }));
@@ -988,7 +1114,11 @@ export function updateCombatLanding(
     );
     return NEUTRAL;
   };
-  const landed = replaceActions(slice, [land(0), land(1)]);
+  const actions = [land(0), land(1)] as const;
+  const landed: CombatSlice = [
+    { ...slice[0], action: actions[0], combo: combos[0] },
+    { ...slice[1], action: actions[1], combo: combos[1] },
+  ];
   return { slice: endCombosOnDown(landed), events };
 }
 
@@ -1396,7 +1526,10 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * instance hits if one of its boxes overlaps one of the defender's hurtboxes; the first
  * overlapping pair (hitboxes, then hurtboxes, in data order) gives `damage` and `contact`. A hit
  * the defender guards against (`blocks`, decided per hit on its own `level`) is a block instead:
- * a `block` event with `chip` as its `damage`. An unblocked hit is the next hit of the
+ * a `block` event with `chip` as its `damage`. An unblocked hit on a defender in the startup or
+ * active frames of a move of its own (in this slice) is a counter-hit: its `hit` event has
+ * `counter: true`, and the hitbox's `counter` fields, if any, replace its own for everything
+ * that follows (damage, hitstop, the reaction). An unblocked hit is the next hit of the
  * attacker's combo (hit 1 without one): its `damage` is scaled by the attacker's `scaling`, and it
  * is an air hit when the defender is airborne. Once the combo has `maxAirHits` air hits, the
  * attacker's groups do not test the airborne defender at all (checked hit by hit in event
@@ -1456,6 +1589,13 @@ export function updateCombatHits(
     if (action.kind !== 'move') return { list: [], combo };
     const defender = attacker === 0 ? 1 : 0;
     const airborne = !fighters[defender].grounded;
+    // A counter-hit: the defender is in the startup or active frames of a move of its own.
+    const target = slice[defender].action;
+    const targetMove = currentMove(slice[defender]);
+    const counterable =
+      target.kind === 'move' &&
+      targetMove !== undefined &&
+      movePhase(targetMove, target.frame) !== 'recovery';
     const { hitboxes } = boxes[attacker];
     const { hurtboxes } = boxes[defender];
     const groups = [...new Set(hitboxes.map((box) => box.group))];
@@ -1465,16 +1605,21 @@ export function updateCombatHits(
       if (airborne && data.maxAirHits !== undefined && (combo?.airHits ?? 0) >= data.maxAirHits) {
         return [];
       }
-      for (const hitbox of hitboxes) {
-        if (hitbox.group !== group) continue;
-        const hurtbox = hurtboxes.find((candidate) => overlaps(hitbox, candidate));
+      for (const box of hitboxes) {
+        if (box.group !== group) continue;
+        const hurtbox = hurtboxes.find((candidate) => overlaps(box, candidate));
         if (!hurtbox) continue;
-        const blocked = blocks(slice, fighters, inputs, defender, hitbox.level, move);
+        const blocked = blocks(slice, fighters, inputs, defender, box.level, move);
+        const counter = !blocked && counterable;
+        // On a counter-hit the authored `counter` fields replace the hitbox's own.
+        const hitbox = counter && box.counter ? { ...box, ...box.counter } : box;
         let damage = hitbox.chip;
         if (!blocked) {
           const count = (combo?.hits ?? 0) + 1;
           damage = scaledDamage(hitbox.damage, data.scaling, count);
+          // The rebound counts carry over: the limit is per combo.
           combo = {
+            ...combo,
             hits: count,
             damage: (combo?.damage ?? 0) + damage,
             airHits: (combo?.airHits ?? 0) + (airborne ? 1 : 0),
@@ -1488,6 +1633,7 @@ export function updateCombatHits(
           move: action.move,
           damage,
           contact: contactOf(hitbox, hurtbox),
+          ...(counter ? { counter: true } : {}),
         });
         return [{ group, hitbox, event }];
       }
@@ -1645,11 +1791,12 @@ function connectThrows(
 /**
  * The stun an unblocked hit by `hit` gives a defender that is `grounded` at the end of the tick:
  * `launch` for an airborne one or a grounded one with `launchGrounded` (`falling` with a
- * `knockdown`, else `air`), `down` for a grounded one with a `knockdown` `on: 'hit'`, else
- * `hitstun`.
+ * `knockdown`, else `air`; with the hit's `bounce` pending), `down` for a grounded one with a
+ * `knockdown` `on: 'hit'`, else `hitstun`.
  */
 function hitReaction(hit: Hitbox, grounded: boolean): CombatAction & { kind: 'stun' } {
   if (!grounded || hit.launchGrounded) {
+    const bounce = hit.bounce ? { bounce: hit.bounce } : {};
     return hit.knockdown
       ? {
           kind: 'stun',
@@ -1657,8 +1804,9 @@ function hitReaction(hit: Hitbox, grounded: boolean): CombatAction & { kind: 'st
           frames: 0,
           velocity: hit.launch,
           down: hit.knockdown.frames,
+          ...bounce,
         }
-      : { kind: 'stun', stun: 'air', frames: 0, velocity: hit.launch };
+      : { kind: 'stun', stun: 'air', frames: 0, velocity: hit.launch, ...bounce };
   }
   if (hit.knockdown?.on === 'hit') {
     return {

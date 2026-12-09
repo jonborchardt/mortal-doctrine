@@ -7,6 +7,7 @@ import {
   initialMovement,
   movementParametersSchema,
   updateMovement,
+  wallAt,
   type MovementContext,
   type MovementEvent,
   type MovementParameters,
@@ -931,6 +932,24 @@ describe('placed fighters', () => {
   it('omitting place is the same as passing nulls', () => {
     const slice: MovementSlice = [p0, { ...p1, vx: -400 }];
     expect(tick(slice, [null, null], [RIGHT, LEFT])).toEqual(tick(slice, undefined, [RIGHT, LEFT]));
+  });
+});
+
+describe('wallAt', () => {
+  it('names the wall the pushbox in effect touches, by its edge exactly at 0 or the width', () => {
+    const [standing] = initialMovement(
+      [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
+      DEFAULT_ARENA_RULES,
+    );
+    const { width } = DEFAULT_ARENA_RULES;
+    // Standing pushbox 6000 wide, airborne 4000.
+    expect(wallAt({ ...standing, x: 3000 }, width)).toBe('left');
+    expect(wallAt({ ...standing, x: 3001 }, width)).toBeNull();
+    expect(wallAt({ ...standing, x: width - 3000 }, width)).toBe('right');
+    expect(wallAt({ ...standing, x: width - 3001 }, width)).toBeNull();
+    const airborne = { ...standing, grounded: false, y: 5000 };
+    expect(wallAt({ ...airborne, x: 3000 }, width)).toBeNull();
+    expect(wallAt({ ...airborne, x: width - 2000 }, width)).toBe('right');
   });
 });
 

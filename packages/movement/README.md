@@ -126,16 +126,17 @@ an odd excess or overlap in full.
 
 ## API
 
-| Export                                                                       | Purpose                                                                                                               |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `movementParametersSchema`, `MovementParameters`, `pushboxSchema`, `Pushbox` | Zod schemas and types for the per-fighter parameters                                                                  |
-| `arenaRulesSchema`, `ArenaRules`                                             | `{ width, maxSeparation? }`                                                                                           |
-| `DEFAULT_MOVEMENT_PARAMETERS`, `DEFAULT_ARENA_RULES`                         | Instant walk at 400 (acceleration = friction = 400), standing box 6000 wide; width 96000                              |
-| `fighterStateSchema`, `FighterState`, `movementSliceSchema`, `MovementSlice` | The fighter and two-fighter slice schemas                                                                             |
-| `initialMovement(params, arena)`                                             | Initial slice (see State)                                                                                             |
-| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update; context `{ frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place? }` |
-| `pushboxOf(fighter)`, `widestPushboxWidth(params)`                           | The box in effect for a fighter's state; the widest of its three widths                                               |
-| `MovementEvent`, `JumpEvent`, `LandEvent`, `WallContactEvent`, `Facing`      | Event and facing types                                                                                                |
+| Export                                                                       | Purpose                                                                                                                                                                                |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `movementParametersSchema`, `MovementParameters`, `pushboxSchema`, `Pushbox` | Zod schemas and types for the per-fighter parameters                                                                                                                                   |
+| `arenaRulesSchema`, `ArenaRules`                                             | `{ width, maxSeparation? }`                                                                                                                                                            |
+| `DEFAULT_MOVEMENT_PARAMETERS`, `DEFAULT_ARENA_RULES`                         | Instant walk at 400 (acceleration = friction = 400), standing box 6000 wide; width 96000                                                                                               |
+| `fighterStateSchema`, `FighterState`, `movementSliceSchema`, `MovementSlice` | The fighter and two-fighter slice schemas                                                                                                                                              |
+| `initialMovement(params, arena)`                                             | Initial slice (see State)                                                                                                                                                              |
+| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update; context `{ frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place? }`                                                                  |
+| `pushboxOf(fighter)`, `widestPushboxWidth(params)`                           | The box in effect for a fighter's state; the widest of its three widths                                                                                                                |
+| `wallAt(fighter, width)`                                                     | The wall (`left` or `right`) the fighter's pushbox in effect is at in an arena `width` wide, or `null`; the test of `wall-contact`, also used by `simulation` for combat's wall bounce |
+| `MovementEvent`, `JumpEvent`, `LandEvent`, `WallContactEvent`, `Facing`      | Event and facing types                                                                                                                                                                 |
 
 `@mortal-doctrine/movement/testing` (tests and labs only): `RAMPED_MOVEMENT_PARAMETERS` (ramped
 walk, forward ≠ back, wider crouch box, landing that overshoots y = 0), `PARAMETER_SETS`,

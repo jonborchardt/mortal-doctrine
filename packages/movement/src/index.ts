@@ -15,6 +15,7 @@ export {
   movementSliceSchema,
   pushboxOf,
   updateMovement,
+  wallAt,
   type Facing,
   type FighterState,
   type JumpEvent,

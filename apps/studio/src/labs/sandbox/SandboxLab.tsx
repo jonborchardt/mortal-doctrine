@@ -397,13 +397,13 @@ export function SandboxLab() {
               <td>RB</td>
             </tr>
             <tr>
-              <th scope="row">Lunge (moves forward)</th>
+              <th scope="row">Lunge (moves forward; wall bounce when crouching)</th>
               <td>J</td>
               <td>4</td>
               <td>A</td>
             </tr>
             <tr>
-              <th scope="row">Launcher</th>
+              <th scope="row">Launcher (ground bounce when crouching)</th>
               <td>L</td>
               <td>6</td>
               <td>RT</td>
@@ -481,8 +481,9 @@ export function SandboxLab() {
         wake-up ends; Last combo shows the live totals, then those it ended with. Actions read move
         and frame, throw and sequence frame, or stun and frames left (a thrown fighter: the frames
         left in the throw). A throw's Last contact appears on its damage tick; a throw refused by
-        throw protection reads as a whiff. Last throw tech names the fighter that broke a throw and
-        the frame.
+        throw protection reads as a whiff. Last contact ends in counter for a counter-hit (the
+        defender was in the startup or active frames of its own move). Last throw tech names the
+        fighter that broke a throw and the frame.
       </p>
       {error && (
         <p role="alert" className="text-red-400">
