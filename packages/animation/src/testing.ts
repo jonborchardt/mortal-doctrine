@@ -570,7 +570,7 @@ const at = (x: number, y: number) => ({ x, y });
  * 3 / 2 / 20: a throw's whiff, both hands grabbing forward at chest height (the staff with
  * them), held through the active frames, then a slow return. The forward and back throws share it.
  */
-const grabWhiff = (id: string) =>
+const throwWhiff = (id: string) =>
   defineClip(id, 25, {
     bones: {
       spine: { rotation: [key(0, 0), key(3, -20), key(4, -20), key(25, 0)] },
@@ -713,10 +713,10 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
-  /** 3 / 2 / 20: the forward throw's whiff (`grabWhiff`). */
-  throw: grabWhiff('throw'),
-  /** 3 / 2 / 20: the back throw's whiff (`grabWhiff`), the same as the forward throw's. */
-  'back-throw': grabWhiff('back-throw'),
+  /** 3 / 2 / 20: the forward throw's whiff (`throwWhiff`). */
+  throw: throwWhiff('throw'),
+  /** 3 / 2 / 20: the back throw's whiff (`throwWhiff`), the same as the forward throw's. */
+  'back-throw': throwWhiff('back-throw'),
 };
 
 /**

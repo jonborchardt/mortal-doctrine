@@ -951,6 +951,10 @@ test('a throw beats the block dummy and puts it down, a back throw behind; out o
       .getByRole('cell'),
   ).toHaveText(['K', '5', 'B']);
   await expect(bindings.getByRole('row', { name: /^Back throw/ })).toHaveCount(0);
+  await bindings.screenshot({ path: testInfo.outputPath('sandbox-throw-help.png') });
+  await page
+    .getByText(/active throw boxes \(purple\)/)
+    .screenshot({ path: testInfo.outputPath('sandbox-box-legend.png') });
   await selectDummy(page, 'Block all');
   await button(page, 'Reset right corner').click();
   await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000', 'p2-health': '1.000' });
@@ -960,7 +964,7 @@ test('a throw beats the block dummy and puts it down, a back throw behind; out o
   await stepHolding(page, [], 3);
   await expectReadouts(page, {
     'p1-action': 'throw throw 0',
-    'p2-action': 'stun thrown 0',
+    'p2-action': 'stun thrown 40',
     blocks: '0',
     contact: '-',
   });
@@ -970,6 +974,7 @@ test('a throw beats the block dummy and puts it down, a back throw behind; out o
   await stepHolding(page, [], 20);
   await expectReadouts(page, {
     'p1-action': 'throw throw 20',
+    'p2-action': 'stun thrown 20',
     contact: 'P1 throw hit',
     'contact-damage': '90',
     combo: 'P1 1 hits 90 ended',
@@ -990,7 +995,7 @@ test('a throw beats the block dummy and puts it down, a back throw behind; out o
   await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000' });
   await stepHolding(page, ['KeyA', 'KeyK'], 1);
   await stepHolding(page, [], 3);
-  await expectReadouts(page, { 'p1-action': 'throw back-throw 0', 'p2-action': 'stun thrown 0' });
+  await expectReadouts(page, { 'p1-action': 'throw back-throw 0', 'p2-action': 'stun thrown 40' });
   await stepHolding(page, [], 22);
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-back-throw-swing.png') });
   await stepHolding(page, [], 18);

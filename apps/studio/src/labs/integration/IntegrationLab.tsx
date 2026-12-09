@@ -432,9 +432,9 @@ export function IntegrationLab() {
           runs out, and an air hit holds frame 0 until the fighter lands. All of them hold during
           hitstop. The frame data of each move (startup, active, recovery, hitbox) is in the move
           set table of <code>packages/combat/README.md</code>. Combat boxes draws each
-          fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes (red) from the
-          simulation over the match: step through a move with it on to compare the authored boxes
-          with the pose.
+          fighter&apos;s pushbox (grey), hurtboxes (blue), active hitboxes (red) and active throw
+          boxes (purple) from the simulation over the match: step through a move with it on to
+          compare the authored boxes with the pose.
         </p>
         <p>
           The HUD over the match shows both health bars and each attacker&apos;s combo (hits and

@@ -798,8 +798,21 @@ export const BACK_THROW: CommandDefinition = {
   maxFrames: 1,
 };
 
-/** The throws' tech: an 8-frame window, 12 frames of recovery, 800 pushback speed. */
-const THROW_TECH = { window: 8, recovery: 12, pushback: 800 } as const;
+/**
+ * `MOVE_SET_THROW`'s throw data: the throw box reaches 6000 in front of the fighter
+ * (1000..6000, 5000..11000 up); a 40-frame sequence, 90 damage on sequence frame 20, the defender
+ * released 8000 in front and down for 30 frames; the tech an 8-frame window, 12 frames of
+ * recovery and 800 pushback speed.
+ */
+export const MOVE_SET_THROW_DATA: NonNullable<Move['throw']> = {
+  box: { x: 1000, y: 5000, width: 5000, height: 6000 },
+  frames: 40,
+  damageFrame: 20,
+  damage: 90,
+  x: 8000,
+  knockdown: 30,
+  tech: { window: 8, recovery: 12, pushback: 800 },
+};
 
 /**
  * Standing `throw` (A5): 3 / 2 / 20 (25 frames when it whiffs). Its throw box reaches 6000 in
@@ -817,15 +830,7 @@ export const MOVE_SET_THROW: Move = {
   hitboxes: [],
   hurtboxes: [],
   cancels: [],
-  throw: {
-    box: { x: 1000, y: 5000, width: 5000, height: 6000 },
-    frames: 40,
-    damageFrame: 20,
-    damage: 90,
-    x: 8000,
-    knockdown: 30,
-    tech: THROW_TECH,
-  },
+  throw: MOVE_SET_THROW_DATA,
 };
 
 /** `MOVE_SET_THROW` on back + A5 (`BACK_THROW`): the defender lands 8000 behind the attacker. */
@@ -833,7 +838,7 @@ export const MOVE_SET_BACK_THROW: Move = {
   ...MOVE_SET_THROW,
   id: 'back-throw',
   command: 'back-throw',
-  throw: { ...MOVE_SET_THROW.throw!, x: -8000 },
+  throw: { ...MOVE_SET_THROW_DATA, x: -8000 },
 };
 
 /**

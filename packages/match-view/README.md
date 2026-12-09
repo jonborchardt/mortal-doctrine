@@ -123,7 +123,10 @@ bottom `fighter.y`) and the renderer's `worldToScreen`: a world box maps to its 
 `worldToScreen(view, x, y + height)` and its size in sub-units / `SUBUNITS_PER_UNIT` × `view.scale`.
 The overlay draws each box as an opaque 3 px outline in its `BOX_COLOURS` colour, from
 `frame.state` through `frame.view` (no interpolation: the boxes are the simulation's). It reads
-snapshots only. The caller registers it; `mountMatchStage` and `MatchStage.draw` do not. While
+snapshots only. The throw box is not told apart by colour alone: it is drawn last (on top),
+only on a throw move's active frames, as one box just in front of the thrower at chest height,
+and the lab legends name it; its purple is about 2.35:1 against the placeholder arena's purple
+pillar. The caller registers it; `mountMatchStage` and `MatchStage.draw` do not. While
 hidden its container is invisible and `update` draws nothing; toggling reuses the same container.
 The renderer's destroy destroys it (idempotent). The **Combat boxes** button of the Integration
 Lab, the Combat Sandbox and the game toggles it.

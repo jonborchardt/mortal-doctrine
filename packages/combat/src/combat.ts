@@ -1012,10 +1012,9 @@ function withProtection(fighter: CombatSlice[number], ticks: number): CombatSlic
 
 /**
  * The throw tech outcome, pushing its events onto `events`: `throw-tech` per breaker in
- * `breakers`, then
- * per fighter in player order `move-end` `interrupted` if it was in a move or a throw, and
- * `stun-start` `blockstun`: `techs[p].recovery` frames with `techs[p].pushback` speed away from
- * the opponent (`techs[p]` is the throw whose tech applies to fighter `p`).
+ * `breakers`, then per fighter in player order `move-end` `interrupted` if it was in a move or a
+ * throw, and `stun-start` `blockstun`: `techs[p].recovery` frames with `techs[p].pushback` speed
+ * away from the opponent (`techs[p]` is the throw whose tech applies to fighter `p`).
  */
 function techApart(
   slice: CombatSlice,
@@ -1057,7 +1056,8 @@ function techApart(
  * The damage tick of a throw (an attacker on sequence frame `damageFrame` after phase 3): the
  * defender loses `damage` (scaled as hit 1 of a combo), as a `hit` with `contact` at the
  * defender's origin, then `combo` and `combo-end` for that one-hit combo, which ends on this
- * tick (`refillOnComboEnd` applies). Pushes the events onto `events`.
+ * tick (`refillOnComboEnd` applies). Pushes the events onto `events`. At most one fighter is in a
+ * throw at a time (its opponent is `thrown`), so the first attacker found is the only one.
  */
 function throwDamage(
   slice: CombatSlice,
@@ -1242,8 +1242,8 @@ export interface FighterBoxes {
 
 /**
  * Each fighter's current hurtboxes and active hitboxes in world space, mirrored by facing.
- * A fighter in `down`, `wakeup` or `thrown` stun has no hurtboxes. In a move: the frame's hitboxes, and the
- * override hurtboxes if a range covers the frame;
+ * A fighter in `down`, `wakeup` or `thrown` stun has no hurtboxes. In a move: the frame's
+ * hitboxes, and the override hurtboxes if a range covers the frame;
  * otherwise the default hurtboxes of the fighter's stance and no hitboxes. `proximity` is the
  * move's proximity box on move frames `0..startup + active - 1`, absent otherwise, and `throw` the
  * move's throw box on its active frames, absent otherwise. Exact: coordinates
@@ -1415,8 +1415,8 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * data position of each group's first active box; then per hit fighter in player order
  * `move-end`, `stun-start`; then per attacker whose combo grew `combo` with the new totals,
  * followed by `combo-end` when its defender went `down` (that combo then ends on this tick).
- * Throws are tested first (`connectThrows`): a connecting throw replaces this tick's outcome, which
- * then has no hits. Pure.
+ * Throws are tested first (`connectThrows`): a connecting throw replaces this tick's outcome,
+ * which then has no hits. Pure.
  */
 export function updateCombatHits(
   slice: CombatSlice,
@@ -1502,20 +1502,22 @@ export function updateCombatHits(
    * neutral or in a move, without throw protection), and the thrower takes no hit on this tick
    * (the strike wins). A throw move has no hitboxes, so a throw and a hit never both land.
    */
-  const throwers = PLAYERS.filter((attacker) => {
+  const throwers = PLAYERS.flatMap((attacker): Thrower[] => {
     const defender = attacker === 0 ? 1 : 0;
     const box = boxes[attacker].throw;
+    const move = currentMove(slice[attacker]);
     const target = slice[defender];
-    return (
+    const connects =
       box !== undefined &&
+      move?.throw !== undefined &&
       hits[defender].length === 0 &&
       fighters[defender].grounded &&
       (target.action.kind === 'neutral' || target.action.kind === 'move') &&
       target.throwProtected === undefined &&
-      boxes[defender].hurtboxes.some((hurtbox) => overlaps(box, hurtbox))
-    );
+      boxes[defender].hurtboxes.some((hurtbox) => overlaps(box, hurtbox));
+    return connects ? [{ attacker, move: move.id, data: move.throw }] : [];
   });
-  if (throwers.length > 0) return connectThrows(slice, frame, throwers);
+  if (throwers[0]) return connectThrows(slice, frame, throwers[0], throwers[1]);
   if (hits[0].length === 0 && hits[1].length === 0) return { slice, events: [] };
   const all = [...hits[0], ...hits[1]];
   const events: CombatEvent[] = all.map(({ event }) => event);
@@ -1591,28 +1593,34 @@ export function updateCombatHits(
   return { slice: endCombosOnDown(next), events };
 }
 
+/** A throw that connects on this tick: its attacker, its move id and its throw data. */
+interface Thrower {
+  readonly attacker: 0 | 1;
+  readonly move: string;
+  readonly data: ThrowData;
+}
+
 /**
- * Phase 6 for the tick's connecting throws (`throwers`, in player order). One: `throw`, then for
- * the defender `move-end` `interrupted` if it was in a move and `stun-start` `thrown`; the
- * attacker enters the `throw` action on sequence frame 0 and the defender `thrown` stun (its
- * `guarding` flag cleared). Two: they tech each other (`techApart`, a `throw-tech` for each
- * player), each fighter taking the opponent's throw's tech. No hitstop.
+ * Phase 6 for the tick's connecting throws (`first`, and `second` when both players' connect).
+ * One:
+ * `throw`, then for the defender `move-end` `interrupted` if it was in a move and `stun-start`
+ * `thrown`; the attacker enters the `throw` action on sequence frame 0 and the defender `thrown`
+ * stun (its `guarding` flag cleared). Two: they tech each other (`techApart`, a `throw-tech` for
+ * each player), each fighter taking the opponent's throw's tech. No hitstop.
  */
 function connectThrows(
   slice: CombatSlice,
   frame: number,
-  throwers: readonly (0 | 1)[],
+  first: Thrower,
+  second: Thrower | undefined,
 ): CombatUpdate {
   const events: CombatEvent[] = [];
-  const own = [currentMove(slice[0])?.throw, currentMove(slice[1])?.throw] as const;
-  if (throwers.length === 2 && own[0] && own[1]) {
-    return { slice: techApart(slice, frame, [0, 1], [own[1], own[0]], events), events };
+  if (second) {
+    return { slice: techApart(slice, frame, [0, 1], [second.data, first.data], events), events };
   }
-  const [attacker = 0] = throwers;
+  const { attacker, move } = first;
   const defender = attacker === 0 ? 1 : 0;
-  const { action } = slice[attacker];
-  if (action.kind !== 'move') return { slice, events };
-  events.push(Object.freeze({ type: 'throw', frame, attacker, defender, move: action.move }));
+  events.push(Object.freeze({ type: 'throw', frame, attacker, defender, move }));
   const target = slice[defender];
   if (target.action.kind === 'move') {
     events.push(
@@ -1627,7 +1635,7 @@ function connectThrows(
   }
   events.push(Object.freeze({ type: 'stun-start', frame, player: defender, kind: 'thrown' }));
   const next: [CombatSlice[number], CombatSlice[number]] = [slice[0], slice[1]];
-  next[attacker] = { ...slice[attacker], action: { kind: 'throw', move: action.move, frame: 0 } };
+  next[attacker] = { ...slice[attacker], action: { kind: 'throw', move, frame: 0 } };
   next[defender] = {
     ...withGuarding(target, false),
     action: { kind: 'stun', stun: 'thrown', frames: 0, velocity: null },

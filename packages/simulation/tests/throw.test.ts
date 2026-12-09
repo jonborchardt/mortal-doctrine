@@ -8,6 +8,7 @@ import {
   MOVE_SET_COMBAT_DATA,
   MOVE_SET_COMMANDS,
   MOVE_SET_THROW,
+  MOVE_SET_THROW_DATA,
 } from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
@@ -26,7 +27,7 @@ import { sorted } from './sorted-events';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A5 } = InputBit;
 const WIDTH = 96_000;
-const THROW = MOVE_SET_THROW.throw!;
+const THROW = MOVE_SET_THROW_DATA;
 const { window: WINDOW, recovery: RECOVERY, pushback: PUSHBACK } = THROW.tech;
 const PROTECTION = MOVE_SET_COMBAT_DATA.throwProtection!;
 const FRICTION = 400;

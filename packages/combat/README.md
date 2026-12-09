@@ -114,14 +114,13 @@ airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock?, throwProtection
   fighter data. Optional, for throws: `throwProtection` (frames ≥ 0; absent = 0), the ticks this
   fighter cannot be thrown after each of its `stun-end`s (see Throws).
 - **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, guarding?,
-throwProtected? }, …]`.
-  `guarding` is the proximity guard flag: `true` while it holds and absent otherwise (never
-  `false`), and only allowed on a neutral fighter (see Proximity guard). `throwProtected` is the
-  throw protection left, `1..data.throwProtection` unfrozen ticks with this one, absent when
-  there is none (see Throws). `combo` is this
-  fighter's live combo on the opponent, `{ hits, damage, airHits }` (`hits` > 0, `damage` ≥ 0 and a safe integer rather than an int32, as it sums hits,
-  `0 ≤ airHits ≤ hits`), or `null`; it is only allowed while the opponent is in `hitstun`, `air`,
-  `falling` or `landing` stun. `health` starts at
+throwProtected? }, …]`. `guarding` is the proximity guard flag: `true` while it holds and
+  absent otherwise (never `false`), and only allowed on a neutral fighter (see Proximity guard).
+  `throwProtected` is the throw protection left, `1..data.throwProtection` unfrozen ticks with
+  this one, absent when there is none (see Throws). `combo` is this fighter's live combo on the
+  opponent, `{ hits, damage, airHits }` (`hits` > 0, `damage` ≥ 0 and a safe integer rather than
+  an int32, as it sums hits, `0 ≤ airHits ≤ hits`), or `null`; it is only allowed while the
+  opponent is in `hitstun`, `air`, `falling` or `landing` stun. `health` starts at
   `data.maxHealth` and stays in `0..maxHealth`. `hitstop` (≥ 0) is the number of frozen ticks
   still to come; it is one freeze, so both fighters' values must be equal. `buffered` is the
   input buffer, `[{ command, frames }, …]`: command ids, unique, in the order they were first
@@ -183,14 +182,14 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   `stun-end`). A `hitstun`, `blockstun`, `landing` or `wakeup` stun
   whose `frames` is 0 ends: the action becomes neutral (`stun-end`), and the opponent's combo
   ends with it (`combo-end`, `combo` becomes `null`, and the fighter's health returns to
-  `maxHealth` if its data has `refillOnComboEnd`); otherwise `frames` goes
-  down by 1 (an `air` or `falling` stun just continues) and a pending `velocity` is cleared, because movement
-  gets it on this tick. A `stun-end` also starts the fighter's throw protection, which counts
-  down by 1 on every unfrozen tick. A `throw` sequence advances by 1; on its last tick the
-  attacker is neutral (`move-end` `completed`) and the defender goes `down` (`stun-start`
-  `down`), and on its damage frame the damage is dealt (see Throws). Then move selection runs for a fighter that is neutral (also when its
-  move or stun just ended) or still in a move with an open cancel window, over this tick's
-  commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
+  `maxHealth` if its data has `refillOnComboEnd`); otherwise `frames` goes down by 1 (an `air` or
+  `falling` stun just continues) and a pending `velocity` is cleared, because movement gets it on
+  this tick. A `stun-end` also starts the fighter's throw protection, which counts down by 1 on
+  every unfrozen tick. A `throw` sequence advances by 1; on its last tick the attacker is neutral
+  (`move-end` `completed`) and the defender goes `down` (`stun-start` `down`), and on its damage
+  frame the damage is dealt (see Throws). Then move selection runs for a fighter that is neutral
+  (also when its move or stun just ended) or still in a move with an open cancel window, over this
+  tick's commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
   cancels). A fighter in a `throw` or `thrown` selects nothing. Last, a thrown fighter whose own
   throw command fired on this tick inside the tech window breaks the throw (see Throws).
 - **Proximity guard, `updateProximityGuard`**, between phases 3 and 4, reads the slice after
@@ -1010,8 +1009,9 @@ hitstop the `stun-end`s are on `T + 1 + tech.recovery` (the blockstun rule), and
 protection. No damage is dealt. Presentation tells a tech from a block by the `throw-tech` event.
 
 The tech command still enters the defender's buffer (a stunned fighter buffers its commands). The
-buffer is not changed for throws: keep `tech.recovery` above `data.buffer` (the move set: 12 and 5) so that entry expires before the `stun-end` and cannot start a throw; with a shorter recovery
-it can.
+buffer is not changed for throws: keep `tech.recovery` above `data.buffer` (the move set: 12 and 5)
+so that entry expires before the `stun-end` and cannot start a throw; with a shorter recovery it
+can.
 
 **Back throw input.** The move set's back throw is its own command, `BACK_THROW` (`motion:
 ['back']`, A5 press, `maxFrames: 1`): it reads only the press frame, so it fires iff the
@@ -1142,7 +1142,8 @@ set. The older `SWEEP` fixture (crouching punch) has no knockdown and stays as i
 Throw fixtures (#323): `THROW` (the A5 `throw` command) and `BACK_THROW` (`back-throw`: back on
 the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THROW` and
 `MOVE_SET_BACK_THROW` (standing, 3 / 2 / 20, the throw box `{ x: 1000, y: 5000, width: 5000,
-height: 6000 }`, `x` 8000 and −8000), in the move set with the back throw first, and
+height: 6000 }`, `x` 8000 and −8000; `MOVE_SET_THROW_DATA` is the forward throw's `throw` data),
+in the move set with the back throw first, and
 `throwProtection: 6` in `MOVE_SET_COMBAT_DATA` (see Throws).
 
 The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
@@ -1185,15 +1186,15 @@ played with (`@mortal-doctrine/match-view/testing`, the Integration Lab): eleven
 5`, `maxHealth` 1000, `throwProtection` 6. `light`, `heavy` and `special`
 are `CHAIN_LIGHT`, `CHAIN_HEAVY` and `CHAIN_SPECIAL` unchanged, so the chain is the cancel route
 light → heavy → special and not a seventh move; `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
-`MOVE_SET_OVERHEAD` are new, `MOVE_SET_LUNGE` (#321) is the one move with `motion`, and the
-overhead is the one move with a `proximity` box and the one flagged `airUnblockable` (#325), and
+`MOVE_SET_OVERHEAD` are new, `MOVE_SET_LUNGE` (#321) is the one move with `motion`, and the overhead
+is the one move with a `proximity` box and the one flagged `airUnblockable` (#325), and
 `MOVE_SET_SWEEP` and `MOVE_SET_LAUNCHER` are the two moves with a `knockdown` (#322), and
-`MOVE_SET_BACK_THROW` and `MOVE_SET_THROW` the two throws (#323). Move-list order is special,
-heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw: the
-special's command also fires `kick`, back + A5 also fires `throw`, and the earlier move wins. The sweep is on crouching `heavy` and the
-launcher on its own A6 command on purpose: a crouching `kick` move would take the special's
-quarter-circle input (see Motion finished on its last direction's tick). All values are
-authored placeholders, chosen so each move has one job:
+`MOVE_SET_BACK_THROW` and `MOVE_SET_THROW` the two throws (#323). Move-list order is special, heavy,
+light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw: the special's command
+also fires `kick`, back + A5 also fires `throw`, and the earlier move wins. The sweep is on
+crouching `heavy` and the launcher on its own A6 command on purpose: a crouching `kick` move would
+take the special's quarter-circle input (see Motion finished on its last direction's tick). All
+values are authored placeholders, chosen so each move has one job:
 
 | Move (`id`)   | Command, stance                    | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height)     | Why                                                                                                                                 |
 | ------------- | ---------------------------------- | ----------------- | ------ | ----- | ------ | -------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

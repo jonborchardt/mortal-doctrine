@@ -418,8 +418,10 @@ export function SandboxLab() {
         </table>
         <p>
           Special: down, down-forward, forward, then the overhead button. Block: hold back (away
-          from the opponent). Gamepads: the first pad drives player 2, the second pad player 1.
-          Sound plays after the first key or pointer press.
+          from the opponent). Throw: close in; it beats a block. Pressing throw within 8 frames of
+          being thrown breaks it (a throw tech): both fighters are pushed apart. Player 2&apos;s
+          numbers are the top-row digits, not the numpad. Gamepads: the first pad drives player 2,
+          the second pad player 1. Sound plays after the first key or pointer press.
         </p>
       </div>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
@@ -452,6 +454,7 @@ export function SandboxLab() {
         {readout('Last combo', 'combo')}
         {readout('Hits', 'hits')}
         {readout('Blocks', 'blocks')}
+        {readout('Last throw tech', 'tech')}
         {readout('Effects spawned', 'effects-spawned')}
         {readout('Audio cues', 'cues')}
         {readout('Render FPS', 'fps')}
@@ -463,7 +466,8 @@ export function SandboxLab() {
         then Step runs one tick with the keys held at that moment and Advance 10 runs ten such
         ticks. Reset returns both fighters to their start positions at full health; Reset left
         corner and Reset right corner then walk both to that wall. Combat boxes draws each
-        fighter&apos;s pushbox (grey), hurtboxes (blue) and active hitboxes (red).
+        fighter&apos;s pushbox (grey), hurtboxes (blue), active hitboxes (red) and active throw
+        boxes (purple).
       </p>
       <p className="text-sm text-neutral-400">
         Training: a Player 2 dummy replaces player 2&apos;s keys and pad. Block all holds back while
@@ -474,7 +478,10 @@ export function SandboxLab() {
         advantage is the defender&apos;s first free frame minus the attacker&apos;s after the last
         hit or block (positive: the attacker acts first), and after a knockdown it reads - until the
         wake-up ends; Last combo shows the live totals, then those it ended with. Actions read move
-        and frame, or stun and frames left.
+        and frame, throw and sequence frame, or stun and frames left (a thrown fighter: the frames
+        left in the throw). A throw's Last contact appears on its damage tick; a throw refused by
+        throw protection reads as a whiff. Last throw tech names the fighter that broke a throw and
+        the frame.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

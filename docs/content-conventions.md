@@ -110,6 +110,18 @@ Combos).
   for a grounded, unlaunched defender with `on: 'hit'`, else when it lands); a fixed 12-frame
   wake-up follows, and nothing hits a downed fighter. Use a short `frames` for a soft knockdown
   and a long one for a hard knockdown.
+- **Throws (#323).** Optional move field
+  `throw: { box, frames, damageFrame, damage, x, knockdown, tech: { window, recovery, pushback } }`.
+  `box` is one box authored facing right, live on the move's active frames; a grounded,
+  unstunned, unprotected opponent whose hurtbox it overlaps is thrown, guard or not. `frames` is
+  the paired sequence's length; `damage` lands on sequence frame `damageFrame`; on frame `frames`
+  the opponent is released `x` in front of the thrower (negative: behind) and is down for
+  `knockdown` frames. The thrown fighter's own throw command on sequence frames `1..window`
+  breaks it: both take `recovery` frames of blockstun and `pushback` apart. Rules: a throw move
+  has no hitboxes, is not `airborne`, and `window` stays below `damageFrame`; keep `recovery`
+  above the fighter's `buffer`. Fighter field `throwProtection` (frames, absent = 0) makes a
+  fighter unthrowable for that long after each `stun-end`. Details in the combat README's Throws
+  section.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and

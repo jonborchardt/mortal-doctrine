@@ -43,13 +43,13 @@ export function screenBoxes(state: SimulationState, view: View): ScreenBox[] {
   return ([0, 1] as const).flatMap((player) => {
     const fighter = state.fighters[player];
     const { width, height } = pushboxOf(fighter);
-    const { hurtboxes, hitboxes, proximity, throw: grab } = combat[player];
+    const { hurtboxes, hitboxes, proximity, throw: throwBox } = combat[player];
     return [
       toScreen('pushbox', player, { x: fighter.x - width / 2, y: fighter.y, width, height }),
       ...(proximity ? [toScreen('proximity', player, proximity)] : []),
       ...hurtboxes.map((box) => toScreen('hurtbox', player, box)),
       ...hitboxes.map((box) => toScreen('hitbox', player, box)),
-      ...(grab ? [toScreen('throw', player, grab)] : []),
+      ...(throwBox ? [toScreen('throw', player, throwBox)] : []),
     ];
   });
 }

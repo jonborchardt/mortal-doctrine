@@ -21,8 +21,9 @@ import {
 import {
   MOVE_SET_BACK_THROW,
   MOVE_SET_COMBAT_DATA,
-  MOVE_SET_THROW,
   MOVE_SET_SWEEP,
+  MOVE_SET_THROW,
+  MOVE_SET_THROW_DATA,
 } from '../src/testing';
 
 const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
@@ -51,7 +52,7 @@ function slice(p0: CombatAction, p1: CombatAction, extra: object = {}): CombatSl
 }
 const throwWith = (patch: Partial<NonNullable<Move['throw']>>): Move => ({
   ...MOVE_SET_THROW,
-  throw: { ...MOVE_SET_THROW.throw!, ...patch },
+  throw: { ...MOVE_SET_THROW_DATA, ...patch },
 });
 
 describe('schema', () => {
@@ -186,8 +187,9 @@ describe('phase rules', () => {
 
   it('throw protection counts down on unfrozen ticks only', () => {
     const protectedNeutral = slice({ kind: 'neutral' }, { kind: 'neutral' }, { throwProtected: 2 });
-    expect(actions(protectedNeutral).slice[1].throwProtected).toBe(1);
-    expect(actions(actions(protectedNeutral).slice).slice[1]).not.toHaveProperty('throwProtected');
+    const once = actions(protectedNeutral).slice;
+    expect(once[1].throwProtected).toBe(1);
+    expect(actions(once).slice[1]).not.toHaveProperty('throwProtected');
     const frozen = combatSliceSchema.parse(
       protectedNeutral.map((fighter) => ({ ...fighter, hitstop: 3 })),
     );
@@ -205,5 +207,24 @@ describe('phase rules', () => {
     expect(hits({ kind: 'neutral' }, { throwProtected: 1 })).toEqual([]);
     expect(hits({ kind: 'stun', stun: 'landing', frames: 3, velocity: null })).toEqual([]);
     expect(hits({ kind: 'stun', stun: 'hitstun', frames: 3, velocity: null })).toEqual([]);
+  });
+
+  it('without `throwProtection` (0) a fighter is thrown on its stun-end tick', () => {
+    const data: Record<string, unknown> = { ...MOVE_SET_COMBAT_DATA };
+    delete data.throwProtection;
+    const unprotected = fighterCombatDataSchema.parse(data);
+    const [a, b] = initialCombat([unprotected, unprotected]);
+    const start = combatSliceSchema.parse([
+      { ...a, action: inMove('throw', 2) },
+      { ...b, action: { kind: 'stun', stun: 'hitstun', frames: 0, velocity: null } },
+    ]);
+    // Phase 3: the hitstun ends and grants no protection; the throw reaches its active frame 3.
+    const ended = actions(start);
+    expect(ended.events.map((event) => event.type)).toEqual(['stun-end']);
+    expect(ended.slice[1]).not.toHaveProperty('throwProtected');
+    // Phase 6 of the same tick: the throw connects.
+    const thrown = updateCombatHits(ended.slice, { frame: 7, fighters: [P0, P1], inputs: [0, 0] });
+    expect(thrown.events.map((event) => event.type)).toEqual(['throw', 'stun-start']);
+    expect(thrown.slice[1].action).toEqual(THROWN);
   });
 });
