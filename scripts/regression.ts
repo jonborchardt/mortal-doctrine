@@ -1,6 +1,4 @@
-// orch's bug-regression command (factory.json `verification.regression`). orch appends a bug
-// job's added or modified test files; this runs each with its runner. A policy script: review a
-// change to it like a change to factory.json. See docs/development.md#bug-fixes-and-the-regression-gate.
+// orch's bug-regression command (factory.json `verification.regression`). See docs/development.md#bug-fixes-and-the-regression-gate.
 // Runs directly under Node 24 type stripping: keep it dependency-free and erasable-syntax only.
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
