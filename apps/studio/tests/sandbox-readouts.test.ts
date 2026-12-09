@@ -109,6 +109,10 @@ describe('over the sandbox move set', () => {
       'p2-action': 'neutral',
       'p1-resources': 'meter 0/100 focus 1/3',
       'p2-resources': 'meter 0/100 focus 1/3',
+      'p1-guard': '-',
+      'p2-guard': '-',
+      'p1-projectiles': '-',
+      'p2-projectiles': '-',
     });
     // The heavy (startup 4) hits on tick 4, for 70 with 16 hitstun; nobody is free yet.
     expect(texts(5)).toEqual({
@@ -124,6 +128,10 @@ describe('over the sandbox move set', () => {
       // P2 gains 5 meter for being hit.
       'p1-resources': 'meter 0/100 focus 1/3',
       'p2-resources': 'meter 5/100 focus 1/3',
+      'p1-guard': '-',
+      'p2-guard': '-',
+      'p1-projectiles': '-',
+      'p2-projectiles': '-',
     });
     expect(texts(50)).toMatchObject({
       contact: 'P1 heavy hit',
@@ -282,5 +290,52 @@ describe('knockdown over the sandbox move set', () => {
     // A blocked light: the same blockstun, but no tech.
     const blocked = ticks((frame) => [frame === 0 ? A1 : 0, STAND_GUARD], 30);
     expect(blocked.at(-1)?.texts).toMatchObject({ contact: 'P1 light block', tech: '-' });
+  });
+});
+
+describe('proximity guard and projectiles over the sandbox move set', () => {
+  /** Every tick's texts of `count` ticks of `script` from `start`. */
+  const texts = (start: SimulationState, script: (frame: number) => FrameInputs, count: number) => {
+    let state = start;
+    const readouts = createReadouts();
+    return Array.from({ length: count }, () => {
+      const result = step(state, script(state.frame));
+      ({ state } = result);
+      foldReadouts(readouts, state, result.events);
+      return readoutTexts(readouts, state);
+    });
+  };
+
+  it('reads guarding while P2 holds back inside the overhead proximity box, until it blocks', () => {
+    // From the corner (6000 apart): the overhead on 0 (12 frames of startup, blocked on 12).
+    const run = texts(at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]), attack(A2, STAND_GUARD), 20);
+    expect(run.slice(0, 12).map((tick) => tick['p2-guard'])).toEqual(
+      Array.from({ length: 12 }, () => 'guarding'),
+    );
+    // While guarding, P2's action is still neutral: the guard readout is what shows it.
+    expect(run[5]).toMatchObject({ 'p2-action': 'neutral', 'p1-guard': '-' });
+    expect(run[12]).toMatchObject({ 'p2-guard': '-', 'p2-action': 'stun blockstun 10' });
+    // Holding nothing, no guard.
+    const open = texts(at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]), attack(A2, 0), 12);
+    expect(open.every((tick) => tick['p2-guard'] === '-')).toBe(true);
+  });
+
+  it("lists P1's fireball in flight with its position, after its move has ended", () => {
+    // From the start positions: the fireball starts on 3, spawns on 15 at 30400, 10000 (P1 walked
+    // forward on the motion's forward frames) and flies 600 a tick.
+    const motion = [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3];
+    const run = texts(
+      createInitialState(PLAYGROUND_SESSION_OPTIONS),
+      (frame) => [motion[frame] ?? 0, 0] as const,
+      60,
+    );
+    expect(run[14]?.['p1-projectiles']).toBe('-');
+    expect(run[15]?.['p1-projectiles']).toBe('fireball 30400 10000');
+    expect(run[16]?.['p1-projectiles']).toBe('fireball 31000 10000');
+    expect(run[50]).toMatchObject({
+      'p1-action': 'neutral',
+      'p1-projectiles': 'fireball 51400 10000',
+    });
+    expect(run.every((tick) => tick['p2-projectiles'] === '-')).toBe(true);
   });
 });

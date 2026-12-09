@@ -277,7 +277,7 @@ export function SandboxLab() {
 
   const buttonClass =
     'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
-  const pressableClass = `${buttonClass} aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700`;
+  const pressableClass = `${buttonClass} aria-pressed:bg-sky-800 aria-pressed:text-white aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700`;
   // Event handlers only: refs must not be read during render.
   const button = (name: string, enabled: boolean, action: (actions: Actions) => void) => (
     <button
@@ -518,41 +518,44 @@ export function SandboxLab() {
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
         Diagnostics (world values in sub-units, 100 per world unit; health as a fraction of full)
       </h2>
-      <dl
-        role="group"
-        aria-labelledby="sandbox-diagnostics"
-        className="grid w-fit grid-cols-[auto_auto_auto_auto] gap-x-4 font-mono text-xs text-neutral-400"
-      >
-        {readout('P1 x', 'p1-x')}
-        {readout('P2 x', 'p2-x')}
-        {readout('P1 y', 'p1-y')}
-        {readout('P2 y', 'p2-y')}
-        {readout('P1 state', 'p1-state')}
-        {readout('P2 state', 'p2-state')}
-        {readout('P1 health', 'p1-health')}
-        {readout('P2 health', 'p2-health')}
-        {readout('P1 combo hits', 'p1-combo-hits')}
-        {readout('P2 combo hits', 'p2-combo-hits')}
-        {readout('P1 combo damage', 'p1-combo-damage')}
-        {readout('P2 combo damage', 'p2-combo-damage')}
-        {readout('P1 action', 'p1-action')}
-        {readout('P2 action', 'p2-action')}
-        {readout('P1 resources', 'p1-resources')}
-        {readout('P2 resources', 'p2-resources')}
-        {readout('Last move', 'last-move')}
-        {readout('Startup', 'startup')}
-        {readout('Last contact', 'contact')}
-        {readout('Contact damage', 'contact-damage')}
-        {readout('Frame advantage', 'advantage')}
-        {readout('Last combo', 'combo')}
-        {readout('Hits', 'hits')}
-        {readout('Blocks', 'blocks')}
-        {readout('Last throw tech', 'tech')}
-        {readout('Effects spawned', 'effects-spawned')}
-        {readout('Audio cues', 'cues')}
-        {readout('Render FPS', 'fps')}
-        {readout('Frame CPU (ms)', 'frame-ms')}
-      </dl>
+      {/* The group names the list; a role on the dl itself would hide its items from it. */}
+      <div role="group" aria-labelledby="sandbox-diagnostics">
+        <dl className="grid w-fit grid-cols-[auto_auto_auto_auto] gap-x-4 font-mono text-xs text-neutral-400">
+          {readout('P1 x', 'p1-x')}
+          {readout('P2 x', 'p2-x')}
+          {readout('P1 y', 'p1-y')}
+          {readout('P2 y', 'p2-y')}
+          {readout('P1 state', 'p1-state')}
+          {readout('P2 state', 'p2-state')}
+          {readout('P1 health', 'p1-health')}
+          {readout('P2 health', 'p2-health')}
+          {readout('P1 combo hits', 'p1-combo-hits')}
+          {readout('P2 combo hits', 'p2-combo-hits')}
+          {readout('P1 combo damage', 'p1-combo-damage')}
+          {readout('P2 combo damage', 'p2-combo-damage')}
+          {readout('P1 action', 'p1-action')}
+          {readout('P2 action', 'p2-action')}
+          {readout('P1 resources', 'p1-resources')}
+          {readout('P2 resources', 'p2-resources')}
+          {readout('P1 proximity guard', 'p1-guard')}
+          {readout('P2 proximity guard', 'p2-guard')}
+          {readout('P1 projectiles', 'p1-projectiles')}
+          {readout('P2 projectiles', 'p2-projectiles')}
+          {readout('Last move', 'last-move')}
+          {readout('Startup', 'startup')}
+          {readout('Last contact', 'contact')}
+          {readout('Contact damage', 'contact-damage')}
+          {readout('Frame advantage', 'advantage')}
+          {readout('Last combo', 'combo')}
+          {readout('Hits', 'hits')}
+          {readout('Blocks', 'blocks')}
+          {readout('Last throw tech', 'tech')}
+          {readout('Effects spawned', 'effects-spawned')}
+          {readout('Audio cues', 'cues')}
+          {readout('Render FPS', 'fps')}
+          {readout('Frame CPU (ms)', 'frame-ms')}
+        </dl>
+      </div>
       <p className="text-sm text-neutral-400">
         The full combat composition from the production packages, as on the game screen: a
         fighter&apos;s health refills when the combo against it ends, so play never stops. Pause,
@@ -575,12 +578,14 @@ export function SandboxLab() {
         (a thrown fighter: the frames left in the throw). A throw's Last contact appears on its
         damage tick; a throw refused by throw protection reads as a whiff. Last contact ends in
         counter for a counter-hit (the defender was in the startup or active frames of its own
-        move). Last throw tech names the fighter that broke a throw and the frame. Resources read
-        each player&apos;s meter and focus as amount/max (the HUD bars under the health bars): a
-        lunge hit gains 20 meter, its block 10, being hit 5, and a whiffed overhead 1 focus. Refill
-        sets every resource of that player to its maximum and Empty to 0; Set puts the chosen
-        resource at the typed amount (clamped to its maximum; keys typed there do not drive the
-        fighters). None of them is an input, so a recording does not repeat them.
+        move). Proximity guard reads guarding while that fighter holds back inside the proximity box
+        of an attack (it stands its ground instead of walking back); Projectiles lists each
+        projectile in flight as move, x and y. Last throw tech names the fighter that broke a throw
+        and the frame. Resources read each player&apos;s meter and focus as amount/max (the HUD bars
+        under the health bars): a lunge hit gains 20 meter, its block 10, being hit 5, and a whiffed
+        overhead 1 focus. Refill sets every resource of that player to its maximum and Empty to 0;
+        Set puts the chosen resource at the typed amount (clamped to its maximum; keys typed there
+        do not drive the fighters). None of them is an input, so a recording does not repeat them.
       </p>
       {error && (
         <p role="alert" className="text-red-400">
