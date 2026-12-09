@@ -1017,3 +1017,84 @@ test('a throw beats the block dummy and puts it down, a back throw behind; out o
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('a crouching lunge counter-hits player two in its overhead startup and wall-bounces it', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
+  const bindings = page.getByTestId('bindings');
+  await expect(
+    bindings.getByRole('row', { name: /^Lunge \(moves forward; wall bounce when crouching\)/ }),
+  ).toHaveCount(1);
+  await expect(
+    bindings.getByRole('row', { name: /^Launcher \(ground bounce when crouching\)/ }),
+  ).toHaveCount(1);
+  await button(page, 'Reset right corner').click();
+  await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000' });
+
+  // Player two starts its overhead (12 frames of startup) as player one crouches; then S + J,
+  // the wall bounce, hits seven ticks on, in the overhead's startup: a counter-hit with the
+  // wall bounce's counter bonus (80 damage, 10 frames of hitstop).
+  await stepHolding(page, ['KeyS', 'Digit2'], 1);
+  await stepHolding(page, ['KeyS', 'KeyJ'], 1);
+  await stepHolding(page, [], 7);
+  await expectReadouts(page, {
+    contact: 'P1 wall-bounce hit counter',
+    'contact-damage': '80',
+    'p2-action': 'stun falling 0',
+    'p2-x': '93000',
+  });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-counter-hit.png') });
+  // Against the wall already: on the first tick after the hitstop it rebounds (still falling,
+  // the airborne pushbox at the wall), and the next tick it leaves the wall 700 a tick.
+  await stepHolding(page, [], 11);
+  await expectReadouts(page, { 'p2-x': '94000', 'p2-y': '700', 'p2-action': 'stun falling 0' });
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, { 'p2-x': '93300', 'p2-y': '2000', 'p2-action': 'stun falling 0' });
+  await stepHolding(page, [], 4);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-wall-bounce.png') });
+  // It flies back over player one and lands down for the bounce's knockdown (20).
+  await stepHolding(page, [], 23);
+  await expectReadouts(page, { 'p2-y': '0', 'p2-action': 'stun down 20' });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-wall-bounce-down.png') });
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('a crouching launcher ground-bounces player two, which goes down on the second landing', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openPausedWithBoxes(page);
+  await button(page, 'Reset right corner').click();
+  await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000' });
+
+  // Crouch, then S + L: the ground bounce hits eight ticks on and launches player two.
+  await stepHolding(page, ['KeyS'], 1);
+  await stepHolding(page, ['KeyS', 'KeyL'], 1);
+  await stepHolding(page, [], 8);
+  await expectReadouts(page, {
+    contact: 'P1 ground-bounce hit',
+    'p2-action': 'stun falling 0',
+    'p2-y': '0',
+  });
+  // It comes down on the 36th tick and rebounds off the ground instead of going down.
+  await stepHolding(page, [], 26);
+  await expectReadouts(page, { 'p2-y': '0', 'p2-action': 'stun falling 0' });
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-ground-bounce-contact.png') });
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, { 'p2-y': '1200', 'p2-action': 'stun falling 0' });
+  await stepHolding(page, [], 6);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-ground-bounce.png') });
+  // The second landing is the knockdown (16).
+  await stepHolding(page, [], 25);
+  await expect(readout(page, 'p2-action')).toHaveText(/^stun down \d+$/);
+  await expect(readout(page, 'p2-y')).toHaveText('0');
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

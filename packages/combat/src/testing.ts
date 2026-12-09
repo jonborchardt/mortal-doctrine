@@ -835,7 +835,7 @@ export const MOVE_SET_GROUND_BOUNCE: Move = {
   stance: 'crouching',
   startup: 8,
   active: 3,
-  recovery: 20,
+  recovery: 16,
   hitboxes: [
     {
       from: 8,
@@ -848,11 +848,11 @@ export const MOVE_SET_GROUND_BOUNCE: Move = {
           height: 6000,
           group: 0,
           damage: 55,
-          ...reaction(5, 16, 600, 300, 1000),
+          ...reaction(5, 16, 600, 150, 1000),
           ...guard('mid', 10, 800, 4),
           launchGrounded: true,
           knockdown: { on: 'landing', frames: 16 },
-          bounce: { surface: 'ground', vx: 300, vy: 1400, max: 1 },
+          bounce: { surface: 'ground', vx: 100, vy: 1200, max: 1 },
         },
       ],
     },

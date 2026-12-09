@@ -1617,7 +1617,9 @@ export function updateCombatHits(
         if (!blocked) {
           const count = (combo?.hits ?? 0) + 1;
           damage = scaledDamage(hitbox.damage, data.scaling, count);
+          // The rebound counts carry over: the limit is per combo.
           combo = {
+            ...combo,
             hits: count,
             damage: (combo?.damage ?? 0) + damage,
             airHits: (combo?.airHits ?? 0) + (airborne ? 1 : 0),
