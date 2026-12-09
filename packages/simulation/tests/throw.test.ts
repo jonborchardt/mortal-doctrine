@@ -168,17 +168,17 @@ describe('connect and whiff', () => {
 
 describe('throw protection', () => {
   /** The throw with a 60-frame active window from frame 0, so it tests on every tick. */
-  const GRAB: Move = { ...MOVE_SET_THROW, startup: 0, active: 60, recovery: 0 };
+  const HELD_THROW: Move = { ...MOVE_SET_THROW, startup: 0, active: 60, recovery: 0 };
   const DATA: FighterCombatData = {
     ...MOVE_SET_COMBAT_DATA,
-    moves: MOVE_SET_COMBAT_DATA.moves.map((move) => (move.id === 'throw' ? GRAB : move)),
+    moves: MOVE_SET_COMBAT_DATA.moves.map((move) => (move.id === 'throw' ? HELD_THROW : move)),
   };
   const options = { ...OPTIONS, combat: [DATA, DATA] } as const;
-  const GRABBING = script({ 0: A5 });
+  const THROWING = script({ 0: A5 });
   const stunned = (stun: 'hitstun' | 'blockstun' | 'down', frames: number) =>
     trace(
       withP1(at(86_000, 93_000, options), { kind: 'stun', stun, frames, velocity: null }),
-      GRABBING,
+      THROWING,
       40,
     );
 
