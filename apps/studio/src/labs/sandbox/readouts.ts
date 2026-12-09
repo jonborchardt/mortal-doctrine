@@ -109,6 +109,13 @@ function actionText(state: SimulationState, player: Player): string {
 
 const name = (player: Player) => `P${player + 1}`;
 
+/** A fighter's resources in data order, `<id> <amount>/<max>` each; `-` without any. */
+function resourcesText(state: SimulationState, player: Player): string {
+  const { data, resources } = state.combat[player];
+  if (!data.resources) return '-';
+  return data.resources.map(({ id, max }) => `${id} ${resources?.[id] ?? 0}/${max}`).join(' ');
+}
+
 /** The text of every frame-data readout, by readout key; `-` for what has not happened yet. */
 export function readoutTexts(readouts: Readouts, state: SimulationState): Record<string, string> {
   const { lastMove, contact, combo, tech } = readouts;
@@ -127,5 +134,7 @@ export function readoutTexts(readouts: Readouts, state: SimulationState): Record
     tech: tech ? `${tech.players.map(name).join(' ')} frame ${tech.frame}` : '-',
     'p1-action': actionText(state, 0),
     'p2-action': actionText(state, 1),
+    'p1-resources': resourcesText(state, 0),
+    'p2-resources': resourcesText(state, 1),
   };
 }

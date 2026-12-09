@@ -16,6 +16,9 @@ const FIXTURE = {
   'p2-state': 'idle',
   'p2-health': '1.000',
   'p2-combo-hits': '-',
+  // The move set's resources at their starts: meter 0 of 100, focus 1 of 3.
+  'p1-resources': 'meter 0/100 focus 1/3',
+  'p2-resources': 'meter 0/100 focus 1/3',
   hits: '0',
   blocks: '0',
   'effects-spawned': '0',
@@ -600,8 +603,102 @@ test('health refills on the tick the chain combo ends, 27 after its last hit', a
   await expectReadouts(page, afterChain);
 });
 
+test('training: refill and empty set the resources, and a super spends its meter', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openPaused(page);
+  const resources = page.getByRole('group', { name: 'Resources' });
+  const press = (name: string) => resources.getByRole('button', { name, exact: true }).click();
+
+  // Paused, the sets show on the next drawn frame; the frame does not move.
+  await press('P2 refill');
+  await expectReadouts(page, { 'p2-resources': 'meter 100/100 focus 3/3', frame: '0' });
+  await press('P2 empty');
+  await expectReadouts(page, {
+    'p1-resources': 'meter 0/100 focus 1/3',
+    'p2-resources': 'meter 0/100 focus 0/3',
+  });
+  // Without meter, the super's input starts the light.
+  await approach(page);
+  await pressSuper(page);
+  await expectReadouts(page, { 'last-move': 'P1 light', 'p1-resources': 'meter 0/100 focus 1/3' });
+  // It hits: player 2 gains 5 meter for being hit.
+  await stepHolding(page, [], 40);
+  await expectReadouts(page, { 'p2-resources': 'meter 5/100 focus 0/3' });
+
+  await press('P1 refill');
+  await expectReadouts(page, { 'p1-resources': 'meter 100/100 focus 3/3' });
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-resources-full.png') });
+  const before = await countsOf(page);
+  // Quarter circle forward + light with 100 meter: the super starts on the last of the four
+  // ticks and spends 50.
+  await pressSuper(page);
+  await expectReadouts(page, { 'last-move': 'P1 super', 'p1-resources': 'meter 50/100 focus 3/3' });
+  // 8 frames of startup: it hits, and player 2 gains 5 more meter.
+  await stepHolding(page, [], 9);
+  await expectReadouts(page, {
+    hits: before.hits + 1,
+    contact: 'P1 super hit',
+    'contact-damage': '200',
+    'p2-resources': 'meter 10/100 focus 0/3',
+  });
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-super-hit.png') });
+  await page.screenshot({ path: testInfo.outputPath('sandbox-resources.png'), fullPage: true });
+});
+
+test('training: Set puts one resource at a typed amount; its keys stay out of play', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openPaused(page);
+  const form = page.getByRole('form', { name: 'P1 set resource' });
+  const amount = form.getByRole('spinbutton', { name: 'P1 amount' });
+  // 49 meter: one short of the super. Typing 4 and 9 (player 2's lunge and nothing) into the
+  // field must not reach player 2's key capture.
+  await form.getByRole('combobox', { name: 'P1 resource' }).selectOption('meter');
+  await amount.fill('');
+  await amount.pressSequentially('49');
+  await form.getByRole('button', { name: 'P1 set' }).click();
+  await expectReadouts(page, { 'p1-resources': 'meter 49/100 focus 1/3', frame: '0' });
+  // A blank amount is no amount: neither the button nor Enter sets it to 0.
+  await amount.fill('');
+  await form.getByRole('button', { name: 'P1 set' }).click();
+  await amount.press('Enter');
+  // The browser refuses the submit: the field is required.
+  await expect(amount).toHaveAttribute('required', '');
+  await expect(form.locator('input:invalid')).toHaveCount(1);
+  await expectReadouts(page, { 'p1-resources': 'meter 49/100 focus 1/3', frame: '0' });
+  await stepTo(page, 1);
+  await expectReadouts(page, { 'last-move': '-', 'p2-action': 'neutral' });
+  // At 49 the super's input starts the light; set to 50 (Enter submits), it is the super.
+  await pressSuper(page);
+  await expectReadouts(page, { 'last-move': 'P1 light', 'p1-resources': 'meter 49/100 focus 1/3' });
+  await stepHolding(page, [], 20);
+  await amount.fill('50');
+  await amount.press('Enter');
+  await expectReadouts(page, { 'p1-resources': 'meter 50/100 focus 1/3' });
+  // Out of the field again: keys typed while it has focus would stay in it.
+  await button(page, 'Step').focus();
+  await pressSuper(page);
+  await expectReadouts(page, { 'last-move': 'P1 super', 'p1-resources': 'meter 0/100 focus 1/3' });
+  // Focus, above its max of 3: clamped.
+  await form.getByRole('combobox', { name: 'P1 resource' }).selectOption('focus');
+  await amount.fill('9');
+  await form.getByRole('button', { name: 'P1 set' }).click();
+  await expectReadouts(page, { 'p1-resources': 'meter 0/100 focus 3/3' });
+  await page.screenshot({ path: testInfo.outputPath('sandbox-resource-set.png'), fullPage: true });
+});
+
 const dummy = (page: Page, name: string) =>
   page.getByRole('group', { name: 'Player 2 dummy' }).getByRole('button', { name, exact: true });
+/** Quarter circle forward + light, one frame per step: the super's input. */
+async function pressSuper(page: Page) {
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
+    await stepHolding(page, keys, 1);
+  }
+}
+
 async function selectDummy(page: Page, name: string) {
   await dummy(page, name).click();
   await expect(dummy(page, name)).toHaveAttribute('aria-pressed', 'true');

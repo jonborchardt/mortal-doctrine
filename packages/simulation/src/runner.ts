@@ -1,3 +1,4 @@
+import { setResource } from '@mortal-doctrine/combat';
 import { TICK_MS, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createInitialState, type InitialStateOptions, type SimulationState } from './state';
 import { step, type SimulationEvent } from './step';
@@ -35,6 +36,13 @@ export interface SimulationRunner {
   resume(): void;
   /** Rebuilds `createInitialState(options)`; keeps the pause flag. */
   reset(): void;
+  /**
+   * Training tool: sets `player`'s resource `id` to `amount`, clamped to its `0..max`, through
+   * the combat package's pure `setResource` (it throws for an undeclared resource or a non-integer
+   * amount). The state changes outside the inputs, so a session with a set no longer replays from
+   * its inputs alone.
+   */
+  setResource(player: 0 | 1, id: string, amount: number): void;
 }
 
 const NO_EVENTS: readonly SimulationEvent[] = Object.freeze([]);
@@ -88,6 +96,9 @@ export function createSimulationRunner(options: InitialStateOptions = {}): Simul
     reset() {
       state = createInitialState(options);
       accumulatedMs = 0;
+    },
+    setResource(player, id, amount) {
+      state = { ...state, combat: setResource(state.combat, player, id, amount) };
     },
   };
 }

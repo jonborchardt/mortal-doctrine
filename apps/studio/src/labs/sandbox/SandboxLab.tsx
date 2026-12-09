@@ -47,7 +47,21 @@ interface Actions {
   setRecording(recording: boolean): void;
   /** Shows or hides the combat debug overlay (hitboxes, hurtboxes, pushboxes). */
   showBoxes(visible: boolean): void;
+  /** Sets every resource of `player` to its max (`full`) or to 0 (`empty`). */
+  setResources(player: 0 | 1, level: 'full' | 'empty'): void;
+  /** Sets `player`'s resource `id` to `amount` (clamped to its `0..max`). */
+  setResource(player: 0 | 1, id: string, amount: number): void;
 }
+
+/** Each player's resource ids, in data order, for the training controls. */
+const RESOURCE_IDS = PLAYGROUND_SESSION_OPTIONS.combat.map(
+  (data) => data.resources?.map(({ id }) => id) ?? [],
+);
+/**
+ * Keys typed into a training field stay in it: stopped here, they never reach the players'
+ * window-level key capture.
+ */
+const keepKeys = (event: { stopPropagation(): void }) => event.stopPropagation();
 
 export function SandboxLab() {
   const rootRef = useRef<HTMLElement>(null);
@@ -169,6 +183,15 @@ export function SandboxLab() {
           },
           showBoxes(visible) {
             overlay.visible = visible;
+          },
+          setResources(player, level) {
+            // Between ticks, through the simulation's own operation: never a snapshot edit.
+            for (const { id, max } of runner.state.combat[player].data.resources ?? []) {
+              runner.setResource(player, id, level === 'full' ? max : 0);
+            }
+          },
+          setResource(player, id, amount) {
+            runner.setResource(player, id, amount);
           },
         };
 
@@ -341,6 +364,65 @@ export function SandboxLab() {
         </span>
       </div>
       <div
+        role="group"
+        aria-label="Resources"
+        className="flex flex-wrap items-center gap-2 text-sm text-neutral-400"
+      >
+        <span>Resources</span>
+        {button('P1 refill', true, (actions) => actions.setResources(0, 'full'))}
+        {button('P1 empty', true, (actions) => actions.setResources(0, 'empty'))}
+        {button('P2 refill', true, (actions) => actions.setResources(1, 'full'))}
+        {button('P2 empty', true, (actions) => actions.setResources(1, 'empty'))}
+        {([0, 1] as const).map((player) => (
+          <form
+            key={player}
+            aria-label={`P${player + 1} set resource`}
+            className="flex items-center gap-1"
+            onKeyDown={keepKeys}
+            onKeyUp={keepKeys}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const resource = form.get('resource');
+              const raw = form.get('amount');
+              const amount = Number(raw);
+              // A blank field is no amount (Number('') would be 0 and empty the meter).
+              if (typeof resource !== 'string' || !raw || !Number.isInteger(amount)) return;
+              actionsRef.current?.setResource(player, resource, amount);
+              // Give the keys back to the players.
+              if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            }}
+          >
+            <select
+              name="resource"
+              aria-label={`P${player + 1} resource`}
+              className="rounded bg-neutral-800 px-1 py-1"
+              disabled={!ready}
+            >
+              {RESOURCE_IDS[player]?.map((id) => (
+                <option key={id} value={id}>
+                  {id}
+                </option>
+              ))}
+            </select>
+            <input
+              name="amount"
+              type="number"
+              min={0}
+              step={1}
+              defaultValue={0}
+              required
+              aria-label={`P${player + 1} amount`}
+              className="w-16 rounded bg-neutral-800 px-1 py-1"
+              disabled={!ready}
+            />
+            <button type="submit" className={buttonClass} disabled={!ready}>
+              P{player + 1} set
+            </button>
+          </form>
+        ))}
+      </div>
+      <div
         ref={hostRef}
         data-testid="arena"
         role="img"
@@ -417,10 +499,12 @@ export function SandboxLab() {
           </tbody>
         </table>
         <p>
-          Special: down, down-forward, forward, then the overhead button. Block: hold back (away
-          from the opponent). Throw: close in; it beats a block. Pressing throw within the
-          throw&apos;s tech window after being thrown breaks it (a throw tech): both fighters are
-          pushed apart. Player 2&apos;s attack buttons are the top-row digits 1 to 6; the numpad
+          Special: down, down-forward, forward, then the overhead button. Super: the same motion,
+          then the light button, with 50 meter (without it, the light). The special cancels into the
+          super; the heavy cancels into the special out of its recovery for 30 meter. Block: hold
+          back (away from the opponent). Throw: close in; it beats a block. Pressing throw within
+          the throw&apos;s tech window after being thrown breaks it (a throw tech): both fighters
+          are pushed apart. Player 2&apos;s attack buttons are the top-row digits 1 to 6; the numpad
           drives walk, jump and crouch. Gamepads: the first pad drives player 2, the second pad
           player 1. Sound plays after the first key or pointer press.
         </p>
@@ -447,6 +531,8 @@ export function SandboxLab() {
         {readout('P2 combo damage', 'p2-combo-damage')}
         {readout('P1 action', 'p1-action')}
         {readout('P2 action', 'p2-action')}
+        {readout('P1 resources', 'p1-resources')}
+        {readout('P2 resources', 'p2-resources')}
         {readout('Last move', 'last-move')}
         {readout('Startup', 'startup')}
         {readout('Last contact', 'contact')}
@@ -483,7 +569,12 @@ export function SandboxLab() {
         left in the throw). A throw's Last contact appears on its damage tick; a throw refused by
         throw protection reads as a whiff. Last contact ends in counter for a counter-hit (the
         defender was in the startup or active frames of its own move). Last throw tech names the
-        fighter that broke a throw and the frame.
+        fighter that broke a throw and the frame. Resources read each player&apos;s meter and focus
+        as amount/max (the HUD bars under the health bars): a lunge hit gains 20 meter, its block
+        10, being hit 5, and a whiffed overhead 1 focus. Refill sets every resource of that player
+        to its maximum and Empty to 0; Set puts the chosen resource at the typed amount (clamped to
+        its maximum; keys typed there do not drive the fighters). None of them is an input, so a
+        recording does not repeat them.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

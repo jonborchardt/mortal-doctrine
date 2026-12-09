@@ -624,6 +624,27 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
     attachments: { ...STAFF, ...ANGRY },
   }),
   /**
+   * 8 / 4 / 24: a two-handed overhead swing, wound up behind the head and brought down level at
+   * chest height through the active frames, the face angry throughout.
+   */
+  super: defineClip('super', 36, {
+    bones: {
+      hips: {
+        translation: [
+          key(0, at(-15, 90)),
+          key(8, at(20, 82)),
+          key(11, at(20, 82)),
+          key(36, at(0, 90)),
+        ],
+      },
+      spine: { rotation: [key(0, 20), key(8, -30), key(11, -30), key(36, 0)] },
+      'upper-arm-left': { rotation: [key(0, -10), key(8, -95), key(11, -95), key(36, -170)] },
+      'upper-arm-right': { rotation: [key(0, -10), key(8, -100), key(11, -100), key(36, -150)] },
+      'hand-right': { rotation: [key(0, 40), key(8, 85), key(11, 85), key(36, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
+  /**
    * 4 / 3 / 12: a forward lunge (the move carries the fighter), leaning in with a poke at hip
    * height like the light's. Active: about (30, 85) to (86, 85).
    */
