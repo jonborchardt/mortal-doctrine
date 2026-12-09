@@ -48,7 +48,7 @@ function LabGroup(props: {
   if (props.entries.length === 0) return null;
   return (
     <section className="mb-4">
-      <h2 className="mb-1 text-xs tracking-wide text-neutral-500 uppercase">{props.title}</h2>
+      <h2 className="mb-1 text-xs tracking-wide text-neutral-400 uppercase">{props.title}</h2>
       <ul className="space-y-1 text-sm">
         {props.entries.map(({ status, lab }) => (
           <li key={lab.id}>
