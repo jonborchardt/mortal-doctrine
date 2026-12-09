@@ -1,7 +1,7 @@
 // The fixture move set through `step`: each move's frame table and its hit and block results, the
 // light → heavy → special chain as one combo, the guard levels, and the two throws' whiff and
 // connect (their sequences are in throw.test.ts).
-import { combatBoxes, moveFrames } from '@mortal-doctrine/combat';
+import { combatBoxes, moveFrames, unknownMoveCommands } from '@mortal-doctrine/combat';
 import {
   COMBAT_LAB_ARENA,
   combatChainScript,
@@ -109,6 +109,25 @@ describe('fixture move set', () => {
     );
     expect(MOVES).toHaveLength(11);
     expect(THROWS).toHaveLength(2);
+  });
+
+  it('gives the bounce moves no command of their own: the crouching lunge and launcher', () => {
+    expect(MOVE_SET_COMMANDS.map(({ id }) => id)).toEqual([
+      'punch',
+      'kick',
+      'heavy',
+      'special',
+      'lunge',
+      'launcher',
+      'throw',
+      'back-throw',
+    ]);
+    const ids = MOVE_SET_COMMANDS.map(({ id }) => id);
+    expect(unknownMoveCommands([MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA], ids)).toEqual([]);
+    const pairs = MOVE_SET_COMBAT_DATA.moves.map(({ command, stance }) => `${command} ${stance}`);
+    expect(new Set(pairs).size).toBe(pairs.length);
+    expect(moveOf('wall-bounce')).toMatchObject({ command: 'lunge', stance: 'crouching' });
+    expect(moveOf('ground-bounce')).toMatchObject({ command: 'launcher', stance: 'crouching' });
   });
 
   describe.each(THROWS)('$id', ({ id, inputs }) => {
