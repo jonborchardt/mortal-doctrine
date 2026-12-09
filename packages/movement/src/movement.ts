@@ -81,6 +81,12 @@ export interface MovementContext {
    * are unchanged. Omitted = nobody.
    */
   readonly guarding?: readonly [boolean, boolean];
+  /**
+   * Per fighter: an `x` it is put at this tick (e.g. combat's throw placement), after rules 1–2
+   * and before the wall clamp, the separation limit and pushboxes, which still apply. Its
+   * velocity is unchanged. Omitted or `null` = none.
+   */
+  readonly place?: readonly [number | null, number | null];
 }
 
 /** World-space velocity in sub-units/frame, both int32. */
@@ -204,6 +210,10 @@ export function updateMovement(
     integrate(slice[1], inputs[1], locked[1], velocity[1], guarding[1]),
   ] as const;
   const drafts = [integrated[0].f, integrated[1].f] as const;
+  for (const player of PLAYERS) {
+    const placed = context.place?.[player];
+    if (placed !== undefined && placed !== null) drafts[player].x = placed;
+  }
 
   // Rule 3: wall clamp. Rule 6: velocity into the wall that corrected x is dropped, except for a
   // pushed fighter, whose removed distance is remembered for the transfer below.

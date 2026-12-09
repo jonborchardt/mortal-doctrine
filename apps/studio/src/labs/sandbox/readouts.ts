@@ -73,11 +73,15 @@ function advantageOf({ contact }: Readouts): number | null {
   return attackerFree === null || defenderFree === null ? null : defenderFree - attackerFree;
 }
 
-/** A fighter's action: `neutral`, `move <id> <frame>` or `stun <kind> <frames left>`. */
+/**
+ * A fighter's action: `neutral`, `move <id> <frame>`, `throw <id> <sequence frame>` or
+ * `stun <kind> <frames left>`.
+ */
 function actionText(state: SimulationState, player: Player): string {
   const { action } = state.combat[player];
   if (action.kind === 'neutral') return 'neutral';
   if (action.kind === 'move') return `move ${action.move} ${action.frame}`;
+  if (action.kind === 'throw') return `throw ${action.move} ${action.frame}`;
   return `stun ${action.stun} ${action.frames}`;
 }
 

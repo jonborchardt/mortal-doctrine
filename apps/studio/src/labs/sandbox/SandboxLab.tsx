@@ -408,6 +408,12 @@ export function SandboxLab() {
               <td>6</td>
               <td>RT</td>
             </tr>
+            <tr>
+              <th scope="row">Throw (back throw when holding back)</th>
+              <td>K</td>
+              <td>5</td>
+              <td>B</td>
+            </tr>
           </tbody>
         </table>
         <p>

@@ -12,7 +12,7 @@ export interface BoxOverlay extends Renderable {
 
 /**
  * Debug overlay on the `overlay` layer: each fighter's pushbox, projected proximity guard box,
- * hurtboxes and active hitboxes as outlines, from the drawn snapshot through its view (no interpolation). The caller registers it
+ * hurtboxes, active hitboxes and active throw box as outlines, from the drawn snapshot through its view (no interpolation). The caller registers it
  * with `ArenaRenderer.register`; the renderer's destroy destroys it.
  */
 export function createBoxOverlay(): BoxOverlay {

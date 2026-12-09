@@ -68,6 +68,7 @@ const names = (events: readonly SimulationEvent[]) =>
     if (event.type === 'combo' || event.type === 'combo-end') {
       return [`${event.frame} ${event.type} P${event.attacker + 1} ${event.hits} ${event.damage}`];
     }
+    if (event.type === 'throw') return [event.type];
     const detail = [
       'move' in event ? event.move : '',
       'reason' in event ? event.reason : '',
@@ -80,6 +81,7 @@ const action = (state: SimulationState, player: 0 | 1) => {
   const current = state.combat[player].action;
   if (current.kind === 'neutral') return 'neutral';
   if (current.kind === 'move') return `${current.move} ${current.frame}`;
+  if (current.kind === 'throw') return `throw ${current.move} ${current.frame}`;
   return current.stun === 'air' ? 'air' : `${current.stun} ${current.frames}`;
 };
 const buffer = (state: SimulationState, player: 0 | 1) =>
@@ -362,6 +364,13 @@ describe('mirror symmetry', () => {
       };
     }
     if (event.type === 'combo' || event.type === 'combo-end') {
+      return {
+        ...event,
+        attacker: swapPlayer(event.attacker),
+        defender: swapPlayer(event.defender),
+      };
+    }
+    if (event.type === 'throw') {
       return {
         ...event,
         attacker: swapPlayer(event.attacker),

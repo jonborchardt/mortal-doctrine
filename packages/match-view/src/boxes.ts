@@ -5,7 +5,7 @@ import { worldToScreen, type View } from '@mortal-doctrine/renderer';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 import type { SimulationState } from '@mortal-doctrine/simulation';
 
-export type BoxKind = 'pushbox' | 'proximity' | 'hurtbox' | 'hitbox';
+export type BoxKind = 'pushbox' | 'proximity' | 'hurtbox' | 'hitbox' | 'throw';
 
 /** A box on screen: top-left corner and size in logical pixels, y down. */
 export interface ScreenBox {
@@ -23,12 +23,14 @@ export const BOX_COLOURS: Readonly<Record<BoxKind, string>> = {
   proximity: '#e6c84a',
   hurtbox: '#5aa9ff',
   hitbox: '#ff7a66',
+  throw: '#c77dff',
 };
 
 /**
  * Every fighter's boxes in `state` through `view`, per player: the pushbox, then the proximity
- * guard box while its move projects it, then the hurtboxes, then the active hitboxes (the order
- * they are drawn in, so hitboxes are on top).
+ * guard box while its move projects it, then the hurtboxes, then the active hitboxes, then the
+ * throw box while its move is active (the order they are drawn in, so hitboxes and throw boxes
+ * are on top).
  */
 export function screenBoxes(state: SimulationState, view: View): ScreenBox[] {
   const combat = combatBoxes(state.combat, state.fighters);
@@ -41,12 +43,13 @@ export function screenBoxes(state: SimulationState, view: View): ScreenBox[] {
   return ([0, 1] as const).flatMap((player) => {
     const fighter = state.fighters[player];
     const { width, height } = pushboxOf(fighter);
-    const { hurtboxes, hitboxes, proximity } = combat[player];
+    const { hurtboxes, hitboxes, proximity, throw: grab } = combat[player];
     return [
       toScreen('pushbox', player, { x: fighter.x - width / 2, y: fighter.y, width, height }),
       ...(proximity ? [toScreen('proximity', player, proximity)] : []),
       ...hurtboxes.map((box) => toScreen('hurtbox', player, box)),
       ...hitboxes.map((box) => toScreen('hitbox', player, box)),
+      ...(grab ? [toScreen('throw', player, grab)] : []),
     ];
   });
 }

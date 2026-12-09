@@ -275,7 +275,8 @@ describe('invulnerability while down', () => {
   };
   const data: FighterCombatData = {
     ...MOVE_SET_COMBAT_DATA,
-    moves: [...MOVE_SET_COMBAT_DATA.moves, JSON.parse(JSON.stringify(STAKE)) as Move],
+    // First: A5 also fires the move set's `throw` (ticket 0323).
+    moves: [JSON.parse(JSON.stringify(STAKE)) as Move, ...MOVE_SET_COMBAT_DATA.moves],
   };
   /** Player 1 down for 10 frames, player 0 starting the stake on frame 0. */
   const downed = (): SimulationState => {
@@ -466,6 +467,13 @@ describe('move-set frame tables (combat README)', () => {
           defender: swapPlayer(event.defender),
         };
       }
+      if (event.type === 'throw') {
+        return {
+          ...event,
+          attacker: swapPlayer(event.attacker),
+          defender: swapPlayer(event.defender),
+        };
+      }
       return { ...mirrorEvent(event), player: swapPlayer(event.player) };
     };
     const noContact = (event: SimulationEvent): SimulationEvent =>
@@ -560,11 +568,11 @@ describe('determinism and restore', () => {
     });
   });
 
-  it('writes schemaVersion 3 and rejects version-2 input', () => {
+  it('writes the current schemaVersion (4) and rejects version-2 input', () => {
     const json = serializeState(ticks[50]!.state);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 3 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 4 });
     expect(() =>
       deserializeState(JSON.stringify({ schemaVersion: 2, state: ticks[50]!.state })),
-    ).toThrow('Unsupported simulation state schemaVersion 2; supported: 3');
+    ).toThrow('Unsupported simulation state schemaVersion 2; supported: 4');
   });
 });

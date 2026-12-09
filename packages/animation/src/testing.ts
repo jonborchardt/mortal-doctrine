@@ -567,6 +567,21 @@ const CROUCHED = { scale: [key(0, { x: 1, y: 0.6 })] };
 const at = (x: number, y: number) => ({ x, y });
 
 /**
+ * 3 / 2 / 20: a throw's whiff, both hands grabbing forward at chest height (the staff with
+ * them), held through the active frames, then a slow return. The forward and back throws share it.
+ */
+const grabWhiff = (id: string) =>
+  defineClip(id, 25, {
+    bones: {
+      spine: { rotation: [key(0, 0), key(3, -20), key(4, -20), key(25, 0)] },
+      'upper-arm-left': { rotation: [key(0, -170), key(3, -100), key(4, -100), key(25, -170)] },
+      'upper-arm-right': { rotation: [key(0, -150), key(3, -105), key(4, -105), key(25, -150)] },
+      'hand-right': { rotation: [key(0, 60), key(3, 30), key(4, 30), key(25, 60)] },
+    },
+    attachments: STAFF,
+  });
+
+/**
  * One clip per move of the combat fixtures' move set, by move id, each as long as its move. The
  * strike pose is reached on the move's first active frame and held through the active frames.
  */
@@ -698,7 +713,57 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
+  /** 3 / 2 / 20: the forward throw's whiff (`grabWhiff`). */
+  throw: grabWhiff('throw'),
+  /** 3 / 2 / 20: the back throw's whiff (`grabWhiff`), the same as the forward throw's. */
+  'back-throw': grabWhiff('back-throw'),
 };
+
+/**
+ * The paired sequence of each throw of the move set, by move id, each as long as the throw's
+ * `frames` (40): from the grab, the arms lift the opponent until the damage frame (20), swing it
+ * away, and return by frame 40. The forward throw swings it down in front, the back throw over
+ * the head to behind.
+ */
+export const THROW_CLIPS: Readonly<Record<string, ClipData>> = {
+  throw: defineClip('throw-sequence', 40, {
+    bones: {
+      spine: { rotation: [key(0, -20), key(20, 10, SMOOTH), key(26, -25), key(40, 0)] },
+      'upper-arm-left': {
+        rotation: [key(0, -100), key(20, -60, SMOOTH), key(26, -130), key(40, -170)],
+      },
+      'upper-arm-right': {
+        rotation: [key(0, -105), key(20, -60, SMOOTH), key(26, -130), key(40, -150)],
+      },
+      'hand-right': { rotation: [key(0, 30), key(20, 20), key(40, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
+  'back-throw': defineClip('back-throw-sequence', 40, {
+    bones: {
+      spine: { rotation: [key(0, -20), key(20, 20, SMOOTH), key(26, 30), key(40, 0)] },
+      'upper-arm-left': {
+        rotation: [key(0, -100), key(20, -10, SMOOTH), key(26, 80), key(40, -170)],
+      },
+      'upper-arm-right': {
+        rotation: [key(0, -105), key(20, -10, SMOOTH), key(26, 80), key(40, -150)],
+      },
+      'hand-right': { rotation: [key(0, 30), key(20, 0), key(40, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
+};
+
+/** One held pose: held in the opponent's throw (`thrown` stun), lifted and tipped back, arms up. */
+export const THROWN: ClipData = defineClip('thrown', 1, {
+  bones: {
+    hips: { translation: [key(0, at(0, 105))], rotation: [key(0, 120)] },
+    'upper-arm-left': { rotation: [key(0, 30)] },
+    'upper-arm-right': { rotation: [key(0, -30)] },
+    head: { rotation: [key(0, 25)] },
+  },
+  attachments: ANGRY,
+});
 
 /** Spine and head thrown back by `lean` degrees, easing upright over the 20 frames. */
 const recoil = (lean: number) => ({
