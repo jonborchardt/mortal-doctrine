@@ -129,6 +129,15 @@ Combos).
   above the fighter's `buffer`. Fighter field `throwProtection` (frames, absent = 0) makes a
   fighter unthrowable for that long after each `stun-end`. Details in the combat README's Throws
   section.
+- **Resources (#326).** Fighter field `resources: [{ id, max, start }]` declares this fighter's
+  named meters (ids unique, kebab-case, list order is the display order; `0 ≤ start ≤ max`,
+  `max > 0`). A move's `cost: { resource, amount }` and a cancel entry's `cost` are checked when
+  the move would start and spent on that tick (a costed cancel costs the entry plus the target);
+  gains are lists of amounts: `gainOnHit` and `gainOnBlock` on a hitbox (per group, to the
+  attacker), `gainOnWhiff` on a move, `gainOnBeingHit` on the fighter. Every name must be one of
+  this fighter's own resources; throws take no cost or whiff gain. To make a cheaper fallback,
+  give the costed move a motion input and list it before the plain-button move it also fires.
+  Sizes and prices are M4 design decisions; the `./testing` values are placeholders.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and

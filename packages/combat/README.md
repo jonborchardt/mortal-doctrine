@@ -27,12 +27,17 @@ defender and knocks it down, and the defender can break it with its own throw co
 Throws). A hit on a fighter in the startup or active frames of its own move is a counter-hit,
 flagged on the `hit` event, and can carry authored bonuses; a hit can also make an airborne or
 launched defender rebound off the arena wall or the ground, a limited number of times per combo
-(see Counter-hits and bounces).
+(see Counter-hits and bounces). A fighter's data can declare named resources (meters): hits,
+blocks, whiffs and being hit fill them, and a move or a cancel can cost an amount of one, so it
+starts only when the fighter has enough (see Resources).
 
 **Non-goals.** Built elsewhere, on this package's state and events: the hit and block effects,
 sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
 #250), the Combat Sandbox and its training tools (`apps/studio`, M2.11 #251 and M2.12 #252).
-Extended mechanics, each an M2b ticket: meter (#326); projectiles (#327). Not planned: a
+Extended mechanics, each an M2b ticket: projectiles (#327). Which resources a game has, their
+sizes and their prices are M4 content decisions. Not planned: shared or tug-of-war resources,
+decay, regeneration, formula gains, resources carried over between rounds, resource-dependent
+damage, gains that change on a counter-hit, gains or costs on throws, a resource event, a
 counter-hit on recovery frames (a punish is not a counter), counter-hit effects, sounds or a
 match-HUD banner, wall splat or stick, a rebound off the opponent or the ceiling, fighter-level
 bounce limits, air throws, command grabs, throw invulnerability on moves, a
@@ -70,12 +75,15 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   hitbox to have `knockdown`), and `counter`, a partial override of the reaction fields
   `damage`, `hitstop`, `hitstun`, `pushback`, `launch`, `launchGrounded`, `knockdown` and
   `bounce` (each absent or a valid value, never `undefined`): the hitbox merged with it must
-  pass the same rules.
+  pass the same rules. Optional, for resources (see Resources): `gainOnHit` and `gainOnBlock`,
+  each a non-empty list of **amounts** `{ resource, amount }` (`resource` a resource id of this
+  fighter's data, `amount` > 0): what the attacker gains when this box's group hits or is
+  blocked. They are not `counter` fields: a counter-hit gains the same as a hit.
   Hurtboxes are plain boxes. A group may have several boxes on one frame (e.g. a sweetspot
   listed before a sourspot) and may span several ranges (one hit with a changing shape); a
   multi-hit move uses one group per hit.
 - **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes, cancels,
-motion?, proximity?, airUnblockable? }`. `id` and
+motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff? }`. `id` and
   `command` are non-empty; `command` is the id of the command definition that starts the move;
   `stance` is `standing`, `crouching` or `airborne`; `startup ≥ 0`, `active ≥ 1`, `recovery ≥ 0`
   and the total `T = startup + active + recovery` is an int32. Move frames are numbered
@@ -85,11 +93,12 @@ motion?, proximity?, airUnblockable? }`. `id` and
   inside the active window `[startup, startup + active − 1]` and has at least one box. A
   **hurtbox** range replaces the default hurtboxes on its frames; an empty `boxes` means the
   fighter has no hurtbox there.
-- `cancels` is a list of `{ into, from, to, on }`, required (`[]` for none): on move frames
-  `from..to` (inclusive, `0 ≤ from ≤ to < T`) the move can be cancelled into the move whose id is
-  `into` (a move of the same fighter data) when the condition `on` holds: `hit`, `block`,
+- `cancels` is a list of `{ into, from, to, on, cost? }`, required (`[]` for none): on move
+  frames `from..to` (inclusive, `0 ≤ from ≤ to < T`) the move can be cancelled into the move whose
+  id is `into` (a move of the same fighter data) when the condition `on` holds: `hit`, `block`,
   `either` or `always` (see Buffer and cancels). Entries may overlap and may name the same
-  target.
+  target. `cost` (optional, one amount): taking this entry also costs it, on top of the target
+  move's own `cost` (see Resources).
 - `motion` (optional; absent = none) is a list of `{ from, to, vx, vy }` over move frames,
   inclusive, `0 ≤ from ≤ to < T`, ascending and non-overlapping, `vx` and `vy` int32 in
   sub-units/frame: `vx` > 0 is toward the fighter's own facing (authored facing right, like
@@ -108,8 +117,13 @@ motion?, proximity?, airUnblockable? }`. `id` and
   `tech` the throw break: `window` (> 0, below `damageFrame`) the sequence frames it may come on,
   `recovery` (≥ 0) the blockstun both fighters get and `pushback` (≥ 0) their speed apart. A
   throw move has no hitboxes (`hitboxes: []`) and is not `airborne`.
+- `cost` (optional, one amount `{ resource, amount }`; absent = free): the move starts only when
+  the fighter has at least `amount` of `resource`, and spends it on the tick it starts.
+  `gainOnWhiff` (optional, a non-empty list of amounts): what the fighter gains when the move
+  ends `completed` or `landed` with no group connected. Neither is allowed on a throw move.
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
-airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock?, throwProtection? }`: the starting health (> 0), the input buffer length
+airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock?, throwProtection?, resources?,
+gainOnBeingHit? }`: the starting health (> 0), the input buffer length
   `buffer` in frames (≥ 0, required; `0` means no buffering), the move list (ids unique, order is
   priority) and the default hurtboxes per stance. Optional, for this fighter's combos (see
   Combos): `scaling`, a non-empty list of integer percentages in `0..100` (absent: 100 % for
@@ -123,9 +137,16 @@ airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock?, throwProtection
   air-blocking rule switch: `airBlock` (boolean; absent = off). When it is `true` on a fighter,
   that fighter can block in the air (see Air blocking); a game ships with it on or off per
   fighter data. Optional, for throws: `throwProtection` (frames ≥ 0; absent = 0), the ticks this
-  fighter cannot be thrown after each of its `stun-end`s (see Throws).
-- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, guarding?,
-throwProtected? }, …]`. `guarding` is the proximity guard flag: `true` while it holds and
+  fighter cannot be thrown after each of its `stun-end`s (see Throws). Optional, for resources
+  (see Resources): `resources`, a non-empty list of `{ id, max, start }` in display order (`id`
+  non-empty and unique, `max` > 0, `0 ≤ start ≤ max`; absent = no resources), and
+  `gainOnBeingHit`, a non-empty list of amounts this fighter gains on every `hit` it takes. Every
+  amount anywhere in the data (move and cancel costs, the hitboxes' and the move's gains,
+  `gainOnBeingHit`) must name one of these resources.
+- **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, resources?, guarding?,
+throwProtected? }, …]`. `resources` is present exactly when `data.resources` is: an object with
+  one integer amount per declared id, `0 ≤ amount ≤ max`, and no other key; `initialCombat` sets
+  each to its `start`. `guarding` is the proximity guard flag: `true` while it holds and
   absent otherwise (never `false`), and only allowed on a neutral fighter (see Proximity guard).
   `throwProtected` is the throw protection left, `1..data.throwProtection` unfrozen ticks with
   this one, absent when there is none (see Throws). `combo` is this fighter's live combo on the
@@ -184,8 +205,15 @@ the opponent in a `throw`) or `state.combat.0.action` (a `throw` without the opp
 `state.combat.0.guarding` (`false`, or `true` on a fighter that is not neutral),
 `state.combat.0.buffered.0.frames`,
 `state.combat.0.action.blocked.0`, `state.combat.0.data.scaling.1`,
-`state.combat.0.data.maxAirHits`, `state.combat.0.combo` (the opponent is not in a combo stun) or
-`state.combat.0.combo.airHits`.
+`state.combat.0.data.maxAirHits`, `state.combat.0.combo` (the opponent is not in a combo stun),
+`state.combat.0.combo.airHits`, `state.combat.0.data.resources.1.id` (duplicate),
+`…resources.0.start` (above `max`), `…resources.0.max` (not above 0),
+`…moves.0.cost.resource`, `…moves.0.cancels.0.cost.resource`, `…moves.0.gainOnWhiff.0.resource`,
+`…boxes.0.gainOnHit.0.resource`, `…boxes.0.gainOnBlock.0.resource` and
+`state.combat.0.data.gainOnBeingHit.0.resource` (an undeclared resource), `…moves.0.cost.amount`
+(not above 0), `…moves.0.cost` and `…moves.0.gainOnWhiff` (on a throw), or
+`state.combat.0.resources` (present without `data.resources` or missing with them) and
+`state.combat.0.resources.meter` (missing, unknown, or outside `0..max`).
 
 ## Phases and timing (D2)
 
@@ -205,7 +233,9 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   this tick. A `stun-end` also starts the fighter's throw protection, which counts down by 1 on
   every unfrozen tick. A `throw` sequence advances by 1; on its last tick the attacker is neutral
   (`move-end` `completed`) and the defender goes `down` (`stun-start` `down`), and on its damage
-  frame the damage is dealt (see Throws). Then move selection runs for a fighter that is neutral
+  frame the damage is dealt (see Throws). A move that ends `completed` with no group connected
+  gives its `gainOnWhiff` first (see Resources). Then move selection runs for a fighter that is
+  neutral
   (also when its move or stun just ended) or still in a move with an open cancel window, over this
   tick's commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
   cancels). A fighter in a `throw` or `thrown` selects nothing. Last, a thrown fighter whose own
@@ -217,7 +247,8 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   pushbox is at (`walls`, from `step`). First a pending rebound off a touched wall or the ground
   happens (see Counter-hits and bounces); a fighter that rebounds does not land. Then a fighter
   in a move whose
-  `stance` is `airborne` and who is grounded becomes neutral (`move-end`, reason `landed`), and
+  `stance` is `airborne` and who is grounded becomes neutral (`move-end`, reason `landed`; with no
+  group connected, it gains the move's `gainOnWhiff`), and
   a grounded fighter in `air` stun or `air-blockstun` enters `landing` stun (`stun-start`, kind
   `landing`), and a grounded fighter in `falling` stun goes `down` for its `down` frames
   (`stun-start` `down`, then `combo-end` for the opponent's combo; see Knockdown and launchers).
@@ -225,8 +256,9 @@ guard**, (4) movement, (5) **combat landing**, (6) **combat hits**, (7) collect 
   this tick's raw input frames (for the guard only), so it sees exactly the boxes `combatBoxes`
   returns for the state after the tick (see Hits), connects throws first (see Throws), decides
   which hits are blocked (see
-  Blocking), counts and scales combo hits and applies the juggle limit (see Combos) and gives
-  every fighter that was hit or blocked its reaction (see Hit reactions).
+  Blocking), counts and scales combo hits and applies the juggle limit (see Combos), gives
+  every fighter that was hit or blocked its reaction (see Hit reactions) and adds the hits' and
+  blocks' resource gains (see Resources).
 - **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
   frozen: phase 3 only records this tick's commands in the buffers, the proximity guard and
   phase 5 return the slice unchanged, and phase 6 tests nothing and only lowers `hitstop` by 1. Each function decides
@@ -290,12 +322,14 @@ stun, the candidate commands are this tick's `command` events for that player pl
 in its `buffered` list. Then exactly one of three things happens:
 
 1. **Neutral** (also when the move or stun just ended): the D3 rule over the candidates. The
-   first move in move-list order whose `command` is a candidate and whose `stance` is the
-   start-of-tick stance starts.
+   first move in move-list order whose `command` is a candidate, whose `stance` is the
+   start-of-tick stance and whose `cost` the fighter can pay starts.
 2. **Still in a move, on new move frame `k`:** take the move's `cancels` entries with
    `from ≤ k ≤ to` whose condition holds. The D3 rule runs over the candidates, restricted to
    the moves those entries name (`into`); move-list order still decides between several, and the
-   stance must match as always. If one starts, that is a **cancel**.
+   stance must match as always. A target is open only through an entry whose `cost` plus the
+   target's `cost` the fighter can pay; of several entries into it, the first in list order that
+   is open is used. If one starts, that is a **cancel**.
 3. **Stunned:** nothing can start.
 
 If a move starts, by 1 or 2, the fighter's buffer is emptied and this tick's other commands are
@@ -1154,12 +1188,71 @@ first unfrozen tick, lands on 43 and wakes on 64. On a counter-hit (player 2 in 
 startup) the wall bounce's `counter: { damage: 80, hitstop: 10 }` applies: 80 damage and 10
 frozen ticks.
 
+## Resources (#326)
+
+A fighter's data may declare **resources**: named integer meters, `{ id, max, start }` each, in
+display order. Without `resources` a fighter has none, its data can name none, and its slice
+entry has no `resources` key, so data and state from before resources keep their shape. With
+them, `slice[p].resources` holds one amount per id, starting at `start` and always in `0..max`.
+Each fighter's resources are its own: costs and gains always name the fighter's own data's
+resources, so the schema checks every name against the data that declares it.
+
+**Gains** add their amount; a gain that would pass `max` leaves exactly `max` (several gains on
+one tick are summed, then clamped, which is the same). Four sources:
+
+| Source       | Authored on                        | Who gains | When                                                                         | Phase |
+| ------------ | ---------------------------------- | --------- | ---------------------------------------------------------------------------- | ----- |
+| On hit       | the hitbox, `gainOnHit`            | attacker  | once per group that hits (a counter-hit included, with the same gain)        | 6     |
+| On block     | the hitbox, `gainOnBlock`          | attacker  | once per group that is blocked                                               | 6     |
+| On whiff     | the move, `gainOnWhiff`            | the mover | the move ends `completed` (phase 3) or `landed` (phase 5), `connected` empty | 3, 5  |
+| On being hit | the fighter data, `gainOnBeingHit` | defender  | every `hit` event on it (a throw's damage `hit` included)                    | 6, 3  |
+
+The hitbox of a hit is the one that decides its damage (the first overlapping box of the group),
+merged with its `counter` fields on a counter-hit; `counter` has no gain fields. A blocked group
+is in `connected`, so a blocked move is no whiff; a move that ends `cancelled` or `interrupted`
+is no whiff either. In a trade each fighter gains for its own groups and for each hit it took.
+A defender gains nothing for a block. Throws have no costs or whiff gains (the schema rejects
+both on a throw move); the throw's damage is a `hit`, so it gives the defender its
+`gainOnBeingHit` on the damage tick.
+
+**Costs.** A move's `cost` is one amount. Selection (phase 3, D3 and D11) skips a move the
+fighter cannot pay for, as if its command were not a candidate: with two moves on one command
+(a motion and the button it also fires), an unaffordable first one lets the next one in list
+order start. A cancel entry may carry its own `cost`; taking it costs the entry's cost plus the
+target move's, summed per resource, and of several open entries into the same target the first
+in list order whose total the fighter can pay is used. A cost is spent on the tick the move
+starts: the state after its `move-start` tick no longer has it. A command that cannot be paid
+for is not consumed: when nothing starts it stays in the buffer and ages as usual, so a resource
+that arrives while it is buffered lets the move start on the first tick the fighter can act and
+pay (a whiff gain in phase 3 comes before selection on the same tick; a phase 6 gain counts from
+the next tick).
+
+**No new events.** `move-start` marks a spend and `hit` / `block` / `move-end` a gain; amounts
+are read from the snapshot (the match-view HUD draws them).
+
+**Setting from outside.** `setResource(slice, player, id, amount)` returns the slice with that
+fighter's resource at `amount`, clamped to `0..max`; it throws for an id the fighter's data does
+not declare or an amount that is not an integer. It is the training tool behind the simulation
+runner's `setResource` and the Combat Sandbox's Refill and Empty buttons; a set is not an input,
+so a session with one no longer replays from its inputs alone.
+
+The move set's resources, worked through `step` (`packages/simulation/tests/resources.test.ts`):
+`meter` (0 of 100) and `focus` (1 of 3). The lunge hit gains the attacker 20 meter (10 on block)
+and the defender 5 for being hit, on the hit tick; a whiffed overhead gains 1 focus on its
+`move-end` tick. The super (quarter-circle forward + A1, 50 meter) pressed with 49 starts the
+light instead; with 50 it starts and leaves 0. From the corner with 100 meter, the heavy (A3 on
+0, hits on 4) takes its costed cancel into the special with A2 on 16 (heavy frame 11, past the
+free window 5..9: 100 → 70), and the special (hits on 22) cancels into the super with A1 on 33
+(70 → 20). With 50 the costed cancel leaves 20 and the super's input is refused; a super first
+(50 → 0) leaves the heavy's costed window closed.
+
 ## Box query (D6)
 
 `combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes, proximity?, throw? }` as world
 rectangles `{ x, y, width, height }` with `x` the left and `y` the bottom edge; hitboxes
 (`WorldHitbox`) also carry the rest of their data unchanged (`group`, `damage`, `hitstop`,
-`hitstun`, `pushback`, `launch`, `level`, `blockstun`, `blockPushback`, `chip`), and both lists
+`hitstun`, `pushback`, `launch`, `level`, `blockstun`, `blockPushback`, `chip` and the optional
+fields), and both lists
 keep data order:
 
 - facing `1`: `x = fighter.x + box.x`; facing `-1`: `x = fighter.x − box.x − box.width`;
@@ -1221,6 +1314,7 @@ Both messages contain the unknown command id.
 | `ThrowEvent`, `ThrowTechEvent`                                                             | Event types (D5, #323)                                           |
 | `BounceEvent`, `WallSide`                                                                  | The rebound event and `'left' \| 'right'` for `walls` (#324)     |
 | `Combo`                                                                                    | A live combo `{ hits, damage, airHits, bounces? }` (D12, #324)   |
+| `setResource(slice, player, id, amount)`                                                   | One fighter's resource set, clamped to `0..max` (#326). Pure     |
 
 `@mortal-doctrine/combat/testing` (tests and labs only): the one-button commands `PUNCH` (A1),
 `KICK` (A2), `HEAVY` (A3) and `FIXTURE_COMMANDS`; the moves `JAB` (standing punch, 3 / 2 / 4),
@@ -1263,6 +1357,14 @@ and the one `counter` bonus, `{ damage: 80, hitstop: 10 }`) and `MOVE_SET_GROUND
 (`ground-bounce`, crouching `launcher`, down + A6: `launchGrounded`, `knockdown: { on: 'landing',
 frames: 16 }`, a ground `bounce`), both in the move set. No new commands or input bits.
 
+Resource fixtures (#326): `MOVE_SET_RESOURCES` (`meter`, max 100, start 0; `focus`, max 3,
+start 1) and `gainOnBeingHit` 5 meter in `MOVE_SET_COMBAT_DATA`; the lunge's hitbox gains 20
+meter on hit and 10 on block, and the overhead 1 focus on whiff; `SUPER` (the `super` command:
+quarter-circle forward + A1) and `MOVE_SET_SUPER` (standing `super`, 8 / 4 / 24, 200 damage,
+costs 50 meter); `MOVE_SET_SPECIAL` (`CHAIN_SPECIAL` that cancels into the super on hit or block
+on move frames 7..14) and `MOVE_SET_HEAVY` (`CHAIN_HEAVY` with a costed entry into the special
+on hit or block on move frames 10..16 for 30 meter). Nothing spends focus.
+
 Throw fixtures (#323): `THROW` (the A5 `throw` command) and `BACK_THROW` (`back-throw`: back on
 the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THROW` and
 `MOVE_SET_BACK_THROW` (standing, 3 / 2 / 20, the throw box `{ x: 1000, y: 5000, width: 5000,
@@ -1303,23 +1405,28 @@ Reaction data of the fixture hitboxes:
 | launcher          | 5         | 16        | 600        | 150, 1800             | mid     | 10          | 800             | 5      |
 | wall-bounce       | 6         | 18        | 800        | 1000, 700             | mid     | 10          | 800             | 4      |
 | ground-bounce     | 5         | 16        | 600        | 150, 1000             | mid     | 10          | 800             | 4      |
+| super             | 10        | 30        | 1800       | 600, 1400             | mid     | 16          | 1200            | 20     |
 
 ### The move set
 
-`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `LUNGE`,
-`LAUNCHER`, `THROW` and `BACK_THROW`) is the small, complete move set the placeholder match is
-played with (`@mortal-doctrine/match-view/testing`, the Integration Lab): thirteen moves, `buffer:
-5`, `maxHealth` 1000, `throwProtection` 6. `light`, `heavy` and `special`
-are `CHAIN_LIGHT`, `CHAIN_HEAVY` and `CHAIN_SPECIAL` unchanged, so the chain is the cancel route
-light → heavy → special and not a seventh move; `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
+`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `SUPER`,
+`LUNGE`, `LAUNCHER`, `THROW` and `BACK_THROW`) is the small, complete move set the placeholder
+match is played with (`@mortal-doctrine/match-view/testing`, the Integration Lab): fourteen
+moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6 and the two resources (see Resource
+fixtures above). `light` is `CHAIN_LIGHT` unchanged and `heavy` and `special` are
+`MOVE_SET_HEAVY` and `MOVE_SET_SPECIAL`, the chain fixture's with one more cancel each, so the
+chain is the cancel route light → heavy → special and not a seventh move; `MOVE_SET_SUPER` is the
+one move with a `cost` and the heavy's entry into the special out of its recovery the one costed
+cancel (#326); `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
 `MOVE_SET_OVERHEAD` are new, `MOVE_SET_LUNGE` (#321) is the one move with `motion`, and the overhead
 is the one move with a `proximity` box and the one flagged `airUnblockable` (#325), and
 `MOVE_SET_SWEEP` and `MOVE_SET_LAUNCHER` are the two moves with a `knockdown` (#322), and
 `MOVE_SET_BACK_THROW` and `MOVE_SET_THROW` the two throws (#323), and `MOVE_SET_WALL_BOUNCE`
-and `MOVE_SET_GROUND_BOUNCE` the two moves with a `bounce` (#324). Move-list order is special,
-heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw, wall-bounce,
-ground-bounce: the special's command also fires `kick`, back + A5 also fires `throw`, and the
-earlier move wins; the two bounce moves are the only crouching moves of the `lunge` and
+and `MOVE_SET_GROUND_BOUNCE` the two moves with a `bounce` (#324). Move-list order is super,
+special, heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw,
+wall-bounce, ground-bounce: the super's command also fires `punch`, the special's `kick`, back +
+A5 also fires `throw`, and the earlier move wins (the super only with 50 meter; without it the
+light starts); the two bounce moves are the only crouching moves of the `lunge` and
 `launcher` commands, so their place decides nothing. The sweep is on
 crouching `heavy` and the launcher on its own A6 command on purpose: a crouching `kick` move would
 take the special's quarter-circle input (see Motion finished on its last direction's tick). All
@@ -1332,7 +1439,8 @@ values are authored placeholders, chosen so each move has one job:
 | `low`           | `punch` (A1), crouching            | 5 / 3 / 8 (16)    | 40     | low   | +4     | −2       | 3000, 500, 6000, 2500            | Beats a standing guard; slower and weaker than the light, so guarding low is not free.                                                                    |
 | `jump-attack`   | `kick` (A2), airborne              | 5 / 10 / 10 (25)  | 60     | high  | —      | —        | 3000, 3500, 3500, 6500           | Beats a crouching guard from the air; long active window, reaches below the feet.                                                                         |
 | `overhead`      | `kick` (A2), standing              | 12 / 3 / 15 (30)  | 80     | high  | +1     | −7       | 5500, 7500, 5000, 5000           | Beats a crouching guard from the ground; the slowest startup, so it can be seen coming. Proximity box 16000 ahead; air-unblockable.                       |
-| `special`       | `special` (↓ ↘ → + A2), standing   | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000           | The chain ender: most reach and damage, never safe on its own.                                                                                            |
+| `special`       | `special` (↓ ↘ → + A2), standing   | 6 / 3 / 20 (29)   | 120    | mid   | −2     | −10      | 3000, 5000, 9000, 4000           | The chain ender: most reach and damage, never safe on its own; cancels into the super on hit or block (frames 7..14).                                     |
+| `super`         | `super` (↓ ↘ → + A1), standing     | 8 / 4 / 24 (36)   | 200    | mid   | +3     | −11      | 2000, 4000, 11000, 7000          | Costs 50 meter: the biggest hit, and the special's cancel target.                                                                                         |
 | `lunge`         | `lunge` (A4), standing             | 4 / 3 / 12 (19)   | 60     | mid   | 0      | −6       | 3000, 7000, 6000, 3000           | Closes distance: 6000 forward on frames 1..6 (see Move motion); punishable on block.                                                                      |
 | `sweep`         | `heavy` (A3), crouching            | 6 / 3 / 18 (27)   | 70     | low   | +22    | −10      | 3000, 0, 7000, 2000              | Knocks down for 30 on hit (knockdown advantage); badly punishable on block.                                                                               |
 | `launcher`      | `launcher` (A6), standing          | 6 / 3 / 14 (23)   | 60     | mid   | —      | −6       | 2500, 5000, 5000, 6000           | Launches a grounded defender for a juggle; it goes down for 12 on landing.                                                                                |
@@ -1429,7 +1537,15 @@ pending rebound of a hit (launched, airborne, ignored on a grounded reaction, re
 re-hit, kept by a later hit's combo, kept through phase 3), the wall rebound (event, stun and
 count, the direction for both walls and both facings, +0, once only, at the limit, away from
 the wall, grounded at the limit, hitstop), the ground rebound (no landing, at the limit, counts
-apart from the wall's, no contact for the other surface), the juggle limit and the event order.
+apart from the wall's, no contact for the other surface), the juggle limit and the event order;
+`tests/resources.test.ts`: the `resources` schema (each rejection with its path: duplicate id,
+`start` above `max`, `max` not above 0, an empty list, an amount of 0, every kind of undeclared
+name, a cost or whiff gain on a throw, a gain in `counter`), no fixture resource id in the engine
+source, the slice (`start`, data order, absent without data, each rejection with its path), each
+gain source (hit, block, counter-hit, trade, whiff completed and landed, none when cancelled or
+interrupted, a throw's damage), the clamp, costs (refused and kept in the buffer, ageing, spent
+on start, a buffered command starting on the tick its whiff gain arrives, the next move on an
+unaffordable command), free and costed cancel entries with list order, and `setResource`.
 Integration through `step` (frame tables, the lock, stance and priority, event order, symmetry,
 3,600-frame determinism with mid-move restore, validation) is in
 `packages/simulation/tests/combat.test.ts`, and for hits (first hit tick at the boundary,
@@ -1478,6 +1594,12 @@ limit, the phase-5 event order, the state round trip, the version-4 rejection, m
 restore on every tick) in `packages/simulation/tests/bounce.test.ts`, and a session with a
 counter-hit wall bounce and a ground bounce, restored with a rebound pending and after one, and
 replayed, in `packages/replay/tests/bounce.test.ts`.
+Resources through `step` (each gain on its tick, the clamp, focus apart from meter, the super
+refused and paid, a buffered super, the super and costed cancels with 100, 50 and 29 meter, the
+state round trip and the version-5 rejection, a session that gains, spends and cancels under
+restore on every tick, the runner's `setResource`) are in
+`packages/simulation/tests/resources.test.ts`, and that session restored mid-sequence and
+replayed in `packages/replay/tests/resources.test.ts`.
 The whole system with the move set (M2.13 #253): `apps/studio/tests/integration-soak.test.ts`
 (every move of the move set starts in ten simulated minutes, under seeded restores and replay),
 `integration-mirror.test.ts` (a 7,800-frame scripted fight with hits, blocks and combos equals

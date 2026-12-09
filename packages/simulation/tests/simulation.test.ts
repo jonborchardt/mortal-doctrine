@@ -49,7 +49,7 @@ function withValue(state: SimulationState, path: (string | number)[], value: unk
   return copy;
 }
 
-function serialized(state: unknown, schemaVersion: unknown = 5): string {
+function serialized(state: unknown, schemaVersion: unknown = 6): string {
   return JSON.stringify({ schemaVersion, state });
 }
 
@@ -275,16 +275,16 @@ describe('determinism', () => {
 describe('serialization', () => {
   const state = runFrames(createInitialState(SEEDED_OPTIONS), walkCycleScript, 10).state;
 
-  it('writes { schemaVersion: 5, state }', () => {
-    expect(JSON.parse(serializeState(state))).toEqual({ schemaVersion: 5, state });
+  it('writes { schemaVersion: 6, state }', () => {
+    expect(JSON.parse(serializeState(state))).toEqual({ schemaVersion: 6, state });
   });
 
   it('rejects an unsupported version, naming found and supported versions', () => {
-    expect(() => deserializeState(serialized(state, 4))).toThrow(
-      'Unsupported simulation state schemaVersion 4; supported: 5',
+    expect(() => deserializeState(serialized(state, 5))).toThrow(
+      'Unsupported simulation state schemaVersion 5; supported: 6',
     );
     expect(() => deserializeState(JSON.stringify({ state }))).toThrow(
-      'schemaVersion undefined; supported: 5',
+      'schemaVersion undefined; supported: 6',
     );
   });
 

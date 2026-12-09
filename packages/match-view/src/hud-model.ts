@@ -13,6 +13,13 @@ export interface HudCombo {
   readonly damage: number;
 }
 
+/** One resource of a player: its id, its amount and its `max`. */
+export interface HudResource {
+  readonly id: string;
+  readonly amount: number;
+  readonly max: number;
+}
+
 /** What the HUD shows for one player. */
 export interface HudPlayerView {
   /** `health / maxHealth`, 0..1. */
@@ -21,6 +28,8 @@ export interface HudPlayerView {
   readonly trail: number;
   /** This player's combo on the opponent (live, or lingering after it ended), or `null`. */
   readonly combo: HudCombo | null;
+  /** This player's resources in data order, as in the snapshot; empty without any. */
+  readonly resources: readonly HudResource[];
 }
 export type HudView = readonly [HudPlayerView, HudPlayerView];
 
@@ -98,7 +107,7 @@ export function hudStep(
   }) as [HudPlayerMemory, HudPlayerMemory];
 
   const view = ([0, 1] as const).map((player): HudPlayerView => {
-    const { health, data, combo } = state.combat[player];
+    const { health, data, combo, resources } = state.combat[player];
     const { trail, ended } = players[player];
     const fraction = health / data.maxHealth;
     const lingering =
@@ -111,6 +120,11 @@ export function hudStep(
         : lingering
           ? { hits: ended.hits, damage: ended.damage }
           : null,
+      resources: (data.resources ?? []).map(({ id, max }) => ({
+        id,
+        amount: resources?.[id] ?? 0,
+        max,
+      })),
     };
   }) as [HudPlayerView, HudPlayerView];
   return { memory: redraw ? memory : { frame, players }, view };

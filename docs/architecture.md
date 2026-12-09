@@ -331,9 +331,16 @@ fighters)` (`vx` × the fighter's facing) as `MovementContext.velocity`, where a
   centre of the intersection, so it mirrors to `W − x` only when the intersection's `l + r` is
   even (`W − x − 1` when odd; combat README, Hits).
 
-**Intended (not built).** The rest of the extended mechanics are the M2b tickets: knockdown,
-wake-up and launching a grounded defender (#322),
-counter-hit and wall bounce (#324), meter (#326) and
+**Resources (#326).** A fighter's combat data may declare named integer resources (meters,
+`{ id, max, start }`); each fighter's amounts live in its `combat` slice entry, keyed by id and
+kept in `0..max`, present exactly when its data declares them. Hitboxes gain the attacker an
+amount on hit or block, a move on a whiff and the defender's own data on being hit; a move or a
+cancel entry can cost an amount, checked in selection and spent on the start tick. No new event:
+`move-start`, `hit`, `block` and `move-end` mark the changes, and the HUD reads the amounts from
+the snapshot. The only write from outside the inputs is the pure `setResource` operation (the
+runner's training method). Which resources a game has and their prices are M4 content.
+
+**Intended (not built).** The rest of the extended mechanics are the M2b tickets:
 projectiles (#327), defensive actions out of stun (#339), integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
 `./testing` placeholder.

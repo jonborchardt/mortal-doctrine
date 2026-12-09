@@ -11,6 +11,7 @@ export {
   movePhase,
   moveSchema,
   reactionMovement,
+  setResource,
   throwPlacement,
   unknownMoveCommands,
   updateCombatActions,

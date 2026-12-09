@@ -1,6 +1,7 @@
 // The combat HUD: the view model's health, trail and combo rules on the scripted chain, its
-// independence of how ticks are batched into draws, and the renderable's screen-space drawing
-// and release.
+// independence of how ticks are batched into draws, each player's resources, and the
+// renderable's screen-space drawing and release.
+import { setResource } from '@mortal-doctrine/combat';
 import {
   CHAIN_COMBAT_DATA,
   CHAIN_COMMANDS,
@@ -22,6 +23,7 @@ import {
   type HudView,
   type Tick,
 } from '../src/index';
+import { SESSION_OPTIONS } from '../src/testing';
 
 const INITIAL = createInitialState({
   commands: CHAIN_COMMANDS,
@@ -227,8 +229,8 @@ describe('batching ticks into draws', () => {
     const fresh = hudStep(undefined, INITIAL, []);
     const drawn = hudStep(fresh.memory, at(70), eventsOf(TWICE, 0, 70));
     expect(drawn.view).toEqual([
-      { health: 1, trail: 1, combo: { hits: 3, damage: 220 } },
-      { health: 0.78, trail: 1, combo: null },
+      { health: 1, trail: 1, combo: { hits: 3, damage: 220 }, resources: [] },
+      { health: 0.78, trail: 1, combo: null, resources: [] },
     ]);
     // Redrawn, even with the events passed again: the same memory object and the same view.
     const again = hudStep(drawn.memory, at(70), eventsOf(TWICE, 0, 70));
@@ -242,8 +244,8 @@ describe('batching ticks into draws', () => {
     const reset = hudStep(later.memory, INITIAL, []);
     expect(reset).toEqual(fresh);
     expect(reset.view).toEqual([
-      { health: 1, trail: 1, combo: null },
-      { health: 1, trail: 1, combo: null },
+      { health: 1, trail: 1, combo: null, resources: [] },
+      { health: 1, trail: 1, combo: null, resources: [] },
     ]);
     // A new timeline first drawn after its first ticks shows what an uninterrupted feed shows.
     const replayed = hudStep(later.memory, at(60), eventsOf(TWICE, 0, 60));
@@ -306,6 +308,43 @@ describe('a refill (refillOnComboEnd): health rises when the combo on the player
   });
 });
 
+/**
+ * The placeholder match (meter 0 of 100, focus 1 of 3 each) with player 1 at 50 meter and player
+ * 2 at 3 focus.
+ */
+const WITH_RESOURCES = ((initial: SimulationState): SimulationState => ({
+  ...initial,
+  combat: setResource(setResource(initial.combat, 0, 'meter', 50), 1, 'focus', 3),
+}))(createInitialState(SESSION_OPTIONS));
+
+describe('resources', () => {
+  it("shows each player's resources from the snapshot: id, amount and max in data order", () => {
+    const { view } = hudStep(undefined, WITH_RESOURCES, []);
+    expect(view.map(({ resources }) => resources)).toEqual([
+      [
+        { id: 'meter', amount: 50, max: 100 },
+        { id: 'focus', amount: 1, max: 3 },
+      ],
+      [
+        { id: 'meter', amount: 0, max: 100 },
+        { id: 'focus', amount: 3, max: 3 },
+      ],
+    ]);
+    // A player whose data declares none shows none.
+    expect(hudStep(undefined, INITIAL, []).view.map(({ resources }) => resources)).toEqual([
+      [],
+      [],
+    ]);
+  });
+
+  it('follows the snapshot on every draw, like health', () => {
+    const first = hudStep(undefined, createInitialState(SESSION_OPTIONS), []);
+    const later = hudStep(first.memory, { ...WITH_RESOURCES, frame: 5 }, []);
+    expect(first.view[0].resources[0]).toEqual({ id: 'meter', amount: 0, max: 100 });
+    expect(later.view[0].resources[0]).toEqual({ id: 'meter', amount: 50, max: 100 });
+  });
+});
+
 describe('createHud', () => {
   const VIEW: View = { scale: 2, originX: 100, originY: 500 };
   /** The drawn frame `frame` with the events of the ticks since frame `from`. */
@@ -351,8 +390,8 @@ describe('createHud', () => {
     // Mid-combo on frame 60: the bars and player 1's readout.
     hud.update(frameAt(60, VIEW));
     expect(hud.view).toEqual([
-      { health: 1, trail: 1, combo: { hits: 3, damage: 220 } },
-      { health: 0.78, trail: 1, combo: null },
+      { health: 1, trail: 1, combo: { hits: 3, damage: 220 }, resources: [] },
+      { health: 0.78, trail: 1, combo: null, resources: [] },
     ]);
     expect(drawn(hud)).toEqual({
       rects: [
@@ -412,6 +451,30 @@ describe('createHud', () => {
     expect(results[0]!.rects).toHaveLength(8);
     expect(results[0]!.texts[0]).toMatchObject({ text: 'P1 · 3 hits · 220 damage', visible: true });
     expect(results[1]).toEqual(results[0]);
+  });
+
+  it("draws each resource as a bar under its player's health bar and moves the readout down", () => {
+    const hud = createHud(960);
+    hud.update({ state: WITH_RESOURCES, previous: undefined, alpha: 0, events: [], view: VIEW });
+    const { rects, texts } = drawn(hud);
+    // The health bars' 4 rectangles each, then per resource its back and its fill, half as long
+    // (200), 5 high, in rows 44 and 52, from the outer end.
+    expect(rects).toEqual([
+      ...rects.slice(0, 4),
+      ['fill', 'rect', 60, 44, 200, 5],
+      ['fill', 'rect', 60, 44, 100, 5],
+      ['fill', 'rect', 60, 52, 200, 5],
+      ['fill', 'rect', 60, 52, 200 * (1 / 3), 5],
+      ...rects.slice(8, 12),
+      ['fill', 'rect', 700, 44, 200, 5],
+      ['fill', 'rect', 900, 44, 0, 5],
+      ['fill', 'rect', 700, 52, 200, 5],
+      ['fill', 'rect', 700, 52, 200, 5],
+    ]);
+    expect(rects).toHaveLength(16);
+    // Two resource rows: the combo readouts sit two rows lower.
+    expect(texts.map(({ y }) => y)).toEqual([64, 64]);
+    hud.destroy();
   });
 
   it('destroy() destroys every Pixi object it created; again is a no-op', () => {

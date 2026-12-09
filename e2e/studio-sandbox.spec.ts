@@ -16,6 +16,9 @@ const FIXTURE = {
   'p2-state': 'idle',
   'p2-health': '1.000',
   'p2-combo-hits': '-',
+  // The move set's resources at their starts: meter 0 of 100, focus 1 of 3.
+  'p1-resources': 'meter 0/100 focus 1/3',
+  'p2-resources': 'meter 0/100 focus 1/3',
   hits: '0',
   blocks: '0',
   'effects-spawned': '0',
@@ -598,6 +601,54 @@ test('health refills on the tick the chain combo ends, 27 after its last hit', a
   }
   // Nothing more came of the chain meanwhile.
   await expectReadouts(page, afterChain);
+});
+
+test('training: refill and empty set the resources, and a super spends its meter', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openPaused(page);
+  const resources = page.getByRole('group', { name: 'Resources' });
+  const press = (name: string) => resources.getByRole('button', { name, exact: true }).click();
+
+  // Paused, the sets show on the next drawn frame; the frame does not move.
+  await press('P2 refill');
+  await expectReadouts(page, { 'p2-resources': 'meter 100/100 focus 3/3', frame: '0' });
+  await press('P2 empty');
+  await expectReadouts(page, {
+    'p1-resources': 'meter 0/100 focus 1/3',
+    'p2-resources': 'meter 0/100 focus 0/3',
+  });
+  // Without meter, the super's input starts the light.
+  await approach(page);
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
+    await stepHolding(page, keys, 1);
+  }
+  await expectReadouts(page, { 'last-move': 'P1 light', 'p1-resources': 'meter 0/100 focus 1/3' });
+  // It hits: player 2 gains 5 meter for being hit.
+  await stepHolding(page, [], 40);
+  await expectReadouts(page, { 'p2-resources': 'meter 5/100 focus 0/3' });
+
+  await press('P1 refill');
+  await expectReadouts(page, { 'p1-resources': 'meter 100/100 focus 3/3' });
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-resources-full.png') });
+  const before = await countsOf(page);
+  // Quarter circle forward + light with 100 meter: the super starts on the last of the four
+  // ticks and spends 50.
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
+    await stepHolding(page, keys, 1);
+  }
+  await expectReadouts(page, { 'last-move': 'P1 super', 'p1-resources': 'meter 50/100 focus 3/3' });
+  // 8 frames of startup: it hits, and player 2 gains 5 more meter.
+  await stepHolding(page, [], 9);
+  await expectReadouts(page, {
+    hits: before.hits + 1,
+    contact: 'P1 super hit',
+    'contact-damage': '200',
+    'p2-resources': 'meter 10/100 focus 0/3',
+  });
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-super-hit.png') });
+  await page.screenshot({ path: testInfo.outputPath('sandbox-resources.png'), fullPage: true });
 });
 
 const dummy = (page: Page, name: string) =>

@@ -23,6 +23,16 @@ const boxShape = { x: int32Schema, y: int32Schema, width: positive, height: posi
 const boxSchema = z.strictObject(boxShape).readonly();
 const boxListSchema = z.array(boxSchema).readonly();
 
+/**
+ * An amount of a named resource of the fighter whose data it is in (`FighterCombatData.resources`):
+ * a cost or a gain.
+ */
+const resourceAmountSchema = z
+  .strictObject({ resource: z.string().min(1), amount: positive })
+  .readonly();
+/** Gains: each adds its `amount` to its resource, which stops at its `max`. */
+const gainsSchema = z.array(resourceAmountSchema).min(1).readonly();
+
 /** Sub-units/frame; `vx` is away from the attacker, `vy` > 0 is up. */
 const velocitySchema = z.strictObject({ vx: int32Schema, vy: int32Schema }).readonly();
 
@@ -88,8 +98,10 @@ function checkReaction(
  * defender `launch` too; needs `launch.vy` > 0), `knockdown` (the defender goes `down` for
  * `frames`: on the hit if grounded and `on` is `hit`, else when it lands), `bounce` (a defender
  * sent into `air` or `falling` stun rebounds off a wall or the ground once it touches it; a wall
- * bounce needs `knockdown`) and `counter` (on a counter-hit, these reaction fields replace the
- * hitbox's own; the merged hitbox follows the same rules).
+ * bounce needs `knockdown`), `counter` (on a counter-hit, these reaction fields replace the
+ * hitbox's own; the merged hitbox follows the same rules), and `gainOnHit` / `gainOnBlock` (the
+ * attacker's resource gains when this box's group hits or is blocked; a counter-hit gains the
+ * same as a hit).
  */
 const hitboxSchema = z
   .strictObject({
@@ -107,6 +119,8 @@ const hitboxSchema = z
     launchGrounded: z.boolean().optional(),
     knockdown: knockdownSchema.optional(),
     bounce: bounceSchema.optional(),
+    gainOnHit: gainsSchema.optional(),
+    gainOnBlock: gainsSchema.optional(),
     counter: z
       .strictObject({
         damage: int32Schema.nonnegative().exactOptional(),
@@ -220,6 +234,8 @@ export const moveSchema = z
             from: frameCount,
             to: frameCount,
             on: z.enum(['hit', 'block', 'either', 'always']),
+            /** Optional: taking this cancel also costs this, on top of the target move's `cost`. */
+            cost: resourceAmountSchema.optional(),
           })
           .readonly(),
       )
@@ -250,8 +266,23 @@ export const moveSchema = z
      * together with hitboxes. Absent: the move never throws.
      */
     throw: throwSchema.optional(),
+    /**
+     * Optional: the move starts only if the fighter has this much of the resource, and spends it
+     * on the tick it starts. Absent: free. Not on a throw.
+     */
+    cost: resourceAmountSchema.optional(),
+    /**
+     * Optional: gains for the fighter when the move ends `completed` or `landed` with no hit group
+     * connected (a whiff). Not on a throw.
+     */
+    gainOnWhiff: gainsSchema.optional(),
   })
   .superRefine((move, ctx) => {
+    for (const key of ['cost', 'gainOnWhiff'] as const) {
+      if (move.throw && move[key]) {
+        ctx.addIssue({ code: 'custom', path: [key], message: 'is not supported on a throw move' });
+      }
+    }
     if (move.throw && move.stance === 'airborne') {
       ctx.addIssue({ code: 'custom', path: ['throw'], message: 'air throws are not supported' });
     }
@@ -346,8 +377,63 @@ export const fighterCombatDataSchema = z
      * Absent: 0.
      */
     throwProtection: frameCount.optional(),
+    /**
+     * This fighter's named resources (meters), in display order: each amount starts at `start`
+     * and stays in `0..max`. Ids are unique. Absent: no resources, and no costs or gains.
+     */
+    resources: z
+      .array(z.strictObject({ id: z.string().min(1), max: positive, start: frameCount }).readonly())
+      .min(1)
+      .readonly()
+      .optional(),
+    /** Gains for this fighter on every `hit` it takes (a throw's damage included). */
+    gainOnBeingHit: gainsSchema.optional(),
   })
   .superRefine((data, ctx) => {
+    const declared = data.resources ?? [];
+    declared.forEach(({ id, max, start }, index) => {
+      if (declared.findIndex((other) => other.id === id) !== index) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['resources', index, 'id'],
+          message: `duplicate id "${id}"`,
+        });
+      }
+      if (start > max) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['resources', index, 'start'],
+          message: `must be at most max (${max})`,
+        });
+      }
+    });
+    // Every cost and gain names a resource of this fighter.
+    const named = (path: readonly PropertyKey[], amount: ResourceAmount | undefined) => {
+      if (!amount || declared.some(({ id }) => id === amount.resource)) return;
+      ctx.addIssue({
+        code: 'custom',
+        path: [...path, 'resource'],
+        message: `undeclared resource "${amount.resource}"`,
+      });
+    };
+    const gains = (path: readonly PropertyKey[], list: readonly ResourceAmount[] = []) =>
+      list.forEach((gain, index) => named([...path, index], gain));
+    gains(['gainOnBeingHit'], data.gainOnBeingHit);
+    data.moves.forEach((move, index) => {
+      const at = ['moves', index];
+      named([...at, 'cost'], move.cost);
+      gains([...at, 'gainOnWhiff'], move.gainOnWhiff);
+      move.cancels.forEach((cancel, cancelIndex) => {
+        named([...at, 'cancels', cancelIndex, 'cost'], cancel.cost);
+      });
+      move.hitboxes.forEach((range, rangeIndex) => {
+        range.boxes.forEach((box, boxIndex) => {
+          const boxAt = [...at, 'hitboxes', rangeIndex, 'boxes', boxIndex];
+          gains([...boxAt, 'gainOnHit'], box.gainOnHit);
+          gains([...boxAt, 'gainOnBlock'], box.gainOnBlock);
+        });
+      });
+    });
     data.moves.forEach((move, index) => {
       if (data.moves.findIndex((other) => other.id === move.id) !== index) {
         ctx.addIssue({
@@ -485,6 +571,12 @@ const fighterCombatSchema = z
     /** This fighter's combo on the opponent, or `null`. */
     combo: comboSchema.nullable(),
     /**
+     * Each resource's amount by id (`0..max`), present exactly when `data.resources` is: one entry
+     * per declared resource. Before the optional flags below: a spread copy keeps the key order a
+     * parse gives.
+     */
+    resources: z.record(z.string(), int32Schema.nonnegative()).readonly().optional(),
+    /**
      * The proximity guard, present (`true`) only while it holds: this neutral fighter held back
      * inside the opponent's proximity box on the last unfrozen tick (`updateProximityGuard`), so
      * it did not walk. For presentation.
@@ -496,7 +588,35 @@ const fighterCombatSchema = z
      */
     throwProtected: positive.optional(),
   })
-  .superRefine(({ data, action, health, buffered, guarding, throwProtected }, ctx) => {
+  .superRefine(({ data, action, health, buffered, guarding, throwProtected, resources }, ctx) => {
+    const declared = data.resources;
+    if ((declared === undefined) !== (resources === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['resources'],
+        message: declared ? 'is required with data.resources' : 'needs data.resources',
+      });
+    }
+    if (declared && resources) {
+      for (const { id, max } of declared) {
+        const amount = Object.hasOwn(resources, id) ? resources[id] : undefined;
+        if (amount === undefined || amount > max) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['resources', id],
+            message: amount === undefined ? 'is missing' : `must be at most max (${max})`,
+          });
+        }
+      }
+      for (const id of Object.keys(resources)) {
+        if (declared.some((resource) => resource.id === id)) continue;
+        ctx.addIssue({
+          code: 'custom',
+          path: ['resources', id],
+          message: `unknown resource "${id}"`,
+        });
+      }
+    }
     if (guarding && action.kind !== 'neutral') {
       ctx.addIssue({ code: 'custom', path: ['guarding'], message: 'needs a neutral action' });
     }
@@ -628,6 +748,7 @@ type Hitbox = z.infer<typeof hitboxSchema>;
 type Stance = z.infer<typeof stanceSchema>;
 type Velocity = z.infer<typeof velocitySchema>;
 type Bounce = z.infer<typeof bounceSchema>;
+type ResourceAmount = z.infer<typeof resourceAmountSchema>;
 type ThrowData = z.infer<typeof throwSchema>;
 export type Move = z.infer<typeof moveSchema>;
 export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
@@ -787,24 +908,75 @@ export function initialCombat(
     DEFAULT_FIGHTER_COMBAT_DATA,
   ],
 ): CombatSlice {
-  return [
-    {
-      data: data[0],
-      action: NEUTRAL,
-      health: data[0].maxHealth,
-      hitstop: 0,
-      buffered: [],
-      combo: null,
-    },
-    {
-      data: data[1],
-      action: NEUTRAL,
-      health: data[1].maxHealth,
-      hitstop: 0,
-      buffered: [],
-      combo: null,
-    },
-  ];
+  const fighter = (own: FighterCombatData): CombatSlice[number] => ({
+    data: own,
+    action: NEUTRAL,
+    health: own.maxHealth,
+    hitstop: 0,
+    buffered: [],
+    combo: null,
+    ...(own.resources && {
+      resources: Object.fromEntries(own.resources.map(({ id, start }) => [id, start])),
+    }),
+  });
+  return [fighter(data[0]), fighter(data[1])];
+}
+
+/**
+ * `fighter` with each of `amounts` added (`sign` 1, a gain) or taken (`sign` -1, a spend), each
+ * resource kept in `0..max`. The schema guarantees every amount names a declared resource.
+ */
+function adjustResources(
+  fighter: CombatSlice[number],
+  amounts: readonly (ResourceAmount | undefined)[],
+  sign: 1 | -1,
+): CombatSlice[number] {
+  const { data, resources } = fighter;
+  if (!resources || !amounts.some(Boolean)) return fighter;
+  const next = { ...resources };
+  for (const amount of amounts) {
+    if (!amount) continue;
+    const max = data.resources?.find(({ id }) => id === amount.resource)?.max ?? 0;
+    const value = (next[amount.resource] ?? 0) + sign * amount.amount;
+    next[amount.resource] = Math.min(max, Math.max(0, value));
+  }
+  return { ...fighter, resources: next };
+}
+
+/** Does `fighter` have enough for all of `costs` together (summed per resource)? */
+function affords(
+  fighter: CombatSlice[number],
+  costs: readonly (ResourceAmount | undefined)[],
+): boolean {
+  const needed = new Map<string, number>();
+  for (const cost of costs) {
+    if (cost) needed.set(cost.resource, (needed.get(cost.resource) ?? 0) + cost.amount);
+  }
+  return [...needed].every(([id, amount]) => (fighter.resources?.[id] ?? 0) >= amount);
+}
+
+/**
+ * `slice` with `player`'s resource `id` set to `amount`, clamped to `0..max`: the training tool
+ * for setting or refilling a resource outside the inputs (a session with such a set no longer
+ * replays from its inputs alone). Throws for a resource that fighter's data does not declare or
+ * an amount that is not an integer. Pure.
+ */
+export function setResource(
+  slice: CombatSlice,
+  player: 0 | 1,
+  id: string,
+  amount: number,
+): CombatSlice {
+  const fighter = slice[player];
+  const declared = fighter.data.resources?.find((resource) => resource.id === id);
+  if (!declared || !fighter.resources) {
+    throw new Error(`Player ${player} has no resource "${id}"`);
+  }
+  if (!Number.isInteger(amount)) throw new Error(`Resource amount ${amount} is not an integer`);
+  const value = Math.min(declared.max, Math.max(0, amount));
+  const next: [CombatSlice[number], CombatSlice[number]] = [slice[0], slice[1]];
+  next[player] = { ...fighter, resources: { ...fighter.resources, [id]: value } };
+  return next;
 }
 
 /** The move a fighter is in, or `undefined` when neutral. */
@@ -844,7 +1016,8 @@ function cancelHolds(
 /**
  * Phase "combat actions", before movement. During hitstop the only thing that happens is that
  * this tick's commands enter each fighter's buffer. Otherwise, per player: a running move
- * advances one frame and ends (`move-end` `completed`) when it runs out; a `down` stun that has
+ * advances one frame and ends (`move-end` `completed`; with no group connected, a whiff, the
+ * fighter gains the move's `gainOnWhiff`) when it runs out; a `down` stun that has
  * run out becomes `wakeup` for `WAKE_UP_FRAMES` ticks (`stun-start` `wakeup`); any other stun
  * but `air` and `falling` counts down and ends (`stun-end`) when it has run out, which also
  * ends the opponent's combo (`combo-end` directly after, and its `combo` becomes `null`; a
@@ -858,14 +1031,16 @@ function cancelHolds(
  * whose `command` is a candidate and whose `stance` is the fighter's start-of-tick stance; a
  * fighter still in a move does the same among the targets of that move's cancels whose window
  * covers the new move frame and whose condition holds (`move-end` `cancelled`, then
- * `move-start`). Starting a move empties the buffer. Otherwise the buffered commands age by one
+ * `move-start`). A move whose cost (in a cancel, the first open entry's cost plus the move's) the
+ * fighter cannot pay is skipped; the one that starts spends it. Starting a move empties the
+ * buffer. Otherwise the buffered commands age by one
  * tick and this tick's commands enter the buffer, whatever the fighter is doing (a neutral
  * fighter's command that fits no move in its stance can start one on a later tick). A fighter in
  * a throw or `thrown` selects nothing. Last, the throws: a thrown fighter one of whose own throw
  * moves' commands fired on this tick (not a buffered one), on sequence frame `1..tech.window`,
  * breaks the throw (`techApart`: `throw-tech`, `move-end` `interrupted` for the thrower and
  * `stun-start` `blockstun` for both); otherwise a throw on its `damageFrame` deals its damage
- * (`throwDamage`: `hit`, `combo`, `combo-end`). Pure.
+ * (`throwDamage`: `hit`, `combo`, `combo-end`; the defender gains its `gainOnBeingHit`). Pure.
  */
 export function updateCombatActions(
   slice: CombatSlice,
@@ -893,7 +1068,8 @@ export function updateCombatActions(
   const events: CombatEvent[] = [];
   const advance = (player: 0 | 1): CombatSlice[number] => {
     const { data, buffered } = slice[player];
-    let action = slice[player].action;
+    let self = slice[player];
+    let action = self.action;
     const running = currentMove(slice[player]);
     let protection = Math.max(0, (slice[player].throwProtected ?? 0) - 1);
     if (action.kind === 'stun' && action.stun === 'thrown') {
@@ -916,6 +1092,9 @@ export function updateCombatActions(
       if (next < length) {
         action = { ...action, frame: next };
       } else {
+        if (action.kind === 'move' && action.connected.length === 0) {
+          self = adjustResources(self, running?.gainOnWhiff ?? [], 1);
+        }
         events.push(
           Object.freeze({
             type: 'move-end',
@@ -946,26 +1125,31 @@ export function updateCombatActions(
     const fired = firedBy(player);
     if (action.kind === 'neutral' || action.kind === 'move') {
       const current = action;
-      /** `undefined`: any move (neutral); otherwise the ids the running move cancels into now. */
-      const targets =
-        current.kind === 'move'
-          ? (running?.cancels ?? [])
-              .filter(
-                (cancel) =>
-                  cancel.from <= current.frame &&
-                  current.frame <= cancel.to &&
-                  cancelHolds(cancel.on, current),
-              )
-              .map((cancel) => cancel.into)
-          : undefined;
       const stance = stanceOf(fighters[player]);
-      const start = data.moves.find(
-        (move) =>
-          move.stance === stance &&
-          (targets?.includes(move.id) ?? true) &&
-          (fired.includes(move.command) ||
-            buffered.some((entry) => entry.command === move.command)),
-      );
+      /**
+       * What starting `move` costs on this tick, or `undefined` when it cannot start: its command
+       * is no candidate, its stance is not the fighter's or the fighter cannot afford it. Neutral:
+       * the move's own `cost`. In a move: that plus the cost of the first cancel entry into it
+       * whose window covers the new move frame, whose condition holds and whose total is
+       * affordable.
+       */
+      const costsOf = (move: Move) => {
+        if (move.stance !== stance) return undefined;
+        const candidate =
+          fired.includes(move.command) || buffered.some((entry) => entry.command === move.command);
+        if (!candidate) return undefined;
+        if (current.kind === 'neutral') return affords(self, [move.cost]) ? [move.cost] : undefined;
+        const entry = running?.cancels.find(
+          (cancel) =>
+            cancel.into === move.id &&
+            cancel.from <= current.frame &&
+            current.frame <= cancel.to &&
+            cancelHolds(cancel.on, current) &&
+            affords(self, [cancel.cost, move.cost]),
+        );
+        return entry && [entry.cost, move.cost];
+      };
+      const start = data.moves.find((move) => costsOf(move));
       if (start) {
         if (current.kind === 'move') {
           events.push(
@@ -979,14 +1163,12 @@ export function updateCombatActions(
           );
         }
         events.push(Object.freeze({ type: 'move-start', frame, player, move: start.id }));
-        return withProtection(
-          {
-            ...slice[player],
-            action: { kind: 'move', move: start.id, frame: 0, connected: [], blocked: [] },
-            buffered: [],
-          },
-          protection,
-        );
+        const started: CombatSlice[number] = {
+          ...self,
+          action: { kind: 'move', move: start.id, frame: 0, connected: [], blocked: [] },
+          buffered: [],
+        };
+        return withProtection(adjustResources(started, costsOf(start) ?? [], -1), protection);
       }
     }
     // Nothing started: the buffered commands age, and this tick's commands enter the buffer.
@@ -994,7 +1176,7 @@ export function updateCombatActions(
       entry.frames > 1 ? [{ ...entry, frames: entry.frames - 1 }] : [],
     );
     return withProtection(
-      { ...slice[player], action, buffered: record(aged, fired, data.buffer) },
+      { ...self, action, buffered: record(aged, fired, data.buffer) },
       protection,
     );
   };
@@ -1043,7 +1225,8 @@ export function updateCombatActions(
  * surface goes up by 1, the stun (and its `down`) goes on with the rebound as its pending
  * `velocity` (a wall rebound's `vx` turned away from that wall), and a `bounce` event is emitted.
  * At the limit the pending rebound is dropped. Then the landings: a fighter in an `airborne` move
- * who is grounded at the end of the tick becomes neutral (`move-end` `landed`), one in `air` stun
+ * who is grounded at the end of the tick becomes neutral (`move-end` `landed`; with no group
+ * connected it gains the move's `gainOnWhiff`), one in `air` stun
  * or `air-blockstun` enters `landing` stun for `LANDING_RECOVERY` frames (`stun-start`
  * `landing`), and one in `falling` stun goes `down` for its `down` frames (`stun-start` `down`),
  * which ends the opponent's combo (`combo-end` directly after; `refillOnComboEnd` applies). A
@@ -1064,6 +1247,8 @@ export function updateCombatLanding(
   if (slice[0].hitstop > 0) return { slice, events: [] };
   const events: CombatEvent[] = [];
   const combos: [Combo | null, Combo | null] = [slice[0].combo, slice[1].combo];
+  /** Per fighter: the whiff gains of an airborne move that landed with no group connected. */
+  const whiffs: [readonly ResourceAmount[], readonly ResourceAmount[]] = [[], []];
   /**
    * The rebound of `player`'s pending `bounce` on its surface: the stun going on (`bounced`), or
    * the action without the pending rebound when it was at the limit; `null` without contact.
@@ -1112,12 +1297,13 @@ export function updateCombatLanding(
     events.push(
       Object.freeze({ type: 'move-end', frame, player, move: action.move, reason: 'landed' }),
     );
+    if (action.connected.length === 0) whiffs[player] = move.gainOnWhiff ?? [];
     return NEUTRAL;
   };
   const actions = [land(0), land(1)] as const;
   const landed: CombatSlice = [
-    { ...slice[0], action: actions[0], combo: combos[0] },
-    { ...slice[1], action: actions[1], combo: combos[1] },
+    adjustResources({ ...slice[0], action: actions[0], combo: combos[0] }, whiffs[0], 1),
+    adjustResources({ ...slice[1], action: actions[1], combo: combos[1] }, whiffs[1], 1),
   ];
   return { slice: endCombosOnDown(landed), events };
 }
@@ -1221,7 +1407,7 @@ function throwDamage(
       ? target.data.maxHealth
       : Math.max(0, target.health - damage);
     const next: [CombatSlice[number], CombatSlice[number]] = [slice[0], slice[1]];
-    next[defender] = { ...target, health };
+    next[defender] = adjustResources({ ...target, health }, target.data.gainOnBeingHit ?? [], 1);
     return next;
   }
   return slice;
@@ -1534,7 +1720,9 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * is an air hit when the defender is airborne. Once the combo has `maxAirHits` air hits, the
  * attacker's groups do not test the airborne defender at all (checked hit by hit in event
  * order). All hits are found before any is applied, so
- * trades do not depend on order. Each defender's `health` then drops by the damage and chip,
+ * trades do not depend on order. Each attacker gains its hit groups' `gainOnHit` and its blocked
+ * groups' `gainOnBlock`, and each fighter its own `gainOnBeingHit` per `hit` it took. Each
+ * defender's `health` then drops by the damage and chip,
  * clamped at 0, and each attacker's action records the groups that hit or were blocked
  * (`connected`) and which of those were blocked (`blocked`). A
  * fighter that was hit reacts to the first unblocked hit it took (event order): its move ends
@@ -1671,12 +1859,25 @@ export function updateCombatHits(
   const apply = (player: 0 | 1): CombatSlice[number] => {
     const taken = hits[player === 0 ? 1 : 0];
     const damage = taken.reduce((sum, { event }) => sum + event.damage, 0);
-    const fighter = {
-      ...slice[player],
-      health: Math.max(0, slice[player].health - damage),
-      hitstop,
-      combo: results[player].combo,
-    };
+    // Its own groups' gains (on hit, on block) and its gains for each hit it took.
+    const gains = [
+      ...hits[player].flatMap(
+        ({ hitbox, event }) => (event.type === 'hit' ? hitbox.gainOnHit : hitbox.gainOnBlock) ?? [],
+      ),
+      ...taken.flatMap(({ event }) =>
+        event.type === 'hit' ? (slice[player].data.gainOnBeingHit ?? []) : [],
+      ),
+    ];
+    const fighter = adjustResources(
+      {
+        ...slice[player],
+        health: Math.max(0, slice[player].health - damage),
+        hitstop,
+        combo: results[player].combo,
+      },
+      gains,
+      1,
+    );
     const { action } = fighter;
     const first = taken[0]?.hitbox;
     if (first) {

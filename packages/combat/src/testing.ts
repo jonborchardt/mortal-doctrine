@@ -637,7 +637,8 @@ export const MOVE_SET_JUMP_ATTACK: Move = {
  * Standing `kick`: 12 / 3 / 15 (30 frames), a `high` chop, 80 damage. The slowest startup of the
  * set; a crouching guard does not stop it. Its `proximity` box reaches 16000 in front of the
  * fighter on move frames 0..14, so an opponent holding back inside it guards instead of walking
- * away, and it is `airUnblockable`: a fighter with `airBlock` on cannot block it in the air.
+ * away, and it is `airUnblockable`: a fighter with `airBlock` on cannot block it in the air. A
+ * whiff gains the fighter 1 `focus`.
  */
 export const MOVE_SET_OVERHEAD: Move = {
   id: 'overhead',
@@ -668,6 +669,7 @@ export const MOVE_SET_OVERHEAD: Move = {
   cancels: [],
   proximity: { x: 0, y: 0, width: 16_000, height: 17_500 },
   airUnblockable: true,
+  gainOnWhiff: [{ resource: 'focus', amount: 1 }],
 };
 
 /** A4 press: the move set's `lunge`. */
@@ -676,7 +678,8 @@ export const LUNGE = press('lunge', 'A4');
 /**
  * Standing `lunge` (A4): 4 / 3 / 12 (19 frames), a `mid` thrust, 60 damage. Its `motion` carries
  * the fighter forward 1000 sub-units a frame on move frames 1..6 (6000 in all); from frame 7
- * ground friction stops the slide (600, 200, then 0 with the default 400 friction).
+ * ground friction stops the slide (600, 200, then 0 with the default 400 friction). Its hit gains
+ * the attacker 20 `meter`, a block 10.
  */
 export const MOVE_SET_LUNGE: Move = {
   id: 'lunge',
@@ -699,6 +702,8 @@ export const MOVE_SET_LUNGE: Move = {
           damage: 60,
           ...reaction(4, 14, 800, 300, 800),
           ...guard('mid', 8, 800, 5),
+          gainOnHit: [{ resource: 'meter', amount: 20 }],
+          gainOnBlock: [{ resource: 'meter', amount: 10 }],
         },
       ],
     },
@@ -919,14 +924,86 @@ export const MOVE_SET_BACK_THROW: Move = {
   throw: { ...MOVE_SET_THROW_DATA, x: -8000 },
 };
 
+/** Quarter-circle forward plus A1 within 12 frames: the move set's `super` (also fires `punch`). */
+export const SUPER: CommandDefinition = {
+  id: 'super',
+  motion: ['down', 'down-forward', 'forward'],
+  trigger: { buttons: ['A1'], edge: 'press', chordWindow: 0 },
+  maxFrames: 12,
+};
+
+/**
+ * The move set's two resources: `meter` (0 of 100 at the start; spent by the super and the
+ * heavy's costed cancel) and `focus` (1 of 3; nothing spends it).
+ */
+export const MOVE_SET_RESOURCES: NonNullable<FighterCombatData['resources']> = [
+  { id: 'meter', max: 100, start: 0 },
+  { id: 'focus', max: 3, start: 1 },
+];
+
+/**
+ * Standing `super` (quarter-circle forward + A1): 8 / 4 / 24 (36 frames), a wide `mid`, 200
+ * damage. It costs 50 `meter`, so it starts only with that much (else the same input starts the
+ * light). The move set's `special` cancels into it.
+ */
+export const MOVE_SET_SUPER: Move = {
+  id: 'super',
+  command: 'super',
+  stance: 'standing',
+  startup: 8,
+  active: 4,
+  recovery: 24,
+  hitboxes: [
+    {
+      from: 8,
+      to: 11,
+      boxes: [
+        {
+          x: 2000,
+          y: 4000,
+          width: 11_000,
+          height: 7000,
+          group: 0,
+          damage: 200,
+          ...reaction(10, 30, 1800, 600, 1400),
+          ...guard('mid', 16, 1200, 20),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+  cost: { resource: 'meter', amount: 50 },
+};
+
+/** `CHAIN_SPECIAL` that, on hit or block, cancels into the `super` on move frames 7..14. */
+export const MOVE_SET_SPECIAL: Move = {
+  ...CHAIN_SPECIAL,
+  cancels: [{ into: 'super', from: 7, to: 14, on: 'either' }],
+};
+
+/**
+ * `CHAIN_HEAVY` with a costed cancel: on hit or block it also cancels into the `special` out of
+ * its recovery, on move frames 10..16 (after the free window, 5..9), for 30 `meter`.
+ */
+export const MOVE_SET_HEAVY: Move = {
+  ...CHAIN_HEAVY,
+  cancels: [
+    ...CHAIN_HEAVY.cancels,
+    { into: 'special', from: 10, to: 16, on: 'either', cost: { resource: 'meter', amount: 30 } },
+  ],
+};
+
 /**
  * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy`, the `special` motion
- * (quarter-circle forward + A2, which also fires `kick`), A4 `lunge`, A6 `launcher`, A5 `throw`
- * and back + A5 `back-throw` (which also fires `throw`).
+ * (quarter-circle forward + A2, which also fires `kick`), the `super` motion (quarter-circle
+ * forward + A1, which also fires `punch`), A4 `lunge`, A6 `launcher`, A5 `throw` and back + A5
+ * `back-throw` (which also fires `throw`).
  */
 export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
   ...FIXTURE_COMMANDS,
   SPECIAL,
+  SUPER,
   LUNGE,
   LAUNCHER,
   THROW,
@@ -934,11 +1011,14 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
 ];
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): thirteen moves, a 5-frame buffer,
- * 6 frames of throw protection and hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
- * crouching). `light`, `heavy` and `special` are the chain fixture's moves, so light → heavy →
- * special cancels. `special` comes before `overhead`, so its motion wins over the `kick` it also
- * fires. `sweep` knocks down and `launcher` launches a grounded defender. `back-throw` comes
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): fourteen moves, a 5-frame buffer,
+ * 6 frames of throw protection, hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
+ * crouching) and the two `MOVE_SET_RESOURCES`. `light` is the chain fixture's move and `heavy`
+ * and `special` are the chain fixture's with one more cancel each, so light → heavy → special
+ * cancels, the heavy cancels into the special out of its recovery for 30 `meter`, and the special
+ * into the `super` (50 `meter`). Being hit gains a fighter 5 `meter`. `super` comes before
+ * `light` and `special` before `overhead`, so a motion wins over the button it also fires.
+ * `sweep` knocks down and `launcher` launches a grounded defender. `back-throw` comes
  * before `throw`, so back + A5 (which fires both commands) throws backwards. `wall-bounce` and
  * `ground-bounce` are the crouching moves of the `lunge` and `launcher` commands (no other move
  * has those command and stance pairs, so their place in the list decides nothing).
@@ -947,8 +1027,9 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
   maxHealth: 1000,
   buffer: 5,
   moves: [
-    CHAIN_SPECIAL,
-    CHAIN_HEAVY,
+    MOVE_SET_SUPER,
+    MOVE_SET_SPECIAL,
+    MOVE_SET_HEAVY,
     CHAIN_LIGHT,
     MOVE_SET_LUNGE,
     MOVE_SET_LOW,
@@ -962,6 +1043,8 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
     MOVE_SET_GROUND_BOUNCE,
   ],
   throwProtection: 6,
+  resources: MOVE_SET_RESOURCES,
+  gainOnBeingHit: [{ resource: 'meter', amount: 5 }],
   hurtboxes: {
     standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],
     crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
