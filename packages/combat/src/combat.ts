@@ -1036,12 +1036,12 @@ function cancelHolds(
  * fighter cannot pay is skipped; the one that starts spends it. Starting a move empties the
  * buffer. Otherwise the buffered commands age by one tick and this tick's commands enter the
  * buffer, whatever the fighter is doing (a neutral fighter's command that fits no move in its
- * stance can start one on a later tick). A fighter in
- * a throw or `thrown` selects nothing. Last, the throws: a thrown fighter one of whose own throw
- * moves' commands fired on this tick (not a buffered one), on sequence frame `1..tech.window`,
- * breaks the throw (`techApart`: `throw-tech`, `move-end` `interrupted` for the thrower and
- * `stun-start` `blockstun` for both); otherwise a throw on its `damageFrame` deals its damage
- * (`throwDamage`: `hit`, `combo`, `combo-end`; the defender gains its `gainOnBeingHit`). Pure.
+ * stance can start one on a later tick). A fighter in a throw or `thrown` selects nothing.
+ * Last, the throws: a thrown fighter one of whose own throw moves' commands fired on this tick
+ * (not a buffered one), on sequence frame `1..tech.window`, breaks the throw (`techApart`:
+ * `throw-tech`, `move-end` `interrupted` for the thrower and `stun-start` `blockstun` for both);
+ * otherwise a throw on its `damageFrame` deals its damage (`throwDamage`: `hit`, `combo`,
+ * `combo-end`; the defender gains its `gainOnBeingHit`). Pure.
  */
 export function updateCombatActions(
   slice: CombatSlice,

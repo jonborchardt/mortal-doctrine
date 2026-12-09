@@ -163,8 +163,9 @@ same values:
   its `{ hits, damage }`. Otherwise, after a `combo-end` with frame `e` (the last one of a
   batch), it shows that event's totals on drawn frames `e + 1 .. e + L`, `L = 60`
   (`HUD_COMBO_LINGER_FRAMES`). A new live combo replaces a lingering readout.
-- **Resources** are `state.combat[p].resources` against `data.resources`, one `{ id, amount,
-max }` per declared resource in data order, as the snapshot has them (no memory, no easing).
+- **Resources** are `state.combat[p].resources` against `data.resources`, one
+  `{ id, amount, max }` per declared resource in data order, as the snapshot has them (no
+  memory, no easing).
   Each is drawn as a thin bar half as long as the health bar, filled `amount / max` from the
   bar's outer end and outlined in the frame colour (so an empty track still shows its extent),
   in rows under the health bar (a light and a dark fill by position), with the resource id

@@ -661,6 +661,14 @@ test('training: Set puts one resource at a typed amount; its keys stay out of pl
   await amount.pressSequentially('49');
   await form.getByRole('button', { name: 'P1 set' }).click();
   await expectReadouts(page, { 'p1-resources': 'meter 49/100 focus 1/3', frame: '0' });
+  // A blank amount is no amount: neither the button nor Enter sets it to 0.
+  await amount.fill('');
+  await form.getByRole('button', { name: 'P1 set' }).click();
+  await amount.press('Enter');
+  // The browser refuses the submit: the field is required.
+  await expect(amount).toHaveAttribute('required', '');
+  await expect(form.locator('input:invalid')).toHaveCount(1);
+  await expectReadouts(page, { 'p1-resources': 'meter 49/100 focus 1/3', frame: '0' });
   await stepTo(page, 1);
   await expectReadouts(page, { 'last-move': '-', 'p2-action': 'neutral' });
   // At 49 the super's input starts the light; set to 50 (Enter submits), it is the super.

@@ -384,9 +384,15 @@ export function SandboxLab() {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
               const resource = form.get('resource');
-              const amount = Number(form.get('amount'));
-              if (typeof resource !== 'string' || !Number.isInteger(amount)) return;
+              const raw = form.get('amount');
+              // A blank field is no amount (Number('') would be 0 and empty the meter).
+              if (typeof resource !== 'string' || typeof raw !== 'string' || raw.trim() === '')
+                return;
+              const amount = Number(raw);
+              if (!Number.isInteger(amount)) return;
               actionsRef.current?.setResource(player, resource, amount);
+              // Give the keys back to the players.
+              if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
             }}
           >
             <select
@@ -407,6 +413,7 @@ export function SandboxLab() {
               min={0}
               step={1}
               defaultValue={0}
+              required
               aria-label={`P${player + 1} amount`}
               className="w-16 rounded bg-neutral-800 px-1 py-1"
               disabled={!ready}
