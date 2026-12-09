@@ -34,6 +34,26 @@ the art; commit regenerated PNGs only with a source change.
 
 None recorded.
 
+## Bug fixes and the regression gate
+
+orch's regression gate applies to jobs of `bug` tickets. orch, not the agent, picks the job's
+added or modified test files and runs `node scripts/regression.ts <files>` (`factory.json`,
+`verification.regression`) twice: first with the job's non-test changes reverted to the merge
+base, where it must fail, then at HEAD, where it must pass. A job that changes only `*.md` files
+is exempt.
+
+`scripts/regression.ts` runs `*.test.ts` / `*.test.tsx` files with `vitest run` and
+`e2e/**/*.spec.ts` files with `playwright test`, each runner once; other files under `tests/` or
+`e2e/` (helpers, fixtures, benches) are skipped. It exits non-zero when no file was runnable or a
+runner failed. It is a policy script: a change to it is reviewed like a change to `factory.json`.
+
+Intermittent tests. A defect that cannot fail deterministically (flaky, load-dependent,
+environmental) is not evidenced statistically. The job escalates through `needs-human`, and a
+person, never an agent, decides whether to run `orch ticket edit <key> --type chore`; there is no
+waiver flag. A red obtained by rerunning a test until it fails is never evidence. Where a
+deterministic cause can be forced in a test (a fixed seed, a scripted frame sequence, a stubbed
+clock), the ticket stays a bug and gets that test.
+
 ## Adding a workspace package
 
 Create a package only for meaningful isolation (a subsystem with its own responsibility, public
