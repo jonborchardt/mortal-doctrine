@@ -6,7 +6,6 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process';
 
 const POLL_MS = 500;
-const LIST_ATTEMPTS = 5;
 const windows = process.platform === 'win32';
 const [command, ...args] = process.argv.slice(2);
 if (command === undefined) {
@@ -46,15 +45,19 @@ function watchAncestors(): void {
   // The direct parent is the cmd.exe that pnpm starts scripts with, and it outlives pnpm. Find
   // the rest of the chain (pnpm itself, the corepack shim, the `pnpm.cmd` shell) by command line,
   // one process at a time: on a loaded machine, listing every process takes ~35 s and a lookup by
-  // PID a few. A failed lookup is retried a few times; meanwhile the direct parent is watched.
+  // PID a few. Until the chain is found, the direct parent is watched.
   // A process that is exiting can still be listed, without a command line: treat it as gone.
-  // CIM errors are non-terminating: stop on them so a failed lookup exits non-zero and is retried
-  // instead of printing a truncated chain.
+  // CIM errors are non-terminating: stop on them so a failed lookup is caught and retried in place
+  // (WMI is busy on a loaded machine) instead of printing a truncated chain or redoing the walk.
+  // A PowerShell that fails anyway is started again: never give up, or the tree could not end.
   const ancestorLookup = [
     "$ErrorActionPreference = 'Stop'",
     `$p = ${process.ppid}`,
     'for ($i = 0; $i -lt 32; $i++) {',
-    '  $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p"',
+    '  while ($true) {',
+    '    try { $o = Get-CimInstance Win32_Process -Filter "ProcessId=$p"; break }',
+    '    catch { Start-Sleep -Milliseconds 500 }',
+    '  }',
     "  if ($i -and $o.CommandLine -and $o.CommandLine -notmatch 'pnpm') { break }",
     // No such process: normally part of the run, gone already (killed before this lookup), so it
     // counts as dead: print it and the poll sees it. The exception is the parent of the shell that
@@ -70,22 +73,21 @@ function watchAncestors(): void {
   let listing: ChildProcess | undefined;
   // Leave no PowerShell behind when the tree ends first.
   process.on('exit', () => listing?.kill());
-  const listAncestors = (attempt: number): void => {
+  const listAncestors = (): void => {
     listing = execFile(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', ancestorLookup],
       { windowsHide: true },
       (error, stdout) => {
         if (error) {
-          if (attempt < LIST_ATTEMPTS)
-            setTimeout(() => listAncestors(attempt + 1), POLL_MS).unref();
+          setTimeout(listAncestors, POLL_MS).unref();
           return;
         }
         watched.push(...(stdout.match(/^\d+/gm) ?? []).map(Number));
       },
     );
   };
-  listAncestors(1);
+  listAncestors();
 
   // PID reuse could hide a death; the window is too small to engineer around.
   setInterval(() => {
