@@ -40,13 +40,16 @@ function mirrorOf(event: SimulationEvent, width: number): SimulationEvent {
   return { ...mirrorEvent(event), player: swap(event.player) };
 }
 
-/** A fighter's combat entry as the mirrored fight has it: its projectiles mirrored like a fighter. */
+/**
+ * A fighter's combat entry as the mirrored fight has it: its projectiles mirrored like a
+ * fighter.
+ */
 function mirrorCombat(fighter: SimulationState['combat'][number], width: number) {
   if (!fighter.projectiles) return fighter;
   const projectiles = fighter.projectiles.map((projectile) => ({
     ...projectile,
     x: width - projectile.x,
-    vx: -projectile.vx || 0,
+    vx: 0 - projectile.vx,
     facing: projectile.facing === 1 ? (-1 as const) : (1 as const),
   }));
   return { ...fighter, projectiles };

@@ -3,7 +3,10 @@ import { projectileBoxes } from '@mortal-doctrine/combat';
 import { worldToScreen, type Renderable } from '@mortal-doctrine/renderer';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 
-/** Each owner's placeholder tint: player 1 warm, player 2 cool. */
+/**
+ * Each owner's placeholder tint: player 1 warm, player 2 cool. Colour is the only owner cue on
+ * the stage until the art lands.
+ */
 const TINTS = [0xffa040, 0x60c0ff] as const;
 
 /**
@@ -26,8 +29,12 @@ export function createProjectileRenderable(): Renderable {
       boxes.forEach(({ box, tint }, index) => {
         let disc = discs[index];
         if (!disc) {
-          // A unit disc, white so the tint gives its colour; scaled to the box below.
-          disc = new Graphics({ label: 'projectile' }).circle(0, 0, 1).fill(0xffffff);
+          // A unit disc, white so the tint gives its colour, with a dark rim so it reads against
+          // any backdrop (the tint keeps the rim dark); scaled to the box below.
+          disc = new Graphics({ label: 'projectile' })
+            .circle(0, 0, 1)
+            .fill(0xffffff)
+            .stroke({ width: 0.15, color: 0x101018 });
           discs.push(disc);
           container.addChild(disc);
         }

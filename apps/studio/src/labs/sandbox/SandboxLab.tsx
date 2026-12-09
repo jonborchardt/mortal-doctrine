@@ -501,17 +501,17 @@ export function SandboxLab() {
         <p>
           Special: down, down-forward, forward, then the overhead button. Super: the same motion,
           then the light button, with 50 meter (without it, the light). The special cancels into the
-          super; the heavy cancels into the special out of its recovery for 30 meter. Fireball: the
-          same motion, then the heavy button; it throws a projectile that flies across the arena
-          (one on screen at a time) and is blocked like a mid. Block: hold back (away from the
-          opponent). Throw: close in; it beats a block. Pressing throw within the throw&apos;s tech
-          window after being thrown breaks it (a throw tech): both fighters are pushed apart. Burst:
-          lunge + launcher together while in hitstun from a standing stance, for 1 focus; it hits
-          all around, knocks down and ends the combo against you. Guard cancel: heavy + lunge
-          together while in blockstun from a standing guard, for 25 meter. Neither starts from
-          neutral (the lunge or the heavy does), and both are punishable when blocked. Player
-          2&apos;s attack buttons are the top-row digits 1 to 6; the numpad drives walk, jump and
-          crouch. Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
+          super; the heavy cancels into the special out of its recovery for 30 meter. Fireball:
+          down, down-forward, forward, then the heavy button; it throws a projectile that flies
+          across the arena (one on screen at a time) and is blocked like a mid. Block: hold back
+          (away from the opponent). Throw: close in; it beats a block. Pressing throw within the
+          throw&apos;s tech window after being thrown breaks it (a throw tech): both fighters are
+          pushed apart. Burst: lunge + launcher together while in hitstun from a standing stance,
+          for 1 focus; it hits all around, knocks down and ends the combo against you. Guard cancel:
+          heavy + lunge together while in blockstun from a standing guard, for 25 meter. Neither
+          starts from neutral (the lunge or the heavy does), and both are punishable when blocked.
+          Player 2&apos;s attack buttons are the top-row digits 1 to 6; the numpad drives walk, jump
+          and crouch. Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
           after the first key or pointer press.
         </p>
       </div>

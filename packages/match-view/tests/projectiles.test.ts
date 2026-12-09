@@ -63,6 +63,10 @@ describe('createProjectileRenderable', () => {
       expect(discs[index]!.scale.x).toBeCloseTo(30, 9);
     });
     expect(discs[0]!.tint).not.toBe(discs[1]!.tint);
+    // Each disc has a dark rim, so it reads against a backdrop of its tint's brightness.
+    for (const disc of discs) {
+      expect(disc.context.instructions.map(({ action }) => action)).toEqual(['fill', 'stroke']);
+    }
 
     // The two clash: nothing is drawn after the tick that removed them.
     const gone = STATES.findIndex(

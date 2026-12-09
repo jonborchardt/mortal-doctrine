@@ -2308,7 +2308,8 @@ export function updateCombatHits(
         0,
         ...taken.flatMap(({ projectile, hitbox }) => (projectile ? [hitbox.hitstop] : [])),
       );
-      const stun: CombatAction & { kind: 'stun' } = (hitTaken ?? taken[0])?.projectile
+      const lead = hitTaken ?? taken[0];
+      const stun: CombatAction & { kind: 'stun' } = lead?.projectile
         ? { ...reaction, projectile: true, ...(hold > 0 ? { hold } : {}) }
         : reaction;
       events.push(Object.freeze({ type: 'stun-start', frame, player, kind: stun.stun }));

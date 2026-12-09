@@ -932,7 +932,10 @@ export const SUPER: CommandDefinition = {
   maxFrames: 12,
 };
 
-/** Quarter-circle forward plus A3 within 12 frames: the move set's `fireball` (also fires `heavy`). */
+/**
+ * Quarter-circle forward plus A3 within 12 frames: the move set's `fireball` (also fires
+ * `heavy`).
+ */
 export const FIREBALL: CommandDefinition = {
   id: 'fireball',
   motion: ['down', 'down-forward', 'forward'],

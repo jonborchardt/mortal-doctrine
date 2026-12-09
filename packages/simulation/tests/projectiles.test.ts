@@ -44,7 +44,7 @@ function trace(state: SimulationState, script: InputProvider, count: number): Ti
   return ticks;
 }
 
-/** The move set with `fireball` replaced by `fireball` and the rest of `patch` applied. */
+/** The move set with its fireball move swapped for `fireball` and the rest of `patch` applied. */
 const withData = (fireball: Move = MOVE_SET_FIREBALL, patch: Partial<FighterCombatData> = {}) => ({
   ...MOVE_SET_COMBAT_DATA,
   ...patch,
