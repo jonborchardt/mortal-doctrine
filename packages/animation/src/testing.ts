@@ -733,24 +733,24 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
         ],
       },
       spine: { rotation: [key(0, 0), key(7, -35), key(9, -35), key(30, 0)] },
-      'upper-arm-right': { rotation: [key(0, -160), key(7, -100), key(9, -100), key(30, -150)] },
-      'hand-right': { rotation: [key(0, 60), key(7, 90), key(9, 90), key(30, 60)] },
+      'upper-arm-right': { rotation: [key(0, -160), key(7, -125), key(9, -125), key(30, -150)] },
+      'hand-right': { rotation: [key(0, 60), key(7, 95), key(9, 95), key(30, 60)] },
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
   /**
-   * 8 / 3 / 20, crouched: an uppercut swing rising out of the crouch, the staff ending over the
-   * head.
+   * 8 / 3 / 16, crouched: an upward swing out of the crouch, the staff rising forward at chest
+   * height.
    */
-  'ground-bounce': defineClip('ground-bounce', 31, {
+  'ground-bounce': defineClip('ground-bounce', 27, {
     bones: {
       root: CROUCHED,
       hips: {
-        translation: [key(0, at(0, 90)), key(8, at(5, 80)), key(10, at(5, 80)), key(31, at(0, 90))],
+        translation: [key(0, at(0, 90)), key(8, at(5, 80)), key(10, at(5, 80)), key(27, at(0, 90))],
       },
-      spine: { rotation: [key(0, -25), key(8, 20), key(10, 20), key(31, 0)] },
-      'upper-arm-right': { rotation: [key(0, -160), key(8, -30), key(10, -30), key(31, -150)] },
-      'hand-right': { rotation: [key(0, 80), key(8, 20), key(10, 20), key(31, 60)] },
+      spine: { rotation: [key(0, -25), key(8, 20), key(10, 20), key(27, 0)] },
+      'upper-arm-right': { rotation: [key(0, -160), key(8, -115), key(10, -115), key(27, -150)] },
+      'hand-right': { rotation: [key(0, 80), key(8, 50), key(10, 50), key(27, 60)] },
     },
     attachments: STAFF,
   }),
