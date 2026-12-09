@@ -385,11 +385,9 @@ export function SandboxLab() {
               const form = new FormData(event.currentTarget);
               const resource = form.get('resource');
               const raw = form.get('amount');
-              // A blank field is no amount (Number('') would be 0 and empty the meter).
-              if (typeof resource !== 'string' || typeof raw !== 'string' || raw.trim() === '')
-                return;
               const amount = Number(raw);
-              if (!Number.isInteger(amount)) return;
+              // A blank field is no amount (Number('') would be 0 and empty the meter).
+              if (typeof resource !== 'string' || !raw || !Number.isInteger(amount)) return;
               actionsRef.current?.setResource(player, resource, amount);
               // Give the keys back to the players.
               if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
