@@ -114,60 +114,66 @@ function playBack(session: Session, live: ReturnType<typeof createHeadless>) {
   return playback;
 }
 
-it('a recorded session replays with the same camera, effects, cues and poses', () => {
-  const session = createSession(scriptedInputs(SEED));
-  const live = recordRun(session, FRAMES);
-  expect(session.recorded?.frame).toBe(FRAMES);
+// 1,500 frames recorded, played back and compared deeply: longer than Vitest's 5 s default on a
+// loaded CI runner.
+it(
+  'a recorded session replays with the same camera, effects, cues and poses',
+  { timeout: 60_000 },
+  () => {
+    const session = createSession(scriptedInputs(SEED));
+    const live = recordRun(session, FRAMES);
+    expect(session.recorded?.frame).toBe(FRAMES);
 
-  // The run produced something to compare, and every effect and cue exactly once.
-  const liveEffects = live.spawned.flat();
-  expect(liveEffects.length).toBeGreaterThan(100);
-  expect(new Set(liveEffects).size).toBe(liveEffects.length);
-  expect(live.cues.flat().length).toBe(live.context.sources.length);
-  // Every cue, the block included: a fighter that walks back guards in the seeded run (the next
-  // test covers the block on its own).
-  expect(new Set(live.cues.flat().map((cue) => cue.cue))).toEqual(
-    new Set(CUES.map((cue) => cue.id)),
-  );
-  expect(CUES.map((cue) => cue.id)).toEqual(expect.arrayContaining(['hit', 'block']));
-  expect(liveEffects.some((effect) => effect.startsWith('core/hit-spark '))).toBe(true);
-  expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
-  // One HUD view per presented frame, with damage, a trail and a combo to compare.
-  expect(live.huds).toHaveLength(FRAMES);
-  const players = live.huds.flat();
-  expect(players.some(({ health }) => health < 1)).toBe(true);
-  expect(players.some(({ health, trail }) => trail > health)).toBe(true);
-  expect(players.some(({ combo }) => combo !== null)).toBe(true);
+    // The run produced something to compare, and every effect and cue exactly once.
+    const liveEffects = live.spawned.flat();
+    expect(liveEffects.length).toBeGreaterThan(100);
+    expect(new Set(liveEffects).size).toBe(liveEffects.length);
+    expect(live.cues.flat().length).toBe(live.context.sources.length);
+    // Every cue, the block included: a fighter that walks back guards in the seeded run (the next
+    // test covers the block on its own).
+    expect(new Set(live.cues.flat().map((cue) => cue.cue))).toEqual(
+      new Set(CUES.map((cue) => cue.id)),
+    );
+    expect(CUES.map((cue) => cue.id)).toEqual(expect.arrayContaining(['hit', 'block']));
+    expect(liveEffects.some((effect) => effect.startsWith('core/hit-spark '))).toBe(true);
+    expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);
+    // One HUD view per presented frame, with damage, a trail and a combo to compare.
+    expect(live.huds).toHaveLength(FRAMES);
+    const players = live.huds.flat();
+    expect(players.some(({ health }) => health < 1)).toBe(true);
+    expect(players.some(({ health, trail }) => trail > health)).toBe(true);
+    expect(players.some(({ combo }) => combo !== null)).toBe(true);
 
-  const playback = playBack(session, live);
+    const playback = playBack(session, live);
 
-  // A seek back inside the dedupe windows, then the player's own ticks into the same
-  // presentation: the cleared effects come back once each and no cue plays again.
-  const replay = session.replay;
-  if (!replay) throw new Error('the session kept no recording');
-  const back = FRAMES - DEDUPE_WINDOW_FRAMES / 2;
-  const player = createReplayPlayer(replay);
-  player.seek(back);
-  const sources = playback.context.sources.length;
-  playback.present(player.state, []);
-  expect(playback.active()).toEqual([]);
-  const again: Tick[] = [];
-  for (let tick = player.stepOnce(); tick; tick = player.stepOnce()) again.push(tick);
-  expect(again).toHaveLength(FRAMES - back);
-  for (const tick of again) playback.present(tick.state, [tick]);
-  const expected = live.spawned.slice(back).flat();
-  expect(expected.length).toBeGreaterThan(10);
-  expect(playback.active()).toEqual(expected);
-  expect(playback.context.sources.length).toBe(sources);
+    // A seek back inside the dedupe windows, then the player's own ticks into the same
+    // presentation: the cleared effects come back once each and no cue plays again.
+    const replay = session.replay;
+    if (!replay) throw new Error('the session kept no recording');
+    const back = FRAMES - DEDUPE_WINDOW_FRAMES / 2;
+    const player = createReplayPlayer(replay);
+    player.seek(back);
+    const sources = playback.context.sources.length;
+    playback.present(player.state, []);
+    expect(playback.active()).toEqual([]);
+    const again: Tick[] = [];
+    for (let tick = player.stepOnce(); tick; tick = player.stepOnce()) again.push(tick);
+    expect(again).toHaveLength(FRAMES - back);
+    for (const tick of again) playback.present(tick.state, [tick]);
+    const expected = live.spawned.slice(back).flat();
+    expect(expected.length).toBeGreaterThan(10);
+    expect(playback.active()).toEqual(expected);
+    expect(playback.context.sources.length).toBe(sources);
 
-  // The last tick delivered a second time changes nothing.
-  const last = again.at(-1);
-  if (!last) throw new Error('no tick was re-simulated');
-  playback.present(last.state, [last]);
-  expect(playback.active()).toEqual(expected);
-  expect(playback.context.sources.length).toBe(sources);
-  expect(playback.cameras.at(-1)).toEqual(playback.cameras.at(-2));
-});
+    // The last tick delivered a second time changes nothing.
+    const last = again.at(-1);
+    if (!last) throw new Error('no tick was re-simulated');
+    playback.present(last.state, [last]);
+    expect(playback.active()).toEqual(expected);
+    expect(playback.context.sources.length).toBe(sources);
+    expect(playback.cameras.at(-1)).toEqual(playback.cameras.at(-2));
+  },
+);
 
 // Long enough for the pushboxes to touch from the fixture's starting positions.
 const WALK_FRAMES = 150;
