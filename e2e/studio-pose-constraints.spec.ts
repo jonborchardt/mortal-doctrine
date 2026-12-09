@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLab } from './lab';
 
 const LAB = '/labs/pose-constraints';
 // The lab's view box in world units (y up), and the rest position of the right forearm's tip.
@@ -30,7 +31,7 @@ test('pose constraints lab is listed as available and loads directly on its fixt
       .getByRole('link', { name: 'Pose Constraints Lab' }),
   ).toHaveAttribute('href', LAB);
 
-  await page.goto(LAB);
+  await openLab(page, LAB, 'Pose Constraints Lab');
   await expect(page.getByRole('heading', { name: 'Pose Constraints Lab' })).toBeVisible();
   await expect(page.getByRole('main').locator('svg')).toHaveCount(1);
   const view = page.getByTestId('pose-view');
@@ -55,7 +56,7 @@ test('pose constraints lab is listed as available and loads directly on its fixt
 test('dragging the target moves the hand onto reachable targets and to full reach beyond', async ({
   page,
 }, testInfo) => {
-  await page.goto(LAB);
+  await openLab(page, LAB, 'Pose Constraints Lab');
   const target = page.getByTestId('pose-target');
   const effector = page.getByTestId('pose-effector');
   const reach = page.getByTestId('pose-effector-distance');
@@ -88,7 +89,7 @@ test('dragging the target moves the hand onto reachable targets and to full reac
 });
 
 test('mix 0 shows the unconstrained pose and mix 1 the full constraint', async ({ page }) => {
-  await page.goto(LAB);
+  await openLab(page, LAB, 'Pose Constraints Lab');
   const effector = page.getByTestId('pose-effector');
   const mix = page.getByLabel('Mix');
   await expect(effector).toHaveText('50.00, 120.00');
@@ -111,7 +112,7 @@ test('mix 0 shows the unconstrained pose and mix 1 the full constraint', async (
 test('bend flips the elbow, the target can be typed, and reset returns to the fixture', async ({
   page,
 }) => {
-  await page.goto(LAB);
+  await openLab(page, LAB, 'Pose Constraints Lab');
   const elbow = page.getByTestId('pose-limit-forearm-right');
   const effector = page.getByTestId('pose-effector');
   await expect(elbow).toHaveText(/^-\d/);

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openLab } from './lab';
 
 const COMMAND_LAB = '/labs/commands';
 
@@ -8,14 +9,14 @@ test('command lab is linked from navigation and loads directly', async ({ page }
     page.getByRole('navigation', { name: 'Labs' }).getByRole('link', { name: 'Command Lab' }),
   ).toHaveAttribute('href', COMMAND_LAB);
 
-  await page.goto(COMMAND_LAB);
+  await openLab(page, COMMAND_LAB, 'Command Lab');
   await expect(page.getByRole('heading', { name: 'Command Lab' })).toBeVisible();
 });
 
 test('the default fixture shows its recognitions, timeline and facing', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMMAND_LAB);
+  await openLab(page, COMMAND_LAB, 'Command Lab');
   // Quarter-circle + A1 for player 1 and its mirror for player 2: 2 idle frames, 3 input
   // frames (the last on frame 4), 6 idle frames.
   await expect(page.getByTestId('command-frame')).toHaveText('11');
@@ -33,7 +34,7 @@ test('the default fixture shows its recognitions, timeline and facing', async ({
 });
 
 test('another fixture shows its own recognitions', async ({ page }) => {
-  await page.goto(COMMAND_LAB);
+  await openLab(page, COMMAND_LAB, 'Command Lab');
   await page
     .getByRole('combobox', { name: 'Input source' })
     .selectOption({ label: 'Fixture: Charge back, forward + A5' });
@@ -47,7 +48,7 @@ test('another fixture shows its own recognitions', async ({ page }) => {
 test('live input: a quarter-circle entered frame by frame is recognized, Reset restores', async ({
   page,
 }) => {
-  await page.goto(COMMAND_LAB);
+  await openLab(page, COMMAND_LAB, 'Command Lab');
   const log = page.getByTestId('command-log').getByRole('listitem');
   const frame = page.getByTestId('command-frame');
   const step = page.getByRole('button', { name: 'Step' });
@@ -86,7 +87,7 @@ test('live input: a quarter-circle entered frame by frame is recognized, Reset r
 test('switching between fixtures that end on the same frame redraws the timeline', async ({
   page,
 }) => {
-  await page.goto(COMMAND_LAB);
+  await openLab(page, COMMAND_LAB, 'Command Lab');
   const p1 = page.getByTestId('command-timeline').getByRole('row').nth(1);
   await expect(p1).toHaveText('P1··↓↘→1······');
   await page
@@ -101,7 +102,7 @@ test('switching between fixtures that end on the same frame redraws the timeline
 });
 
 test('arrow keys in live mode drive player 1 instead of the source select', async ({ page }) => {
-  await page.goto(COMMAND_LAB);
+  await openLab(page, COMMAND_LAB, 'Command Lab');
   const source = page.getByRole('combobox', { name: 'Input source' });
   // Choose Live from the keyboard, as a user would; the select must not keep the arrow keys.
   await source.focus();
@@ -120,7 +121,7 @@ test('arrow keys in live mode drive player 1 instead of the source select', asyn
 test('arrow keys keep driving player 1 when focus returns to the source select', async ({
   page,
 }) => {
-  await page.goto(COMMAND_LAB);
+  await openLab(page, COMMAND_LAB, 'Command Lab');
   const source = page.getByRole('combobox', { name: 'Input source' });
   await source.selectOption({ label: 'Live input (keyboard / gamepad)' });
   await expect(page.getByTestId('command-frame')).toHaveText('0');

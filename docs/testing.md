@@ -90,7 +90,8 @@ Every simulation-layer subsystem must show:
   Studio test does not pay the cold start (ticket 0208). Readiness also waits for the shell entry
   (`src/main.tsx`) and for dependency pre-bundling to finish (ticket 0210).
 - A lazy lab's first assertion waits for the lab heading with a 30 s readiness budget, because
-  `goto` does not wait for the lazy chunk to load (ticket 0335).
+  `goto` does not wait for the lazy chunk to load (ticket 0335). Lab specs load a lab through the
+  shared `openLab(page, path, heading)` in `e2e/lab.ts`, which does both (ticket 0344).
 - Playwright runs one worker per four hardware threads, at most 3 and at least 1, because each
   worker renders WebGL in software (SwiftShader); the default of half the threads starved tests
   into timeouts (ticket 0213). The measurements are in the comment above `workers` in
