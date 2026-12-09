@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLab } from './lab';
 
 const ANIMATION_LAB = '/labs/animation';
 
@@ -13,7 +14,7 @@ test('animation lab is listed as available, loads directly and starts paused at 
     page.getByRole('navigation', { name: 'Labs' }).getByRole('link', { name: 'Animation Lab' }),
   ).toHaveAttribute('href', ANIMATION_LAB);
 
-  await page.goto(ANIMATION_LAB);
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
   await expect(page.getByRole('heading', { name: 'Animation Lab' })).toBeVisible();
   await expect(page.getByRole('main').locator('svg')).toHaveCount(1);
   await expect(page.getByTestId('animation-view').locator('[data-bone]')).toHaveCount(14);
@@ -34,7 +35,7 @@ test('animation lab is listed as available, loads directly and starts paused at 
 test('scrubbing and stepping the walk cycle report the keyed bone angles', async ({
   page,
 }, testInfo) => {
-  await page.goto(ANIMATION_LAB);
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
   const frame = page.getByTestId('animation-frame');
   const thigh = angle(page, 'thigh-left');
   await expect(thigh).toHaveText('205.00°');
@@ -67,7 +68,7 @@ test('scrubbing and stepping the walk cycle report the keyed bone angles', async
 });
 
 test('play advances the frame and pause stops it on a whole frame', async ({ page }) => {
-  await page.goto(ANIMATION_LAB);
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
   const frame = page.getByTestId('animation-frame');
   const mode = page.getByTestId('animation-mode');
 
@@ -86,7 +87,7 @@ test('play advances the frame and pause stops it on a whole frame', async ({ pag
 });
 
 test('a clip that does not loop stops on its last frame', async ({ page }) => {
-  await page.goto(ANIMATION_LAB);
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
   await page.getByLabel('Clip', { exact: true }).selectOption('raise-staff');
   await expect(angle(page, 'upper-arm-right')).toHaveText('-90.00°');
   await expect(page.getByTestId('animation-slots')).toHaveText(
@@ -106,7 +107,7 @@ test('a clip that does not loop stops on its last frame', async ({ page }) => {
 test('blending a second clip changes the reported angle with the weight', async ({
   page,
 }, testInfo) => {
-  await page.goto(ANIMATION_LAB);
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
   const arm = angle(page, 'upper-arm-right');
   const slots = page.getByTestId('animation-slots');
   const weight = page.getByLabel('Blend weight');
@@ -140,7 +141,7 @@ test('blending a second clip changes the reported angle with the weight', async 
 });
 
 test('the rig picker switches to the second rig and its clip', async ({ page }, testInfo) => {
-  await page.goto(ANIMATION_LAB);
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
   await page.getByLabel('Rig', { exact: true }).selectOption({ label: 'Four arms and wings' });
   await expect(page.getByTestId('animation-view').locator('[data-bone]')).toHaveCount(9);
   await expect(page.getByLabel('Clip', { exact: true })).toHaveValue('wing-flap');

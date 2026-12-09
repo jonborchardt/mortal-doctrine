@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLab } from './lab';
 
 const AUDIO_LAB = '/labs/audio';
 
@@ -23,12 +24,12 @@ test('audio lab is linked from navigation and loads directly', async ({ page }) 
   await expect(
     page.getByRole('navigation', { name: 'Labs' }).getByRole('link', { name: 'Audio Lab' }),
   ).toHaveAttribute('href', AUDIO_LAB);
-  await page.goto(AUDIO_LAB);
+  await openLab(page, AUDIO_LAB, 'Audio Lab');
   await expect(page.getByRole('heading', { name: 'Audio Lab' })).toBeVisible();
 });
 
 test('unlock, fire, re-simulate, bus controls and reset', async ({ page }, testInfo) => {
-  await page.goto(AUDIO_LAB);
+  await openLab(page, AUDIO_LAB, 'Audio Lab');
   const state = page.getByTestId('audio-state');
   const log = page.getByTestId('audio-log').getByRole('listitem');
 

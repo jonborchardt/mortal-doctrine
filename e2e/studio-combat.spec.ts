@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLab } from './lab';
 
 const COMBAT_LAB = '/labs/combat';
 
@@ -39,7 +40,7 @@ test('combat lab is listed under Simulation and loads directly, paused at frame 
     COMBAT_LAB,
   );
 
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await expect(page.getByRole('heading', { name: 'Combat Lab' })).toBeVisible();
   // StrictMode mounts twice in development: exactly one view must remain.
   await expect(page.getByTestId('combat-view')).toHaveCount(1);
@@ -72,7 +73,7 @@ test('combat lab is listed under Simulation and loads directly, paused at frame 
 test('jab: startup on the frame before, active with a hitbox on the first active frame, Reset', async ({
   page,
 }) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('jab');
   await expectNeutralAtFrameZero(page);
   const move = page.getByTestId('combat-p1-move');
@@ -123,7 +124,7 @@ test('jab: startup on the frame before, active with a hitbox on the first active
 test('play runs the selected move to its end; an airborne move ends on landing', async ({
   page,
 }) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('air-kick');
   await expectNeutralAtFrameZero(page);
   await expect(page.getByTestId('combat-timeline').getByRole('listitem')).toHaveCount(60);
@@ -144,7 +145,7 @@ test('play runs the selected move to its end; an airborne move ends on landing',
 test('review evidence: two-hit startup, active and recovery frames with boxes', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('two-hit');
   await expectNeutralAtFrameZero(page);
   const phase = page.getByTestId('combat-p1-phase');
@@ -170,7 +171,7 @@ test('review evidence: two-hit startup, active and recovery frames with boxes', 
 test('jab after walking in: P2 health drops by 50 on the hit frame, marked once', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-close');
   await expectNeutralAtFrameZero(page);
   const p1Health = page.getByTestId('combat-p1-health');
@@ -219,7 +220,7 @@ test('jab after walking in: P2 health drops by 50 on the hit frame, marked once'
 test('jab after walking in, played: the hit readout and marker stay after the hit', async ({
   page,
 }) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-close');
   await expectNeutralAtFrameZero(page);
   await button(page, 'Play').click();
@@ -234,7 +235,7 @@ test('jab after walking in, played: the hit readout and marker stay after the hi
 test('review evidence: two-hit after walking in hits on both groups', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('two-hit-close');
   const p2Health = page.getByTestId('combat-p2-health');
   const hit = page.getByTestId('combat-hit');
@@ -259,7 +260,7 @@ test('review evidence: two-hit after walking in hits on both groups', async ({
 test('jab after walking in: P2 is stunned, both freeze for the hitstop, advantage is +3', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-close');
   await expectNeutralAtFrameZero(page);
   const stun = page.getByTestId('combat-p2-stun');
@@ -321,7 +322,7 @@ test('jab after walking in: P2 is stunned, both freeze for the hitstop, advantag
 test('review evidence: jab in the corner pushes P1 back instead of P2', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('jab-corner');
   await expectNeutralAtFrameZero(page);
   const pushbox = (player: 1 | 2) =>
@@ -345,7 +346,7 @@ test('review evidence: jab in the corner pushes P1 back instead of P2', async ({
 test('a P2 guard blocks: standing against the jab in the corner, crouching against the sweep', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   const guard = page.getByRole('combobox', { name: 'P2 guard' });
   await expect(guard).toHaveValue('none');
   const block = page.getByTestId('combat-block');
@@ -399,7 +400,7 @@ test('a P2 guard blocks: standing against the jab in the corner, crouching again
 test('chain: P1’s combo readout counts the three hits to 220 damage and clears at stun-end', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('chain');
   await expectNeutralAtFrameZero(page);
   const p1Combo = page.getByTestId('combat-p1-combo');
@@ -425,7 +426,7 @@ test('chain: P1’s combo readout counts the three hits to 220 damage and clears
 test('chain: a buffered heavy and a special cancel the previous move; the timeline marks both', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('chain');
   await expectNeutralAtFrameZero(page);
   const sequence = page.getByTestId('combat-p1-sequence');
@@ -506,7 +507,7 @@ test('chain: a buffered heavy and a special cancel the previous move; the timeli
 test('a command buffered in hitstun is marked on the timeline by its frame and comes out', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('chain-stun');
   await expectNeutralAtFrameZero(page);
   const buffer = page.getByTestId('combat-p1-buffer');
@@ -551,7 +552,7 @@ test('a command buffered in hitstun is marked on the timeline by its frame and c
 test('fireball: the projectile hitbox flies as player 1 hitbox until it hits', async ({
   page,
 }, testInfo) => {
-  await page.goto(COMBAT_LAB);
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
   await page.getByRole('combobox', { name: 'Move' }).selectOption('fireball');
   await expectNeutralAtFrameZero(page);
   const hitbox = boxes(page, 'hitbox');

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLab } from './lab';
 
 const MOVEMENT_LAB = '/labs/movement';
 
@@ -27,7 +28,7 @@ test('movement lab is listed under Simulation and loads directly, paused at the 
   });
   await expect(link).toHaveAttribute('href', MOVEMENT_LAB);
 
-  await page.goto(MOVEMENT_LAB);
+  await openLab(page, MOVEMENT_LAB, 'Movement Lab');
   await expect(page.getByRole('heading', { name: 'Movement Lab' })).toBeVisible();
   // StrictMode mounts twice in development: exactly one view must remain.
   await expect(page.getByTestId('movement-view')).toHaveCount(1);
@@ -60,7 +61,7 @@ test('movement lab is listed under Simulation and loads directly, paused at the 
 test('neutral jump: apex on the expected frame, landing, parameter set, Reset', async ({
   page,
 }) => {
-  await page.goto(MOVEMENT_LAB);
+  await openLab(page, MOVEMENT_LAB, 'Movement Lab');
   await page.getByRole('combobox', { name: 'Scenario' }).selectOption('neutral-jump');
   const y = page.getByTestId('movement-p1-y');
   const state = page.getByTestId('movement-p1-state');
@@ -103,7 +104,7 @@ test('neutral jump: apex on the expected frame, landing, parameter set, Reset', 
 test('review evidence: forward-jump arc with trace, and a corner push', async ({
   page,
 }, testInfo) => {
-  await page.goto(MOVEMENT_LAB);
+  await openLab(page, MOVEMENT_LAB, 'Movement Lab');
   const frame = page.getByTestId('movement-frame');
   await page.getByRole('combobox', { name: 'Scenario' }).selectOption('forward-jump');
   await button(page, 'Play').click();
