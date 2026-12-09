@@ -41,28 +41,26 @@ import { createDummy, walkToCorner, type DummyBehaviour } from '../src/labs/sand
 import { createReadouts, foldReadouts, readoutTexts } from '../src/labs/sandbox/readouts';
 
 export const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
-/** Quarter-circle forward for a fighter facing right, the motion of the special, super and fireball. */
-export const QCF = [DOWN, DOWN | RIGHT, RIGHT] as const;
 
 /** Player 2's input: its own script, or a training dummy behaviour (with a playback recording). */
 export type P2 =
-  | ((frame: number, state: SimulationState) => InputFrame)
+  | ((frame: number) => InputFrame)
   | { readonly dummy: DummyBehaviour; readonly recording?: readonly InputFrame[] };
 
 /**
- * A scripted session: `start` is where it begins, before the script's frame 0 (the start
- * positions, a short walk in, or the corner reset's walk-in), `p1` and `p2` the inputs from
+ * A scripted session: `start` is where it begins, before the script's frame 0 (absent: the start
+ * positions; a short walk in; or the corner reset's walk-in), `p1` and `p2` the inputs from
  * there, by frames since the start.
  */
 export interface Session {
-  readonly start?: 'positions' | 'right-corner' | { readonly walk: number };
+  readonly start?: 'right-corner' | { readonly walk: number };
   readonly p1: (frame: number) => InputFrame;
   readonly p2?: P2;
   readonly frames: number;
 }
 
 /** What the lab shows on one tick. */
-export interface Shown {
+interface Shown {
   readonly boxes: readonly ScreenBox[];
   readonly hud: HudView;
   readonly texts: Readonly<Record<string, string>>;
@@ -71,7 +69,6 @@ export interface Shown {
 export interface Played {
   /** Every tick from the initial state, the walk-in's included. */
   readonly ticks: readonly Tick[];
-  readonly shown: readonly Shown[];
   /** The script's frame 0: the index in `ticks` of its first tick (the absolute frame too). */
   readonly start: number;
   readonly replay: Replay;
@@ -123,9 +120,7 @@ export function play(session: Session): Played {
       if (prefixed) return prefixed;
       const { state } = runner;
       const p2Input =
-        typeof p2 === 'function'
-          ? p2(frame - start, state)
-          : dummy.input(p2.dummy, state, p2.recording);
+        typeof p2 === 'function' ? p2(frame - start) : dummy.input(p2.dummy, state, p2.recording);
       return [p1(frame - start), p2Input];
     },
   );
@@ -154,7 +149,6 @@ export function play(session: Session): Played {
     },
   });
   const ticks: Tick[] = [];
-  const shown: Shown[] = [];
   for (let tick = 0; tick < start + session.frames; tick++) {
     const stepped = source.run(() => runner.stepOnce(provider));
     expect(stepped).toHaveLength(1);
@@ -163,10 +157,9 @@ export function play(session: Session): Played {
     if (!drawn) throw new Error(`frame ${runner.state.frame} was not drawn`);
     expectShown(runner.state, drawn);
     ticks.push(...stepped);
-    shown.push(drawn);
   }
   audio.dispose();
-  return { ticks, shown, start, replay: recorder.finish() };
+  return { ticks, start, replay: recorder.finish() };
 }
 
 /** The per-tick coverage of the sandbox, HUD, overlay and readouts. */
