@@ -6,10 +6,13 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const boxes = (page: Page, kind: 'pushbox' | 'hurtbox' | 'hitbox') =>
   page.getByTestId('combat-view').locator(`[data-kind="${kind}"]`);
 
+// Focus Step once and press Enter per tick: a click per tick (one actionability check each)
+// overran the test timeout under full-suite load (tickets 0333, 0343).
 async function stepTo(page: Page, frame: number) {
   const readout = page.getByTestId('combat-frame');
   const current = Number(await readout.textContent());
-  for (let i = current; i < frame; i++) await button(page, 'Step').click();
+  if (current < frame) await button(page, 'Step').focus();
+  for (let i = current; i < frame; i++) await page.keyboard.press('Enter');
   await expect(readout).toHaveText(String(frame));
 }
 
