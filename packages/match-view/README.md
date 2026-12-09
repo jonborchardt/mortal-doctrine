@@ -2,7 +2,7 @@
 
 **Layer:** `presentation` · **May depend on:** `renderer`, `skeleton-renderer`, `arena`, `effects`,
 `camera` (the systems it composes), `simulation`, `movement`, `animation`, `rig` (types only),
-`combat` (with `movement`, the box queries `combatBoxes`, `pushboxOf`; `moveFrames` for the clip-coverage check), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay and the HUD);
+`combat` (with `movement`, the box queries `combatBoxes`, `projectileBoxes`, `pushboxOf`; `moveFrames` for the clip-coverage check), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay and the HUD);
 `./testing` also uses `audio`, `commands` and the other packages' `./testing` fixtures.
 
 The match as it is shown: the one composition of the M1 presentation systems, used by
@@ -30,7 +30,8 @@ its clips remain the caller's, content); round timer, names and portraits in the
 | `mountMatchStage(host, options)`                                             | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                                                                                                                                                                                                              |
 | `MatchStage`                                                                 | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.                                                                                                                                                                                      |
 | `createBoxOverlay()`                                                         | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.                                                                                                                                                                                                |
-| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                           | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, the projected proximity guard box if any, hurtboxes, hitboxes, then the active throw box if any.                                                                                                                            |
+| `createProjectileRenderable()`                                               | The placeholder projectiles: a renderable on the `fighters` layer, one disc per projectile in the snapshot. `mountMatchStage` registers it.                                                                                                                                                                                                                                   |
+| `screenBoxes(state, view)`, `ScreenBox`, `BoxKind`                           | Pixi-free: every fighter's boxes in screen space, `{ kind, player, x, y, width, height }` (top-left, logical pixels, y down), per player pushbox, the projected proximity guard box if any, hurtboxes, hitboxes, then the active throw box if any, then its projectiles' hitboxes (kind `hitbox`, the owner's `player`).                                                      |
 | `BOX_COLOURS`                                                                | The outline colours by kind: pushbox `#b8b0c8`, proximity `#e6c84a`, hurtbox `#5aa9ff`, hitbox `#ff7a66`, throw `#ff9cf0` (pushbox, hurtbox and hitbox are the Combat Lab's hues).                                                                                                                                                                                            |
 | `createHud(viewportWidth)`, `Hud`                                            | The combat HUD: a renderable on the `overlay` layer in screen space, with both health bars, their trailing segments, each player's resource bars and each attacker's combo readout. `hud.view` is the `HudView` it last drew (read-only; `undefined` before the first draw). Register it after the box overlay.                                                               |
 | `hudStep(memory, state, events)`                                             | Pixi-free HUD view model: from the previous draw's `HudMemory` (or `undefined`), the drawn snapshot and the events since the previous draw, returns `{ memory, view }`. Pure.                                                                                                                                                                                                 |
@@ -106,6 +107,14 @@ per event type, not per hit: damage does not scale the shake, the spark or the c
 **Stage.** The renderer is created without placeholders. The arena renderable owns the arena
 manifest's textures. Both skeletons draw from one manifest, loaded once per skeleton: each
 renderable owns its own handle, and the textures are unloaded when the last one is released.
+After the skeletons it registers the placeholder projectiles (`createProjectileRenderable`, on
+the `fighters` layer, so they draw over the fighters): one disc per projectile in the drawn
+snapshot, centred on its hitbox and as wide as it, tinted per owner (warm for player 1, cool for
+player 2), read from `frame.state` through `frame.view` with no interpolation. Discs are kept for
+reuse and hidden when there are fewer projectiles; a removed projectile is not drawn from the
+snapshot after its removal tick. A projectile's `hit` and `block` are ordinary events, so the
+existing sparks, cues and shakes fire for them. It owns no textures; its destroy destroys its
+container and every disc.
 `dispose()` destroys the renderer, which destroys every renderable and releases the textures.
 
 **Mount queue.** Mounts are queued in this module, so a stage being torn down and the one
@@ -118,7 +127,8 @@ their own. If loading fails, `ready` rejects and `dispose()` still releases the 
 **Combat debug overlay.** `screenBoxes` composes `combatBoxes(state.combat, state.fighters)`
 (hurtboxes, active hitboxes, the proximity guard box of a move on the frames it projects, as
 its own kind `proximity`, and a throw move's throw box on its active frames, as its own kind
-`throw`), `pushboxOf(fighter)` (world rectangle: left `fighter.x - width / 2`,
+`throw`), `projectileBoxes(state.combat)` (each projectile's hitbox, drawn as its owner's
+`hitbox`, after that fighter's own boxes), `pushboxOf(fighter)` (world rectangle: left `fighter.x - width / 2`,
 bottom `fighter.y`) and the renderer's `worldToScreen`: a world box maps to its top-left corner
 `worldToScreen(view, x, y + height)` and its size in sub-units / `SUBUNITS_PER_UNIT` × `view.scale`.
 The overlay draws each box as an opaque 3 px outline in its `BOX_COLOURS` colour, from
@@ -202,7 +212,10 @@ mount.dispose();
 ## Testing and integration
 
 - `tests/overlay.test.ts` covers the overlay's box tables (standing, crouching, airborne, a
-  move's active frame; both facings), pan and zoom, the toggle and release.
+  move's active frame, a projectile in flight for each owner; both facings), pan and zoom, the
+  toggle and release. `tests/projectiles.test.ts` covers the projectile renderable: one disc per
+  projectile at its position, none after removal, the snapshot unchanged, reuse, and its
+  release.
 - `tests/hud.test.ts` runs the chain fixture (light, heavy, special) through `hudStep`: health
   and trail frame by frame (hold, drain, a second hit during the drain), the combo readout and
   its linger, equal view models for one tick per draw and several batchings, the reset and the
@@ -228,8 +241,8 @@ mount.dispose();
   slot on every arm and leg bone and that, in every move clip, the right forearm ends where the
   held staff begins.
 - `tests/combat-presentation.test.ts` covers the placeholder combat presentation with a real
-  hit and a real block: the mappings are valid and keep the inherited entries, one spark and one
-  cue each (different ids and sounds), the hit shaking harder than the block and both settling
+  hit and a real block, by a strike and by a fireball's projectile: the mappings are valid and
+  keep the inherited entries, one spark and one cue each (different ids and sounds), the hit shaking harder than the block and both settling
   exactly, and the spark held at the contact point through hitstop. Replay equivalence (camera,
   effects, cues, poses and the `hudStep` view of every presented frame) is in
   `apps/studio/tests/integration-replay.test.ts`; in the browser, `e2e/studio-integration.spec.ts`

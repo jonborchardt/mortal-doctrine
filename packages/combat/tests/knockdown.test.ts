@@ -110,7 +110,7 @@ describe('schema', () => {
   it('rejects malformed fields with their path', () => {
     const paths = (patch: object) =>
       pathsOf(fighterCombatDataSchema.safeParse(launcherWith(patch)));
-    const at = 'moves.9.hitboxes.0.boxes.0';
+    const at = 'moves.10.hitboxes.0.boxes.0';
     expect(paths({ launch: { vx: 150, vy: 0 } })).toEqual([`${at}.launch.vy`]);
     expect(paths({ launch: { vx: 150, vy: -100 } })).toEqual([`${at}.launch.vy`]);
     expect(paths({ knockdown: { on: 'block', frames: 12 } })).toEqual([`${at}.knockdown.on`]);

@@ -24,8 +24,9 @@ export const REARM_FRAMES = 60;
 
 /**
  * The guard for this tick: back (away from player 1's `x`, combat D10; away from the dummy's
- * facing when both are equal) while player 1 is in a move or the dummy is in blockstun, with
- * down when that move has a `low` hitbox. Neutral otherwise.
+ * facing when both are equal) while player 1 is in a move or has a projectile in flight, or the
+ * dummy is in blockstun, with down when that move or a projectile has a `low` hitbox. Neutral
+ * otherwise.
  *
  * Limits, all engine behaviour: back is read from the snapshot the tick starts from, so a
  * cross-up on the very tick it connects is not guarded; a standing guard walks backwards while
@@ -37,11 +38,15 @@ function guard(state: SimulationState): InputFrame {
   const [attacker, self] = state.combat;
   const [p1, p2] = state.fighters;
   const back = p2.x > p1.x || (p2.x === p1.x && p2.facing === -1) ? RIGHT : LEFT;
-  const { action } = attacker;
-  if (action.kind === 'move') {
-    const move = attacker.data.moves.find(({ id }) => id === action.move);
-    const low = move?.hitboxes.some(({ boxes }) => boxes.some(({ level }) => level === 'low'));
-    return low ? back | DOWN : back;
+  const { action, data, projectiles = [] } = attacker;
+  const moveOf = (id: string) => data.moves.find((move) => move.id === id);
+  const move = action.kind === 'move' ? moveOf(action.move) : undefined;
+  if (move || projectiles.length > 0) {
+    const levels = [
+      ...(move?.hitboxes.flatMap(({ boxes }) => boxes.map(({ level }) => level)) ?? []),
+      ...projectiles.flatMap(({ move: id }) => moveOf(id)?.projectile?.hitbox.level ?? []),
+    ];
+    return levels.includes('low') ? back | DOWN : back;
   }
   return self.action.kind === 'stun' && self.action.stun === 'blockstun' ? back : 0;
 }

@@ -501,16 +501,18 @@ export function SandboxLab() {
         <p>
           Special: down, down-forward, forward, then the overhead button. Super: the same motion,
           then the light button, with 50 meter (without it, the light). The special cancels into the
-          super; the heavy cancels into the special out of its recovery for 30 meter. Block: hold
-          back (away from the opponent). Throw: close in; it beats a block. Pressing throw within
-          the throw&apos;s tech window after being thrown breaks it (a throw tech): both fighters
-          are pushed apart. Burst: lunge + launcher together while in hitstun from a standing
-          stance, for 1 focus; it hits all around, knocks down and ends the combo against you. Guard
-          cancel: heavy + lunge together while in blockstun from a standing guard, for 25 meter.
-          Neither starts from neutral (the lunge or the heavy does), and both are punishable when
-          blocked. Player 2&apos;s attack buttons are the top-row digits 1 to 6; the numpad drives
-          walk, jump and crouch. Gamepads: the first pad drives player 2, the second pad player 1.
-          Sound plays after the first key or pointer press.
+          super; the heavy cancels into the special out of its recovery for 30 meter. Fireball: the
+          same motion, then the heavy button; it throws a projectile that flies across the arena
+          (one on screen at a time) and is blocked like a mid. Block: hold back (away from the
+          opponent). Throw: close in; it beats a block. Pressing throw within the throw&apos;s tech
+          window after being thrown breaks it (a throw tech): both fighters are pushed apart. Burst:
+          lunge + launcher together while in hitstun from a standing stance, for 1 focus; it hits
+          all around, knocks down and ends the combo against you. Guard cancel: heavy + lunge
+          together while in blockstun from a standing guard, for 25 meter. Neither starts from
+          neutral (the lunge or the heavy does), and both are punishable when blocked. Player
+          2&apos;s attack buttons are the top-row digits 1 to 6; the numpad drives walk, jump and
+          crouch. Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
+          after the first key or pointer press.
         </p>
       </div>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
@@ -562,23 +564,23 @@ export function SandboxLab() {
       </p>
       <p className="text-sm text-neutral-400">
         Training: a Player 2 dummy replaces player 2&apos;s keys and pad. Block all holds back while
-        player 1 is in a move (down-back against a low); Block after first hit only guards once a
-        hit has landed, until it has stood free for a second. Record captures player 2&apos;s own
-        input tick by tick (the dummy is off meanwhile), and Stop loops it as Playback (raw left and
-        right, so record on the side you play it on). Startup is the last move&apos;s; Frame
-        advantage is the defender&apos;s first free frame minus the attacker&apos;s after the last
-        hit or block (positive: the attacker acts first), and after a knockdown it reads - until the
-        wake-up ends; Last combo shows the live totals, then those it ended with. Actions read move
-        and frame, throw and sequence frame, or stun and frames left (a thrown fighter: the frames
-        left in the throw). A throw's Last contact appears on its damage tick; a throw refused by
-        throw protection reads as a whiff. Last contact ends in counter for a counter-hit (the
-        defender was in the startup or active frames of its own move). Last throw tech names the
-        fighter that broke a throw and the frame. Resources read each player&apos;s meter and focus
-        as amount/max (the HUD bars under the health bars): a lunge hit gains 20 meter, its block
-        10, being hit 5, and a whiffed overhead 1 focus. Refill sets every resource of that player
-        to its maximum and Empty to 0; Set puts the chosen resource at the typed amount (clamped to
-        its maximum; keys typed there do not drive the fighters). None of them is an input, so a
-        recording does not repeat them.
+        player 1 is in a move or has a projectile in flight (down-back against a low); Block after
+        first hit only guards once a hit has landed, until it has stood free for a second. Record
+        captures player 2&apos;s own input tick by tick (the dummy is off meanwhile), and Stop loops
+        it as Playback (raw left and right, so record on the side you play it on). Startup is the
+        last move&apos;s; Frame advantage is the defender&apos;s first free frame minus the
+        attacker&apos;s after the last hit or block (positive: the attacker acts first), and after a
+        knockdown it reads - until the wake-up ends; Last combo shows the live totals, then those it
+        ended with. Actions read move and frame, throw and sequence frame, or stun and frames left
+        (a thrown fighter: the frames left in the throw). A throw's Last contact appears on its
+        damage tick; a throw refused by throw protection reads as a whiff. Last contact ends in
+        counter for a counter-hit (the defender was in the startup or active frames of its own
+        move). Last throw tech names the fighter that broke a throw and the frame. Resources read
+        each player&apos;s meter and focus as amount/max (the HUD bars under the health bars): a
+        lunge hit gains 20 meter, its block 10, being hit 5, and a whiffed overhead 1 focus. Refill
+        sets every resource of that player to its maximum and Empty to 0; Set puts the chosen
+        resource at the typed amount (clamped to its maximum; keys typed there do not drive the
+        fighters). None of them is an input, so a recording does not repeat them.
       </p>
       {error && (
         <p role="alert" className="text-red-400">

@@ -104,12 +104,15 @@ const typed = (events: readonly SimulationEvent[], ...types: string[]) =>
   events.filter((event) => types.includes(event.type));
 
 describe('fixture move set', () => {
-  it('has a script for exactly the fourteen moves that start from neutral', () => {
-    // The other two start only out of a stun (#339): their scripts are in stun-actions.test.ts.
+  it('has a script for exactly the fourteen moves that start from neutral and strike', () => {
+    // Two start only out of a stun (#339): their scripts are in stun-actions.test.ts. The fireball
+    // has no hitbox of its own (#327): its script is in projectiles.test.ts.
     expect([...MOVES, ...THROWS].map(({ id }) => id).sort()).toEqual(
-      MOVE_SET_COMBAT_DATA.moves.flatMap(({ id, fromStun }) => (fromStun ? [] : [id])).sort(),
+      MOVE_SET_COMBAT_DATA.moves
+        .flatMap(({ id, fromStun, projectile }) => (fromStun || projectile ? [] : [id]))
+        .sort(),
     );
-    expect(MOVE_SET_COMBAT_DATA.moves).toHaveLength(16);
+    expect(MOVE_SET_COMBAT_DATA.moves).toHaveLength(17);
     expect(MOVES).toHaveLength(12);
     expect(THROWS).toHaveLength(2);
   });
@@ -121,6 +124,7 @@ describe('fixture move set', () => {
       'heavy',
       'special',
       'super',
+      'fireball',
       'lunge',
       'launcher',
       'throw',

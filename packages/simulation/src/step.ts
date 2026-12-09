@@ -1,4 +1,5 @@
 import {
+  heldFighters,
   lockedFighters,
   moveMotion,
   reactionMovement,
@@ -6,6 +7,7 @@ import {
   updateCombatActions,
   updateCombatHits,
   updateCombatLanding,
+  updateProjectiles,
   updateProximityGuard,
   type CombatEvent,
 } from '@mortal-doctrine/combat';
@@ -74,6 +76,7 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   //    and the corner transfer. A move whose current frame (after phase 3) has authored motion
   //    sets its fighter's velocity; a stun's reaction velocity wins over it. On a throw's last
   //    tick the thrown fighter is placed relative to the thrower before walls and pushboxes.
+  //    A fighter held by a projectile's hitstop keeps its position and velocity.
   const reaction = reactionMovement(state.combat, state.fighters);
   const motion = moveMotion(guarded, state.fighters);
   const fighters = updateMovement(state.fighters, {
@@ -85,6 +88,7 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     ...reaction,
     velocity: [reaction.velocity[0] ?? motion[0], reaction.velocity[1] ?? motion[1]],
     place: throwPlacement(state.combat, state.fighters),
+    held: heldFighters(state.combat),
   });
   // 5. Combat landing: a pending rebound off a wall or the ground happens when the fighter touches
   //    it at the end of the tick (within the combo's limit); otherwise an airborne move ends, and
@@ -96,13 +100,23 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     fighters: fighters.slice,
     walls: [wallAt(fighters.slice[0], width), wallAt(fighters.slice[1], width)],
   });
+  // 5b. Projectiles: each projectile travels and ages (removed when its lifetime runs out or it
+  //    leaves the arena), a move on its spawn frame spawns one (within its limit), then opposing
+  //    projectiles that overlap clash.
+  const projectiles = updateProjectiles(landing.slice, {
+    frame,
+    fighters: fighters.slice,
+    width,
+  });
   // 6. Combat hits: throw boxes first (a throw connects on a throwable defender unless its
   //    thrower is struck on this tick; two throws tech), then
   //    active hitboxes against the opponent's hurtboxes on the end-of-tick boxes;
   //    all hits are found first, then damage, stun and hitstop are applied (trades are
   //    order-independent). Unblocked hits extend the attacker's combo (scaled damage, juggle
-  //    limit); phase 3 ends a combo when the defender's stun ends.
-  const combat = updateCombatHits(landing.slice, {
+  //    limit); phase 3 ends a combo when the defender's stun ends. Then the projectiles against
+  //    the opponent's hurtboxes, after their owner's strikes: a hit holds only its defender and
+  //    itself for its hitstop (counted down here), never the shared hitstop.
+  const combat = updateCombatHits(projectiles.slice, {
     frame,
     fighters: fighters.slice,
     inputs: validInputs,
@@ -114,6 +128,7 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     ...actions.events,
     ...fighters.events,
     ...landing.events,
+    ...projectiles.events,
     ...combat.events,
   ]);
 

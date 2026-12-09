@@ -15,7 +15,7 @@ import { createInitialState, step, type SimulationState } from '@mortal-doctrine
 import { describe, expect, it } from 'vitest';
 import { BOX_COLOURS, createBoxOverlay, screenBoxes, type ScreenBox } from '../src/index';
 
-const { UP, DOWN, A2, A3, A5 } = InputBit;
+const { UP, DOWN, RIGHT, LEFT, A2, A3, A5 } = InputBit;
 
 /** The one Node API this file uses; the package is typed without Node's types. */
 interface NodeFs {
@@ -186,6 +186,28 @@ describe('screenBoxes', () => {
     expect(BOX_COLOURS.throw).toBe('#ff9cf0');
     const others = Object.entries(BOX_COLOURS).filter(([kind]) => kind !== 'throw');
     expect(others.map(([, colour]) => colour)).not.toContain(BOX_COLOURS.throw);
+  });
+
+  it("draws each projectile's hitbox for its owner, as a hitbox, last", () => {
+    // Player 0 throws the fireball from frame 0 (it spawns on 15), player 1 from frame 5 (on 20).
+    const motion = (forward: number) => [DOWN, DOWN | forward, forward, forward | A3];
+    let state = createInitialState({
+      commands: MOVE_SET_COMMANDS,
+      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+    });
+    for (let frame = 0; frame < 24; frame++) {
+      state = step(state, [motion(RIGHT)[frame] ?? 0, motion(LEFT)[frame - 5] ?? 0]).state;
+    }
+    const [p0, p1] = state.combat.map(({ projectiles }) => projectiles?.[0]);
+    expect(p0).toMatchObject({ age: 8, facing: 1 });
+    expect(p1).toMatchObject({ age: 3, facing: -1 });
+    const boxes = screenBoxes(state, VIEW);
+    // 3000 × 3000 around the projectile (x ± 1500, 8500..11500 up): 60 × 60 px, top at y 270.
+    const at = (x: number, player: 0 | 1) =>
+      box('hitbox', player, 100 + (x - 1500) / 50, 270, 60, 60);
+    expect(boxes.filter(({ player }) => player === 0).at(-1)).toEqual(at(p0!.x, 0));
+    expect(boxes.at(-1)).toEqual(at(p1!.x, 1));
+    expect(boxes.filter(({ kind }) => kind === 'hitbox')).toHaveLength(2);
   });
 
   it.each([

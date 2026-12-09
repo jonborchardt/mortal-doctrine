@@ -935,6 +935,49 @@ describe('placed fighters', () => {
   });
 });
 
+describe('held fighters', () => {
+  const arena = DEFAULT_ARENA_RULES;
+  const [p0, p1] = initialMovement(
+    [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
+    arena,
+  );
+
+  it('keep their position and velocity, ignoring input and an applied velocity', () => {
+    // Player 1 airborne and moving: held, it neither falls nor moves; player 0 walks on.
+    const slice: MovementSlice = [p0, { ...p1, y: 5000, vx: -300, vy: 200, grounded: false }];
+    const held = updateMovement(slice, {
+      frame: 5,
+      inputs: [RIGHT, LEFT | UP],
+      arena,
+      locked: [false, true],
+      velocity: [null, { vx: 900, vy: 0 }],
+      held: [false, true],
+    });
+    expect(held.slice[1]).toEqual(slice[1]);
+    expect(held.slice[0].x).toBe(p0.x + DEFAULT_MOVEMENT_PARAMETERS.walkAcceleration);
+    expect(held.events).toEqual([]);
+  });
+
+  it('still take the pushbox rule; omitting held is the same as nobody', () => {
+    const slice: MovementSlice = [
+      { ...p0, x: 40_000, vx: 400 },
+      { ...p1, x: 46_100 },
+    ];
+    const pushed = updateMovement(slice, {
+      frame: 5,
+      inputs: [RIGHT, 0],
+      arena,
+      held: [false, true],
+    });
+    // Player 0 walks 400 into player 1 (overlap 300): each is pushed half of it.
+    expect(pushed.slice.map((f) => f.x)).toEqual([40_250, 46_250]);
+    const context = { frame: 5, inputs: [RIGHT, LEFT] as const, arena };
+    expect(updateMovement(slice, { ...context, held: [false, false] })).toEqual(
+      updateMovement(slice, context),
+    );
+  });
+});
+
 describe('wallAt', () => {
   it('names the wall the pushbox in effect touches, by its edge exactly at 0 or the width', () => {
     const [standing] = initialMovement(

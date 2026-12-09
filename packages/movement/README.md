@@ -31,7 +31,7 @@ apart if smaller.
 
 ## Per-tick rule
 
-`updateMovement(slice, { frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place? }) →
+`updateMovement(slice, { frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place?, held? }) →
 { slice, events }`, per fighter, velocity first, then position. `d = resolveDirection(raw frame)`; forward/back are relative to
 start-of-tick facing.
 
@@ -113,6 +113,14 @@ top of the other fighter is pushed out by the pushbox rule (left by `x`, then by
 `x`). Facing (rule 7) follows from the result. `simulation` fills it from combat's throw
 placement; movement does not know why.
 
+**Held fighters.** `held?: [boolean, boolean]` (added by #327; omitted = nobody) holds a fighter
+for this tick: rules 1–2 do not run for it, so it keeps its `x`, `y`, `vx` and `vy` and ignores
+its input and its `velocity` entry (no gravity either). The other rules still apply to it: a
+fighter walking into it is separated by the pushbox rule, and its facing is kept only if it is
+locked. `simulation` fills it from combat's `heldFighters` (a projectile's hitstop on its
+defender, while the other fighter runs); movement does not know why. It is the per-fighter
+counterpart of `frozen`, which freezes the whole tick.
+
 **Events** (`MovementEvent`, frozen, `{ type, frame, player }`): `jump` on the take-off tick,
 `land` on the landing tick, `wall-contact` (`side: 'left' | 'right'`) on the tick a pushbox edge
 is at a wall at the end of the tick and was not at its start, whatever caused it. Order: player
@@ -133,7 +141,7 @@ an odd excess or overlap in full.
 | `DEFAULT_MOVEMENT_PARAMETERS`, `DEFAULT_ARENA_RULES`                         | Instant walk at 400 (acceleration = friction = 400), standing box 6000 wide; width 96000                                                                                               |
 | `fighterStateSchema`, `FighterState`, `movementSliceSchema`, `MovementSlice` | The fighter and two-fighter slice schemas                                                                                                                                              |
 | `initialMovement(params, arena)`                                             | Initial slice (see State)                                                                                                                                                              |
-| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update; context `{ frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place? }`                                                                  |
+| `updateMovement(slice, context)`, `MovementContext`                          | The pure per-tick update; context `{ frame, inputs, arena, locked?, frozen?, velocity?, pushed?, guarding?, place?, held? }`                                                           |
 | `pushboxOf(fighter)`, `widestPushboxWidth(params)`                           | The box in effect for a fighter's state; the widest of its three widths                                                                                                                |
 | `wallAt(fighter, width)`                                                     | The wall (`left` or `right`) the fighter's pushbox in effect is at in an arena `width` wide, or `null`; the test of `wall-contact`, also used by `simulation` for combat's wall bounce |
 | `MovementEvent`, `JumpEvent`, `LandEvent`, `WallContactEvent`, `Facing`      | Event and facing types                                                                                                                                                                 |

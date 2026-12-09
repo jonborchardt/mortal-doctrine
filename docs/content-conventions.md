@@ -148,6 +148,16 @@ Combos).
   fires, or give it a `cost` of its own. It always ends the opponent's combo. Whether a
   character has such a move is an M4 design decision. Details in the combat README's Actions
   out of stun section.
+- **Projectiles (#327).** Move field
+  `projectile: { frame, offset: { x, y }, velocity: { vx, vy }, hitbox, lifetime, hits?, limit? }`
+  spawns one projectile on move frame `frame` (below the move's total) at the fighter origin plus
+  `offset`, flying at `velocity` (sub-units a tick; `vx` forward, `vy` up; constant). `hitbox` is
+  a full strike hitbox (same fields and rules, `group` unused) relative to the projectile, all
+  authored facing right. `lifetime` (ticks), `hits` (default 1) and `limit` (projectiles of this
+  move on screen, default 1) are positive. Keep the speed below the hitbox's width plus the
+  narrowest hurtbox's, or it can fly through a fighter between two ticks. The move needs no
+  hitbox of its own. Its `hitstop` holds only the defender and the projectile; the owner keeps
+  running, so the advantage includes it. Details in the combat README's Projectiles section.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and

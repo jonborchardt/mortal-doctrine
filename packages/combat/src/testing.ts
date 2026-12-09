@@ -932,6 +932,59 @@ export const SUPER: CommandDefinition = {
   maxFrames: 12,
 };
 
+/** Quarter-circle forward plus A3 within 12 frames: the move set's `fireball` (also fires `heavy`). */
+export const FIREBALL: CommandDefinition = {
+  id: 'fireball',
+  motion: ['down', 'down-forward', 'forward'],
+  trigger: { buttons: ['A3'], edge: 'press', chordWindow: 0 },
+  maxFrames: 12,
+};
+
+const FIREBALL_PROJECTILE: NonNullable<Move['projectile']> = {
+  frame: 12,
+  offset: { x: 6000, y: 10_000 },
+  velocity: { vx: 600, vy: 0 },
+  hitbox: {
+    x: -1500,
+    y: -1500,
+    width: 3000,
+    height: 3000,
+    group: 0,
+    damage: 60,
+    ...reaction(10, 18, 900, 400, 1000),
+    ...guard('mid', 14, 700, 6),
+  },
+  lifetime: 160,
+  hits: 1,
+  limit: 1,
+};
+
+/**
+ * Standing `fireball` (quarter-circle forward + A3): 12 / 2 / 28 (42 frames), no hitbox of its
+ * own. On move frame 12 it throws a projectile from 6000 in front of the fighter and 10000 up,
+ * flying forward at 600 a tick for at most 160 ticks: a 3000 × 3000 `mid` around its position, 60
+ * damage, 10 hitstop on its defender, 18 hitstun; blocked, 14 blockstun and 6 chip. One hit, one
+ * on screen. 600 a tick is below the box's width plus a hurtbox's (4000), so it cannot skip one.
+ */
+export const MOVE_SET_FIREBALL: Move = {
+  id: 'fireball',
+  command: 'fireball',
+  stance: 'standing',
+  startup: 12,
+  active: 2,
+  recovery: 28,
+  hitboxes: [],
+  hurtboxes: [],
+  cancels: [],
+  projectile: FIREBALL_PROJECTILE,
+};
+
+/** For tests: `MOVE_SET_FIREBALL` whose projectile has 2 hits. */
+export const TWO_HIT_FIREBALL: Move = {
+  ...MOVE_SET_FIREBALL,
+  projectile: { ...FIREBALL_PROJECTILE, hits: 2 },
+};
+
 /**
  * The move set's two resources: `meter` (0 of 100 at the start; spent by the super, the heavy's
  * costed cancel and the guard cancel) and `focus` (1 of 3; spent by the burst).
@@ -1091,7 +1144,8 @@ export const MOVE_SET_GUARD_CANCEL: Move = {
 /**
  * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy`, the `special` motion
  * (quarter-circle forward + A2, which also fires `kick`), the `super` motion (quarter-circle
- * forward + A1, which also fires `punch`), A4 `lunge`, A6 `launcher`, A5 `throw`, back + A5
+ * forward + A1, which also fires `punch`), the `fireball` motion (quarter-circle forward + A3,
+ * which also fires `heavy`), A4 `lunge`, A6 `launcher`, A5 `throw`, back + A5
  * `back-throw` (which also fires `throw`), and the chords A3 + A4 `guard-cancel` and A4 + A6
  * `burst` (each also fires its buttons' own commands).
  */
@@ -1099,6 +1153,7 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
   ...FIXTURE_COMMANDS,
   SPECIAL,
   SUPER,
+  FIREBALL,
   LUNGE,
   LAUNCHER,
   THROW,
@@ -1108,13 +1163,14 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
 ];
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): sixteen moves, a 5-frame buffer,
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): seventeen moves, a 5-frame buffer,
  * 6 frames of throw protection, hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
  * crouching) and the two `MOVE_SET_RESOURCES`. `light` is the chain fixture's move and `heavy`
  * and `special` are the chain fixture's with one more cancel each, so light → heavy → special
  * cancels, the heavy cancels into the special out of its recovery for 30 `meter`, and the special
  * into the `super` (50 `meter`). Being hit gains a fighter 5 `meter`. `super` comes before
- * `light` and `special` before `overhead`, so a motion wins over the button it also fires.
+ * `light`, `special` before `overhead` and `fireball` (a projectile) before `heavy`, so a motion
+ * wins over the button it also fires.
  * `sweep` knocks down and `launcher` launches a grounded defender. `back-throw` comes
  * before `throw`, so back + A5 (which fires both commands) throws backwards. `wall-bounce` and
  * `ground-bounce` are the crouching moves of the `lunge` and `launcher` commands (no other move
@@ -1129,6 +1185,7 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
   moves: [
     MOVE_SET_SUPER,
     MOVE_SET_SPECIAL,
+    MOVE_SET_FIREBALL,
     MOVE_SET_HEAVY,
     CHAIN_LIGHT,
     MOVE_SET_LUNGE,
@@ -1185,4 +1242,20 @@ export const MOTION_COMMANDS: readonly CommandDefinition[] = [...MOVE_SET_COMMAN
 export const MOTION_COMBAT_DATA: FighterCombatData = {
   ...MOVE_SET_COMBAT_DATA,
   moves: [MOTION_HOP, ...MOVE_SET_COMBAT_DATA.moves],
+};
+
+/**
+ * The Combat Lab's fireball scenario (`MOVE_SET_COMMANDS`, `MOVE_SET_COMBAT_DATA`,
+ * `COMBAT_LAB_ARENA`): player 1 rolls quarter-circle forward on frames 0..3 and throws the
+ * fireball (it starts on 3 and spawns its projectile on 15); the projectile crosses the arena and
+ * reaches player 2, who stands still (or guards, with the lab's guard).
+ */
+export const FIREBALL_SCENARIO: CombatScenario = {
+  id: 'fireball',
+  name: 'Fireball (standing, 12 / 2 / 28; a projectile from move frame 12)',
+  move: MOVE_SET_FIREBALL,
+  start: 3,
+  inputs: (frame) => [[DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3][frame] ?? 0, 0],
+  commands: MOVE_SET_COMMANDS,
+  data: MOVE_SET_COMBAT_DATA,
 };
