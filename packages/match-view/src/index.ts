@@ -17,6 +17,7 @@ export {
   type HudCombo,
   type HudMemory,
   type HudPlayerView,
+  type HudResource,
   type HudView,
 } from './hud-model';
 export { clipCoverage, clipFor, poseFor, type ClipTable, type StanceClips } from './clip-table';

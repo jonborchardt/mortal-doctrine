@@ -1,4 +1,5 @@
 // The Combat Sandbox's frame-data readouts (`readouts.ts`), folded over scripted `step` runs.
+import { setResource } from '@mortal-doctrine/combat';
 import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
 import { PLAYGROUND_SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
@@ -106,6 +107,8 @@ describe('over the sandbox move set', () => {
       tech: '-',
       'p1-action': 'neutral',
       'p2-action': 'neutral',
+      'p1-resources': 'meter 0/100 focus 1/3',
+      'p2-resources': 'meter 0/100 focus 1/3',
     });
     // The heavy (startup 4) hits on tick 4, for 70 with 16 hitstun; nobody is free yet.
     expect(texts(5)).toEqual({
@@ -118,6 +121,9 @@ describe('over the sandbox move set', () => {
       tech: '-',
       'p1-action': 'move heavy 4',
       'p2-action': 'stun hitstun 16',
+      // P2 gains 5 meter for being hit.
+      'p1-resources': 'meter 0/100 focus 1/3',
+      'p2-resources': 'meter 5/100 focus 1/3',
     });
     expect(texts(50)).toMatchObject({
       contact: 'P1 heavy hit',
@@ -148,6 +154,27 @@ describe('over the sandbox move set', () => {
     const later = fold(start(), script, 50);
     expect(later.readouts.contact).toMatchObject({ type: 'hit', move: 'light', counter: false });
     expect(readoutTexts(later.readouts, later.state).contact).toBe('P1 light hit');
+  });
+
+  it("reads each player's resources, amount over max, and a super spending meter", () => {
+    const initial = start();
+    expect(readoutTexts(createReadouts(), initial)).toMatchObject({
+      'p1-resources': 'meter 0/100 focus 1/3',
+      'p2-resources': 'meter 0/100 focus 1/3',
+    });
+    // Refilled (the training control): P1's super (quarter circle + A1, on 3) spends 50; P2,
+    // hit by it, gains 5.
+    const full = { ...initial, combat: setResource(initial.combat, 0, 'meter', 100) };
+    const motion = [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A1];
+    const supered = fold(full, (frame) => [motion[frame] ?? 0, 0] as const, 20);
+    expect(readoutTexts(supered.readouts, supered.state)).toMatchObject({
+      'last-move': 'P1 super',
+      'p1-resources': 'meter 50/100 focus 1/3',
+      'p2-resources': 'meter 5/100 focus 1/3',
+    });
+    // No resources declared: a dash.
+    const plain = createInitialState(FIXTURE_OPTIONS);
+    expect(readoutTexts(createReadouts(), plain)['p1-resources']).toBe('-');
   });
 
   it('counts the chain as one live combo, then keeps its totals', () => {

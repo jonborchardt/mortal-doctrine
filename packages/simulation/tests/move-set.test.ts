@@ -1,7 +1,7 @@
 // The fixture move set through `step`: each move's frame table and its hit and block results, the
 // light → heavy → special chain as one combo, the guard levels, and the two throws' whiff and
 // connect (their sequences are in throw.test.ts).
-import { combatBoxes, moveFrames, unknownMoveCommands } from '@mortal-doctrine/combat';
+import { combatBoxes, moveFrames, setResource, unknownMoveCommands } from '@mortal-doctrine/combat';
 import {
   COMBAT_LAB_ARENA,
   combatChainScript,
@@ -62,8 +62,8 @@ function close(): SimulationState {
 /**
  * Player 0's inputs for each move from its command in its stance, and the tick the move starts
  * on. The crouching moves (low, sweep, wall bounce, ground bounce) crouch first, the jumping
- * attack jumps first, and the special's button follows its motion one tick after the first
- * forward tick.
+ * attack jumps first, and the special's and the super's buttons follow their motion one tick after
+ * the first forward tick.
  */
 const MOVES: readonly { id: string; start: number; inputs: (frame: number) => InputFrame }[] = [
   { id: 'light', start: 0, inputs: (f) => (f === 0 ? A1 : 0) },
@@ -79,6 +79,7 @@ const MOVES: readonly { id: string; start: number; inputs: (frame: number) => In
     start: 3,
     inputs: (f) => [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A2][f] ?? 0,
   },
+  { id: 'super', start: 3, inputs: (f) => [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A1][f] ?? 0 },
   { id: 'wall-bounce', start: 1, inputs: (f) => (f === 1 ? DOWN | A4 : f < 40 ? DOWN : 0) },
   { id: 'ground-bounce', start: 1, inputs: (f) => (f === 1 ? DOWN | A6 : f < 40 ? DOWN : 0) },
 ];
@@ -103,11 +104,11 @@ const typed = (events: readonly SimulationEvent[], ...types: string[]) =>
   events.filter((event) => types.includes(event.type));
 
 describe('fixture move set', () => {
-  it('has a script for exactly the thirteen moves', () => {
+  it('has a script for exactly the fourteen moves', () => {
     expect([...MOVES, ...THROWS].map(({ id }) => id).sort()).toEqual(
       MOVE_SET_COMBAT_DATA.moves.map(({ id }) => id).sort(),
     );
-    expect(MOVES).toHaveLength(11);
+    expect(MOVES).toHaveLength(12);
     expect(THROWS).toHaveLength(2);
   });
 
@@ -117,6 +118,7 @@ describe('fixture move set', () => {
       'kick',
       'heavy',
       'special',
+      'super',
       'lunge',
       'launcher',
       'throw',
@@ -167,10 +169,19 @@ describe('fixture move set', () => {
     const box = boxOf(id);
     const total = moveFrames(move);
     const firstActive = start + move.startup;
+    /** `state` with player 0 holding exactly the move's cost (the super's 50 meter). */
+    const paid = (state: SimulationState): SimulationState =>
+      move.cost
+        ? { ...state, combat: setResource(state.combat, 0, move.cost.resource, move.cost.amount) }
+        : state;
 
     it('starts from its command and runs its startup, active and recovery frames', () => {
       // At the initial distance: nothing connects, so no hitstop stretches the table.
-      const ticks = trace(createInitialState(OPTIONS), (f) => [inputs(f), 0], start + total + 2);
+      const ticks = trace(
+        paid(createInitialState(OPTIONS)),
+        (f) => [inputs(f), 0],
+        start + total + 2,
+      );
       const moveEvents = ticks.map(({ events }) => typed(events, 'move-start', 'move-end'));
       expect(moveEvents.flat()).toEqual([
         { type: 'move-start', frame: start, player: 0, move: id },
@@ -189,7 +200,7 @@ describe('fixture move set', () => {
     });
 
     it('hits an unguarded defender on its first active frame with its authored reaction', () => {
-      const ticks = trace(close(), (f) => [inputs(f), 0], firstActive + 1);
+      const ticks = trace(paid(close()), (f) => [inputs(f), 0], firstActive + 1);
       expect(ticks.flatMap(({ events }) => typed(events, 'hit', 'block'))).toEqual([
         expect.objectContaining({
           type: 'hit',
@@ -215,7 +226,7 @@ describe('fixture move set', () => {
 
     it('is blocked by the guard for its level with its authored blockstun and chip', () => {
       const guard = box.level === 'low' ? CROUCH_GUARD : STAND_GUARD;
-      const ticks = trace(close(), (f) => [inputs(f), guard], firstActive + 1);
+      const ticks = trace(paid(close()), (f) => [inputs(f), guard], firstActive + 1);
       expect(ticks.flatMap(({ events }) => typed(events, 'hit', 'block'))).toEqual([
         expect.objectContaining({ type: 'block', frame: firstActive, move: id, damage: box.chip }),
       ]);

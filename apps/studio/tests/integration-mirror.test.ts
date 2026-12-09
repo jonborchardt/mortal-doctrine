@@ -10,8 +10,8 @@ import {
 import { expect, it } from 'vitest';
 import { scriptedInputs } from '../src/labs/integration/session';
 
-// The seeded script's blocks in these frames fall on 1000, 2501, 3094, 4356 and 6344
-// (`integration-soak`'s run).
+// The seeded script's blocks in these frames fall on 312, 2501 and 4314 (`integration-soak`'s
+// run).
 const FRAMES = 7800;
 
 const swap = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);

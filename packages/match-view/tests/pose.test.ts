@@ -27,6 +27,7 @@ const MOVE_IDS = [
   'lunge',
   'overhead',
   'special',
+  'super',
   'sweep',
   'throw',
   'wall-bounce',
@@ -51,7 +52,7 @@ function posed(action: CombatAction, stance: Stance, patch: object = {}): Simula
 }
 
 describe('placeholder match fixture', () => {
-  it('carries a valid move set of exactly the thirteen moves', () => {
+  it('carries a valid move set of exactly the fourteen moves', () => {
     const data = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA);
     expect(data.moves.map((move) => move.id).sort()).toEqual(MOVE_IDS);
     expect(INITIAL.combat.map((fighter) => fighter.data)).toEqual([data, data]);

@@ -77,6 +77,7 @@ it(
       'overhead',
       'raise-staff',
       'special',
+      'super',
       'sweep',
       'throw',
       'throw-sequence',

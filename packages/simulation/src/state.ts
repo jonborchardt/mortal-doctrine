@@ -139,9 +139,9 @@ function invalid(error: z.ZodError, root: string): Error {
   return new Error(`Invalid simulation state: ${problems.join('; ')}`);
 }
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
-/** JSON of `{ schemaVersion: 5, state }`. */
+/** JSON of `{ schemaVersion: 6, state }`. */
 export function serializeState(state: SimulationState): string {
   return JSON.stringify({ schemaVersion: SCHEMA_VERSION, state });
 }

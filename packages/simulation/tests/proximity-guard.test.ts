@@ -287,7 +287,7 @@ describe('state', () => {
     if (!tick) throw new Error('no tick');
     expect(tick.state.combat[1].guarding).toBe(true);
     const json = serializeState(tick.state);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 5 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 6 });
     expect(deserializeState(json)).toEqual(tick.state);
     expect(serializeState(deserializeState(json))).toBe(json);
 
@@ -308,9 +308,9 @@ describe('state', () => {
 
   it('rejects a version-1 envelope', () => {
     const state = createInitialState(OPTIONS);
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBe(6);
     expect(() => deserializeState(JSON.stringify({ schemaVersion: 1, state }))).toThrow(
-      'Unsupported simulation state schemaVersion 1; supported: 5',
+      'Unsupported simulation state schemaVersion 1; supported: 6',
     );
   });
 });

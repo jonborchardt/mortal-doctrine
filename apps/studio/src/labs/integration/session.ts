@@ -28,18 +28,20 @@ const SEGMENT_FRAMES = 12;
  * are the fixture move set's: A1 light (low when crouching), A2 overhead (jumping attack in the
  * air), A3 heavy (sweep when crouching), A4 lunge, A6 launcher, A5 throw (with left held, the
  * back throw for a fighter facing right), down + A4 the wall bounce, down + A6 the ground bounce,
- * and a quarter circle with A2 one frame after the first forward frame, the special for a fighter
- * facing right. The order picks each segment's action from the seeded mix: it was chosen so the
- * seeded fight (`SEED`) shows every clip, a hit and a block in its first 1500 frames, and only
- * even contact intersections in the mirror run (the `integration-*` tests).
+ * a quarter circle with A1 on the first forward frame, the super for a fighter facing right with
+ * 50 meter (the light without), and a quarter circle with A2 one frame after the first forward
+ * frame, the special for a fighter facing right. The order picks each segment's action from the
+ * seeded mix: it was chosen so the seeded fight (`SEED`) shows every clip (the super's included,
+ * once meter has built up), a hit and a block in its first 6000 frames, and only even contact
+ * intersections in the mirror run (the `integration-*` tests).
  */
 const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [
   0,
   LEFT,
-  A4,
+  A6,
   (phase) => (phase === 3 ? DOWN | A4 : DOWN),
   RIGHT,
-  A6,
+  A4,
   UP,
   UP | LEFT,
   UP | RIGHT,
