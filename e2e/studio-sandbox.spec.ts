@@ -1204,7 +1204,7 @@ test('player two bursts out of hitstun for 1 focus and guard cancels out of bloc
   const canvas = arenaCanvas(page);
   await openPausedWithBoxes(page);
   await expect(page.getByTestId('bindings')).toContainText(
-    'Burst: lunge + launcher together while in hitstun, for 1 focus',
+    'Burst: lunge + launcher together while in hitstun from a standing stance, for 1 focus;',
   );
   await expect(page.getByTestId('bindings')).toContainText(
     'Guard cancel: heavy + lunge together while in blockstun from a standing guard, for 25 meter.',

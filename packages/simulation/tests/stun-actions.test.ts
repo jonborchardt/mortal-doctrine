@@ -308,10 +308,9 @@ describe('the guard cancel, out of blockstun for 25 meter', () => {
 
 describe('a session with after and limit', () => {
   const restricted =
-    (id: string, entry: object) => (move: (typeof MOVE_SET_COMBAT_DATA.moves)[number]) =>
-      move.id === id && move.fromStun
-        ? { ...move, fromStun: { [Object.keys(move.fromStun)[0]!]: entry } }
-        : move;
+    (id: string, stun: 'hitstun' | 'blockstun', entry: object) =>
+    (move: (typeof MOVE_SET_COMBAT_DATA.moves)[number]) =>
+      move.id === id ? { ...move, fromStun: { [stun]: entry } } : move;
   /**
    * The move set with restrictions: the burst no earlier than the stun's third unfrozen tick and
    * once a round, the guard cancel no earlier than the second and twice. Player 1 starts with 60
@@ -320,9 +319,19 @@ describe('a session with after and limit', () => {
   const RESTRICTED = {
     ...MOVE_SET_COMBAT_DATA,
     moves: MOVE_SET_COMBAT_DATA.moves
-      .map(restricted('burst', { cost: { resource: 'focus', amount: 1 }, after: 2, limit: 1 }))
       .map(
-        restricted('guard-cancel', { cost: { resource: 'meter', amount: 25 }, after: 1, limit: 2 }),
+        restricted('burst', 'hitstun', {
+          cost: { resource: 'focus', amount: 1 },
+          after: 2,
+          limit: 1,
+        }),
+      )
+      .map(
+        restricted('guard-cancel', 'blockstun', {
+          cost: { resource: 'meter', amount: 25 },
+          after: 1,
+          limit: 2,
+        }),
       ),
     resources: [
       { id: 'meter', max: 100, start: 60 },

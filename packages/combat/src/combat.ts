@@ -656,6 +656,7 @@ const fighterCombatSchema = z
   })
   .superRefine((fighter, ctx) => {
     const { data, action, health, buffered, guarding, throwProtected, resources } = fighter;
+    const { stunUses = [] } = fighter;
     const stunKind = fromStunKind(action);
     if (action.kind === 'stun' && action.elapsed !== undefined && stunKind) {
       const longest = longestAfter(data, stunKind);
@@ -667,7 +668,7 @@ const fighterCombatSchema = z
         });
       }
     }
-    (fighter.stunUses ?? []).forEach((entry, index) => {
+    stunUses.forEach((entry, index) => {
       const issue = (field: 'move' | 'stun' | 'uses', message: string) =>
         ctx.addIssue({ code: 'custom', path: ['stunUses', index, field], message });
       const limit = data.moves.find((move) => move.id === entry.move)?.fromStun?.[entry.stun]
@@ -677,7 +678,7 @@ const fighterCombatSchema = z
       } else if (entry.uses > limit) {
         issue('uses', `must be at most the limit (${limit})`);
       }
-      const first = (fighter.stunUses ?? []).findIndex(
+      const first = stunUses.findIndex(
         (other) => other.move === entry.move && other.stun === entry.stun,
       );
       if (first !== index) {
@@ -1081,6 +1082,7 @@ export function setResource(
 /** The stun kind of `action` if a move can be authored to start out of it, else `undefined`. */
 function fromStunKind(action: CombatAction): FromStunKind | undefined {
   if (action.kind !== 'stun') return undefined;
+  // An identity `find`: it narrows `action.stun` to the eligible kinds without a cast.
   return FROM_STUN_KINDS.find((kind) => kind === action.stun);
 }
 
