@@ -775,6 +775,37 @@ export const MOVE_CLIPS: Readonly<Record<string, ClipData>> = {
     },
     attachments: STAFF,
   }),
+  /**
+   * 4 / 3 / 20: a shove out of the guard, the staff thrust level at waist height. Active: about
+   * (35, 80) to (91, 80).
+   */
+  'guard-cancel': defineClip('guard-cancel', 27, {
+    bones: {
+      hips: {
+        translation: [key(0, at(-5, 90)), key(4, at(8, 86)), key(6, at(8, 86)), key(27, at(0, 90))],
+      },
+      spine: { rotation: [key(0, 15), key(4, -20), key(6, -20), key(27, 0)] },
+      'upper-arm-right': { rotation: [key(0, -120), key(4, -150), key(6, -150), key(27, -150)] },
+      'hand-right': { rotation: [key(0, 30), key(4, 70), key(6, 70), key(27, 60)] },
+    },
+    attachments: STAFF,
+  }),
+  /**
+   * 3 / 3 / 24: the fighter springs upright out of the recoil and throws both arms wide, the
+   * staff raised, the face angry; the blast is all around it.
+   */
+  burst: defineClip('burst', 30, {
+    bones: {
+      hips: {
+        translation: [key(0, at(0, 85)), key(3, at(0, 97)), key(5, at(0, 97)), key(30, at(0, 90))],
+      },
+      spine: { rotation: [key(0, 20), key(3, -5), key(5, -5), key(30, 0)] },
+      'upper-arm-left': { rotation: [key(0, -150), key(3, -20), key(5, -20), key(30, -170)] },
+      'upper-arm-right': { rotation: [key(0, -150), key(3, -60), key(5, -60), key(30, -150)] },
+      'hand-right': { rotation: [key(0, 60), key(3, 20), key(5, 20), key(30, 60)] },
+    },
+    attachments: { ...STAFF, ...ANGRY },
+  }),
 };
 
 /**

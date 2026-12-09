@@ -1047,8 +1047,11 @@ describe('hashState', () => {
     // Re-pinned for M2b.06: `schemaVersion` is 6; the two states again did not change (they
     // declare no resources, so they have no `resources` entry; with version 5 in the text they
     // still hash to 07dc2c5d and 3aa12e60).
-    expect(hashState(initial)).toBe('efaaa0ce');
-    expect(hashState(later)).toBe('976cc761');
+    // Re-pinned for M2b.09: `schemaVersion` is 7; the two states again did not change (no move
+    // of theirs has `fromStun`; with version 6 in the text they still hash to efaaa0ce and
+    // 976cc761).
+    expect(hashState(initial)).toBe('7bcbf0f7');
+    expect(hashState(later)).toBe('4c70556a');
   });
 });
 

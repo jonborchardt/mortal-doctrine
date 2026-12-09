@@ -933,8 +933,8 @@ export const SUPER: CommandDefinition = {
 };
 
 /**
- * The move set's two resources: `meter` (0 of 100 at the start; spent by the super and the
- * heavy's costed cancel) and `focus` (1 of 3; nothing spends it).
+ * The move set's two resources: `meter` (0 of 100 at the start; spent by the super, the heavy's
+ * costed cancel and the guard cancel) and `focus` (1 of 3; spent by the burst).
  */
 export const MOVE_SET_RESOURCES: NonNullable<FighterCombatData['resources']> = [
   { id: 'meter', max: 100, start: 0 },
@@ -995,10 +995,105 @@ export const MOVE_SET_HEAVY: Move = {
 };
 
 /**
+ * A4 + A6 pressed within 3 frames of each other: the move set's `burst`. The press that completes
+ * it also fires `lunge` or `launcher` (both when they are pressed on the same frame).
+ */
+export const BURST: CommandDefinition = {
+  id: 'burst',
+  trigger: { buttons: ['A4', 'A6'], edge: 'press', chordWindow: 3 },
+  maxFrames: 1,
+};
+
+/**
+ * A3 + A4 pressed within 3 frames of each other: the move set's `guard-cancel`. The press that
+ * completes it also fires `heavy` or `lunge` (both when they are pressed on the same frame).
+ */
+export const GUARD_CANCEL: CommandDefinition = {
+  id: 'guard-cancel',
+  trigger: { buttons: ['A3', 'A4'], edge: 'press', chordWindow: 3 },
+  maxFrames: 1,
+};
+
+/**
+ * Standing `burst` (A4 + A6): 3 / 3 / 24 (30 frames), a `mid` all around the fighter (6000 behind
+ * to 11000 in front), 20 damage, knocking a grounded defender down for 30 frames. It starts out
+ * of `hitstun` for 1 `focus` (`fromStun.hitstun`): the answer to an attacker who keeps attacking.
+ * Blocked, it is 18 frames behind. Last in the move set, it never starts from neutral there: the
+ * lunge or the launcher, which its input also fires, comes first.
+ */
+export const MOVE_SET_BURST: Move = {
+  id: 'burst',
+  command: 'burst',
+  stance: 'standing',
+  startup: 3,
+  active: 3,
+  recovery: 24,
+  hitboxes: [
+    {
+      from: 3,
+      to: 5,
+      boxes: [
+        {
+          x: -6000,
+          y: 2000,
+          width: 17_000,
+          height: 12_000,
+          group: 0,
+          damage: 20,
+          ...reaction(6, 20, 1200, 500, 900),
+          ...guard('mid', 8, 300, 0),
+          knockdown: { on: 'hit', frames: 30 },
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+  fromStun: { hitstun: { cost: { resource: 'focus', amount: 1 } } },
+};
+
+/**
+ * Standing `guard-cancel` (A3 + A4): 4 / 3 / 20 (27 frames), a `mid` shove, 40 damage. It starts
+ * out of `blockstun` for 25 `meter` (`fromStun.blockstun`): the answer to an attacker who keeps
+ * attacking into a guard. Blocked, it is 14 frames behind. Last but one in the move set, it never
+ * starts from neutral there: the heavy or the lunge, which its input also fires, comes first.
+ */
+export const MOVE_SET_GUARD_CANCEL: Move = {
+  id: 'guard-cancel',
+  command: 'guard-cancel',
+  stance: 'standing',
+  startup: 4,
+  active: 3,
+  recovery: 20,
+  hitboxes: [
+    {
+      from: 4,
+      to: 6,
+      boxes: [
+        {
+          x: 2000,
+          y: 5000,
+          width: 9000,
+          height: 6000,
+          group: 0,
+          damage: 40,
+          ...reaction(5, 24, 1200, 400, 900),
+          ...guard('mid', 8, 400, 2),
+        },
+      ],
+    },
+  ],
+  hurtboxes: [],
+  cancels: [],
+  fromStun: { blockstun: { cost: { resource: 'meter', amount: 25 } } },
+};
+
+/**
  * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy`, the `special` motion
  * (quarter-circle forward + A2, which also fires `kick`), the `super` motion (quarter-circle
- * forward + A1, which also fires `punch`), A4 `lunge`, A6 `launcher`, A5 `throw` and back + A5
- * `back-throw` (which also fires `throw`).
+ * forward + A1, which also fires `punch`), A4 `lunge`, A6 `launcher`, A5 `throw`, back + A5
+ * `back-throw` (which also fires `throw`), and the chords A3 + A4 `guard-cancel` and A4 + A6
+ * `burst` (each also fires its buttons' own commands).
  */
 export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
   ...FIXTURE_COMMANDS,
@@ -1008,10 +1103,12 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
   LAUNCHER,
   THROW,
   BACK_THROW,
+  GUARD_CANCEL,
+  BURST,
 ];
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): fourteen moves, a 5-frame buffer,
+ * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): sixteen moves, a 5-frame buffer,
  * 6 frames of throw protection, hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
  * crouching) and the two `MOVE_SET_RESOURCES`. `light` is the chain fixture's move and `heavy`
  * and `special` are the chain fixture's with one more cancel each, so light → heavy → special
@@ -1022,6 +1119,9 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
  * before `throw`, so back + A5 (which fires both commands) throws backwards. `wall-bounce` and
  * `ground-bounce` are the crouching moves of the `lunge` and `launcher` commands (no other move
  * has those command and stance pairs, so their place in the list decides nothing).
+ * `guard-cancel` and `burst` come last: they start out of `blockstun` (25 `meter`) and `hitstun`
+ * (1 `focus`), where no other move can, and never from neutral, where the standing move of one
+ * of their buttons (heavy, lunge) always comes first.
  */
 export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
   maxHealth: 1000,
@@ -1041,6 +1141,8 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
     MOVE_SET_THROW,
     MOVE_SET_WALL_BOUNCE,
     MOVE_SET_GROUND_BOUNCE,
+    MOVE_SET_GUARD_CANCEL,
+    MOVE_SET_BURST,
   ],
   throwProtection: 6,
   resources: MOVE_SET_RESOURCES,
