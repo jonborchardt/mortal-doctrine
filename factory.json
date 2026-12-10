@@ -14,7 +14,8 @@
       {
         "id": "test-e2e",
         "command": "pnpm",
-        "args": ["test:e2e"]
+        "args": ["test:e2e"],
+        "timeoutMs": 1200000
       }
     ]
   }
