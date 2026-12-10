@@ -51,7 +51,8 @@ conversation.
 
 - Not a licence to imitate other games. Do not add a system (parries, a shared tug-of-war
   resource, a burst) because successful fighting games have one. Each universal mechanic needs
-  its own rationale against the objectives above (#340).
+  its own rationale against the objectives above; the ones the game has, and why, are in
+  [universal-mechanics.md](universal-mechanics.md) (#340).
 - Not a reason to build general machinery early. The engine provides bounded, typed capabilities
   (see the roadmap's [M3 planning input](roadmap.md#m3-planning-input-character-state-and-rules));
   a scripting language or rules engine is justified only by actual character requirements.
