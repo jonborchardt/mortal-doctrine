@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLab } from './lab';
 
 const INPUT_LAB = '/labs/input';
 
@@ -39,7 +40,7 @@ async function setGamepads(page: Page, pads: readonly (PadState | null)[]) {
 
 /** Pauses and resets, so the sampled-frame readouts start empty at tick 0. */
 async function pausedAtZero(page: Page) {
-  await page.goto(INPUT_LAB);
+  await openLab(page, INPUT_LAB, 'Input Lab');
   const tick = page.getByTestId('input-tick');
   await expect.poll(async () => Number(await tick.textContent())).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Pause' }).click();
@@ -53,7 +54,7 @@ test('input lab is linked from navigation and loads directly', async ({ page }) 
     page.getByRole('navigation', { name: 'Labs' }).getByRole('link', { name: 'Input Lab' }),
   ).toHaveAttribute('href', INPUT_LAB);
 
-  await page.goto(INPUT_LAB);
+  await openLab(page, INPUT_LAB, 'Input Lab');
   await expect(page.getByRole('heading', { name: 'Input Lab' })).toBeVisible();
   await expect(page.getByTestId('input-raw-p1')).toContainText('keys none');
   await expect(page.getByTestId('input-raw-p2')).toContainText('gamepad 0: not connected');
@@ -165,7 +166,7 @@ test('both players are active at once without crosstalk', async ({ page }, testI
 
 test('bound keys do not scroll the page; unbound keys still do', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 300 });
-  await page.goto(INPUT_LAB);
+  await openLab(page, INPUT_LAB, 'Input Lab');
   await expect(page.getByRole('heading', { name: 'Input Lab' })).toBeVisible();
   // Make sure the page is scrollable regardless of the lab's height.
   await page.addStyleTag({ content: 'body { min-height: 5000px; }' });

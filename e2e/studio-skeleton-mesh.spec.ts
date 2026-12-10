@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectColours, type Point, type Rgb } from './canvas';
+import { openLab } from './lab';
 
 // The Skeleton Lab's rendered view: a 520×420 canvas at 2 px per world unit with the rig origin
 // at (260, 390). The "Mesh limb" fixture is a strip 20 units thick from (-60, 100) to (60, 100),
@@ -15,7 +16,7 @@ const BENT_TIP = at(0, 145);
 test('rotating the joint bends the skinned mesh limb', async ({ page }, testInfo) => {
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
-  await page.goto('/labs/skeleton');
+  await openLab(page, '/labs/skeleton', 'Skeleton Lab');
   await page.getByLabel('Fixture rig').selectOption({ label: 'Mesh limb' });
   await expect(page.getByTestId('skeleton-view').locator('[data-bone]')).toHaveCount(2);
 

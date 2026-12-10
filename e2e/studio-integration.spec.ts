@@ -318,8 +318,10 @@ test('the combat boxes toggle draws the pushboxes over the match and they follow
 });
 
 /** Runs one paused tick and waits for its drawn frame. */
+// Focus + Enter, not click: clicks re-run actionability on the WebGL-redrawn page (0345).
 async function stepTo(page: Page, frame: number) {
-  await button(page, 'Step').click();
+  await button(page, 'Step').focus();
+  await page.keyboard.press('Enter');
   await expect(readout(page, 'frame')).toHaveText(String(frame));
 }
 

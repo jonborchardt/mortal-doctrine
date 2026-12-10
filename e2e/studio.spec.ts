@@ -4,6 +4,19 @@ import { arenaCanvas, expectColours, type Point, type Rgb } from './canvas';
 const SIMULATION_LAB = '/labs/simulation';
 const readFrame = async (frame: Locator) => Number(await frame.textContent());
 
+/** Loads the lab and waits for it to mount and its controls to be usable. */
+async function openLab(page: Page) {
+  await page.goto(SIMULATION_LAB);
+  // The lab is a lazy chunk and its controls stay disabled until the renderer is initialised:
+  // `goto` resolves before either, which can take longer than the default 5 s `expect` budget
+  // under full-suite load. Waiting here keeps later assertions measuring only their own behaviour
+  // (ticket 0338).
+  await expect(page.getByRole('heading', { name: 'Simulation Lab' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeEnabled({ timeout: 30_000 });
+}
+
 async function pausedAt(page: Page): Promise<number> {
   const frame = page.getByTestId('sim-frame');
   await expect.poll(() => readFrame(frame)).toBeGreaterThan(0);
@@ -38,7 +51,7 @@ test('unknown lab routes report not found', async ({ page }) => {
 test('simulation lab loads directly with exactly one canvas and live diagnostics', async ({
   page,
 }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   // React StrictMode mounts, unmounts and remounts in development: a leaked renderer would
   // leave a second canvas behind.
   await expect(page.getByTestId('arena').locator('canvas')).toHaveCount(1);
@@ -47,7 +60,7 @@ test('simulation lab loads directly with exactly one canvas and live diagnostics
 });
 
 test('pauses, steps one frame, resets and resumes the simulation', async ({ page }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   const frame = page.getByTestId('sim-frame');
   const state = page.getByTestId('sim-state');
 
@@ -69,7 +82,7 @@ test('pauses, steps one frame, resets and resumes the simulation', async ({ page
 });
 
 test('step applies held keyboard input to player one', async ({ page }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await pausedAt(page);
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(page.getByTestId('sim-state')).toContainText('"x": 24000');
@@ -81,7 +94,7 @@ test('step applies held keyboard input to player one', async ({ page }) => {
 });
 
 test('a key tapped between ticks is applied to exactly one step', async ({ page }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await pausedAt(page);
   await page.getByRole('button', { name: 'Reset' }).click();
   const state = page.getByTestId('sim-state');
@@ -101,7 +114,7 @@ test('a key tapped between ticks is applied to exactly one step', async ({ page 
 test('shows seed, RNG state, raw input history and wall-contact events; Reset clears them', async ({
   page,
 }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await pausedAt(page);
   await page.getByRole('button', { name: 'Reset' }).click();
   const frame = page.getByTestId('sim-frame');
@@ -119,12 +132,13 @@ test('shows seed, RNG state, raw input history and wall-contact events; Reset cl
 
   // Player one starts at x 240 and walks 4 per tick: the 53rd step (frame 52) reaches the edge.
   // Advance 10 five times, then single steps: a round-trip per tick overran the test timeout on a
-  // loaded machine (0313). Enter is unbound, so it never enters the input history.
-  const advance = page.getByRole('button', { name: 'Advance 10' });
+  // loaded machine (0313). Advance 10 is pressed with Enter on the focused button, not clicked
+  // (0313, 0345). Enter is unbound, so it never enters the input history.
   const step = page.getByRole('button', { name: 'Step' });
   await expect(step).toBeEnabled();
   await page.keyboard.down('KeyA');
-  for (let i = 0; i < 5; i++) await advance.click();
+  await page.getByRole('button', { name: 'Advance 10' }).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
   await step.focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
   await page.keyboard.up('KeyA');
@@ -152,7 +166,7 @@ test('shows seed, RNG state, raw input history and wall-contact events; Reset cl
 });
 
 test('Advance 10 runs ten ticks with the held input', async ({ page }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await pausedAt(page);
   await page.getByRole('button', { name: 'Reset' }).click();
   const state = page.getByTestId('sim-state');
@@ -221,7 +235,7 @@ const fixtureById = async (page: Page, id: number) =>
 test('registered renderables draw in the layer they name, composited in declared order', async ({
   page,
 }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await pausedAt(page);
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(page.getByTestId('sim-frame')).toHaveText('0');
@@ -259,7 +273,7 @@ test('registered renderables draw in the layer they name, composited in declared
 });
 
 test('texture resolution selects the fixture texture logical size', async ({ page }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   const size = page.getByTestId('fixture-size');
   await expect(size).toHaveText('off');
   await fixtureSelect(page).selectOption('effects');
@@ -274,7 +288,7 @@ test('a texture that fails to load reports its id and URL without leaking a canv
   page,
 }) => {
   await page.route('**/fixture-block@2x.png', (route) => route.fulfill({ status: 404 }));
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await expect(arenaCanvas(page)).toHaveCount(1);
   await fixtureSelect(page).selectOption('effects');
   const error = page.getByTestId('fixture-error');
@@ -287,7 +301,7 @@ test('a texture that fails to load reports its id and URL without leaking a canv
 test('the viewport select recreates the loop at the chosen size, leaving one canvas', async ({
   page,
 }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await expect(arenaCanvas(page)).toHaveCount(1);
   await expect(arenaCanvas(page)).toHaveAttribute('width', '960');
   await expect(arenaCanvas(page)).toHaveAttribute('height', '540');
@@ -301,7 +315,7 @@ test('the viewport select recreates the loop at the chosen size, leaving one can
 test('destroying a loop tears down its registered renderable and releases its textures', async ({
   page,
 }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   await fixtureSelect(page).selectOption('effects');
   await expect.poll(async () => (await latestFixture(page))?.updates ?? 0).toBeGreaterThan(0);
   const old = await latestFixture(page);
@@ -328,7 +342,7 @@ test('destroying a loop tears down its registered renderable and releases its te
 test('gameplay arrow keys on a focused lab select change neither the select nor the viewport', async ({
   page,
 }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   const paused = await pausedAt(page);
   for (const [label, value] of [
     ['Viewport', '960x540'],
@@ -346,7 +360,7 @@ test('gameplay arrow keys on a focused lab select change neither the select nor 
 });
 
 test('the interpolation checkbox switches the alpha readout', async ({ page }) => {
-  await page.goto(SIMULATION_LAB);
+  await openLab(page);
   const alpha = page.getByTestId('render-alpha');
   const checkbox = page.getByLabel('Interpolation');
   await expect(alpha).toHaveText('off');

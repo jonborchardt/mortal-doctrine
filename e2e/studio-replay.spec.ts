@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLab } from './lab';
 
 const REPLAY_LAB = '/labs/replay';
 const INITIAL_X = '24000';
@@ -9,7 +10,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function recordWalk(page: Page) {
   const frame = page.getByTestId('replay-frame');
   const mode = page.getByTestId('replay-mode');
-  await page.goto(REPLAY_LAB);
+  await openLab(page, REPLAY_LAB, 'Replay Lab');
   await expect(mode).toHaveText('idle');
   // Held before Record, so every recorded tick walks right.
   await page.keyboard.down('KeyD');
@@ -51,7 +52,7 @@ test('replay lab is linked from the navigation and loads with exactly one canvas
     page.getByRole('navigation', { name: 'Labs' }).getByRole('link', { name: 'Replay Lab' }),
   ).toHaveAttribute('href', REPLAY_LAB);
 
-  await page.goto(REPLAY_LAB);
+  await openLab(page, REPLAY_LAB, 'Replay Lab');
   await expect(page.getByRole('heading', { name: 'Replay Lab' })).toBeVisible();
   // React StrictMode mounts, unmounts and remounts in development: a leaked renderer would
   // leave a second canvas behind.
@@ -159,7 +160,7 @@ test('an imported replay with a changed input frame stops at the next checksum',
 });
 
 test('typing bound keys into the replay JSON box still enters text', async ({ page }) => {
-  await page.goto(REPLAY_LAB);
+  await openLab(page, REPLAY_LAB, 'Replay Lab');
   const json = page.getByLabel('Replay JSON');
   await json.click();
   await json.pressSequentially('wasd123');
