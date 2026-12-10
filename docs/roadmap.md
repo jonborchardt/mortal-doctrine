@@ -243,8 +243,9 @@ are requirements on the character format and the Character Lab, not a backlog.
 
 ## Planning input for M4 and later
 
-- **M4.** The universal mechanics and the resource economy are an open design decision (#340),
-  made before the M4 backlog is written. Each initial fighter needs evidence of at least two
+- **M4.** The universal mechanics and the resource economy are decided in
+  [universal-mechanics.md](universal-mechanics.md) (#340); the M4 backlog follows from its last
+  section. Each initial fighter needs evidence of at least two
   meaningfully different, potentially competitive playstyles. Actual competitive viability is a
   playtesting question; automated tests cannot establish it.
 - **M5 and later balance tooling** includes combo graph exploration, resource efficiency, move
