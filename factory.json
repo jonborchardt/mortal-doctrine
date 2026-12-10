@@ -17,6 +17,11 @@
         "args": ["test:e2e"],
         "timeoutMs": 1200000
       }
-    ]
+    ],
+    "regression": {
+      "command": "node",
+      "args": ["scripts/regression.ts"],
+      "timeoutMs": 1800000
+    }
   }
 }
