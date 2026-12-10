@@ -138,6 +138,12 @@ export function App() {
               <td>3</td>
               <td>RB</td>
             </tr>
+            <tr>
+              <th scope="row">Lunge (moves forward; wall bounce when crouching)</th>
+              <td>J</td>
+              <td>4</td>
+              <td>A</td>
+            </tr>
           </tbody>
         </table>
         <p>
