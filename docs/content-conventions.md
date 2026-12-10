@@ -58,8 +58,42 @@ expected.
 - Visual assets (textures, atlases) live in files referenced by manifest, never inlined into
   TypeScript (small test fixtures excepted).
 - Replacing art must not require engine changes.
-- Part textures (`scripts/mannequin-art/`): the pivot is at the image's left centre, +x along
-  the bone. A parent part overlaps its child with a round cover, drawn under the child.
+- Part textures follow [Character art](#character-art).
+
+## Character art
+
+Direction decided 2026-11-29; readability rules from the review of 2026-11-30
+([design-principles.md](design-principles.md)). The reference example is the placeholder
+mannequin in `scripts/mannequin-art/` (#319); the general intent and the visual references are in
+the roadmap's [M3 planning input: character artwork](roadmap.md#m3-planning-input-character-artwork).
+
+- **Cutout/puppet style.** A character is a set of part textures, one per articulated part,
+  attached to the 2D skeletal rig and moved by it. Never whole-pose or frame-by-frame sheets.
+- **Source.** Vector art authored as code (SVG), rasterized to PNG part textures
+  (`node scripts/mannequin-art.ts`, see [development.md](development.md#placeholder-mannequin-art)).
+  No image generator or hand-painted raster for the first fighters. The pipeline consumes only
+  PNG part textures, so generated or commissioned art can replace a character later without
+  engine changes.
+- **Complexity.** Each part is built from dozens of shapes (roughly 50-100 or more): layered
+  shading, folds, stitching, straps, buckles, plates, rivets, engraving and highlights, all
+  clipped to the part's silhouette. A fighter has about 14-16 parts and roughly a thousand
+  shapes. These numbers are guidance, not limits.
+- **Silhouette first.** Work on each part's outline (muscle, drape, asymmetry) before its
+  surface. The trial leg showed that a plain tube outline still reads as a decorated tube, however
+  much detail it carries.
+- **Joints.** Each part is authored in local space with its pivot at the origin, which is the
+  image's left centre, and +x along the bone. A part extends past its pivot to overlap its
+  neighbour. A parent ends in a round joint cover centred on the child's pivot and drawn under the
+  child; the child may continue the cover on top (the shin's knee pad continues the thigh's knee
+  cover). Parts must hold up in stand, knee-raise and deep-crouch poses with plain rotation, with
+  no gap or seam at a joint.
+- **Animation readability.** Players read opponents by pose and timing:
+  - Key poses (startup, first active frame, recovery) have recognizable anticipation and a
+    distinct silhouette, with timing that matches the move's frame data. Pose outline comes
+    before surface detail.
+  - Deliberate ambiguity (shared startup, feints, mix-ups) is allowed. Each instance is a
+    decision recorded in the move's authoring notes; an unrecorded look-alike is a defect.
+  - Review evidence for a character's moves shows the key poses side by side.
 
 ## Moves and boxes
 

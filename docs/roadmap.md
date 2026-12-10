@@ -156,13 +156,12 @@ combat engine runs as one system. M2b is done: the extended mechanics run togeth
 | Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                                                                                                                                                                                                                                                                                                                                                      |
 | Animation authoring view                 | gap    | The Animation Lab does not draw with the Pixi skeletal renderer #219                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Character art                            | gap    | Art direction #240; detailed placeholder part textures #319                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `scripts/mannequin-art/` #319                                                                                                                                                                                                                                                                                                                                                                        |
 | Extended combat mechanics                | done   | Lunges #321, knockdown #322, throws #323, counter-hit and bounces #324, air block and proximity guard #325, resources #326, actions out of stun #339, projectiles #327, together in the sandbox #328: `sandbox-m2b-scenarios.test.ts` (combined scenarios, each deterministic, restorable mid-mechanic and replayed), `sandbox-counterplay.test.ts` (counterplay for each core option), `sandbox-coverage.test.ts` (every action and stun kind through the sandbox, HUD, overlay and readouts) |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
 
 - **#219** Animation Lab: draw with the Pixi skeletal renderer.
-- **#240**, **#319** Character art direction and the placeholder part textures.
 
 What the character format now has to describe, beyond M2's moves, boxes, reactions, guard
 levels and cancels (each as `fighterCombatDataSchema` validates it; the sections named are the
@@ -191,9 +190,10 @@ Integration Lab covers whole-match record and playback.
 
 ## M3 planning input: character artwork
 
-Intent recorded for M3 planning. Nothing here is implemented, specified or scheduled yet, and no
-assets exist. It should inform the eventual art production guidelines, asset specifications and
-character authoring workflow.
+Intent recorded for M3 planning. The binding convention is
+[Character art](content-conventions.md#character-art) in the content conventions; the placeholder
+part textures in `scripts/mannequin-art/` (#319) are its worked example. The intent below informs
+the art production of the M3 fighters.
 
 Character artwork is designed for modular 2D skeletal animation and ragdoll movement: texture
 atlases of independently articulated body parts, not complete character poses or frame-by-frame
@@ -237,7 +237,8 @@ are requirements on the character format and the Character Lab, not a backlog.
   frame-steppable animation poses, so routes and readability can be reviewed.
 - **No generalized scripting language or rules engine** unless actual character requirements
   demonstrate that one is necessary.
-- **Animation readability** is an authoring requirement (#240): recognizable anticipation,
+- **Animation readability** is an authoring requirement (#240,
+  [Character art](content-conventions.md#character-art)): recognizable anticipation,
   silhouettes and timing, with deliberate ambiguity distinguished from poor communication.
 
 ## Planning input for M4 and later
