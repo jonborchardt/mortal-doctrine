@@ -25,8 +25,9 @@ export async function expectBindings(page: Page) {
     [/^Crouch/, ['S or ↓', 'Numpad 5', 'Down']],
     [/^Light \(low when crouching\)/, ['U', '1', 'X']],
     [/^Overhead \(jump attack in the air\)/, ['I', '2', 'Y']],
-    [/^Heavy/, ['O', '3', 'RB']],
+    [/^Heavy \(sweep when crouching\)/, ['O', '3', 'RB']],
     [/^Lunge/, ['J', '4', 'A']],
+    [/^Launcher/, ['L', '6', 'RT']],
   ];
   for (const [name, cells] of rows) {
     await expect(bindings.getByRole('row', { name }).getByRole('cell'), String(name)).toHaveText(

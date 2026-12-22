@@ -17,3 +17,10 @@ export {
   type InputProvider,
   type SimulationRunner,
 } from './runner';
+export {
+  characterDefinitionSchema,
+  parseCharacterDefinition,
+  type CharacterDefinition,
+  type CharacterDefinitionData,
+  type CharacterGameplay,
+} from './character';

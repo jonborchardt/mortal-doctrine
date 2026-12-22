@@ -2,7 +2,8 @@
 
 **Layer:** `presentation` · **May depend on:** `renderer`, `skeleton-renderer`, `arena`, `effects`,
 `camera` (the systems it composes), `simulation`, `movement`, `animation`, `rig` (types only),
-`combat` (with `movement`, the box queries `combatBoxes`, `projectileBoxes`, `pushboxOf`; `moveFrames` for the clip-coverage check), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay and the HUD);
+`combat` (with `movement`, the box queries `combatBoxes`, `projectileBoxes`, `pushboxOf`; `moveFrames` for the clip-coverage check), `sim-core` (`SUBUNITS_PER_UNIT`), `pixi.js` (the overlay and the HUD),
+`zod` (to build the full character definition schema, which composes the simulation, rig and clip schemas; see "Character definition");
 `./testing` also uses `audio`, `commands` and the other packages' `./testing` fixtures.
 
 The match as it is shown: the one composition of the M1 presentation systems, used by
@@ -40,10 +41,14 @@ its clips remain the caller's, content); round timer, names and portraits in the
 | `ClipTable`, `StanceClips`                                                   | A character's loaded clips by the state they show: `moves` (a map by move id) and, all required, `hitstun` and `blockstun` (each `{ standing, crouching }`), `airStun`, `landing`, `falling`, `down`, `wakeup`, `throws` (a map by throw move id: the paired sequence), `thrown`, `idle`, `walk`, `crouch`, `air`. A table missing a stun or neutral clip does not typecheck. |
 | `clipFor(table, state, player)`, `poseFor(table, state, player)`             | The pose mapping over a clip table: `clipFor` is `{ clip, frame }` for a fighter in a snapshot, `poseFor` that clip sampled there (see "Pose mapping"). Pure. Give `(state, player) => poseFor(table, state, player)` to `createPresenter` as `pose`.                                                                                                                         |
 | `clipCoverage(moves, table)`                                                 | The problems (strings naming the move) that keep a clip table from covering a move set, empty when covered: a move with no clip, a move clip whose duration is not `moveFrames(move)`, and the same for a throw move's `throws` clip against its `throw.frames`. Stun and neutral coverage is the `ClipTable` type's; a clip for a move outside the set is not a problem.     |
+| `fullCharacterDefinitionSchema`, `FullCharacterDefinitionData`               | The full character definition (see "Character definition"): the simulation base schema with `presentation: { rig, clips }` required, strict; its input type.                                                                                                                                                                                                                  |
+| `loadCharacter(data)`, `LoadedCharacter`                                     | Validates and loads a definition: `{ gameplay, rig, clips, manifestUrl }`, the parsed gameplay part, the runtime `Rig`, the `ClipTable` and `/content/character-<id>/manifest.json`. Throws naming the path of every problem. Pure.                                                                                                                                           |
+| `checkCharacterTextures(character, textures)`                                | Checks a loaded character against its parsed asset manifest (the record `parseTextureManifest` returns): throws naming each rig attachment that has no texture of its id.                                                                                                                                                                                                     |
 | `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                                                                                                                   |
 | `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` and `airBlock` on both fighters' combat data: free play, health refills when a combo against a fighter ends, and air blocking is on. For `apps/game` and the Combat Sandbox; the Integration Lab keeps `SESSION_OPTIONS`.                                                                                                           |
 | `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                                                                                                           |
 | `CLIPS` (`./testing`)                                                        | The placeholder `ClipTable`: the `@mortal-doctrine/animation/testing` clips (`MOVE_CLIPS` by move id, `THROW_CLIPS` by throw move id, the stun clips and `THROWN`, walk cycle, raised staff) plus an idle and a crouch clip.                                                                                                                                                  |
+| `MANNEQUIN_CHARACTER` (`./testing`)                                          | The full mannequin character definition: the simulation fixture `GAMEPLAY_CHARACTER` plus `STAGE`'s rig and the clip data `CLIPS` is built from, as authored data. `loadCharacter` gives back `STAGE.rig` and `CLIPS`. Nothing is built from it yet.                                                                                                                          |
 | `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `clipFor` and `poseFor` over `CLIPS`, as `(state, player)`.                                                                                                                                                                                                                                                                                     |
 | `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                                                                                                             |
 | `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`)                            | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them.                                                                                                                                                                                                        |
@@ -133,7 +138,9 @@ bottom `fighter.y`) and the renderer's `worldToScreen`: a world box maps to its 
 `worldToScreen(view, x, y + height)` and its size in sub-units / `SUBUNITS_PER_UNIT` × `view.scale`.
 The overlay draws each box as an opaque 3 px outline in its `BOX_COLOURS` colour, from
 `frame.state` through `frame.view` (no interpolation: the boxes are the simulation's). It reads
-snapshots only. The throw box is not told apart by colour alone: it is drawn last (on top),
+snapshots only. The throw box alone has a dark casing (`#15131c`, 2 px on each side of its pink
+line, stroked underneath it), so its outline keeps at least 3:1 contrast on any background,
+including the green mid-block prop. The throw box is not told apart by colour alone: it is drawn last (on top),
 only on a throw move's active frames, as one box just in front of the thrower at chest height,
 and the lab legends name it. The placeholder throw poses (the thrower's swing, the thrown
 fighter's lifted body) can overlap the HUD band; M3's character clips replace them. The caller
@@ -185,6 +192,61 @@ same values:
   linger): that is a restart, a new recording or a replay. Drawing the same frame again changes
   nothing, so the HUD is frozen while the simulation is paused.
 
+## Character definition
+
+A character definition is the one value a character package exports: plain, JSON-serializable
+data. Its base format (`schemaVersion: 1`, `id`, `name`, `gameplay: { combat, commands,
+movement }`) belongs to `@mortal-doctrine/simulation` (its README, "Character definition"). This
+package adds the presentation part and loads the whole value. That is why it depends on `zod`: the
+full schema is built here from the simulation, rig and clip schemas.
+
+| Field                | Meaning                                                                                                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `presentation.rig`   | The authored rig (`rigDataSchema`, `@mortal-doctrine/rig`), rotations in degrees.                                                                                                                                                                     |
+| `presentation.clips` | The authored clips (`clipDataSchema`, `@mortal-doctrine/animation`, rotations in degrees), inline, under exactly the keys of `ClipTable`: `hitstun` and `blockstun` are `{ standing, crouching }`; `moves` and `throws` are records keyed by move id. |
+
+The full schema is strict where the definition adds a level (top level, `gameplay`,
+`presentation`, `clips` and the stance pairs): an unknown key is an error. There is no separate
+clip list, no constraints or meshes, and no manifest field. The asset manifest location is
+derived from `id`, never authored: `/content/character-<id>/manifest.json`, where the composing
+app serves the package's `assets/` (ADR 0008). An authored field could only repeat or contradict
+the id, so a `manifest` key is rejected like any unknown key.
+
+`loadCharacter(data)` runs, in this order, and throws one error listing every problem of the
+first stage that fails, each with its definition path:
+
+1. The gameplay parse, `parseCharacterDefinition`: the version, the base schema and "every move's
+   command exists" (`character.gameplay.combat.moves.<i>.command: unknown command "x"`).
+2. The full schema (`character.presentation.rig.bones.0.id: ...`).
+3. `loadRig` and `loadClip` for every clip. They do the one degrees-to-radians conversion; the
+   loader adds none. What they reject is reported under `character.presentation.rig` or the
+   clip's path. Then the cross-checks:
+   - every bone channel of every clip names a bone of the rig:
+     `character.presentation.clips.walk.bones.tail: unknown bone "tail" in clip "walk-cycle"`.
+     Bones only: a clip's slot ids are not checked here (`evaluate` rejects an unknown slot);
+   - `clipCoverage` reports nothing for `gameplay.combat.moves`. A problem is reported with
+     `clipCoverage`'s own text under `character.presentation.clips.moves.<moveId>`, or under
+     `character.presentation.clips.throws.<moveId>` for a throw's sequence clip.
+
+`checkCharacterTextures(character, textures)` is the one check that needs the manifest, so it is
+separate: call it once the manifest is loaded. It reads only texture ids, so it takes the record
+of `parseTextureManifest` (or the keys of loaded textures):
+`Invalid character textures (/content/character-monk/manifest.json): rig attachment "halo" has no texture "halo"`.
+
+```ts
+const character = loadCharacter(definition);
+const initial = createInitialState({
+  commands: character.gameplay.commands,
+  movement: [character.gameplay.movement, character.gameplay.movement],
+  combat: [character.gameplay.combat, character.gameplay.combat],
+});
+const pose = (state: SimulationState, player: 0 | 1) => poseFor(character.clips, state, player);
+const stageOptions = { ...rest, rig: character.rig, skeletonManifest: character.manifestUrl };
+```
+
+Nothing in the apps loads a definition yet (the game and the Combat Sandbox still use the
+`./testing` placeholder values), and no character package exists.
+
 ## Usage
 
 ```ts
@@ -227,6 +289,13 @@ mount.dispose();
   `tests/clip-table.types.test.ts` is type-level, checked by the package's `tsc`: a table without
   the crouching hitstun clip and one without the walk clip are compile errors
   (`@ts-expect-error`).
+- `tests/character.test.ts` covers the character definition through the public entry point: the
+  full fixture's parse is stable over a JSON round trip; `loadCharacter` gives the placeholder's
+  own rig and clip table (`STAGE.rig`, `CLIPS`) with degrees converted once, a manifest URL and
+  rig that fit `MatchStageOptions`, and poses the rig evaluates for idle and every move; each
+  rejection with its path (unknown command, move without a clip, wrong clip length, missing
+  throw clip, unknown bone, a rig or clip its own loader rejects, unknown version, invalid id,
+  unknown keys including `manifest`); and the texture check, passing and naming two attachments.
 - `tests/pose.test.ts` covers the placeholder fixture (valid move set, unique command ids) and
   the placeholder table through `fighterClip` and `fighterPose`: `clipCoverage` reports nothing
   for the fixture move set, each move clip's id is its move id and there is no other move clip,
