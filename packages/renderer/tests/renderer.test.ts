@@ -1,6 +1,14 @@
+import { DEFAULT_MOVEMENT_PARAMETERS } from '@mortal-doctrine/movement';
+import { InputBit } from '@mortal-doctrine/sim-core';
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
-import { blendFighterX, defaultView, parseTextureManifest, worldToScreen } from '../src/index';
+import {
+  blendFighterX,
+  defaultView,
+  parseTextureManifest,
+  placeholderFighterRect,
+  worldToScreen,
+} from '../src/index';
 
 describe('default view', () => {
   it.each([
@@ -58,6 +66,113 @@ describe('blendFighterX', () => {
     expect(blendFighterX(at(3, 1000), at(5, 1400), 0, 0.5)).toBe(1400);
     expect(blendFighterX(at(50, 1000), at(0, 1400), 0, 0.5)).toBe(1400);
     expect(blendFighterX(at(5, 1000), at(5, 1400), 0, 0.5)).toBe(1400);
+  });
+});
+
+describe('placeholderFighterRect', () => {
+  const view = defaultView(960, 540);
+  const withFighter = (
+    state: SimulationState,
+    changes: Partial<SimulationState['fighters'][0]>,
+  ): SimulationState => ({
+    ...state,
+    fighters: [{ ...state.fighters[0], ...changes }, state.fighters[1]],
+  });
+
+  it('draws a grounded standing fighter as its standing pushbox on the ground line', () => {
+    const state = createInitialState();
+    expect(placeholderFighterRect(view, state, 0)).toEqual({
+      x: 240,
+      y: 460,
+      width: 60,
+      height: 120,
+    });
+    expect(placeholderFighterRect(view, state, 1)).toEqual({
+      x: 720,
+      y: 460,
+      width: 60,
+      height: 120,
+    });
+  });
+
+  it('draws a crouching fighter at the crouching pushbox size, still on the ground line', () => {
+    const crouching = withFighter(createInitialState(), { crouching: true });
+    expect(placeholderFighterRect(view, crouching, 0)).toEqual({
+      x: 240,
+      y: 460,
+      width: 60,
+      height: 70,
+    });
+    // The same through `step` with down held.
+    const stepped = step(createInitialState(), [InputBit.DOWN, 0]).state;
+    expect(stepped.fighters[0].crouching).toBe(true);
+    expect(placeholderFighterRect(view, stepped, 0)).toEqual({
+      x: 240,
+      y: 460,
+      width: 60,
+      height: 70,
+    });
+  });
+
+  it('draws an airborne fighter at the airborne pushbox size with its feet at its y', () => {
+    const airborne = withFighter(createInitialState(), { grounded: false, y: 5000 });
+    expect(placeholderFighterRect(view, airborne, 0)).toEqual({
+      x: 240,
+      y: 410,
+      width: 40,
+      height: 80,
+    });
+    // One tick after a jump through `step`: y is the jump velocity, above the ground line.
+    const jumped = step(createInitialState(), [InputBit.UP, 0]).state;
+    const fighter = jumped.fighters[0];
+    expect(fighter.grounded).toBe(false);
+    expect(fighter.y).toBeGreaterThan(0);
+    const rect = placeholderFighterRect(view, jumped, 0);
+    expect(rect).toEqual({
+      x: 240,
+      y: worldToScreen(view, fighter.x, fighter.y).y,
+      width: 40,
+      height: 80,
+    });
+    expect(rect.y).toBeLessThan(460);
+  });
+
+  it('honours non-default pushboxes and a non-default view', () => {
+    const params = {
+      ...DEFAULT_MOVEMENT_PARAMETERS,
+      pushboxes: {
+        standing: { width: 8000, height: 15000 },
+        crouching: { width: 9000, height: 6000 },
+        airborne: { width: 5000, height: 10000 },
+      },
+    };
+    const state = createInitialState({ movement: [params, DEFAULT_MOVEMENT_PARAMETERS] });
+    const camera = { scale: 2, originX: -100, originY: 500 };
+    expect(placeholderFighterRect(camera, state, 0)).toEqual({
+      x: 380,
+      y: 500,
+      width: 160,
+      height: 300,
+    });
+    expect(placeholderFighterRect(camera, withFighter(state, { crouching: true }), 0)).toEqual({
+      x: 380,
+      y: 500,
+      width: 180,
+      height: 120,
+    });
+    expect(
+      placeholderFighterRect(camera, withFighter(state, { grounded: false, y: 3000 }), 0),
+    ).toEqual({ x: 380, y: 440, width: 100, height: 200 });
+    // Player two keeps the default pushbox.
+    expect(placeholderFighterRect(camera, state, 1)).toMatchObject({ width: 120, height: 240 });
+  });
+
+  it('uses the blended x when given a previous snapshot and alpha', () => {
+    const previous = createInitialState();
+    const current = step(previous, [InputBit.RIGHT, 0]).state;
+    const rect = placeholderFighterRect(view, current, 0, previous, 0.5);
+    expect(rect.x).toBe(worldToScreen(view, blendFighterX(previous, current, 0, 0.5), 0).x);
+    expect(rect.x).toBe(242);
   });
 });
 

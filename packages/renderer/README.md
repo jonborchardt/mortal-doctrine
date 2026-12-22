@@ -1,14 +1,18 @@
 # @mortal-doctrine/renderer
 
-**Layer:** `presentation` · **May depend on:** `simulation` (read-only state types,
-`FIGHTER_WIDTH`), `sim-core` (`SUBUNITS_PER_UNIT`), lower layers, `pixi.js`, `zod`.
+**Layer:** `presentation` · **May depend on:** `simulation` (read-only state types),
+`movement` (`pushboxOf`), `sim-core` (`SUBUNITS_PER_UNIT`), lower layers, `pixi.js`, `zod`.
 
 Rendering infrastructure that other presentation packages extend without editing it: a PixiJS
 application with a configurable logical viewport, a world→screen view (the camera hook), ordered
 named layers with a renderable registration API, a manifest texture loader and optional snapshot
 interpolation. Hosts own the frame loop: they subscribe with `onFrame`, advance their state
 source, then call `setView` and `render`.
-The placeholder floor and fighters are ordinary registered renderables.
+The placeholder floor and fighters are ordinary registered renderables. Each placeholder fighter
+is a rectangle with its bottom centre at the fighter's (`x`, `y`) and the size of its current
+pushbox (standing, crouching or airborne, `pushboxOf`), so jumps and crouches show.
+`placeholderFighterRect(view, current, player, previous?, alpha?)` is that geometry, Pixi-free:
+bottom-centre `x`, `y` and `width`, `height` in logical pixels.
 
 **Non-goals:** game logic, input devices, React, mutating simulation state. Camera behaviour,
 skeletal drawing, effects, arena art and HUD belong to later packages, which register renderables.
@@ -58,7 +62,8 @@ restore/seek is the consumer's job.
 
 **Interpolation:** `blendFighterX(previous, current, player, alpha)` lerps a fighter's x and
 snaps to the current x unless `previous` is exactly one frame behind (none, reset, seek). The
-placeholder fighters use it; nothing else is interpolated.
+placeholder fighters use it; nothing else is interpolated (their `y` and size snap to the
+current snapshot).
 
 ## Textures
 
@@ -87,10 +92,12 @@ URL's pending unload and uses its own `resolution`.
 
 ## Tests
 
-`pnpm --filter @mortal-doctrine/renderer test` (Vitest, Node) covers the view transform, blend
-and manifest parser, and (`tests/texture-sharing.test.ts`, with `fetch`, `document` and Pixi
+`pnpm --filter @mortal-doctrine/renderer test` (Vitest, Node) covers the view transform, blend,
+placeholder fighter rectangle (standing, crouching, airborne, through `step` and with custom
+pushboxes and view) and manifest parser, and (`tests/texture-sharing.test.ts`, with `fetch`, `document` and Pixi
 `Assets` stubbed) the counted texture handles: unload once with the last release, the
 same-resolution rule and failed loads. Tests import only the public entry `../src/index.ts`: PixiJS v8 loads in
 Node as long as no `Application` is created, so no `./testing` entry is needed. Drawing, layers,
 registration, texture loading and teardown need WebGL and are covered by Playwright (`e2e/`)
-through the game and the Simulation Lab (its fixture renderable).
+through the game and the Simulation Lab (its fixture renderable, and the placeholder fighter
+crouching and jumping).

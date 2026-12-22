@@ -272,6 +272,48 @@ test('registered renderables draw in the layer they name, composited in declared
     .toBeGreaterThan(whilePaused + 5);
 });
 
+// Player one's placeholder is its pushbox with the feet at its (x, y): standing 60×120 (y 340..460),
+// crouching 60×70 (y 390..460). UPPER is inside the standing body but above crouch height; FEET is
+// just above the ground line, left behind after one tick of a jump (feet 19.5 px up).
+const UPPER: Point = { x: 240, y: 360 };
+const FEET: Point = { x: 240, y: 455 };
+
+test('placeholder fighters draw from y and the current pushbox (crouch, jump)', async ({
+  page,
+}, testInfo) => {
+  await openLab(page);
+  await pausedAt(page);
+  await page.getByRole('button', { name: 'Reset' }).click();
+  const frame = page.getByTestId('sim-frame');
+  const state = page.getByTestId('sim-state');
+  const step = page.getByRole('button', { name: 'Step' });
+  await expect(frame).toHaveText('0');
+  await expectColours(page, [
+    { point: UPPER, colour: PLAYER_ONE },
+    { point: FEET, colour: PLAYER_ONE },
+  ]);
+
+  await page.keyboard.down('KeyS');
+  await step.click();
+  await page.keyboard.up('KeyS');
+  await expect(frame).toHaveText('1');
+  await expect(state).toContainText('"crouching": true');
+  await expectColours(page, [
+    { point: UPPER, colour: PLAYER_ONE, not: true },
+    { point: FEET, colour: PLAYER_ONE },
+  ]);
+  // Review evidence: player one crouching, then mid-jump.
+  await page.screenshot({ path: testInfo.outputPath('simulation-lab-crouch.png') });
+
+  await page.keyboard.down('KeyW');
+  await step.click();
+  await page.keyboard.up('KeyW');
+  await expect(frame).toHaveText('2');
+  await expect(state).toContainText('"grounded": false');
+  await expectColours(page, [{ point: FEET, colour: PLAYER_ONE, not: true }]);
+  await page.screenshot({ path: testInfo.outputPath('simulation-lab-jump.png') });
+});
+
 test('texture resolution selects the fixture texture logical size', async ({ page }) => {
   await openLab(page);
   const size = page.getByTestId('fixture-size');
