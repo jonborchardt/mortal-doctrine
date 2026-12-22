@@ -589,9 +589,9 @@ export function SandboxLab() {
         Set puts the chosen resource at the typed amount (clamped to its maximum; keys typed there
         do not drive the fighters). None of them is an input, so a recording does not repeat them.
         Named state reads each fighter&apos;s own flags, counters and modes, which only its moves
-        change and nothing reads yet: marked (a flag: the low sets it, the sweep clears it), streak
-        (0 to 3: a lunge hit adds 1, its block takes 1) as value/max, and stance (neutral, or fury
-        with the ticks left for 90 ticks after an overhead starts; hitstop does not count).
+        change: marked (a flag: the low sets it, the sweep clears it), streak (0 to 3: a lunge hit
+        adds 1, a blocked lunge subtracts 1) as value/max, and stance (neutral, or fury with the
+        ticks left for 90 ticks after an overhead starts; hitstop does not count).
       </p>
       {error && (
         <p role="alert" className="text-red-400">

@@ -575,13 +575,21 @@ export const fighterCombatDataSchema = z
     state: z.array(stateSchema).min(1).readonly().optional(),
   })
   .superRefine((data, ctx) => {
+    /** An issue at `<list>.<index>.id` when an earlier entry of `entries` has the same id. */
+    const duplicateId = (
+      list: 'resources' | 'state',
+      entries: readonly { readonly id: string }[],
+      index: number,
+    ) => {
+      const id = entries[index]?.id;
+      if (entries.findIndex((other) => other.id === id) === index) return;
+      ctx.addIssue({ code: 'custom', path: [list, index, 'id'], message: `duplicate id "${id}"` });
+    };
     const states = data.state ?? [];
     states.forEach((entry, index) => {
       const issue = (field: PropertyKey[], message: string) =>
         ctx.addIssue({ code: 'custom', path: ['state', index, ...field], message });
-      if (states.findIndex((other) => other.id === entry.id) !== index) {
-        issue(['id'], `duplicate id "${entry.id}"`);
-      }
+      duplicateId('state', states, index);
       if (entry.kind === 'counter') {
         if (entry.max <= entry.min) issue(['max'], `must be above min (${entry.min})`);
         else if (entry.start < entry.min || entry.start > entry.max) {
@@ -616,14 +624,8 @@ export const fighterCombatDataSchema = z
         }
       });
     const declared = data.resources ?? [];
-    declared.forEach(({ id, max, start }, index) => {
-      if (declared.findIndex((other) => other.id === id) !== index) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['resources', index, 'id'],
-          message: `duplicate id "${id}"`,
-        });
-      }
+    declared.forEach(({ max, start }, index) => {
+      duplicateId('resources', declared, index);
       if (start > max) {
         ctx.addIssue({
           code: 'custom',
@@ -972,16 +974,12 @@ const fighterCombatSchema = z
       const frames = entry.kind === 'mode' ? entry.frames : undefined;
       const stored = (state && ownValue(state, entry.id)) ?? 0;
       const away = frames !== undefined && stored !== 0;
-      const message =
-        timer && frames === undefined
-          ? `"${entry.id}" is not a timed mode`
-          : timer && !away
-            ? `"${entry.id}" is at its default`
-            : timer && frames !== undefined && timer > frames
-              ? `must be at most frames (${frames})`
-              : !timer && away
-                ? 'is missing'
-                : undefined;
+      let message: string | undefined;
+      if (timer && frames === undefined) message = `"${entry.id}" is not a timed mode`;
+      else if (timer && !away) message = `"${entry.id}" is at its default`;
+      else if (timer && frames !== undefined && timer > frames) {
+        message = `must be at most frames (${frames})`;
+      } else if (!timer && away) message = 'is missing';
       if (message) ctx.addIssue({ code: 'custom', path: ['stateTimers', entry.id], message });
     }
     for (const id of Object.keys(stateTimers ?? {})) {
@@ -1463,7 +1461,13 @@ function withState(
 
 /**
  * `fighter` after `effects`, in list order, pushing a `state-change` onto `events` for each one
- * that changes a stored value. The schema guarantees every effect fits its state.
+ * that changes a stored value. A counter `add` stops at the counter's bounds: the schema does not
+ * range-check its amount, so that `Math.min` / `Math.max` clamp runs on parsed data too. The
+ * `!entry || before === undefined` guard and the `Math.max(0, ...)` on `enter` are fallbacks for
+ * the unparsed path only: `initialCombat` and typed callers take typed data that no parse has
+ * checked, where an effect may name an undeclared state or an unknown mode value. On parsed data
+ * the schema guarantees every effect names a declared state and a known mode value, so neither
+ * fires.
  */
 function applyEffects(
   fighter: CombatSlice[number],

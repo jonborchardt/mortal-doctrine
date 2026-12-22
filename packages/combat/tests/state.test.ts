@@ -21,6 +21,7 @@ import {
   MOVE_SET_COMBAT_DATA,
   MOVE_SET_FIREBALL,
   MOVE_SET_STATE,
+  MOVE_SET_THROW_DATA,
 } from '../src/testing';
 
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
@@ -435,6 +436,22 @@ describe('onStart effects', () => {
     expect(fighter.stunUses).toEqual([{ move: 'escape', stun: 'hitstun', uses: 1 }]);
     expect(fighter.stateTimers).toEqual({ form: 5 });
     expect(fighter.throwProtected).toBe(3);
+    expectCanonical(result.slice);
+  });
+
+  it('apply to a throw move on its start tick, after its move-start', () => {
+    const grab = move('grab', [{ op: 'enter', state: 'form', value: 'b' }], {
+      throw: MOVE_SET_THROW_DATA,
+    });
+    const data = fighterCombatDataSchema.parse({ ...DATA, moves: [grab] });
+    const result = act(initialCombat([data, data]), ['grab']);
+    expect(result.events).toEqual([
+      { type: 'move-start', frame: 7, player: 0, move: 'grab' },
+      change('form', 1),
+    ]);
+    expect(result.slice[0].action).toMatchObject({ kind: 'move', move: 'grab' });
+    expect(result.slice[0].state).toEqual({ armed: 0, count: 1, form: 1, style: 0 });
+    expect(result.slice[0].stateTimers).toEqual({ form: 5 });
     expectCanonical(result.slice);
   });
 });
