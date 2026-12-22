@@ -5,7 +5,7 @@ import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterBoxes, FighterCombatData, Move, WorldBox } from './combat';
 
-const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
 const press = (id: string, button: 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6'): CommandDefinition => ({
   id,
@@ -1004,10 +1004,10 @@ export const MOVE_SET_RESOURCES: NonNullable<FighterCombatData['resources']> = [
 ];
 
 /**
- * The move set's named state (#542; nothing reads it yet): the flag `marked` (set by the `low`,
- * cleared by the `sweep`, on start), the counter `streak` (0..3; the `lunge` adds 1 on hit and
- * takes 1 on block) and the timed mode `stance` (`neutral` or, for 90 ticks after the `overhead`
- * starts, `fury`).
+ * The move set's named state (#542; `CONDITION_COMBAT_DATA`'s moves read it, #543): the flag
+ * `marked` (set by the `low`, cleared by the `sweep`, on start), the counter `streak` (0..3; the
+ * `lunge` adds 1 on hit and takes 1 on block) and the timed mode `stance` (`neutral` or, for 90
+ * ticks after the `overhead` starts, `fury`).
  */
 export const MOVE_SET_STATE: NonNullable<FighterCombatData['state']> = [
   { kind: 'counter', id: 'marked', min: 0, max: 1, start: 0 },
@@ -1281,3 +1281,119 @@ export const FIREBALL_SCENARIO: CombatScenario = {
   commands: MOVE_SET_COMMANDS,
   data: MOVE_SET_COMBAT_DATA,
 };
+
+/** A fixture move with no hitbox: 3 / 2 / 7 (12 frames). */
+const conditional = (id: string, command: string, stance: Move['stance']): Move => ({
+  id,
+  command,
+  stance,
+  startup: 3,
+  active: 2,
+  recovery: 7,
+  hitboxes: [],
+  hurtboxes: [],
+  cancels: [],
+});
+
+/** Crouching `kick` (down + A2) while the `stance` mode is `fury`: fixture (a), with the calm. */
+export const CONDITION_FURY_KICK: Move = {
+  ...conditional('fury-kick', 'kick', 'crouching'),
+  requires: [{ kind: 'mode', state: 'stance', value: 'fury' }],
+};
+
+/**
+ * Crouching `kick` (down + A2) while the `stance` mode is `neutral`: fixture (a). Starting it adds
+ * 1 to `streak`. On move frames 2..6 it cancels into the `sweep` (down + A3), but only while the
+ * `marked` flag is set: fixture (b). The sweep clears the flag as it starts.
+ */
+export const CONDITION_CALM_KICK: Move = {
+  ...conditional('calm-kick', 'kick', 'crouching'),
+  requires: [{ kind: 'mode', state: 'stance', value: 'neutral' }],
+  cancels: [
+    {
+      into: 'sweep',
+      from: 2,
+      to: 6,
+      on: 'always',
+      requires: [{ kind: 'counter', state: 'marked', compare: 'eq', value: 1 }],
+    },
+  ],
+  onStart: [{ op: 'add', state: 'streak', amount: 1 }],
+};
+
+/**
+ * Crouching `throw` command (down + A5; no throw): it starts only with a `streak` of at least 2,
+ * and clears the streak as it starts. Fixture (c).
+ */
+export const CONDITION_RELEASE: Move = {
+  ...conditional('release', 'throw', 'crouching'),
+  requires: [{ kind: 'counter', state: 'streak', compare: 'gte', value: 2 }],
+  onStart: [{ op: 'clear', state: 'streak' }],
+};
+
+/**
+ * Standing `punch` (A1) with at least 2 `focus`, of which it spends 1: fixture (d). With less,
+ * the same input starts the light, the next `punch` move in the list.
+ */
+export const CONDITION_FOCUS_JAB: Move = {
+  ...conditional('focus-jab', 'punch', 'standing'),
+  requires: [{ kind: 'resource', resource: 'focus', compare: 'gte', value: 2 }],
+  cost: { resource: 'focus', amount: 1 },
+};
+
+/**
+ * `MOVE_SET_COMBAT_DATA` (with `MOVE_SET_COMMANDS`) plus the four conditional moves (#543), for
+ * tests: the two crouching kicks and the `release` first, the `focus-jab` directly before the
+ * `light`, so the `super` motion still wins over its button.
+ */
+export const CONDITION_COMBAT_DATA: FighterCombatData = {
+  ...MOVE_SET_COMBAT_DATA,
+  moves: [
+    CONDITION_FURY_KICK,
+    CONDITION_CALM_KICK,
+    CONDITION_RELEASE,
+    ...MOVE_SET_COMBAT_DATA.moves.flatMap((move) =>
+      move === CHAIN_LIGHT ? [CONDITION_FOCUS_JAB, move] : [move],
+    ),
+  ],
+};
+
+/**
+ * A session for `CONDITION_COMBAT_DATA` from the default start positions (player 1 on the left):
+ * each player in turn (player 2 seven frames later) whiffs the overhead (fury, 1 `focus`) with a
+ * punch buffered that starts the `focus-jab` as it completes, starts the `fury-kick`, then after
+ * the fury two `calm-kick`s (the second with a heavy inside its cancel window that is refused: the
+ * flag is unset), the `release`, the `low` (the flag) and a `calm-kick` cancelled into the `sweep`.
+ * From frame 200 they walk in; player 1's lunge hits on 274 and is blocked on 304, and its
+ * overhead counter-hits player 2's lunge on 342.
+ */
+export function conditionScript(frame: number): FrameInputs {
+  const crouch = (button: number, at: number, f: number) =>
+    f === at ? DOWN | button : f === at - 1 ? DOWN : 0;
+  const solo = (f: number) =>
+    (f === 0 ? A2 : 0) |
+    (f === 28 ? A1 : 0) |
+    crouch(A2, 50, f) |
+    crouch(A2, 95, f) |
+    crouch(A2, 110, f) |
+    (f >= 111 && f <= 113 ? DOWN : 0) |
+    (f === 113 ? A3 : 0) |
+    crouch(A5, 125, f) |
+    crouch(A1, 140, f) |
+    crouch(A2, 160, f) |
+    (f >= 161 && f <= 163 ? DOWN : 0) |
+    (f === 163 ? A3 : 0);
+  const p0 =
+    frame < 200 ? solo(frame) : frame < 262 ? RIGHT : frame === 270 || frame === 300 ? A4 : 0;
+  const p1 =
+    frame < 207
+      ? solo(frame - 7)
+      : frame < 262
+        ? LEFT
+        : frame >= 295 && frame <= 312
+          ? RIGHT
+          : frame === 340
+            ? A4
+            : 0;
+  return [p0 | (frame === 330 ? A2 : 0), p1];
+}
