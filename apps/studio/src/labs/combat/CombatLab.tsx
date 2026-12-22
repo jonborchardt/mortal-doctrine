@@ -446,7 +446,7 @@ export function CombatLab() {
         scenario uses its own data set, with a 5-frame input buffer and cancels. P1 sequence lists
         the moves P1 started since the last load with how each ended, and P1 buffer the buffered
         commands with the unfrozen ticks each has left. Boxes come from <code>combatBoxes</code>{' '}
-        (hurt, hit, and grab: a throw&apos;s throw box, out only on its active frames; the throw
+        (hurt, hit, and grab: the throw box, shown on the throw&apos;s active frames only; the throw
         scenario uses the move set and whiffs), <code>projectileBoxes</code> (a fireball&apos;s
         projectile, as its owner&apos;s hit; the fireball scenario uses the move set) and{' '}
         <code>pushboxOf</code> (push), drawn in world units ({SUBUNITS_PER_UNIT} sub-units; y up,

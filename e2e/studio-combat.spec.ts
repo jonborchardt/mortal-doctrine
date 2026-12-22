@@ -642,8 +642,10 @@ test('throw: the whiffing throw draws P1 grab on its active frames only, no hit'
   await expect(page.getByTestId('combat-hit')).toHaveText('none');
   await expect(page.getByTestId('combat-p2-health')).toHaveText('1000 / 1000');
 
-  // Reset clears a box that is out.
+  // Reset clears a box that is out. stepTo reads the frame once, so wait for Reset to land first:
+  // read before React re-renders, 28 >= 6 means no steps are pressed at all.
   await button(page, 'Reset').click();
+  await expectNeutralAtFrameZero(page);
   await stepTo(page, 6);
   await expect(grab).toHaveCount(1);
   await button(page, 'Reset').click();
