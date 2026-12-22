@@ -1,5 +1,5 @@
 // The Combat Sandbox's frame-data readouts (`readouts.ts`), folded over scripted `step` runs.
-import { setResource } from '@mortal-doctrine/combat';
+import { combatSliceSchema, setResource, type FighterCombatData } from '@mortal-doctrine/combat';
 import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
 import { PLAYGROUND_SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
@@ -381,5 +381,30 @@ describe('proximity guard and projectiles over the sandbox move set', () => {
       'p1-projectiles': 'fireball 51400 10000',
     });
     expect(run.every((tick) => tick['p2-projectiles'] === '-')).toBe(true);
+  });
+});
+
+describe('named state whose id is an inherited property name', () => {
+  it('reads a timed mode called constructor at its default without a timer', () => {
+    // Two timed modes: `constructor` at its default (no timer) and `other` away from it, so
+    // `stateTimers` exists and holds only `other`.
+    const data: FighterCombatData = {
+      ...FIXTURE_COMBAT_DATA,
+      state: [
+        { kind: 'mode', id: 'constructor', values: ['idle', 'built'], frames: 9 },
+        { kind: 'mode', id: 'other', values: ['off', 'on'], frames: 9 },
+      ],
+    };
+    const initial = createInitialState({ commands: FIXTURE_COMMANDS, combat: [data, data] });
+    const [p1, p2] = initial.combat;
+    const combat = combatSliceSchema.parse([
+      { ...p1, state: { ...p1.state, other: 1 }, stateTimers: { other: 4 } },
+      p2,
+    ]);
+    expect(combat[0].stateTimers).toEqual({ other: 4 });
+    expect(readoutTexts(createReadouts(), { ...initial, combat })).toMatchObject({
+      'p1-named-state': 'constructor idle other on 4',
+      'p2-named-state': 'constructor idle other off',
+    });
   });
 });
