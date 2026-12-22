@@ -1,6 +1,7 @@
 // Public test fixtures (`@mortal-doctrine/match-view/testing`): the placeholder match, built
 // from the other packages' fixtures. For tests and labs. `apps/game` imports it too until
-// content packages exist (see `docs/testing.md`); no other production code may.
+// content packages exist, and `@mortal-doctrine/character-mannequin` re-exports the mannequin
+// from it (see `docs/testing.md`); no other production code may.
 import {
   defineClip,
   key,
