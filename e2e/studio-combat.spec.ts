@@ -4,7 +4,7 @@ import { openLab } from './lab';
 const COMBAT_LAB = '/labs/combat';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const boxes = (page: Page, kind: 'pushbox' | 'hurtbox' | 'hitbox') =>
+const boxes = (page: Page, kind: 'pushbox' | 'hurtbox' | 'hitbox' | 'throw') =>
   page.getByTestId('combat-view').locator(`[data-kind="${kind}"]`);
 
 // Focus Step once and press Enter per tick: a click per tick (one actionability check each)
@@ -583,4 +583,71 @@ test('fireball: the projectile hitbox flies as player 1 hitbox until it hits', a
   await expect(page.getByTestId('combat-hitboxes')).toHaveText('0');
   await expect(page.getByTestId('combat-hit')).not.toHaveText('-');
   await expect(page.getByTestId('combat-p2-health')).toContainText('940');
+});
+
+test('throw: the whiffing throw draws P1 grab on its active frames only, no hit', async ({
+  page,
+}, testInfo) => {
+  await openLab(page, COMBAT_LAB, 'Combat Lab');
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('throw');
+  await expectNeutralAtFrameZero(page);
+  const grab = boxes(page, 'throw');
+  const label = page.getByTestId('combat-view').getByText('P1 grab', { exact: true });
+  const p1Pushbox = boxes(page, 'pushbox').and(page.locator('[data-player="1"]'));
+  await expect(grab).toHaveCount(0);
+  // 3 / 2 / 20: one cell per move frame.
+  await expect(page.getByTestId('combat-timeline').getByRole('listitem')).toHaveText([
+    ...Array<string>(3).fill('S'),
+    ...Array<string>(2).fill('A'),
+    ...Array<string>(20).fill('R'),
+  ]);
+
+  // The command fires on frame 2: move frame k shows after k + 3 steps.
+  await stepTo(page, 5);
+  await expect(page.getByTestId('combat-p1-move-frame')).toHaveText('2');
+  await expect(grab).toHaveCount(0);
+  for (const step of [6, 7]) {
+    await stepTo(page, step);
+    await expect(page.getByTestId('combat-p1-move')).toHaveText('throw');
+    await expect(page.getByTestId('combat-p1-move-frame')).toHaveText(String(step - 3));
+    await expect(page.getByTestId('combat-p1-phase')).toHaveText('active');
+    await expect(grab).toHaveCount(1);
+    await expect(grab).toHaveAttribute('data-player', '1');
+    // Box { x: 1000, y: 5000, width: 5000, height: 6000 } in front of P1: 40 past its pushbox.
+    await expect(grab).toHaveAttribute('width', '50');
+    await expect(grab).toHaveAttribute('height', '60');
+    await expect(grab).toHaveAttribute('y', '-110');
+    const pushX = Number(await p1Pushbox.getAttribute('x'));
+    await expect(grab).toHaveAttribute('x', String(pushX + 40));
+    await expect(grab).toHaveAttribute('stroke-dasharray', '6 2 1 2');
+    await expect(label).toBeVisible();
+    // A throw box is not a hitbox, and the whiff touches nobody.
+    await expect(page.getByTestId('combat-hitboxes')).toHaveText('0');
+    await expect(page.getByTestId('combat-hit')).toHaveText('none');
+    await expect(page.getByTestId('combat-p2-health')).toHaveText('1000 / 1000');
+    if (step === 6) {
+      await page.screenshot({
+        path: testInfo.outputPath('combat-throw-active.png'),
+        fullPage: true,
+      });
+    }
+  }
+
+  await stepTo(page, 8);
+  await expect(page.getByTestId('combat-p1-phase')).toHaveText('recovery');
+  await expect(grab).toHaveCount(0);
+  await expect(label).toHaveCount(0);
+  await stepTo(page, 28);
+  await expect(page.getByTestId('combat-p1-move')).toHaveText('neutral');
+  await expect(page.getByTestId('combat-hit')).toHaveText('none');
+  await expect(page.getByTestId('combat-p2-health')).toHaveText('1000 / 1000');
+
+  // Reset clears a box that is out.
+  await button(page, 'Reset').click();
+  await stepTo(page, 6);
+  await expect(grab).toHaveCount(1);
+  await button(page, 'Reset').click();
+  await expectNeutralAtFrameZero(page);
+  await expect(grab).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'Move' })).toHaveValue('throw');
 });

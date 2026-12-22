@@ -1875,7 +1875,9 @@ the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THRO
 `MOVE_SET_BACK_THROW` (standing, 3 / 2 / 20, the throw box `{ x: 1000, y: 5000, width: 5000,
 height: 6000 }`, `x` 8000 and −8000; `MOVE_SET_THROW_DATA` is the forward throw's `throw` data),
 in the move set with the back throw first, and
-`throwProtection: 6` in `MOVE_SET_COMBAT_DATA` (see Throws).
+`throwProtection: 6` in `MOVE_SET_COMBAT_DATA` (see Throws); and `THROW_SCENARIO` (id `throw`),
+the Combat Lab scenario in which player 1 presses A5 on frame 2 from the starting positions and
+the throw whiffs, so its throw box shows on move frames 3 and 4.
 
 The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
 A2) and `CHAIN_COMMANDS` (`PUNCH`, `HEAVY`, `SPECIAL`); the moves `CHAIN_LIGHT` (`light`,
@@ -2014,7 +2016,8 @@ frame and the frame a command was buffered on marked; a command buffered while p
 stunned (`CHAIN_STUN_SCENARIO`) is marked in a last row by its frame number. P1 and P2 combo
 readouts show each fighter's live combo (`3 hits, 220 damage`), or `-` without one. Its
 fireball scenario (`FIREBALL_SCENARIO`) draws the projectile's hitbox as player 1's hitbox while
-it flies.
+it flies. Its throw scenario (`THROW_SCENARIO`) draws player 1's throw box (`combatBoxes`'
+`throw`) on the whiffing throw's active frames, labelled `P1 grab`.
 
 ## Tests
 
