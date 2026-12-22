@@ -77,8 +77,9 @@ unregister();
 
 ## Integration and tests
 
-Consumer today: the Studio Skeleton Lab (`/labs/skeleton`), next to its SVG debug view. The
-Animation Lab and the game adopt it in later tickets.
+Consumers today: the Studio Skeleton Lab (`/labs/skeleton`) and Animation Lab
+(`/labs/animation`), each next to its SVG debug view, and the match view of the Integration Lab
+and the game.
 
 `pnpm --filter @mortal-doctrine/skeleton-renderer test` (Vitest, Node, no `Application`) covers
 the transform mapping by hand-computed values, draw order, attachment switches, mirroring and
