@@ -1,7 +1,7 @@
 // Projectiles through `step` with the fixture move set (ticket 0327): the fireball's spawn and
 // flight, each removal, the limit, the hit rules (combo scaling, guard, counter-hit, juggle limit,
 // never the owner), the defender-only hitstop (with the burst and `elapsed`), the corner, the
-// clash, the owner hit or thrown, and the state round trip, version 8 and restore on every tick.
+// clash, the owner hit or thrown, and the state round trip, version 9 and restore on every tick.
 // The pure rules and the schema: packages/combat/tests/projectiles.test.ts.
 import type { FighterCombatData, Move, Projectile } from '@mortal-doctrine/combat';
 import {
@@ -556,16 +556,16 @@ describe('state', () => {
   const ticks = trace(at(), script(qcf(0), qcf(10, LEFT)), 70);
   const flying = ticks[40]!.state;
 
-  it('round-trips projectiles in flight at version 8 and refuses version 7', () => {
+  it('round-trips projectiles in flight at version 9 and refuses version 7', () => {
     expect(projectilesOf(flying, 0)).toHaveLength(1);
     expect(projectilesOf(flying, 1)).toHaveLength(1);
     const json = serializeState(flying);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 8 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 9 });
     expect(deserializeState(json)).toEqual(flying);
     expect(serializeState(deserializeState(json))).toBe(json);
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     expect(() => deserializeState(JSON.stringify({ schemaVersion: 7, state: flying }))).toThrow(
-      'Unsupported simulation state schemaVersion 7; supported: 8',
+      'Unsupported simulation state schemaVersion 7; supported: 9',
     );
   });
 

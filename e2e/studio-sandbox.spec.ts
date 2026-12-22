@@ -19,6 +19,9 @@ const FIXTURE = {
   // The move set's resources at their starts: meter 0 of 100, focus 1 of 3.
   'p1-resources': 'meter 0/100 focus 1/3',
   'p2-resources': 'meter 0/100 focus 1/3',
+  // The move set's named state at its starts: no flag, no streak, the default stance.
+  'p1-named-state': 'marked 0/1 streak 0/3 stance neutral',
+  'p2-named-state': 'marked 0/1 streak 0/3 stance neutral',
   hits: '0',
   blocks: '0',
   'effects-spawned': '0',
@@ -367,6 +370,43 @@ test('outside the proximity guard box, player two walks back', async ({ page }) 
   await expectReadouts(page, { 'p1-action': 'move overhead 0', 'p2-x': '72400' });
   await stepHolding(page, ['Numpad6'], 1);
   await expect(readout(page, 'p2-x')).toHaveText('72800');
+  expect(errors).toEqual([]);
+});
+
+test('named state: the overhead enters the fury stance for 90 ticks, the low sets the flag', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  await openPaused(page);
+  const initial = FIXTURE['p2-named-state'];
+
+  // Far apart the overhead (I) whiffs, so nothing freezes: it starts on tick 0 and enters fury.
+  await stepHolding(page, ['KeyI'], 1);
+  await expectReadouts(page, {
+    'p1-action': 'move overhead 0',
+    'p1-named-state': 'marked 0/1 streak 0/3 stance fury 90',
+    'p2-named-state': initial,
+  });
+  await stepHolding(page, [], 10);
+  await expectReadouts(page, { 'p1-named-state': 'marked 0/1 streak 0/3 stance fury 80' });
+  await page.screenshot({ path: testInfo.outputPath('sandbox-named-state.png'), fullPage: true });
+  // The move ended long ago (30 frames): the stance outlasts it, to tick 89.
+  await stepHolding(page, [], 79);
+  await expectReadouts(page, {
+    'p1-action': 'neutral',
+    'p1-named-state': 'marked 0/1 streak 0/3 stance fury 1',
+  });
+  await stepHolding(page, [], 1);
+  await expectReadouts(page, { 'p1-named-state': initial });
+  // Crouching (S), then the low (S + U): its start sets the flag.
+  await stepHolding(page, ['KeyS'], 1);
+  await stepHolding(page, ['KeyS', 'KeyU'], 1);
+  await expectReadouts(page, {
+    'last-move': 'P1 low',
+    'p1-named-state': 'marked 1/1 streak 0/3 stance neutral',
+    'p2-named-state': initial,
+  });
   expect(errors).toEqual([]);
 });
 

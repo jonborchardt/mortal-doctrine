@@ -1053,8 +1053,11 @@ describe('hashState', () => {
     // Re-pinned for M2b.07: `schemaVersion` is 8; the two states again did not change (no move
     // of theirs has a `projectile`; with version 7 in the text they still hash to 7bcbf0f7 and
     // 4c70556a).
-    expect(hashState(initial)).toBe('6eb76238');
-    expect(hashState(later)).toBe('5279a9fb');
+    // Re-pinned for M3.02: `schemaVersion` is 9; the two states again did not change (their
+    // data declares no `state`, so they have no `state` entry; with version 8 in the text they
+    // still hash to 6eb76238 and 5279a9fb).
+    expect(hashState(initial)).toBe('61ce57a1');
+    expect(hashState(later)).toBe('255eafd4');
   });
 
   it('makes a replay recorded before a SCHEMA_VERSION bump report a desync (ADR 0009)', () => {

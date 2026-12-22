@@ -12,7 +12,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { createReadouts, foldReadouts, readoutTexts } from '../src/labs/sandbox/readouts';
 
-const { RIGHT, DOWN, A1, A2, A3, A5, A6 } = InputBit;
+const { RIGHT, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 const FIXTURE_OPTIONS = {
   commands: FIXTURE_COMMANDS,
   combat: [FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA],
@@ -109,6 +109,8 @@ describe('over the sandbox move set', () => {
       'p2-action': 'neutral',
       'p1-resources': 'meter 0/100 focus 1/3',
       'p2-resources': 'meter 0/100 focus 1/3',
+      'p1-named-state': 'marked 0/1 streak 0/3 stance neutral',
+      'p2-named-state': 'marked 0/1 streak 0/3 stance neutral',
       'p1-guard': '-',
       'p2-guard': '-',
       'p1-projectiles': '-',
@@ -128,6 +130,8 @@ describe('over the sandbox move set', () => {
       // P2 gains 5 meter for being hit.
       'p1-resources': 'meter 0/100 focus 1/3',
       'p2-resources': 'meter 5/100 focus 1/3',
+      'p1-named-state': 'marked 0/1 streak 0/3 stance neutral',
+      'p2-named-state': 'marked 0/1 streak 0/3 stance neutral',
       'p1-guard': '-',
       'p2-guard': '-',
       'p1-projectiles': '-',
@@ -183,6 +187,46 @@ describe('over the sandbox move set', () => {
     // No resources declared: a dash.
     const plain = createInitialState(FIXTURE_OPTIONS);
     expect(readoutTexts(createReadouts(), plain)['p1-resources']).toBe('-');
+  });
+
+  it("reads each fighter's named state in data order: counters over max, modes by name", () => {
+    /** Every tick's named-state texts of `count` ticks of `script`. */
+    const run = (script: (frame: number) => FrameInputs, count: number) => {
+      let state = start();
+      return Array.from({ length: count }, () => {
+        ({ state } = step(state, script(state.frame)));
+        const texts = readoutTexts(createReadouts(), state);
+        return [texts['p1-named-state'], texts['p2-named-state']];
+      });
+    };
+    const initial = 'marked 0/1 streak 0/3 stance neutral';
+    expect(readoutTexts(createReadouts(), start())).toMatchObject({
+      'p1-named-state': initial,
+      'p2-named-state': initial,
+    });
+    // The overhead on 0 enters fury for 90 ticks; it hits on 12 (5 frames of hitstop), so the
+    // stance is back to neutral after tick 95.
+    const overhead = run(attack(A2, 0), 97);
+    expect(overhead[0]).toEqual(['marked 0/1 streak 0/3 stance fury 90', initial]);
+    expect(overhead[1]?.[0]).toBe('marked 0/1 streak 0/3 stance fury 89');
+    expect(overhead[94]?.[0]).toBe('marked 0/1 streak 0/3 stance fury 1');
+    expect(overhead[95]?.[0]).toBe(initial);
+    // The low (crouching A1 on 1) sets the flag; a lunge hit (A4 on 30, connecting on 34) adds
+    // to the streak. Player 2's state does not move.
+    const low = run(
+      (frame) => [frame === 1 ? DOWN | A1 : frame === 0 ? DOWN : frame === 30 ? A4 : 0, 0] as const,
+      40,
+    );
+    expect(low[0]?.[0]).toBe(initial);
+    expect(low[1]?.[0]).toBe('marked 1/1 streak 0/3 stance neutral');
+    expect(low[34]?.[0]).toBe('marked 1/1 streak 1/3 stance neutral');
+    expect(low.every(([, p2]) => p2 === initial)).toBe(true);
+    // No state declared: a dash.
+    const plain = createInitialState(FIXTURE_OPTIONS);
+    expect(readoutTexts(createReadouts(), plain)).toMatchObject({
+      'p1-named-state': '-',
+      'p2-named-state': '-',
+    });
   });
 
   it('counts the chain as one live combo, then keeps its totals', () => {

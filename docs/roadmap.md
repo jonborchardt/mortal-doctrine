@@ -91,6 +91,23 @@ truth), as for M1 and M2. This table only maps planning ids to tickets.
 | M2b.08 | #328 | M2b integration and acceptance: extended combat mechanics together (done)           | P1       | 01–07, 09         | simulation |
 | M2b.09 | #339 | Defensive actions out of stun: moves that can start during hitstun or blockstun     | P1       | 01, 06 (done)     | simulation |
 
+## M3 backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1, M2 and M2b. This table only maps planning ids to tickets.
+
+| ID    | orch | Ticket                                                                                                  | Priority | Depends on (orch) | Layer(s)   |
+| ----- | ---- | ------------------------------------------------------------------------------------------------------- | -------- | ----------------- | ---------- |
+| M3.02 | #542 | Named per-fighter state: character-declared flags, counters and modes, changed by typed effects (built) | P1       | —                 | simulation |
+
+M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
+fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
+per id in the fighter's slice entry (`state`, with `stateTimers` for running timed modes), four
+effects (`set`, `add`, `enter`, `clear`) at three points (`onStart`, `onHit`, `onBlock`), a
+`state-change` event per real change, timers that count unfrozen ticks only, and no implicit
+reset. `SCHEMA_VERSION` is 9. The Combat Sandbox reads each fighter's state (P1 and P2 named
+state). Nothing reads the state yet: conditions are M3.03.
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the
@@ -149,7 +166,7 @@ combat engine runs as one system. M2b is done: the extended mechanics run togeth
 | ---------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Combat data format and validation        | done   | `fighterCombatDataSchema`; [content-conventions.md](content-conventions.md#moves-and-boxes)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Moves, hits, reactions, blocking, combos | done   | `packages/simulation/tests/*` per mechanic; every move-set move starts in the soak                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Determinism with combat (soak, restore)  | done   | `integration-soak.test.ts`: 36,037 frames, 7,938 events (8,912 since the lunge, #321; 9,743 since knockdown, #322; 10,165 since throws, #323; 10,625 since counter-hit and bounces, #324; 10,514 since resources and the reordered script, #326; 12,260 since actions out of stun and the reordered script, #339; 12,402 since projectiles, #327), 24 seeded restores, replay to the same hash                                                                                                 |
+| Determinism with combat (soak, restore)  | done   | `integration-soak.test.ts`: 36,037 frames, 7,938 events (8,912 since the lunge, #321; 9,743 since knockdown, #322; 10,165 since throws, #323; 10,625 since counter-hit and bounces, #324; 10,514 since resources and the reordered script, #326; 12,260 since actions out of stun and the reordered script, #339; 12,402 since projectiles, #327; 12,879 since named state, #542: 477 `state-change` events, the other 12,402 unchanged), 24 seeded restores, replay to the same hash          |
 | Mirror symmetry of a whole fight         | done   | `integration-mirror.test.ts`: 7,800 frames, hits, blocks and combos, players swapped                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Replay equality (HUD included)           | done   | `integration-replay.test.ts`; `e2e/studio-integration.spec.ts` (whole-match replay in the browser)                                                                                                                                                                                                                                                                                                                                                                                             |
 | Combat Sandbox record and playback       | done   | `e2e/studio-sandbox.spec.ts`: a recorded player 2 fight plays back to the same health and combo                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -226,7 +243,8 @@ Intent recorded for M3 planning, from the player-expression review of 2026-11-30
 are requirements on the character format and the Character Lab, not a backlog.
 
 - **Named per-fighter state.** Stances, temporary modes, counters, flags and character-specific
-  mechanics are named values in simulation state, declared by the character's data.
+  mechanics are named values in simulation state, declared by the character's data. Built by M3.02
+  (#542): the values, their effects and events; see the M3 backlog.
 - **Conditions and controlled changes.** Moves and cancels can evaluate the relevant character
   state and resource conditions (M2b.06, #326) and apply controlled state changes: a closed set
   of typed conditions and effects.
