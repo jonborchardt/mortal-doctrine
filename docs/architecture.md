@@ -130,7 +130,9 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   `projectile`, the fighter's optional `projectiles` list and the stun's optional `projectile`
   flag and `hold`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
-  restored. There is no migration framework until a real migration exists.
+  restored. There is no migration framework until a real migration exists. The version is part
+  of every replay state checksum, so a bump makes earlier replays report a desync
+  ([ADR 0009](decisions/0009-replays-bound-to-simulation-build.md)).
 - State is typed `readonly` and treated as immutable: `step` returns a new state. Presentation
   receives the same object as a read-only snapshot.
 - Ownership: `SimulationState` is `{ frame, rng, input, arena, fighters, commands, combat }`.
