@@ -160,7 +160,9 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   (`pushboxOf`) with text labels. Move select, Play/Pause, Step and Reset. The chain scenario
   (`CHAIN_SCENARIO`) plays light, heavy, special with a buffered input and two cancels: readouts
   list player 1's move sequence and buffered commands, and the timeline gets one row per move
-  with cancel windows, the cancelled frame and the buffered frame marked.
+  with cancel windows, the cancelled frame and the buffered frame marked. The throw scenario
+  (`THROW_SCENARIO`) plays the move set's throw, which whiffs: the view draws player 1's throw
+  box (`combatBoxes`' `throw`, labelled `P1 grab`) on its active frames.
 - The Pose Constraints Lab (`/labs/pose-constraints`) runs the mannequin's rest pose through the
   production constraint stage (`MANNEQUIN_REACH`: two-bone IK on the right arm, an aim on the
   head, angle limits). Drag the target or type its position; a mix slider and a bend control
