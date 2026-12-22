@@ -149,7 +149,10 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   chosen placeholder parameter set through production `step`, paused at frame 0. An SVG view
   draws both pushboxes (resizing when crouching or airborne) and each fighter's trajectory;
   readouts show the frame and each fighter's x, y, vx, vy, facing and state, plus the movement
-  event log. Play/Pause, Step and Reset; live input is not supported yet.
+  event log. Play/Pause, Step and Reset. The last `Scenario` entry is live input (keyboard /
+  gamepad): it samples one `@mortal-doctrine/input` capture per player
+  (`DEFAULT_PLAYER_BINDINGS`) once per tick instead of a script, in the default arena. Pause,
+  hold keys, then Step to walk, crouch or jump frame by frame.
 - The Combat Lab (`/labs/combat`) plays one fixture move (`COMBAT_SCENARIOS`) for player 1
   through production `step`, paused at frame 0. Readouts show the frame and player 1's move id,
   move frame and phase; a timeline has one cell per move frame (S / A / R) with the current one
