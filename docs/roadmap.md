@@ -96,10 +96,23 @@ truth), as for M1 and M2. This table only maps planning ids to tickets.
 The individual specifications, acceptance criteria and status live in **orch** (the source of
 truth), as for M1, M2 and M2b. This table only maps planning ids to tickets.
 
-| ID    | orch | Ticket                                                                                                  | Priority | Depends on (orch) | Layer(s)   |
-| ----- | ---- | ------------------------------------------------------------------------------------------------------- | -------- | ----------------- | ---------- |
-| M3.02 | #542 | Named per-fighter state: character-declared flags, counters and modes, changed by typed effects (built) | P1       | —                 | simulation |
-| M3.03 | #543 | Typed conditions on moves and cancels: availability that depends on state and resources (built)         | P1       | #542 (done)       | simulation |
+#219 (Animation Lab: draw with the Pixi skeletal renderer) is an existing ticket that M3.08 and
+M3.09 depend on.
+
+| ID    | orch | Ticket                                                                                                  | Priority | Depends on (orch)  | Layer(s)                  |
+| ----- | ---- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------ | ------------------------- |
+| M3.01 | #541 | Character definition format                                                                             | P1       | —                  | simulation, presentation  |
+| M3.02 | #542 | Named per-fighter state: character-declared flags, counters and modes, changed by typed effects (built) | P1       | —                  | simulation                |
+| M3.03 | #543 | Typed conditions on moves and cancels: availability that depends on state and resources (built)         | P1       | #542 (done)        | simulation                |
+| M3.04 | #544 | Studio serves content packages at `/content/<package>/`                                                 | P1       | —                  | application (tooling)     |
+| M3.05 | #545 | Mannequin as the first character package                                                                | P1       | 01                 | content                   |
+| M3.06 | #546 | Game and Combat Sandbox load fighters from a character definition                                       | P1       | 04, 05             | presentation, application |
+| M3.07 | #547 | Character Lab                                                                                           | P1       | 02, 03, 04, 05, 06 | application               |
+| M3.08 | #548 | Authoring workflow: edit data files, see them live in the labs                                          | P2       | 07, #219           | application               |
+| M3.09 | #549 | M3 integration and acceptance                                                                           | P1       | 01–08, #219        | application               |
+
+Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 → 05 → 06 → 07 → 08 → 09;
+02 → 03 must land before 07.
 
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32

@@ -108,20 +108,34 @@ Use the `create-studio-lab` skill. In short:
 No central file needs editing: the folder is discovered, and it replaces any "planned" entry with
 the same id in `labs/index.ts`.
 
-## Adding a character (intended workflow)
+## Adding a character
 
-Character APIs do not exist yet (M2–M3). The fixed parts:
+No character package exists yet (the mannequin becomes the first, M3.05), and the apps do not
+load definitions yet (M3.06). The format and its loaders are implemented:
 
 - One package per character: `characters/<id>/`, name `@mortal-doctrine/character-<id>`,
   layer `content`, depending only on public engine entry points; never on another character.
-- Declarative, schema-validated definitions (stats, moves with frame data, rig, animations,
-  effects, audio cues) plus optional custom mechanics through engine-provided extension points.
+- The package exports one **character definition**: plain data with `schemaVersion: 1`, `id`,
+  `name`, `gameplay: { combat, commands, movement }` and `presentation: { rig, clips }`. The
+  format is in [content-conventions.md](content-conventions.md#character-definition); the
+  fields, the loader and its checks are in the
+  [simulation](../packages/simulation/README.md) and
+  [match-view](../packages/match-view/README.md) READMEs ("Character definition").
+- Simulation-layer code takes the gameplay part with `parseCharacterDefinition`
+  (`@mortal-doctrine/simulation`) and passes it to `createInitialState`.
+- Presentation loads the whole definition with `loadCharacter` (`@mortal-doctrine/match-view`):
+  it returns the gameplay part, the runtime rig, the `ClipTable` for `poseFor` and the manifest
+  URL, and rejects a definition whose moves name unknown commands, lack clips of their length,
+  or whose clips name bones the rig does not have. Every error names the failing path.
 - Assets under the package's `assets/` with a manifest; see
   [content-conventions.md](content-conventions.md). The composing app serves them at
   `/content/<package name without scope>/` (ADR 0008; `apps/game/vite.config.ts` and
-  `apps/studio/vite.config.ts` do it for `arena-training-hall` with `scripts/content-assets.ts`).
-- Its clips are shown through `@mortal-doctrine/match-view`: a `ClipTable` given to `poseFor`,
-  checked against its moves with `clipCoverage` (that package's README, "Pose mapping").
+  `apps/studio/vite.config.ts` do it for `arena-training-hall` with `scripts/content-assets.ts`),
+  so the manifest URL is `/content/character-<id>/manifest.json`, which the loader derives from
+  `id`. Once the manifest is loaded, `checkCharacterTextures` checks that every rig attachment
+  has a texture.
+- The fixtures to copy from are `GAMEPLAY_CHARACTER` (`@mortal-doctrine/simulation/testing`) and
+  `MANNEQUIN_CHARACTER` (`@mortal-doctrine/match-view/testing`).
 - Adding a character must not require engine changes for ordinary behavior. If it does, the
   engine contract is missing something: raise a separate ticket.
 
