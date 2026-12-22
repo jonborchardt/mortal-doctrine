@@ -1,4 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  arenaCanvas,
+  COLOUR_POLL_TIMEOUT_MS,
+  countPixels,
+  expectColours,
+  type Point,
+  type Rgb,
+} from './canvas';
 import { openLab } from './lab';
 
 const ANIMATION_LAB = '/labs/animation';
@@ -156,4 +164,154 @@ test('the rig picker switches to the second rig and its clip', async ({ page }, 
     path: testInfo.outputPath('animation-lab-wing-flap-10.png'),
     fullPage: true,
   });
+});
+
+// The rendered view (ticket 0219): the Skeleton Lab's 520×420 canvas at 2 px per world unit with
+// the rig origin at (260, 390), drawing the pose the readouts report.
+const at = (x: number, y: number): Point => ({ x: 260 + 2 * x, y: 390 - 2 * y });
+const BACKGROUND: Rgb = [0x15, 0x13, 0x1c];
+const BODY_PLAIN: Rgb = [0x4f, 0x8f, 0xd9];
+const SHELL_PLAIN: Rgb = [0xd9, 0xc2, 0x3f];
+const STAFF: Rgb = [0x8f, 0xd9, 0x4f];
+const FEATHERS: Rgb = [0xe0, 0xe0, 0xa0];
+// Mannequin: spine from (0, 110) to (0, 150). Non-humanoid: core from (0, 60) to (0, 110).
+const BODY = at(0, 130);
+const SHELL = at(0, 75);
+const MANNEQUIN_DRAWN = [{ point: BODY, colour: BODY_PLAIN }];
+
+/** Polls the number of canvas pixels in `colour`. */
+const pixels = (page: Page, colour: Rgb) =>
+  expect.poll(() => countPixels(page, colour), { timeout: COLOUR_POLL_TIMEOUT_MS });
+
+test('the rendered view is one canvas beside the one bone view, across rigs and reset', async ({
+  page,
+}) => {
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  const main = page.getByRole('main');
+  const rig = page.getByLabel('Rig', { exact: true });
+  // React StrictMode remounts in development: a leaked renderer would leave a second canvas.
+  await expect(main.locator('canvas')).toHaveCount(1);
+  await expect(main.locator('svg')).toHaveCount(1);
+  await expect(arenaCanvas(page)).toHaveAttribute('width', '520');
+  await expect(page.getByTestId('arena')).toHaveAttribute('role', 'img');
+  await expect(page.getByTestId('arena')).toHaveAccessibleName('mannequin rig rendered view');
+  await expectColours(page, MANNEQUIN_DRAWN);
+
+  await rig.selectOption({ label: 'Four arms and wings' });
+  await expectColours(page, [{ point: SHELL, colour: SHELL_PLAIN }]);
+  await rig.selectOption({ label: 'Mannequin' });
+  await expectColours(page, MANNEQUIN_DRAWN);
+  await expect(main.locator('canvas')).toHaveCount(1);
+  await expect(main.locator('svg')).toHaveCount(1);
+
+  await button(page, 'Reset').click();
+  await expectColours(page, MANNEQUIN_DRAWN);
+  await expect(main.locator('canvas')).toHaveCount(1);
+  await expect(main.locator('svg')).toHaveCount(1);
+});
+
+test('the canvas follows playback to the last frame of a clip that does not loop', async ({
+  page,
+}, testInfo) => {
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  await page.getByLabel('Clip', { exact: true }).selectOption('raise-staff');
+  // Drawn (textures loaded), and without the staff at frame 0.
+  await expectColours(page, MANNEQUIN_DRAWN);
+  await pixels(page, STAFF).toBe(0);
+
+  await button(page, 'Play').click();
+  await expect(page.getByTestId('animation-frame')).toHaveText('20.00');
+  await expect(page.getByTestId('animation-slots')).toHaveText(
+    'held-right: staff, body: body-plain, face: face-angry',
+  );
+  // From frame 10 the arm points straight up and the forearm 45 past it: the hand is at
+  // (10 - 28 cos 45, 176 + 28 sin 45) = (-9.8, 195.8), above the canvas's top edge (y = 195), so
+  // the staff is not in the picture here. The blend test below shows it on the canvas.
+  await expectColours(page, MANNEQUIN_DRAWN);
+  // Review evidence: the canvas beside the bone view, paused on the clip's last frame.
+  await page.screenshot({
+    path: testInfo.outputPath('animation-lab-rendered-raise-staff-20.png'),
+    fullPage: true,
+  });
+});
+
+test('a blended attachment reaches the canvas only at the weight that switches it', async ({
+  page,
+}) => {
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  const slots = page.getByTestId('animation-slots');
+  await page.getByLabel('Frame', { exact: true }).fill('16');
+  await page.getByLabel('Second clip').selectOption('raise-staff');
+  await expect(slots).toHaveText('held-right: staff, body: body-plain, face: face-angry');
+  await pixels(page, STAFF).toBeGreaterThan(0);
+
+  await page.getByLabel('Blend weight').fill('0.25');
+  await expect(slots).toHaveText('body: body-plain, face: face-neutral, held-right: none');
+  await pixels(page, STAFF).toBe(0);
+  await expectColours(page, MANNEQUIN_DRAWN);
+
+  // Reset drops the second clip: a staff drawn at weight 0.50 goes with it.
+  await page.getByLabel('Blend weight').fill('0.5');
+  await pixels(page, STAFF).toBeGreaterThan(0);
+  await button(page, 'Reset').click();
+  await expect(page.getByTestId('animation-frame')).toHaveText('0.00');
+  await pixels(page, STAFF).toBe(0);
+  await expectColours(page, MANNEQUIN_DRAWN);
+});
+
+test('a bone the clip rotates moves its attachment on the canvas', async ({ page }, testInfo) => {
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  await page.getByLabel('Rig', { exact: true }).selectOption({ label: 'Four arms and wings' });
+  // `wing-left-1` starts at (-5, 100); its feathers are 40 long and 10 wide along the bone
+  // (core is rotated 90, so a local rotation r points the bone at 90 + r).
+  // Frame 0, r = 45: 30 along the bone is (-5 - 30 cos 45, 100 + 30 sin 45) = (-26.2, 121.2).
+  // Frame 5, r = 67.5: 30 along it is (-5 - 30 cos 22.5, 100 + 30 sin 22.5) = (-32.7, 111.5).
+  // Each point is 30 sin 22.5 = 11.5 from the other frame's bone axis: outside the 5 half-width.
+  const onWingAt0 = at(-26.2, 121.2);
+  const onWingAt5 = at(-32.7, 111.5);
+  await expect(angle(page, 'wing-left-1')).toHaveText('45.00°');
+  await expectColours(page, [
+    { point: onWingAt0, colour: FEATHERS },
+    { point: onWingAt5, colour: BACKGROUND },
+  ]);
+
+  // Same attachments (feathers until frame 10); only the bone moved.
+  await page.getByLabel('Frame', { exact: true }).fill('5');
+  await expect(angle(page, 'wing-left-1')).toHaveText('67.50°');
+  await expect(page.getByTestId('animation-slots')).toHaveText(
+    'wing-left: wing-left-feathers, wing-right: wing-right-feathers, shell: shell-plain',
+  );
+  await expectColours(page, [
+    { point: onWingAt5, colour: FEATHERS },
+    { point: onWingAt0, colour: BACKGROUND },
+  ]);
+  await page.screenshot({
+    path: testInfo.outputPath('animation-lab-rendered-wing-flap-05.png'),
+    fullPage: true,
+  });
+});
+
+test('the canvas follows the rig picker, also when switched back without waiting', async ({
+  page,
+}) => {
+  const pageErrors: Error[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error));
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  const rig = page.getByLabel('Rig', { exact: true });
+  await expectColours(page, MANNEQUIN_DRAWN);
+
+  await rig.selectOption({ label: 'Four arms and wings' });
+  await expectColours(page, [{ point: SHELL, colour: SHELL_PLAIN }]);
+  await pixels(page, BODY_PLAIN).toBe(0);
+
+  await rig.selectOption({ label: 'Mannequin' });
+  await expectColours(page, MANNEQUIN_DRAWN);
+  await rig.selectOption({ label: 'Four arms and wings' });
+  await rig.selectOption({ label: 'Mannequin' });
+
+  // The shell's place is empty again (the mannequin has nothing below its body).
+  await expectColours(page, [...MANNEQUIN_DRAWN, { point: SHELL, colour: BACKGROUND }]);
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
 });

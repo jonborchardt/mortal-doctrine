@@ -6,11 +6,13 @@ import {
   runPipeline,
   sample,
   type Clip,
+  type Mesh,
 } from '@mortal-doctrine/animation';
 import { RAISE_STAFF, WALK_CYCLE, WING_FLAP } from '@mortal-doctrine/animation/testing';
 import { apply, radToDeg } from '@mortal-doctrine/math';
 import { evaluate, loadRig, type Rig } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG, NON_HUMANOID_RIG } from '@mortal-doctrine/rig/testing';
+import { SkeletonCanvas, type SkeletonCanvasHandle } from '../skeleton/SkeletonCanvas';
 
 interface Fixture {
   readonly id: string;
@@ -36,6 +38,8 @@ const FIXTURES: readonly Fixture[] = [
 ];
 
 const NONE = '';
+// Stable: a new list would rebuild the canvas's renderable.
+const NO_MESHES: readonly Mesh[] = [];
 const FRAMES_PER_MS = 60 / 1000;
 const DEFAULT_WEIGHT = 0.5;
 
@@ -46,6 +50,7 @@ export function AnimationLab() {
   const rootRef = useRef<HTMLElement>(null);
   // The playhead, in frames. Playback moves it every display frame without touching React.
   const headRef = useRef(0);
+  const canvasRef = useRef<SkeletonCanvasHandle>(null);
   const [fixture, setFixture] = useState(MANNEQUIN);
   const [clipId, setClipId] = useState(MANNEQUIN.clips[0].id);
   const [secondId, setSecondId] = useState(NONE);
@@ -82,6 +87,9 @@ export function AnimationLab() {
         sample(clip, head),
         second ? [blendStage(sample(second, head), weight)] : [],
       );
+      // The canvas's only pose source: no React state, and it is also the pose a renderable
+      // that registers later (texture load, rig change) starts from.
+      canvasRef.current?.setPose(pose);
       const result = evaluate(rig, pose);
       const transforms = new Map(result.bones.map(({ id, transform }) => [id, transform]));
       for (const { id, length, rest, line, angle } of bones) {
@@ -290,6 +298,7 @@ export function AnimationLab() {
             </g>
           ))}
         </svg>
+        <SkeletonCanvas ref={canvasRef} rig={rig} meshes={NO_MESHES} facing={1} />
         <div className="space-y-4">
           <section aria-labelledby="animation-slots-heading">
             <h2 id="animation-slots-heading" className="mb-1 text-sm text-neutral-400">
@@ -315,8 +324,11 @@ export function AnimationLab() {
       <p className="text-sm text-neutral-400">
         Poses come from <code>@mortal-doctrine/animation</code> (sample, then the blend stage when a
         second clip is chosen, both clips at the same frame) and <code>@mortal-doctrine/rig</code>;
-        the drawing is a lab-local debug view. Playback advances 60 frames per second and samples
-        between frames; Pause, Step and the Frame slider land on whole frames.
+        the line drawing is a lab-local debug view of the bones. The canvas beside it is the
+        production <code>@mortal-doctrine/skeleton-renderer</code> renderable drawing the same pose
+        (attachments and draw order included) with placeholder textures. Playback advances 60 frames
+        per second and samples between frames; Pause, Step and the Frame slider land on whole
+        frames.
       </p>
     </section>
   );

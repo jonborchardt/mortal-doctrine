@@ -125,7 +125,8 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 
 - **#222** Texture manifests: share one loaded manifest between several renderables. The lab
   hands one mannequin a non-releasing copy of the other's textures.
-- **#219** Animation Lab: draw with the Pixi skeletal renderer (deferred from M1.18).
+- **#219** (closed) Animation Lab: draw with the Pixi skeletal renderer (deferred from M1.18).
+  The lab's canvas is the Skeleton Lab's, fed the pipeline pose every frame.
 - **#216** (closed) Replay records and plays sessions created with `movement` or `arena`
   options. The lab's session still uses the default movement parameters and arena.
 
@@ -155,13 +156,13 @@ combat engine runs as one system. M2b is done: the extended mechanics run togeth
 | Frame budget with combat                 | done   | [development.md](development.md#m2-integration-2026-11-29-combat-sandbox)                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                                                                                                                                                                                                                                                                                                                                                      |
-| Animation authoring view                 | gap    | The Animation Lab does not draw with the Pixi skeletal renderer #219                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Animation authoring view                 | done   | The Animation Lab draws its pose with `skeleton-renderer` beside the bone view (#219); `e2e/studio-animation.spec.ts`                                                                                                                                                                                                                                                                                                                                                                          |
 | Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `scripts/mannequin-art/` #319                                                                                                                                                                                                                                                                                                                                                                        |
 | Extended combat mechanics                | done   | Lunges #321, knockdown #322, throws #323, counter-hit and bounces #324, air block and proximity guard #325, resources #326, actions out of stun #339, projectiles #327, together in the sandbox #328: `sandbox-m2b-scenarios.test.ts` (combined scenarios, each deterministic, restorable mid-mechanic and replayed), `sandbox-counterplay.test.ts` (counterplay for each core option), `sandbox-coverage.test.ts` (every action and stun kind through the sandbox, HUD, overlay and readouts) |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
 
-- **#219** Animation Lab: draw with the Pixi skeletal renderer.
+- None open. **#219** (closed) Animation Lab: draw with the Pixi skeletal renderer.
 
 What the character format now has to describe, beyond M2's moves, boxes, reactions, guard
 levels and cancels (each as `fighterCombatDataSchema` validates it; the sections named are the
@@ -281,8 +282,8 @@ are requirements on the character format and the Character Lab, not a backlog.
   each follow the coordinate conventions on their own; M1.18 verifies they agree.
 - **M1.04 is provisional.** Its spec challenge must confirm a meaningful capability with several
   consumers, or recommend folding it into M1.06.
-- **Skeleton Lab** is extended in sequence by M1.10 and M1.16; the Animation Lab adopts Pixi
-  rendering later (#219, deferred from M1.18).
+- **Skeleton Lab** is extended in sequence by M1.10 and M1.16; the Animation Lab adopted Pixi
+  rendering in #219 (deferred from M1.18), reusing the Skeleton Lab's canvas.
 - **Shared-file hotspots:** `packages/simulation` composition (M1.03, M1.05, M1.15 add phases or
   hooks), `apps/studio/package.json` and `pnpm-lock.yaml` (every lab; see
   [build-system.md](build-system.md#lockfile-conflicts)), and `apps/game/src/match.ts` (the
