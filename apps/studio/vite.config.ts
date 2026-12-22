@@ -2,6 +2,7 @@ import { globSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
+import { contentAssets } from '../../scripts/content-assets';
 
 const LAB_COMPONENTS = './src/labs/*/*Lab.tsx';
 // Every test loads the shell first; only index.html imports it, so lab warmup never reaches it.
@@ -52,7 +53,12 @@ function readiness(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), readiness()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    readiness(),
+    contentAssets('arena-training-hall', '../../arenas/training-hall', import.meta.url),
+  ],
   server: {
     port: 5174,
     strictPort: true,
