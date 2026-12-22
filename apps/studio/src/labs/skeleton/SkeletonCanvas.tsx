@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Mesh } from '@mortal-doctrine/animation';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import type { AnimatedPose, Mesh } from '@mortal-doctrine/animation';
 import {
   createArenaRenderer,
   loadTextureManifest,
   type ArenaRenderer,
 } from '@mortal-doctrine/renderer';
-import type { Pose, Rig } from '@mortal-doctrine/rig';
+import type { Rig } from '@mortal-doctrine/rig';
 import { createInitialState } from '@mortal-doctrine/simulation';
 import {
   createSkeletonRenderable,
@@ -23,25 +23,38 @@ const CHARACTER_ORIGIN = { x: 0, y: 0 } as const;
 // The renderer's frame carries a simulation snapshot; nothing here reads it.
 const STATE = createInitialState();
 
+/** Per-frame pose input of a `SkeletonCanvas`, for a caller that draws outside React. */
+export interface SkeletonCanvasHandle {
+  /**
+   * Draws `pose` from the next frame on, without a React update. A renderable registered later
+   * (first texture load, rig change) starts from the last pose given.
+   */
+  setPose(pose: AnimatedPose): void;
+}
+
 /**
- * The production skeletal renderable drawing `rig` (with `meshes`, loaded for it) at `pose`, in
- * its own Pixi canvas. Keep `meshes` stable per rig: a new list rebuilds the renderable.
+ * The production skeletal renderable drawing `rig` (with `meshes`, loaded for it) in its own Pixi
+ * canvas. Keep `meshes` stable per rig: a new list rebuilds the renderable. The pose comes from
+ * the `pose` prop or, per frame, from `ref.setPose`; a caller uses one of the two, not both.
  */
 export function SkeletonCanvas({
   rig,
   meshes,
   pose,
   facing,
+  ref,
 }: {
   readonly rig: Rig;
   readonly meshes: readonly Mesh[];
-  readonly pose: Pose;
+  readonly pose?: AnimatedPose;
   readonly facing: Facing;
+  readonly ref?: Ref<SkeletonCanvasHandle>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [renderer, setRenderer] = useState<ArenaRenderer>();
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef({ pose, facing });
+  // What a renderable registered later starts from. No pose yet is the rest pose.
+  const latest = useRef<{ pose: AnimatedPose; facing: Facing }>({ pose: pose ?? {}, facing });
   const renderableRef = useRef<SkeletonRenderable>(undefined);
   // Tail of the texture loads so far: the manifest's URLs have one owner at a time, so a load
   // starts only after the previous one finished and (if its rig was dropped) was released.
@@ -49,9 +62,21 @@ export function SkeletonCanvas({
 
   // React only hands over inputs on change; drawing happens in the renderer's frame callback.
   useEffect(() => {
-    latest.current = { pose, facing };
-    renderableRef.current?.setPose(pose, facing, CHARACTER_ORIGIN);
+    // Without a `pose` prop the pose is the one `ref.setPose` stored: keep it.
+    latest.current = { pose: pose ?? latest.current.pose, facing };
+    renderableRef.current?.setPose(latest.current.pose, facing, CHARACTER_ORIGIN);
   }, [pose, facing]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setPose(next) {
+        latest.current = { ...latest.current, pose: next };
+        renderableRef.current?.setPose(next, latest.current.facing, CHARACTER_ORIGIN);
+      },
+    }),
+    [],
+  );
 
   useEffect(() => {
     const host = hostRef.current;
