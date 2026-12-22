@@ -106,13 +106,31 @@ M3.09 depend on.
 | M3.03 | #543 | Typed conditions on moves and cancels: availability that depends on state and resources (built)         | P1       | #542 (done)        | simulation                |
 | M3.04 | #544 | Studio serves content packages at `/content/<package>/`                                                 | P1       | —                  | application (tooling)     |
 | M3.05 | #545 | Mannequin as the first character package                                                                | P1       | 01                 | content                   |
-| M3.06 | #546 | Game and Combat Sandbox load fighters from a character definition                                       | P1       | 04, 05             | presentation, application |
+| M3.06 | #546 | Game and Combat Sandbox load fighters from a character definition (built)                               | P1       | 04, 05             | presentation, application |
 | M3.07 | #547 | Character Lab                                                                                           | P1       | 02, 03, 04, 05, 06 | application               |
 | M3.08 | #548 | Authoring workflow: edit data files, see them live in the labs                                          | P2       | 07, #219           | application               |
 | M3.09 | #549 | M3 integration and acceptance                                                                           | P1       | 01–08, #219        | application               |
 
 Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 → 05 → 06 → 07 → 08 → 09;
 02 → 03 must land before 07.
+
+M3.05 as built ([character-mannequin README](../characters/mannequin/README.md)):
+`characters/mannequin` exports `MANNEQUIN`, which is the match-view fixture `MANNEQUIN_CHARACTER`
+re-exported (one copy of the data; engine fixtures unchanged), and `assets/` with a manifest of
+one texture per rig attachment (15), written by `scripts/mannequin-art.ts` alongside the Studio
+skeleton fixture. Its tests load the definition, find no clip gap, check the manifest against
+the rig and start all 17 moves in a scripted run.
+
+M3.06 as built ([match-view README](../packages/match-view/README.md), Stage and Character
+definition): `mountMatchStage` takes `characters: [LoadedCharacter, LoadedCharacter]` instead of
+`rig` and `skeletonManifest`, and `sessionOptions(characters)` builds the `createInitialState`
+commands, movement and combat from the two characters (one command list: unequal lists throw,
+merging is M4). The game, the Combat Sandbox and the Integration Lab load `MANNEQUIN` with
+`loadCharacter` once per app and use it for both players: rig, textures
+(`/content/character-mannequin/`, served by both apps; the game no longer serves `/fixtures/`),
+clips and gameplay. A replay may name its characters (`characters: [id, id]`, optional;
+`REPLAY_VERSION` 1); the Integration Lab writes `['mannequin', 'mannequin']`. The initial state,
+soak hashes and event counts are unchanged.
 
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
@@ -145,7 +163,7 @@ composed session from its production package. A gap names the ticket that closes
 | Movement and pushboxes (M1.05)          | done   | Walk, jump, crouch and wall contact in the soak                                         |
 | Skeletal rig (M1.06)                    | done   | Two `MANNEQUIN_RIG` instances                                                           |
 | Rendering infrastructure (M1.07)        | gap    | Layers and renderables work. Hosts own the frame loop. Shared textures #222             |
-| Skeletal animation (M1.08)              | done   | Fixture clips sampled per snapshot. The state-to-clip mapping is lab-local placeholder  |
+| Skeletal animation (M1.08)              | done   | The character's clips sampled per snapshot through the public `poseFor` (M3.06)         |
 | IK and pose constraints (M1.09)         | done   | Not part of the composition; covered by its own lab and tests                           |
 | Skeletal rendering (M1.10)              | gap    | Draws both mannequins. Two renderables cannot share a manifest #222                     |
 | Camera (M1.11)                          | done   | Frames both fighters; zooms out to keep a jumping fighter in frame (headroom)           |

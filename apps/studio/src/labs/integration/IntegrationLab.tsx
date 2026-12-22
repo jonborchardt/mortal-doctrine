@@ -12,16 +12,18 @@ import {
 import {
   CAMERA_CONFIG,
   fighterActivity,
-  fighterClip,
-  PRESENTATION,
   SEED,
   STAGE,
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
 import { TICK_MS } from '@mortal-doctrine/sim-core';
+import { createInitialState } from '@mortal-doctrine/simulation';
+import { CHARACTERS, characterClip, characterPose, SESSION } from '../fighters';
 import { createSession, type FinalFrame, type Session } from './session';
 
 const { viewport } = CAMERA_CONFIG;
+/** The snapshot every timeline starts from (a recording and its playback included). */
+const INITIAL = createInitialState(SESSION);
 const CUE_LINES = 5;
 
 /** What the controls need to know; everything per-frame is written straight to the DOM. */
@@ -62,7 +64,7 @@ export function IntegrationLab() {
     if (!host || !root) return;
     let disposed = false;
     let teardown = () => {};
-    const mount = mountMatchStage(host, STAGE);
+    const mount = mountMatchStage(host, { ...STAGE, characters: CHARACTERS });
 
     mount.ready
       .then((stage) => {
@@ -97,7 +99,13 @@ export function IntegrationLab() {
         /** A new timeline from the fixture: nothing presented before it carries over. */
         const restart = () => {
           audio.clear();
-          presenter = createPresenter({ ...PRESENTATION, audio, draw: stage.draw });
+          presenter = createPresenter({
+            camera: CAMERA_CONFIG,
+            initial: INITIAL,
+            pose: characterPose,
+            audio,
+            draw: stage.draw,
+          });
           effects.clear();
           spawned.clear();
           lastEffect = '—';
@@ -191,7 +199,7 @@ export function IntegrationLab() {
           });
           // The clip each fighter is drawn in: the pose mapping's own answer for this snapshot.
           for (const player of [0, 1] as const) {
-            const { clip, frame } = fighterClip(state, player);
+            const { clip, frame } = characterClip(state, player);
             write(`p${player + 1}-clip`, clip.id);
             write(`p${player + 1}-clip-frame`, String(frame));
           }

@@ -6,10 +6,11 @@ import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createInitialState, type SimulationState } from '@mortal-doctrine/simulation';
 import { runFrames } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import { ARENA, CAMERA_CONFIG, SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
+import { ARENA, CAMERA_CONFIG } from '@mortal-doctrine/match-view/testing';
+import { SESSION } from '../src/labs/fighters';
 
 const { LEFT, RIGHT } = InputBit;
-const INITIAL = createInitialState(SESSION_OPTIONS);
+const INITIAL = createInitialState(SESSION);
 const { width } = INITIAL.arena;
 const { viewport } = CAMERA_CONFIG;
 

@@ -23,6 +23,7 @@ inputs hash matching. Old replays are not migrated
 {
   replayVersion: 1,
   options: { seed, historyCapacity, commands, movement, arena, combat }, // createInitialState options, always explicit
+  characters: ['mannequin', 'mannequin'],       // optional: player 0's and player 1's character ids
   checksumInterval: 60,                         // ticks between checksums
   inputs: [[p1, p2], ...],                      // inputs[f] is what tick f was stepped with
   checksums: [{ frame, stateHash, inputsHash }, ...],
@@ -57,6 +58,13 @@ never reported under `options.arena`. Other combinations only `createInitialStat
 still reported under `replay.options.arena`, so a future cross-slice rule needs its own check
 here.
 
+`characters` (optional) names player 0's and player 1's characters by their character
+definition `id` (kebab-case, the character id rule). The recorder writes it only when
+`ReplayRecorderConfig.characters` is given, as a validated copy; a replay without it imports
+and plays as before (`REPLAY_VERSION` stays 1). Import rejects a malformed id as
+`replay.characters.<i>: id "…" must be kebab-case`. Playback ignores it: `options` already holds
+each fighter's gameplay data, so the ids only tell a presenter which rig and clips to draw.
+
 A checksum at `frame` describes the session after `inputs[0..frame)`: `stateHash` is
 `hashState` of the live state at that frame and `inputsHash` a running digest of those inputs.
 Checksum frames ascend strictly, lie in `0..inputs.length`, and the last one is always
@@ -65,15 +73,15 @@ accidental edits, not deliberate forgery.
 
 ## API
 
-| Export                                                                   | Purpose                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `replaySchema`, `Replay`                                                 | Zod schema and types of the format                                                                                                                                                                                    |
-| `REPLAY_VERSION`                                                         | `1`                                                                                                                                                                                                                   |
-| `serializeReplay(replay)` / `deserializeReplay(json)`                    | JSON export and import. Import throws on text that is not JSON, an unknown `replayVersion` (naming found and supported) and schema failures (naming paths)                                                            |
-| `hashState(state)`                                                       | Deterministic hash of `serializeState(state)`                                                                                                                                                                         |
-| `createReplayRecorder({ options?, checksumInterval?, getState })`        | Recorder: `length`, `provider(inner)`, `finish()`. `checksumInterval` defaults to `60`                                                                                                                                |
-| `createReplayPlayer(replay)`                                             | Player: `state`, `frame`, `length`, `paused`, `desync`, `play()`, `pause()`, `advance(elapsedMs)`, `stepOnce()`, `seek(frame)`. `advance` returns `StepResult[]`, `stepOnce` a `StepResult` or `null`, `seek` nothing |
-| `ReplayRecorder`, `ReplayRecorderConfig`, `ReplayPlayer`, `ReplayDesync` | Their types                                                                                                                                                                                                           |
+| Export                                                                         | Purpose                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `replaySchema`, `Replay`                                                       | Zod schema and types of the format                                                                                                                                                                                    |
+| `REPLAY_VERSION`                                                               | `1`                                                                                                                                                                                                                   |
+| `serializeReplay(replay)` / `deserializeReplay(json)`                          | JSON export and import. Import throws on text that is not JSON, an unknown `replayVersion` (naming found and supported) and schema failures (naming paths)                                                            |
+| `hashState(state)`                                                             | Deterministic hash of `serializeState(state)`                                                                                                                                                                         |
+| `createReplayRecorder({ options?, characters?, checksumInterval?, getState })` | Recorder: `length`, `provider(inner)`, `finish()`. `checksumInterval` defaults to `60`; `characters` (two character ids) is written to the replay when given                                                          |
+| `createReplayPlayer(replay)`                                                   | Player: `state`, `frame`, `length`, `paused`, `desync`, `play()`, `pause()`, `advance(elapsedMs)`, `stepOnce()`, `seek(frame)`. `advance` returns `StepResult[]`, `stepOnce` a `StepResult` or `null`, `seek` nothing |
+| `ReplayRecorder`, `ReplayRecorderConfig`, `ReplayPlayer`, `ReplayDesync`       | Their types                                                                                                                                                                                                           |
 
 ## Recording
 

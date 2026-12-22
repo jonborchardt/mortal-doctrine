@@ -10,11 +10,11 @@ import {
   type ArenaRenderer,
   type LoadedTextures,
 } from '@mortal-doctrine/renderer';
-import type { Rig } from '@mortal-doctrine/rig';
 import {
   createSkeletonRenderable,
   type SkeletonRenderable,
 } from '@mortal-doctrine/skeleton-renderer';
+import { checkCharacterTextures, type LoadedCharacter } from './character';
 import type { DrawFrame } from './presenter';
 import { createProjectileRenderable } from './projectiles';
 
@@ -24,10 +24,11 @@ export interface MatchStageOptions {
   readonly arena: Arena;
   /** URL of the texture manifest for `arena`. */
   readonly arenaManifest: string;
-  /** Both fighters are drawn with this rig. */
-  readonly rig: Rig;
-  /** URL of the texture manifest for `rig`. */
-  readonly skeletonManifest: string;
+  /**
+   * Player 0's and player 1's loaded characters (`loadCharacter`): fighter `i` is drawn with
+   * `characters[i].rig` and the textures of `characters[i].manifestUrl`.
+   */
+  readonly characters: readonly [LoadedCharacter, LoadedCharacter];
   readonly effects: EffectsRenderableOptions;
 }
 
@@ -60,7 +61,7 @@ let mounts: Promise<unknown> = Promise.resolve();
  * loading builds nothing more.
  */
 export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): MatchStageMount {
-  const { viewport, arena, rig } = options;
+  const { viewport, arena, characters } = options;
   let disposed = false;
   let renderer: ArenaRenderer | undefined;
   // Releases started so far: the renderables start them on destroy and do not wait.
@@ -96,11 +97,24 @@ export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): 
       }),
     );
     if (disposed) return undefined;
-    // Each skeleton owns its own handle on the manifest; the textures are unloaded with the last.
+    // Each skeleton owns its own handle on its manifest; a texture shared by both (the same
+    // character twice) is unloaded with the last handle.
     const skeletons: SkeletonRenderable[] = [];
-    for (let fighter = 0; fighter < 2 && !disposed; fighter += 1) {
-      const textures = await load(options.skeletonManifest);
-      const skeleton = createSkeletonRenderable({ rig, layer: 'fighters', textures });
+    for (const character of characters) {
+      if (disposed) break;
+      const textures = await load(character.manifestUrl);
+      try {
+        checkCharacterTextures(character, textures.urls);
+      } catch (cause) {
+        // The release is tracked by `load`; the stage fails with the texture problem.
+        textures.release().catch(() => undefined);
+        throw cause;
+      }
+      const skeleton = createSkeletonRenderable({
+        rig: character.rig,
+        layer: 'fighters',
+        textures,
+      });
       created.register(skeleton);
       skeletons.push(skeleton);
     }

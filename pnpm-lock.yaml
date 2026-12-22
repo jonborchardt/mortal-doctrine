@@ -230,6 +230,9 @@ importers:
       '@mortal-doctrine/audio':
         specifier: workspace:*
         version: link:../../packages/audio
+      '@mortal-doctrine/character-mannequin':
+        specifier: workspace:*
+        version: link:../../characters/mannequin
       '@mortal-doctrine/input':
         specifier: workspace:*
         version: link:../../packages/input
@@ -285,6 +288,9 @@ importers:
       '@mortal-doctrine/camera':
         specifier: workspace:*
         version: link:../../packages/camera
+      '@mortal-doctrine/character-mannequin':
+        specifier: workspace:*
+        version: link:../../characters/mannequin
       '@mortal-doctrine/combat':
         specifier: workspace:*
         version: link:../../packages/combat
@@ -368,6 +374,28 @@ importers:
       '@mortal-doctrine/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
+      '@mortal-doctrine/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))
+
+  characters/mannequin:
+    dependencies:
+      '@mortal-doctrine/match-view':
+        specifier: workspace:*
+        version: link:../../packages/match-view
+    devDependencies:
+      '@mortal-doctrine/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@mortal-doctrine/sim-core':
+        specifier: workspace:*
+        version: link:../../packages/sim-core
       '@mortal-doctrine/simulation':
         specifier: workspace:*
         version: link:../../packages/simulation

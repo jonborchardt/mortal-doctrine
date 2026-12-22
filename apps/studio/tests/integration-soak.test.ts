@@ -1,5 +1,5 @@
 import { MOVE_SET_COMBAT_DATA } from '@mortal-doctrine/combat/testing';
-import { SEED, SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
+import { SEED } from '@mortal-doctrine/match-view/testing';
 import {
   createReplayPlayer,
   deserializeReplay,
@@ -15,6 +15,7 @@ import {
   type SimulationEvent,
 } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
+import { SESSION } from '../src/labs/fighters';
 import { createSession, scriptedInputs } from '../src/labs/integration/session';
 
 // Ten simulated minutes at 60 Hz, and a little more so the run does not end on a checksum frame.
@@ -88,7 +89,7 @@ it(
 
     // The same run again, serialized and restored at seeded random frames.
     const restores = restoreFrames(RESTORES);
-    let state = createInitialState(SESSION_OPTIONS);
+    let state = createInitialState(SESSION);
     for (let frame = 0; frame < FRAMES; frame++) {
       if (restores.has(frame)) state = deserializeState(serializeState(state));
       const result = step(state, script(frame));

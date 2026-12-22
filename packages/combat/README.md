@@ -1923,10 +1923,9 @@ Reaction data of the fixture hitboxes:
 `FIREBALL`, `LUNGE`, `LAUNCHER`, `THROW`, `BACK_THROW`, `GUARD_CANCEL` and `BURST`) is the small, complete
 move set the placeholder match is played with (`@mortal-doctrine/match-view/testing`, the
 Integration Lab): seventeen moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6, the two resources (see Resource
-fixtures above) and the three named states (`MOVE_SET_STATE`, #542: `marked`, set on start by the
-low and cleared on start by the sweep; `streak`, 0..3, +1 on a lunge hit and −1 on its block;
-`stance`, `neutral` or for 90 frames `fury`, entered on start by the overhead; no move of
-the move set reads them, so they change no gameplay there: `CONDITION_COMBAT_DATA` does, #543).
+fixtures above) and the three named states (`MOVE_SET_STATE`, #542; see Named state
+fixtures above; no move of the move set reads them, so they change no gameplay there:
+`CONDITION_COMBAT_DATA` does, #543).
 `light` is `CHAIN_LIGHT` unchanged and `heavy` and `special` are
 `MOVE_SET_HEAVY` and `MOVE_SET_SPECIAL`, the chain fixture's with one more cancel each, so the
 chain is the cancel route light → heavy → special and not a seventh move; `MOVE_SET_SUPER` is the

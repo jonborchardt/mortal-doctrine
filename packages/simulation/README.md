@@ -36,22 +36,21 @@ order and then increments `frame`:
    facing (`playerFacing`), emitting `command` in player, then definition order.
 3. **Combat actions** — `updateCombatActions` with the start-of-tick fighters and this tick's
    `command` events: each fighter's timed modes count down first, and one that runs out returns
-   to its default (`state-change`; named state, `combat` README); running moves advance or complete (`move-end` `completed`), stuns count
-   down or end (`stun-end`, then `combo-end` for the opponent's combo, refilling health under
-   `refillOnComboEnd`), then a neutral fighter starts the first move in its move list whose
-   command fired, or waits in its input buffer, and whose stance matches (`move-start`); a
-   fighter inside a cancel window whose condition holds cancels into a target instead
-   (`move-end` `cancelled`, then `move-start`). A move that starts applies its `onStart` state
-   effects (`state-change` per changed value, after its `move-start`). Other commands enter the
-   buffer. A throw's paired
-   sequence advances: its damage frame deals the damage (`hit`, `combo`, `combo-end`), its last
-   tick frees the thrower (`move-end` `completed`) and puts the defender `down`, and the thrown
-   fighter's throw command inside the tech window breaks it (`throw-tech`, both in `blockstun`).
-   A `stun-end` starts the fighter's throw protection.
-   Then the **proximity guard**, `updateProximityGuard` with the slice after this phase, the
-   start-of-tick fighters and this tick's inputs: a grounded, neutral fighter holding back
-   (without up) with a hurtbox inside the proximity box of the opponent's starting or active
-   move is flagged `guarding` in the `combat` slice. No events.
+   to its default (`state-change`; named state, `combat` README); running moves advance or complete
+   (`move-end` `completed`), stuns count down or end (`stun-end`, then `combo-end` for the
+   opponent's combo, refilling health under `refillOnComboEnd`), then a neutral fighter starts the
+   first move in its move list whose command fired, or waits in its input buffer, and whose stance
+   matches (`move-start`); a fighter inside a cancel window whose condition holds cancels into a
+   target instead (`move-end` `cancelled`, then `move-start`). A move that starts applies its
+   `onStart` state effects (`state-change` per changed value, after its `move-start`). Other
+   commands enter the buffer. A throw's paired sequence advances: its damage frame deals the damage
+   (`hit`, `combo`, `combo-end`), its last tick frees the thrower (`move-end` `completed`) and puts
+   the defender `down`, and the thrown fighter's throw command inside the tech window breaks it
+   (`throw-tech`, both in `blockstun`). A `stun-end` starts the fighter's throw protection. Then the
+   **proximity guard**, `updateProximityGuard` with the slice after this phase, the start-of-tick
+   fighters and this tick's inputs: a grounded, neutral fighter holding back (without up) with a
+   hurtbox inside the proximity box of the opponent's starting or active move is flagged `guarding`
+   in the `combat` slice. No events.
 4. **Movement** — `updateMovement` (walk, crouch, jump, gravity, landing, walls, max separation,
    pushbox separation, facing; rules in the `movement` README), emitting `jump`, `land` and
    `wall-contact` per player in that order. `step` passes `locked: lockedFighters(combat)`: a
@@ -91,16 +90,16 @@ order and then increments `frame`:
    (`move-end` `interrupted` if it was in a move, then `stun-start`), one that blocked everything
    enters `blockstun` (`air-blockstun` in the air), and both fighters get the largest `hitstop`. A
    hit on a defender in the startup or active frames of its own move is a counter-hit
-   (`counter: true` on its `hit`, and the hitbox's `counter` bonus applies). Each unblocked hit extends
-   the attacker's combo (damage scaled by its `scaling`, airborne hits capped by `maxAirHits`),
-   and an attacker whose combo grew emits `combo`. After each attacker's strikes, its
-   projectiles are tested against the opponent's hurtboxes under the same rules (the owner is
-   the attacker; the event carries the projectile `id`); one passes through a fighter in a
-   throw. Its hit holds only its defender and itself for its hitstop, counted down here on
-   unfrozen ticks, never the shared `hitstop`; a stun it causes is never `pushed`. A projectile
-   at 0 hits is removed (`projectile-remove` `hit` or `block`). Last, each attacker's groups
-   that hit or were blocked apply their `onHit` or `onBlock` state effects to it
-   (`state-change`, after every other event of the phase).
+   (`counter: true` on its `hit`, and the hitbox's `counter` bonus applies). Each unblocked hit
+   extends the attacker's combo (damage scaled by its `scaling`, airborne hits capped by
+   `maxAirHits`), and an attacker whose combo grew emits `combo`. After each attacker's strikes, its
+   projectiles are tested against the opponent's hurtboxes under the same rules (the owner is the
+   attacker; the event carries the projectile `id`); one passes through a fighter in a throw. Its
+   hit holds only its defender and itself for its hitstop, counted down here on unfrozen ticks,
+   never the shared `hitstop`; a stun it causes is never `pushed`. A projectile at 0 hits is removed
+   (`projectile-remove` `hit` or `block`). Last, each attacker's groups that hit or were blocked
+   apply their `onHit` or `onBlock` state effects to it (`state-change`, after every other event of
+   the phase).
 
 7. **Collect events** — concatenate in phase order; within a phase by player index, then emission.
 
@@ -125,7 +124,7 @@ Adding a subsystem means adding one explicit call in `step` and one slice to the
 | `createInitialState(options?)`, `InitialStateOptions`                                              | `{ seed?, historyCapacity?, commands?, movement?, arena?, combat? }` (`combat`: `[p0, p1]` fighter combat data, default no moves and no hurtboxes; throws naming the path for invalid data or a move whose command is not defined) (commands: definitions for both players, default none; throws naming the path or when one needs more history than the capacity) (seed in [0, 2³²−1], default 0; capacity in [1, 600], default 60); `movement`: `[p0, p1]` movement parameters, default `DEFAULT_MOVEMENT_PARAMETERS`; `arena`: rules, default width 96000. Throws naming the failing path for invalid parameters or rules, an arena narrower than both fighters' widest pushboxes, or a `maxSeparation` not above their half-widths. Fighters stand at x 24000 and 72000 by default |
 | `step(state, inputs)`, `StepResult`                                                                | Pure: `{ state, events }` one tick later. Throws (no state) unless `inputs` is exactly two valid `InputFrame`s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `playerFacing(state)`                                                                              | `['right' \| 'left', …]`: each fighter's stored `facing`, which the next `step` uses for command recognition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `SimulationEvent`                                                                                  | `CommandEvent` (`@mortal-doctrine/commands`), `MovementEvent` (`@mortal-doctrine/movement`: `jump`, `land`, `wall-contact` with `side`) or `CombatEvent` (`@mortal-doctrine/combat`: `move-start`, `move-end` with `reason`, `hit` and `block` with `attacker`, `defender`, `move`, `damage`, `contact` (and `counter` on a counter-hit `hit`), `stun-start` with `kind`, `stun-end`, `combo` and `combo-end` with `attacker`, `defender`, `hits`, `damage`, `throw`, `throw-tech`, `bounce` with `player` and `surface`). Events arrays are new and frozen                                                                                                                                                                                                                            |
+| `SimulationEvent`                                                                                  | `CommandEvent` (`@mortal-doctrine/commands`), `MovementEvent` (`@mortal-doctrine/movement`: `jump`, `land`, `wall-contact` with `side`) or `CombatEvent` (`@mortal-doctrine/combat`: `move-start`, `move-end` with `reason`, `hit` and `block` with `attacker`, `defender`, `move`, `damage`, `contact` (and `counter` on a counter-hit `hit`), `stun-start` with `kind`, `stun-end`, `combo` and `combo-end` with `attacker`, `defender`, `hits`, `damage`, `throw`, `throw-tech`, `bounce` with `player` and `surface`, `state-change` with `player`, `state`, `value`). Events arrays are new and frozen                                                                                                                                                                            |
 | `serializeState` / `deserializeState`, `SCHEMA_VERSION`                                            | JSON `{ schemaVersion: 9, state }`; deserialization throws naming the found/supported version or the failing path, never returning partial state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `simulationStateSchema`, `SimulationState`, `FighterState`                                         | Zod schema and types (`FighterState` is re-exported from `movement`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `createSimulationRunner(options?)`                                                                 | Fixed-step driver: `advance(elapsedMs, provider) → { ticks, events }`, `stepOnce(provider) → events`, `alpha`, `pause`, `resume`, `reset`, `setResource`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -265,9 +264,9 @@ hit rules, the defender hold, the corner, the clash, the owner hit or thrown, th
 the version-7 rejection and restore on every tick). `tests/conditions.test.ts` covers typed
 conditions through `step` (the fixture fighter's frame tables, `moveAvailability` against every
 tick of a long run, mirror symmetry, restore on every tick). `tests/buffer-cancels.test.ts`,
-`tests/combo.test.ts` and `tests/move-set.test.ts` cover buffering and cancels, combos and the fixture move set the
-same way (combat README, Tests). The whole system with the move set (soak, player-swapped
-mirror of a whole fight, replay with the HUD) is tested in `apps/studio/tests/integration-*`.
-`tests/step.bench.ts` (`pnpm bench`) times 3,600 frames of the walk cycle and 3,600 frames of a
-move-set fight (`combatBlockScript`: hits, blocks, combos); figures in
-[development.md](../../docs/development.md#m2-integration-2026-11-29-combat-sandbox).
+`tests/combo.test.ts` and `tests/move-set.test.ts` cover buffering and cancels, combos and the
+fixture move set the same way (combat README, Tests). The whole system with the move set (soak,
+player-swapped mirror of a whole fight, replay with the HUD) is tested in
+`apps/studio/tests/integration-*`. `tests/step.bench.ts` (`pnpm bench`) times 3,600 frames of the
+walk cycle and 3,600 frames of a move-set fight (`combatBlockScript`: hits, blocks, combos); figures
+in [development.md](../../docs/development.md#m2-integration-2026-11-29-combat-sandbox).

@@ -1,9 +1,10 @@
 // The Integration Lab's session, without React, DOM or Pixi objects: a scripted input generator
-// and the record / playback session. The presentation order, the stage and the placeholder
-// fixture are `@mortal-doctrine/match-view`. The lab and the Node tests in `apps/studio/tests`
-// both run this module, so the tests exercise the session the lab shows.
+// and the record / playback session. The presentation order and the stage are
+// `@mortal-doctrine/match-view`; the fighters are the mannequin character (`../fighters`). The
+// lab and the Node tests in `apps/studio/tests` both run this module, so the tests exercise the
+// session the lab shows.
+import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { createTickSource, type Tick } from '@mortal-doctrine/match-view';
-import { SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
 import {
   createReplayPlayer,
   createReplayRecorder,
@@ -20,6 +21,7 @@ import {
   type SimulationRunner,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
+import { SESSION } from '../fighters';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 const SEGMENT_FRAMES = 12;
@@ -120,7 +122,7 @@ export interface Session {
 
 /** A live, recordable and replayable simulation session. `inputs` is asked once per live tick. */
 export function createSession(inputs: InputProvider): Session {
-  let runner: SimulationRunner = createSimulationRunner(SESSION_OPTIONS);
+  let runner: SimulationRunner = createSimulationRunner(SESSION);
   runner.pause();
   let recorder: ReplayRecorder | null = null;
   let replay: Replay | null = null;
@@ -132,9 +134,13 @@ export function createSession(inputs: InputProvider): Session {
   const sampled = live.inputs;
   let provider = sampled;
   const start = (record: boolean) => {
-    runner = createSimulationRunner(SESSION_OPTIONS);
+    runner = createSimulationRunner(SESSION);
     recorder = record
-      ? createReplayRecorder({ options: SESSION_OPTIONS, getState: () => runner.state })
+      ? createReplayRecorder({
+          options: SESSION,
+          characters: [MANNEQUIN.id, MANNEQUIN.id],
+          getState: () => runner.state,
+        })
       : null;
     provider = recorder ? recorder.provider(sampled) : sampled;
     replay = null;

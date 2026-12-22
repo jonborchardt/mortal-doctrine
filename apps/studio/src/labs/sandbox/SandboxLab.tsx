@@ -10,14 +10,14 @@ import {
   type Tick,
 } from '@mortal-doctrine/match-view';
 import {
+  CAMERA_CONFIG,
   fighterActivity,
-  PLAYGROUND_SESSION_OPTIONS,
-  PRESENTATION,
   STAGE,
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
 import { TICK_MS, type InputFrame } from '@mortal-doctrine/sim-core';
 import { createSimulationRunner } from '@mortal-doctrine/simulation';
+import { CHARACTERS, characterPose, PLAYGROUND_SESSION } from '../fighters';
 import { createDummy, walkToCorner, type DummyBehaviour } from './dummy';
 import { createReadouts, foldReadouts, readoutTexts } from './readouts';
 
@@ -54,7 +54,7 @@ interface Actions {
 }
 
 /** Each player's resource ids, in data order, for the training controls. */
-const RESOURCE_IDS = PLAYGROUND_SESSION_OPTIONS.combat.map(
+const RESOURCE_IDS = PLAYGROUND_SESSION.combat.map(
   (data) => data.resources?.map(({ id }) => id) ?? [],
 );
 /**
@@ -80,7 +80,7 @@ export function SandboxLab() {
     if (!host || !root) return;
     let disposed = false;
     let teardown = () => {};
-    const mount = mountMatchStage(host, STAGE);
+    const mount = mountMatchStage(host, { ...STAGE, characters: CHARACTERS });
 
     mount.ready
       .then((stage) => {
@@ -98,7 +98,7 @@ export function SandboxLab() {
           createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
           createInputCapture(DEFAULT_PLAYER_BINDINGS[1]),
         ] as const;
-        const runner = createSimulationRunner(PLAYGROUND_SESSION_OPTIONS);
+        const runner = createSimulationRunner(PLAYGROUND_SESSION);
         const dummy = createDummy();
         let source: P2Source = 'device';
         /** Player 2's device frames: the take being recorded, and the last finished one. */
@@ -133,8 +133,9 @@ export function SandboxLab() {
         const restart = () => {
           audio.clear();
           presenter = createPresenter({
-            ...PRESENTATION,
+            camera: CAMERA_CONFIG,
             initial: runner.state,
+            pose: characterPose,
             audio,
             draw: stage.draw,
           });
@@ -589,9 +590,9 @@ export function SandboxLab() {
         Set puts the chosen resource at the typed amount (clamped to its maximum; keys typed there
         do not drive the fighters). None of them is an input, so a recording does not repeat them.
         Named state reads each fighter&apos;s own flags, counters and modes, which only its moves
-        change and nothing reads yet: marked (a flag: the low sets it, the sweep clears it), streak
-        (0 to 3: a lunge hit adds 1, its block takes 1) as value/max, and stance (neutral, or fury
-        with the ticks left for 90 ticks after an overhead starts; hitstop does not count).
+        change: marked (a flag: the low sets it, the sweep clears it), streak (0 to 3: a lunge hit
+        adds 1, a blocked lunge subtracts 1) as value/max, and stance (neutral, or fury with the
+        ticks left for 90 ticks after an overhead starts; hitstop does not count).
       </p>
       {error && (
         <p role="alert" className="text-red-400">
