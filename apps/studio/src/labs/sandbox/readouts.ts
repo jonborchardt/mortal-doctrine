@@ -98,6 +98,10 @@ function resourcesText(state: SimulationState, player: Player): string {
   return data.resources.map(({ id, max }) => `${id} ${resources?.[id] ?? 0}/${max}`).join(' ');
 }
 
+/** `record[id]` as an own key only: an id such as `constructor` reads no inherited property. */
+const own = (record: Readonly<Record<string, number>> | undefined, id: string) =>
+  record && Object.hasOwn(record, id) ? record[id] : undefined;
+
 /**
  * A fighter's named state in data order: `<id> <value>/<max>` for a counter, and for a mode
  * `<id> <value name>`, followed by the ticks left while a timed mode is away from its default;
@@ -108,12 +112,9 @@ function namedStateText(state: SimulationState, player: Player): string {
   if (!data.state) return '-';
   return data.state
     .map((entry) => {
-      // Own keys only: an id such as `constructor` must not read an inherited property.
-      const own = (record: Readonly<Record<string, number>> | undefined) =>
-        record && Object.hasOwn(record, entry.id) ? record[entry.id] : undefined;
-      const value = own(values) ?? 0;
+      const value = own(values, entry.id) ?? 0;
       if (entry.kind === 'counter') return `${entry.id} ${value}/${entry.max}`;
-      const left = own(stateTimers);
+      const left = own(stateTimers, entry.id);
       return `${entry.id} ${entry.values[value] ?? value}${left === undefined ? '' : ` ${left}`}`;
     })
     .join(' ');
