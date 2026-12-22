@@ -5,9 +5,10 @@
 **Decision.** A content package's `assets/` directory (manifest and textures) is served
 unmodified, by the app that composes the package, at `/content/<package name without scope>/` on
 the app's own origin; for example `/content/arena-training-hall/manifest.json`. The app's Vite
-config does it with a small inline plugin: a dev-server middleware for that URL prefix, and a copy
-of the directory into `dist/content/<name>/` at build. The plugin fails when the directory has no
-`manifest.json` and never serves paths outside it. `apps/game/vite.config.ts` is the first.
+config does it with a small plugin, `contentAssets` in `scripts/content-assets.ts`: a dev-server
+middleware for that URL prefix, and a copy of the directory into `dist/content/<name>/` at build.
+The plugin fails when the directory has no `manifest.json` and never serves paths outside it.
+`apps/game/vite.config.ts` was the first; `apps/studio/vite.config.ts` uses it too (#544).
 
 **Context.** Content packages (ADR 0007) keep their assets in `assets/` with a manifest whose
 texture paths are relative to it (`docs/content-conventions.md`). The renderer loads a manifest by
@@ -29,7 +30,10 @@ the browser (#233).
 unchanged, writes nothing into the source tree, and gives every content package the same
 predictable URL.
 
-**Consequences.** Every app that composes a content package adds it to its Vite config. Studio
-does not serve content packages yet; if it needs to, move the plugin then. Only the dev path is
-exercised by the browser tests (they run `vite`); the build copy is checked by inspecting
-`dist/content/`.
+**Consequences.** Every app that composes a content package adds it to its Vite config. The
+plugin lives in one place, `scripts/content-assets.ts`, and the game and Studio both import it;
+each passes its config's `import.meta.url`, against which the package directory is resolved. The
+browser tests exercise only the dev path (they run `vite`): `e2e/game.spec.ts` and
+`e2e/studio-content.spec.ts`. The build copy and the traversal rule (a request that decodes to a
+path outside the directory gets 404) are tested in `scripts/content-assets.test.ts` against a
+fixture directory, with a real Vite dev server and a real Vite build.
