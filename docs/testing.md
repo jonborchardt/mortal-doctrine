@@ -105,6 +105,8 @@ Every simulation-layer subsystem must show:
 - Accessibility: `e2e/studio-sandbox-axe.spec.ts` runs axe (`@axe-core/playwright`, the WCAG
   2.0, 2.1 and 2.2 A and AA tags, no rule disabled) on the Combat Sandbox at rest and paused
   mid-scenario, and expects no violations. It scans the whole page, Studio shell included.
+  `e2e/studio-combat-axe.spec.ts` does the same on the Combat Lab, at rest and with a hitbox
+  shown (ticket 0301).
 
 ## Visual evidence
 
