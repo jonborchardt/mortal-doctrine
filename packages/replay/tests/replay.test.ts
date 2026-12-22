@@ -1056,6 +1056,19 @@ describe('hashState', () => {
     expect(hashState(initial)).toBe('6eb76238');
     expect(hashState(later)).toBe('5279a9fb');
   });
+
+  it('makes a replay recorded before a SCHEMA_VERSION bump report a desync (ADR 0009)', () => {
+    // 7bcbf0f7 is the version 7 hash of this unchanged initial state (see the pinned test above).
+    const json = asJson(record(0).replay);
+    json.checksums[0]!.stateHash = '7bcbf0f7';
+    const old = deserializeReplay(JSON.stringify(json));
+    const { desync } = createReplayPlayer(old);
+    expect(desync?.frame).toBe(0);
+    expect(desync?.expected.stateHash).toBe('7bcbf0f7');
+    expect(desync?.actual.stateHash).toBe(hashState(initial));
+    expect(desync?.actual.stateHash).not.toBe('7bcbf0f7');
+    expect(desync?.actual.inputsHash).toBe(desync?.expected.inputsHash);
+  });
 });
 
 describe('a session with hits', () => {
