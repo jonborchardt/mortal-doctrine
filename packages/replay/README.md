@@ -9,7 +9,11 @@ let playback detect a desync. Pure and headless: no clocks, DOM or Node APIs.
 **Non-goals:** netcode and rollback (M7), compression, video export, file dialogs and
 persistence, recording simulation events, migrating old replay versions, reverse stepping.
 Replays are only valid for the simulation build that recorded them: a behaviour change shows up
-as a desync at the first checksum.
+as a desync at the first checksum. The state checksum hashes `serializeState` text, which
+includes `SCHEMA_VERSION`, so a `SCHEMA_VERSION` bump alone (no behaviour change) makes every
+earlier replay report a desync at its first checksum, with the state hash differing and the
+inputs hash matching. Old replays are not migrated
+([ADR 0009](../../docs/decisions/0009-replays-bound-to-simulation-build.md)).
 
 ## Format
 
