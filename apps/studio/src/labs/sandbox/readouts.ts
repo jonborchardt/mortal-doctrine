@@ -98,6 +98,24 @@ function resourcesText(state: SimulationState, player: Player): string {
   return data.resources.map(({ id, max }) => `${id} ${resources?.[id] ?? 0}/${max}`).join(' ');
 }
 
+/**
+ * A fighter's named state in data order: `<id> <value>/<max>` for a counter, and for a mode
+ * `<id> <value name>`, followed by the ticks left while a timed mode is away from its default;
+ * `-` without any.
+ */
+function namedStateText(state: SimulationState, player: Player): string {
+  const { data, state: values, stateTimers } = state.combat[player];
+  if (!data.state) return '-';
+  return data.state
+    .map((entry) => {
+      const value = values?.[entry.id] ?? 0;
+      if (entry.kind === 'counter') return `${entry.id} ${value}/${entry.max}`;
+      const left = stateTimers?.[entry.id];
+      return `${entry.id} ${entry.values[value] ?? value}${left === undefined ? '' : ` ${left}`}`;
+    })
+    .join(' ');
+}
+
 /** A fighter's projectiles in flight, `<move> <x> <y>` each (sub-units); `-` without any. */
 function projectilesText(state: SimulationState, player: Player): string {
   const { projectiles = [] } = state.combat[player];
@@ -128,6 +146,8 @@ export function readoutTexts(readouts: Readouts, state: SimulationState): Record
     'p2-action': actionText(state, 1),
     'p1-resources': resourcesText(state, 0),
     'p2-resources': resourcesText(state, 1),
+    'p1-named-state': namedStateText(state, 0),
+    'p2-named-state': namedStateText(state, 1),
     'p1-guard': guardText(state, 0),
     'p2-guard': guardText(state, 1),
     'p1-projectiles': projectilesText(state, 0),

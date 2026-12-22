@@ -537,6 +537,8 @@ export function SandboxLab() {
           {readout('P2 action', 'p2-action')}
           {readout('P1 resources', 'p1-resources')}
           {readout('P2 resources', 'p2-resources')}
+          {readout('P1 named state', 'p1-named-state')}
+          {readout('P2 named state', 'p2-named-state')}
           {readout('P1 proximity guard', 'p1-guard')}
           {readout('P2 proximity guard', 'p2-guard')}
           {readout('P1 projectiles', 'p1-projectiles')}
@@ -586,6 +588,10 @@ export function SandboxLab() {
         overhead 1 focus. Refill sets every resource of that player to its maximum and Empty to 0;
         Set puts the chosen resource at the typed amount (clamped to its maximum; keys typed there
         do not drive the fighters). None of them is an input, so a recording does not repeat them.
+        Named state reads each fighter&apos;s own flags, counters and modes, which only its moves
+        change and nothing reads yet: marked (a flag: the low sets it, the sweep clears it), streak
+        (0 to 3: a lunge hit adds 1, its block takes 1) as value/max, and stance (neutral, or fury
+        with the ticks left for 90 ticks after an overhead starts; hitstop does not count).
       </p>
       {error && (
         <p role="alert" className="text-red-400">

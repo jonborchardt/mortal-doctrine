@@ -119,7 +119,7 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 8, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `{ "schemaVersion": 9, "state": … }` (2 since M2b.05 #325: the combat slice gained the
   `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
   `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
   `knockdown`; 4 since M2b.03 #323: the `throw` action, the `thrown` stun, the fighter's
@@ -128,7 +128,9 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   resources; 7 since M2b.09 #339: the moves' optional `fromStun`, the stun's optional `elapsed`
   and the fighter's optional `stunUses`; 8 since M2b.07 #327: projectiles — the moves' optional
   `projectile`, the fighter's optional `projectiles` list and the stun's optional `projectile`
-  flag and `hold`); an unsupported version throws naming the found and
+  flag and `hold`; 9 since M3.02 #542: named state — the data's optional `state`, the moves'
+  optional `onStart`, the hitboxes' optional `onHit` and `onBlock`, and the fighter's optional
+  `state` and `stateTimers`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists. The version is part
   of every replay state checksum, so a bump makes earlier replays report a desync
@@ -382,6 +384,18 @@ overlap each lose the smaller hit count (the clash). New events `projectile-spaw
 `block` carry its `id`. Presentation draws a placeholder disc per projectile from the snapshot
 (`match-view`).
 
+**Named state (#542).** A fighter's combat data may declare named state of its own: counters
+(`{ kind: 'counter', id, min, max, start }`; a flag is a counter `0..1`) and modes
+(`{ kind: 'mode', id, values, frames? }`, the first value the default, timed with `frames`). Each
+fighter's values live in its `combat` slice entry as one int32 per id (`state`: a counter's
+value, a mode's index), present exactly when its data declares them, with the timed modes'
+timers beside them (`stateTimers`, only while one runs). They change only through a closed set of
+typed effects (`set`, `add`, `enter`, `clear`) authored at three points of the fighter's own
+moves (`onStart` on a move, `onHit` and `onBlock` on a hitbox), and when a timed mode's timer
+runs out; the timer counts unfrozen ticks only (not during hitstop). Nothing resets the state
+implicitly. Each real change is a `state-change` event. Nothing reads the state yet: conditions
+are M3.03.
+
 **Intended (not built).** The extended mechanics are integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
@@ -576,7 +590,14 @@ type SimulationEvent =
       readonly player: 0 | 1; // the owner
       readonly id: number;
       readonly reason: 'hit' | 'block' | 'expired' | 'off-screen' | 'clash';
-    }; // the tick the projectile is gone
+    } // the tick the projectile is gone
+  | {
+      readonly type: 'state-change';
+      readonly frame: number;
+      readonly player: 0 | 1;
+      readonly state: string; // the named state's id
+      readonly value: number; // the new stored value (a counter's value, a mode's index)
+    }; // the tick a named state's stored value changed (an effect, or a timed mode running out)
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -596,7 +617,9 @@ type SimulationEvent =
   group's first active box and then its projectiles' in list order, then per fighter that was
   hit or blocked, by player, `move-end` (`interrupted`) and `stun-start`, then `combo` per
   attacker whose combo grew, by player, then the `projectile-remove` (`hit`, `block`) of each
-  projectile used up, by owner. So
+  projectile used up, by owner. `state-change`: in combat actions a player's timer expiries
+  come before its other events and each `onStart` change directly after its `move-start`; in
+  combat hits they come last, by attacker, then by that attacker's `hit` and `block` order. So
   `land` precedes `move-end` `landed`, `land` or `wall-contact` precedes the `bounce` it causes,
   and a `hit` or
   `block` precedes the `move-end` and `stun-start` it causes.
