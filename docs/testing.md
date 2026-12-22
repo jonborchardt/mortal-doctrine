@@ -36,7 +36,11 @@ Every simulation-layer subsystem must show:
   `@mortal-doctrine/<pkg>/testing`. Production code never imports `testing`. One exception:
   `apps/game/src/match.ts` imports `@mortal-doctrine/match-view/testing` (the placeholder
   fighters, commands, effects and audio) until character content exists; its arena is
-  `@mortal-doctrine/arena-training-hall`.
+  `@mortal-doctrine/arena-training-hall`. A second, mannequin-only exception:
+  `@mortal-doctrine/character-mannequin` re-exports `MANNEQUIN_CHARACTER` from
+  `@mortal-doctrine/match-view/testing` as its definition, so the data has one copy while the
+  engine tests and the placeholder match still build on it (M3.05; the data moves into the
+  package after M3.06). Other character packages must not import `testing`.
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and

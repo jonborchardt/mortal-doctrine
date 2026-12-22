@@ -26,7 +26,10 @@ pnpm exec playwright install chromium   # once
 node scripts/mannequin-art.ts
 ```
 
-No build or CI step runs the generator: the committed PNGs are what both apps serve. Chromium's
+It writes each PNG twice, to the Studio skeleton fixture (`apps/studio/public/fixtures/skeleton`)
+and to the mannequin character package (`characters/mannequin/assets`), each at the path its
+own manifest names; `scripts/mannequin-art.test.ts` checks the two copies are identical. No
+build or CI step runs the generator: the committed PNGs are what both apps serve. Chromium's
 antialiasing differs between machines, so a re-run elsewhere can change bytes without changing
 the art; commit regenerated PNGs only with a source change.
 
@@ -110,8 +113,8 @@ the same id in `labs/index.ts`.
 
 ## Adding a character
 
-No character package exists yet (the mannequin becomes the first, M3.05), and the apps do not
-load definitions yet (M3.06). The format and its loaders are implemented:
+One character package exists: [`characters/mannequin`](../characters/README.md) (M3.05). The
+apps do not load definitions yet (M3.06). The format and its loaders are implemented:
 
 - One package per character: `characters/<id>/`, name `@mortal-doctrine/character-<id>`,
   layer `content`, depending only on public engine entry points; never on another character.
