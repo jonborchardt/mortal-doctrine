@@ -267,3 +267,32 @@ test('live input: gameplay keys on a focused select drive the fighter, not the s
   await expect(frame).toHaveText('3');
   await expect(scenario).toHaveValue('live');
 });
+
+test('live input: an opened select is changed with the arrows and Enter, as the help says', async ({
+  page,
+}) => {
+  await openLive(page);
+  const scenario = page.getByRole('combobox', { name: 'Scenario' });
+  const set = page.getByRole('combobox', { name: 'Parameter set' });
+  await expect(page.getByText('open it with Alt+↓ or Space')).toBeVisible();
+
+  // `live` is the last option: ArrowUp in the open list moves to the last scripted scenario.
+  await scenario.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(scenario).toHaveValue('max-separation');
+  await expect(scenario).toBeFocused();
+  await expect(page.getByTestId('movement-frame')).toHaveText('0');
+
+  // Live again, the other opener on the other select: `default` is first, `ramped` below it.
+  await scenario.selectOption({ label: LIVE_LABEL });
+  await expect(scenario).toHaveValue('live');
+  await set.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(set).toHaveValue('ramped');
+  await expect(set).toBeFocused();
+  await expect(scenario).toHaveValue('live');
+});
