@@ -28,6 +28,7 @@ import {
   type SimulationRunner,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
+import { advantageText, recordFree, startExchange, type Exchange } from '../frame-advantage';
 
 const PLAYERS = [0, 1] as const;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -87,7 +88,7 @@ interface Session {
    */
   contacts: readonly Contact[];
   /** The latest hit's or block's attacker and the frame each fighter could act again (`null`: not yet). */
-  exchange: { attacker: 0 | 1; free: [number | null, number | null] } | null;
+  exchange: Exchange | null;
   /** The moves player 1 started since the last load, in order. */
   sequence: SequenceEntry[];
   /** Commands buffered while player 1 was not in a move, since the last load. */
@@ -183,7 +184,7 @@ export function CombatLab() {
         write('block', contactsText(session.contacts, 'block'));
         write('p2-stun', stunText(state, 1));
         write('hitstop', String(state.combat[0].hitstop));
-        write('advantage', advantageText(session));
+        write('advantage', advantageText(session.exchange));
         const boxes = drawBoxes(state, session.contacts);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
@@ -586,14 +587,8 @@ function keepEvents(session: Session, events: readonly SimulationEvent[]): void 
         }
       }
     }
-    if (isContact(event)) {
-      session.exchange = { attacker: event.attacker, free: [null, null] };
-    } else if (
-      session.exchange &&
-      (event.type === 'stun-end' || (event.type === 'move-end' && event.reason !== 'interrupted'))
-    ) {
-      session.exchange.free[event.player] ??= event.frame;
-    }
+    if (isContact(event)) session.exchange = startExchange(event);
+    else recordFree(session.exchange, event);
   }
   before.clear();
 }
@@ -602,16 +597,6 @@ function stunText(state: SimulationState, player: 0 | 1): string {
   const { action } = state.combat[player];
   if (action.kind !== 'stun') return 'none';
   return action.stun === 'air' ? 'air' : `${action.stun} ${action.frames}`;
-}
-
-/** Defender's first free frame minus the attacker's, signed; `-` until both are known. */
-function advantageText({ exchange }: Session): string {
-  if (!exchange) return '-';
-  const attackerFree = exchange.free[exchange.attacker];
-  const defenderFree = exchange.free[exchange.attacker === 0 ? 1 : 0];
-  if (attackerFree === null || defenderFree === null) return '-';
-  const advantage = defenderFree - attackerFree;
-  return advantage > 0 ? `+${advantage}` : String(advantage);
 }
 
 function healthText(state: SimulationState, player: 0 | 1): string {
