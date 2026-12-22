@@ -47,7 +47,7 @@ describe('placeholder camera headroom', () => {
       for (const player of [0, 1] as const) {
         const fighter = state.fighters[player];
         highest = Math.max(highest, fighter.y);
-        const { anchors } = evaluate(STAGE.rig, fighterPose(state, player));
+        const { anchors } = evaluate(STAGE.characters[0].rig, fighterPose(state, player));
         for (const id of ['crown', 'grip-right']) {
           const anchor = anchors.find((a) => a.id === id);
           if (!anchor) throw new Error(`No anchor ${id}`);

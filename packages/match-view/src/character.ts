@@ -7,6 +7,7 @@ import {
   characterDefinitionSchema,
   parseCharacterDefinition,
   type CharacterGameplay,
+  type InitialStateOptions,
 } from '@mortal-doctrine/simulation';
 import { z } from 'zod';
 import { clipCoverage, type ClipTable, type StanceClips } from './clip-table';
@@ -54,7 +55,7 @@ export type FullCharacterDefinitionData = z.input<typeof fullCharacterDefinition
 export interface LoadedCharacter {
   /** The parsed gameplay part, for `createInitialState` options. */
   readonly gameplay: CharacterGameplay;
-  /** The runtime rig (radians), for `mountMatchStage`'s `rig`. */
+  /** The runtime rig (radians), drawn by `mountMatchStage` (`characters`). */
   readonly rig: Rig;
   /** The runtime clips (radians), for `poseFor`. */
   readonly clips: ClipTable;
@@ -163,4 +164,23 @@ export function checkCharacterTextures(
       `Invalid character textures (${character.manifestUrl}): ${problems.join('; ')}`,
     );
   }
+}
+
+/**
+ * `createInitialState` options for a match of two loaded characters (player 0, player 1): each
+ * fighter's movement and combat data, and the one command list the simulation keeps for both
+ * players. Throws when the two characters' command lists differ (merging them is not decided).
+ */
+export function sessionOptions(characters: readonly [LoadedCharacter, LoadedCharacter]) {
+  const [{ gameplay: one }, { gameplay: two }] = characters;
+  if (JSON.stringify(one.commands) !== JSON.stringify(two.commands)) {
+    throw new Error(
+      'sessionOptions: the two characters have different command lists; one match has one list',
+    );
+  }
+  return {
+    commands: one.commands,
+    movement: [one.movement, two.movement],
+    combat: [one.combat, two.combat],
+  } as const satisfies InitialStateOptions;
 }

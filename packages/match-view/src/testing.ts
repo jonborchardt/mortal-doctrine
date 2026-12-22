@@ -1,7 +1,7 @@
 // Public test fixtures (`@mortal-doctrine/match-view/testing`): the placeholder match, built
-// from the other packages' fixtures. For tests and labs. `apps/game` imports it too until
-// content packages exist, and `@mortal-doctrine/character-mannequin` re-exports the mannequin
-// from it (see `docs/testing.md`); no other production code may.
+// from the other packages' fixtures. For tests and labs. `apps/game` imports it too for the
+// camera, effects, cues and seed, and `@mortal-doctrine/character-mannequin` re-exports the
+// mannequin from it (see `docs/testing.md`); no other production code may.
 import {
   defineClip,
   key,
@@ -35,7 +35,7 @@ import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
 import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
-import { extendRig, loadRig, type RigData } from '@mortal-doctrine/rig';
+import { extendRig, type RigData } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
   createInitialState,
@@ -43,7 +43,7 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { GAMEPLAY_CHARACTER } from '@mortal-doctrine/simulation/testing';
-import type { FullCharacterDefinitionData } from './character';
+import { loadCharacter, type FullCharacterDefinitionData } from './character';
 import { clipFor, poseFor } from './clip-table';
 import type { ClipTable, MatchStageOptions, PresenterOptions } from './index';
 
@@ -57,8 +57,9 @@ export const SESSION_OPTIONS = {
 
 const PLAYGROUND_COMBAT_DATA = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true, airBlock: true };
 /**
- * `SESSION_OPTIONS` for free play (`apps/game`, the Combat Sandbox): each fighter's health
- * refills when a combo against it ends, so play never stops, and air blocking is on.
+ * `SESSION_OPTIONS` for free play, the fixture for tests of the playground rules: each fighter's
+ * health refills when a combo against it ends, so play never stops, and air blocking is on.
+ * The Combat Sandbox runs `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts`.
  */
 export const PLAYGROUND_SESSION_OPTIONS = {
   ...SESSION_OPTIONS,
@@ -203,23 +204,10 @@ const LIMBS: RigData = {
 };
 
 /**
- * `mountMatchStage` options for the placeholder match. The manifests are the Studio fixtures
- * (`apps/studio/public/fixtures`), which the page's own origin must serve. The rig is the
- * mannequin plus its drawn limbs (arms, hips and legs), so the figure stands on its origin and
- * the staff is held at the end of its right arm.
- */
-export const STAGE: MatchStageOptions = {
-  viewport: CAMERA_CONFIG.viewport,
-  arena: ARENA,
-  arenaManifest: '/fixtures/arena/manifest.json',
-  rig: loadRig(extendRig(MANNEQUIN_RIG, LIMBS)),
-  skeletonManifest: '/fixtures/skeleton/manifest.json',
-  effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
-};
-
-/**
- * The full mannequin character definition: the simulation gameplay fixture plus `STAGE`'s rig
- * and the clip data `CLIPS` is built from, in their authored form. `loadCharacter` accepts it.
+ * The full mannequin character definition: the simulation gameplay fixture plus the mannequin
+ * rig with its drawn limbs (arms, hips and legs, so the figure stands on its origin and the staff
+ * is held at the end of its right arm) and the clip data `CLIPS` is built from, in their
+ * authored form. `loadCharacter` accepts it.
  */
 export const MANNEQUIN_CHARACTER = {
   ...GAMEPLAY_CHARACTER,
@@ -245,6 +233,22 @@ export const MANNEQUIN_CHARACTER = {
     },
   },
 } as const satisfies FullCharacterDefinitionData;
+
+const MANNEQUIN_LOADED = loadCharacter(MANNEQUIN_CHARACTER);
+
+/**
+ * `mountMatchStage` options for the placeholder match: the mannequin (`MANNEQUIN_CHARACTER`,
+ * loaded) for both players. The arena manifest is the Studio fixture
+ * (`apps/studio/public/fixtures`) and the mannequin's is `/content/character-mannequin/`, which
+ * the page's own origin must serve.
+ */
+export const STAGE: MatchStageOptions = {
+  viewport: CAMERA_CONFIG.viewport,
+  arena: ARENA,
+  arenaManifest: '/fixtures/arena/manifest.json',
+  characters: [MANNEQUIN_LOADED, MANNEQUIN_LOADED],
+  effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
+};
 
 /** `createAudioPlayer` options for the placeholder tone cues; add `gestureTarget`. */
 export function toneAudio(context: AudioContextLike) {

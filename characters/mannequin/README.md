@@ -10,8 +10,9 @@ The Mannequin, the placeholder fighter, as the first character package (M3.05): 
 definition in the format of [content-conventions.md](../../docs/content-conventions.md#character-definition)
 and its asset manifest. The package's tests prove the format end to end.
 
-**Used by:** nothing yet. Serving `assets/` at `/content/character-mannequin/` and loading the
-definition in the game and the labs is M3.06.
+**Used by:** `apps/game` (`src/match.ts`) and the Studio's Combat Sandbox and Integration Lab
+(`apps/studio/src/labs/fighters.ts`), which serve `assets/` at `/content/character-mannequin/`
+and load the definition for both players (M3.06).
 
 ## API
 
@@ -25,10 +26,10 @@ Load it with `loadCharacter(MANNEQUIN)` (`@mortal-doctrine/match-view`); the man
 ## One copy of the data
 
 `MANNEQUIN` **is** `MANNEQUIN_CHARACTER` from `@mortal-doctrine/match-view/testing`, the same
-object, re-exported; `src/` holds no move, rig or clip data. The engine tests, the placeholder
-match (`STAGE`, `CLIPS`) and through it the game, the labs and the e2e specs are built on those
-fixtures, and engine packages may not import a character package. Moving the data here needs
-the apps and labs on this package first (M3.06), or a rewrite of the engine tests onto small
+object, re-exported; `src/` holds no move, rig or clip data. The engine tests (`STAGE`,
+`CLIPS`, `SESSION_OPTIONS`) are built on those fixtures, and engine packages may not import a
+character package. The apps and labs load this
+package (M3.06); moving the data here still needs the engine tests rewritten onto small
 fixtures; copying it is not allowed. Until then this package imports `./testing`: a
 mannequin-only exception ([docs/testing.md](../../docs/testing.md#fixtures)). Real fighters do
 not.

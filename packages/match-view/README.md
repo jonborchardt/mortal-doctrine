@@ -28,7 +28,7 @@ its clips remain the caller's, content); round timer, names and portraits in the
 | `Tick`                                                                       | `{ state, events }`: the snapshot after one tick and the events it emitted (an event's `frame` is the frame its tick started from).                                                                                                                                                                                                                                           |
 | `createPresenter({ camera, initial, pose, audio, draw })`                    | One timeline's presentation. `present(state, ticks)` returns the camera output. `pose(state, player)` gives a fighter's pose for a snapshot.                                                                                                                                                                                                                                  |
 | `DrawFrame`                                                                  | What `draw` receives: `{ state, events, view, poses }`, with the events of every tick since the previous draw.                                                                                                                                                                                                                                                                |
-| `mountMatchStage(host, options)`                                             | Builds the Pixi stage in `host`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                                                                                                                                                                                                              |
+| `mountMatchStage(host, options)`, `MatchStageOptions`                        | Builds the Pixi stage in `host` from `{ viewport, arena, arenaManifest, characters, effects }`; `characters` is player 0's and player 1's `LoadedCharacter`. Returns `{ ready, dispose }` at once; `ready` resolves to the `MatchStage`, or `undefined` when disposed first.                                                                                                  |
 | `MatchStage`                                                                 | `{ renderer, effects, draw }`. `draw(frame)` sets the view and both fighters' poses, then renders. Pass it to `createPresenter`. Register extra renderables (the overlay) on `renderer`.                                                                                                                                                                                      |
 | `createBoxOverlay()`                                                         | The combat debug overlay: a renderable on the `overlay` layer with a `visible` toggle (getter and setter, hidden by default). Register it with `stage.renderer.register(...)`.                                                                                                                                                                                                |
 | `createProjectileRenderable()`                                               | The placeholder projectiles: a renderable on the `fighters` layer, one disc per projectile in the snapshot. `mountMatchStage` registers it.                                                                                                                                                                                                                                   |
@@ -44,13 +44,14 @@ its clips remain the caller's, content); round timer, names and portraits in the
 | `fullCharacterDefinitionSchema`, `FullCharacterDefinitionData`               | The full character definition (see "Character definition"): the simulation base schema with `presentation: { rig, clips }` required, strict; its input type.                                                                                                                                                                                                                  |
 | `loadCharacter(data)`, `LoadedCharacter`                                     | Validates and loads a definition: `{ gameplay, rig, clips, manifestUrl }`, the parsed gameplay part, the runtime `Rig`, the `ClipTable` and `/content/character-<id>/manifest.json`. Throws naming the path of every problem. Pure.                                                                                                                                           |
 | `checkCharacterTextures(character, textures)`                                | Checks a loaded character against its parsed asset manifest (the record `parseTextureManifest` returns): throws naming each rig attachment that has no texture of its id.                                                                                                                                                                                                     |
+| `sessionOptions(characters)`                                                 | `{ commands, movement, combat }` for `createInitialState` from player 0's and player 1's `LoadedCharacter`: each player's movement and combat data, and the one command list. Throws when the two command lists differ (one match has one list; merging two is M4). Add `seed`, `arena` and any training flags. Pure.                                                         |
 | `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                                                                                                                   |
-| `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` and `airBlock` on both fighters' combat data: free play, health refills when a combo against a fighter ends, and air blocking is on. For `apps/game` and the Combat Sandbox; the Integration Lab keeps `SESSION_OPTIONS`.                                                                                                           |
+| `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` and `airBlock` on both fighters' combat data: free play, health refills when a combo against a fighter ends, and air blocking is on. The fixture for tests of the playground rules (the Studio tests). The game and the labs take their options from `sessionOptions` over their loaded characters.                                 |
 | `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                                                                                                           |
 | `CLIPS` (`./testing`)                                                        | The placeholder `ClipTable`: the `@mortal-doctrine/animation/testing` clips (`MOVE_CLIPS` by move id, `THROW_CLIPS` by throw move id, the stun clips and `THROWN`, walk cycle, raised staff) plus an idle and a crouch clip.                                                                                                                                                  |
-| `MANNEQUIN_CHARACTER` (`./testing`)                                          | The full mannequin character definition: the simulation fixture `GAMEPLAY_CHARACTER` plus `STAGE`'s rig and the clip data `CLIPS` is built from, as authored data. `loadCharacter` gives back `STAGE.rig` and `CLIPS`. `@mortal-doctrine/character-mannequin` re-exports it as `MANNEQUIN`.                                                                                   |
+| `MANNEQUIN_CHARACTER` (`./testing`)                                          | The full mannequin character definition: the simulation fixture `GAMEPLAY_CHARACTER` plus the mannequin rig with its drawn limbs and the clip data `CLIPS` is built from, as authored data. `loadCharacter` gives back `CLIPS`; `STAGE.characters` is it loaded. `@mortal-doctrine/character-mannequin` re-exports it as `MANNEQUIN`.                                         |
 | `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `clipFor` and `poseFor` over `CLIPS`, as `(state, player)`.                                                                                                                                                                                                                                                                                     |
-| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage`, and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                                                                                                             |
+| `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage` (the mannequin, `MANNEQUIN_CHARACTER` loaded, for both players), and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                                             |
 | `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`)                            | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them.                                                                                                                                                                                                        |
 
 ## Rules
@@ -110,8 +111,13 @@ cues. The spark stays at its world position through hitstop while the view shake
 per event type, not per hit: damage does not scale the shake, the spark or the cue.
 
 **Stage.** The renderer is created without placeholders. The arena renderable owns the arena
-manifest's textures. Both skeletons draw from one manifest, loaded once per skeleton: each
-renderable owns its own handle, and the textures are unloaded when the last one is released.
+manifest's textures. Fighter `i` is drawn with `characters[i].rig` and the textures of
+`loadTextureManifest(characters[i].manifestUrl)`, loaded once per skeleton; after loading, the
+stage runs `checkCharacterTextures` on them, so a missing attachment texture rejects `ready`.
+Each skeleton owns its own handle, so the manifest is fetched once per fighter, but the
+renderer keeps one texture per URL across handles: the same character twice loads its textures
+once, and they are unloaded when the last handle is released
+(`packages/renderer/tests/texture-sharing.test.ts`).
 After the skeletons it registers the placeholder projectiles (`createProjectileRenderable`, on
 the `fighters` layer, so they draw over the fighters): one disc per projectile in the drawn
 snapshot, centred on its hitbox and as wide as it, tinted per owner (warm for player 1, cool for
@@ -241,11 +247,17 @@ const initial = createInitialState({
   combat: [character.gameplay.combat, character.gameplay.combat],
 });
 const pose = (state: SimulationState, player: 0 | 1) => poseFor(character.clips, state, player);
-const stageOptions = { ...rest, rig: character.rig, skeletonManifest: character.manifestUrl };
+const stageOptions = { ...rest, characters: [character, character] };
 ```
 
-Nothing in the apps loads a definition yet (the game and the Combat Sandbox still use the
-`./testing` placeholder values), and no character package exists.
+`sessionOptions([one, two])` builds those `createInitialState` options for two characters:
+`movement` and `combat` per player, and the command list, which must be the same for both (the
+simulation keeps one list per match; two characters with different lists throw). The game, the
+Combat Sandbox and the Integration Lab load `@mortal-doctrine/character-mannequin` this way for
+both players (M3.06).
+
+**Public API change (M3.06).** `MatchStageOptions.rig` and `.skeletonManifest` are replaced by
+`characters: readonly [LoadedCharacter, LoadedCharacter]`; `sessionOptions` is new.
 
 ## Usage
 
@@ -291,11 +303,13 @@ mount.dispose();
   (`@ts-expect-error`).
 - `tests/character.test.ts` covers the character definition through the public entry point: the
   full fixture's parse is stable over a JSON round trip; `loadCharacter` gives the placeholder's
-  own rig and clip table (`STAGE.rig`, `CLIPS`) with degrees converted once, a manifest URL and
-  rig that fit `MatchStageOptions`, and poses the rig evaluates for idle and every move; each
+  own rig and clip table (`CLIPS`, and `STAGE.characters`) with degrees converted once, a manifest
+  URL that fits `MatchStageOptions`, and poses the rig evaluates for idle and every move; each
   rejection with its path (unknown command, move without a clip, wrong clip length, missing
   throw clip, unknown bone, a rig or clip its own loader rejects, unknown version, invalid id,
-  unknown keys including `manifest`); and the texture check, passing and naming two attachments.
+  unknown keys including `manifest`); `sessionOptions`: the mannequin twice starts where
+  `SESSION_OPTIONS` does, two characters' movement and combat land on their own players, and
+  unequal command lists throw; and the texture check, passing and naming two attachments.
 - `tests/pose.test.ts` covers the placeholder fixture (valid move set, unique command ids) and
   the placeholder table through `fighterClip` and `fighterPose`: `clipCoverage` reports nothing
   for the fixture move set, each move clip's id is its move id and there is no other move clip,
@@ -304,7 +318,7 @@ mount.dispose();
   mannequin, jumping attack included, below the viewport top. Replay and restore equivalence of
   the poses is in `apps/studio/tests/integration-poses.test.ts`.
 - `tests/grounded.test.ts` keeps the placeholder mannequin standing on its origin (the pushbox
-  bottom), standing and crouching: the fixture's rig (`STAGE.rig`) is the rig package's mannequin
+  bottom), standing and crouching: the fixture's rig (`STAGE.characters[0].rig`) is the rig package's mannequin
   plus a limb extension (arms, hips, a hip joint cover and legs, drawn behind the body), whose lowest drawn point is
   the feet and whose highest is still the bare mannequin's head. `tests/limbs.test.ts` checks a
   slot on every arm and leg bone and that, in every move clip, the right forearm ends where the
@@ -319,9 +333,9 @@ mount.dispose();
 - Node tests (`tests/match-view.test.ts`) cover the presenter order, batch independence of the
   camera and the tick split. The stage needs WebGL: its build, release and remount are covered in
   the browser by `e2e/game.spec.ts` and `e2e/studio-integration.spec.ts`.
-- **Used by** `apps/game` (`src/match.ts`, with the `./testing` fighters until character content
-  packages exist, M3; its arena is the `arena-training-hall` content package, #226), the Integration Lab, whose Node tests
-  (`apps/studio/tests/integration-*.test.ts`) run the presenter and the fixture headless, and the
-  Combat Sandbox (`/labs/sandbox`), which wires the same exports as the game with
-  `PLAYGROUND_SESSION_OPTIONS` (headless in `apps/studio/tests/sandbox-fight.test.ts`, in the
+- **Used by** `apps/game` (`src/match.ts`: its fighters are the `character-mannequin` package,
+  M3.06; its arena is the `arena-training-hall` content package, #226), the Integration Lab, whose Node tests
+  (`apps/studio/tests/integration-*.test.ts`) run the presenter and the lab's fighters headless, and the
+  Combat Sandbox (`/labs/sandbox`), which wires the same exports as the game with the
+  mannequin's options plus the free-play flags (`apps/studio/src/labs/fighters.ts`; headless in `apps/studio/tests/sandbox-fight.test.ts`, in the
   browser in `e2e/studio-sandbox.spec.ts`).

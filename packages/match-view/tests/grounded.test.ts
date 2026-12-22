@@ -31,7 +31,7 @@ describe('placeholder mannequin', () => {
     expect(state.fighters.map((fighter) => fighter.crouching)).toEqual([crouching, crouching]);
     for (const player of [0, 1] as const) {
       const pose = fighterPose(state, player);
-      const span = drawnSpan(STAGE.rig, pose);
+      const span = drawnSpan(STAGE.characters[0].rig, pose);
       expect(Math.abs(span.lowest)).toBeLessThanOrEqual(1);
       // Nothing was shifted: the top is still the bare mannequin's, the face's bone.
       expect(span.highest).toBeCloseTo(drawnSpan(MANNEQUIN, pose).highest, 9);

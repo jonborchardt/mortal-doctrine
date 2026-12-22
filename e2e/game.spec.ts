@@ -118,8 +118,12 @@ test('loads the Training Hall and its fixtures from its own origin without error
     true,
   );
   expect(urls.filter((url) => url.startsWith(href('/fixtures/arena/')))).toEqual([]);
-  expect(urls).toContain(href('/fixtures/skeleton/manifest.json'));
-  expect(urls.some((url) => url.startsWith(href('/fixtures/skeleton/textures/')))).toBe(true);
+  expect(urls).toContain(href('/content/character-mannequin/manifest.json'));
+  expect(urls.some((url) => url.startsWith(href('/content/character-mannequin/textures/')))).toBe(
+    true,
+  );
+  // Both fighters come from the mannequin character package, not the Studio fixtures.
+  expect(urls.filter((url) => url.startsWith(href('/fixtures/')))).toEqual([]);
   for (const url of urls.filter((url) => /^https?:/.test(url))) {
     expect(new URL(url).origin, url).toBe(new URL(baseURL ?? '').origin);
   }

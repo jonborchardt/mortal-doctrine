@@ -4,37 +4,54 @@
 import { createAudioPlayer, type TriggeredCue } from '@mortal-doctrine/audio';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
 import { TRAINING_HALL } from '@mortal-doctrine/arena-training-hall';
+import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import {
   createBoxOverlay,
   createHud,
   createPresenter,
   createTickSource,
+  loadCharacter,
   mountMatchStage,
+  poseFor,
+  sessionOptions,
+  type MatchStageOptions,
 } from '@mortal-doctrine/match-view';
-// The arena is the Training Hall; the fighters, commands, effects, audio and seed are still the
-// placeholder match fixture until character content exists. The one production import of a
-// `testing` entry; see `docs/testing.md`.
-import {
-  PLAYGROUND_SESSION_OPTIONS,
-  PRESENTATION,
-  STAGE,
-  toneAudio,
-} from '@mortal-doctrine/match-view/testing';
+// The arena is the Training Hall and both fighters the mannequin character; the camera,
+// effects, audio and seed are still the placeholder match fixture. The one production import of
+// a `testing` entry; see `docs/testing.md`.
+import { CAMERA_CONFIG, SEED, STAGE, toneAudio } from '@mortal-doctrine/match-view/testing';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
-import { createInitialState, createSimulationRunner } from '@mortal-doctrine/simulation';
+import {
+  createInitialState,
+  createSimulationRunner,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
 
-// Free play: a fighter's health refills when the combo against it ends.
-const SESSION = { ...PLAYGROUND_SESSION_OPTIONS, arena: TRAINING_HALL.rules };
-const ARENA_STAGE = {
+const mannequin = loadCharacter(MANNEQUIN);
+const CHARACTERS = [mannequin, mannequin] as const;
+const { commands, movement, combat } = sessionOptions(CHARACTERS);
+// Free play: a fighter's health refills when the combo against it ends, and air blocking is on.
+const SESSION = {
+  seed: SEED,
+  commands,
+  movement,
+  combat: [
+    { ...combat[0], refillOnComboEnd: true, airBlock: true },
+    { ...combat[1], refillOnComboEnd: true, airBlock: true },
+  ],
+  arena: TRAINING_HALL.rules,
+} as const;
+const ARENA_STAGE: MatchStageOptions = {
   ...STAGE,
   arena: TRAINING_HALL.arena,
-  // Served by this app's Vite config from the package's `assets/` (ADR 0008).
+  // Served by this app's Vite config from the packages' `assets/` (ADR 0008).
   arenaManifest: '/content/arena-training-hall/manifest.json',
+  characters: CHARACTERS,
 };
 const ARENA_PRESENTATION = {
-  ...PRESENTATION,
-  camera: { ...PRESENTATION.camera, bounds: TRAINING_HALL.arena.visualBounds },
+  camera: { ...CAMERA_CONFIG, bounds: TRAINING_HALL.arena.visualBounds },
   initial: createInitialState(SESSION),
+  pose: (state: SimulationState, player: 0 | 1) => poseFor(CHARACTERS[player].clips, state, player),
 };
 
 /**

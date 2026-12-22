@@ -11,7 +11,11 @@ import {
   movementParametersSchema,
 } from '@mortal-doctrine/movement';
 import { frameInputsSchema } from '@mortal-doctrine/sim-core';
-import { createInitialState, MAX_HISTORY_CAPACITY } from '@mortal-doctrine/simulation';
+import {
+  characterDefinitionSchema,
+  createInitialState,
+  MAX_HISTORY_CAPACITY,
+} from '@mortal-doctrine/simulation';
 import { z } from 'zod';
 
 export const REPLAY_VERSION = 1;
@@ -47,6 +51,13 @@ export const DEFAULT_COMBAT_PAIR = [
   DEFAULT_FIGHTER_COMBAT_DATA,
 ] as const;
 
+const characterIdSchema = characterDefinitionSchema.unwrap().shape.id;
+/**
+ * Player 0's and player 1's character ids, under the character definition's id rule. Optional:
+ * the options carry all the gameplay data; the ids only tell a presenter what to draw.
+ */
+export const replayCharactersSchema = z.tuple([characterIdSchema, characterIdSchema]).readonly();
+
 export const replaySchema = z
   .object({
     replayVersion: z.literal(REPLAY_VERSION),
@@ -63,6 +74,7 @@ export const replaySchema = z
         combat: combatPairSchema.default(DEFAULT_COMBAT_PAIR),
       })
       .readonly(),
+    characters: replayCharactersSchema.optional(),
     checksumInterval: z.int().min(1),
     /** The complete input stream: `inputs[f]` is what tick `f` was stepped with. */
     inputs: z.array(frameInputsSchema).readonly(),

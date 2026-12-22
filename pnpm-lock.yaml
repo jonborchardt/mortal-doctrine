@@ -230,6 +230,9 @@ importers:
       '@mortal-doctrine/audio':
         specifier: workspace:*
         version: link:../../packages/audio
+      '@mortal-doctrine/character-mannequin':
+        specifier: workspace:*
+        version: link:../../characters/mannequin
       '@mortal-doctrine/input':
         specifier: workspace:*
         version: link:../../packages/input
@@ -285,6 +288,9 @@ importers:
       '@mortal-doctrine/camera':
         specifier: workspace:*
         version: link:../../packages/camera
+      '@mortal-doctrine/character-mannequin':
+        specifier: workspace:*
+        version: link:../../characters/mannequin
       '@mortal-doctrine/combat':
         specifier: workspace:*
         version: link:../../packages/combat

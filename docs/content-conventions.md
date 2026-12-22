@@ -236,7 +236,7 @@ Combos).
 
 **(implemented: `parseCharacterDefinition` in `@mortal-doctrine/simulation`, `loadCharacter` and
 `checkCharacterTextures` in `@mortal-doctrine/match-view`; `@mortal-doctrine/character-mannequin`
-exports the first one)**
+exports the first one, which the game, the Combat Sandbox and the Integration Lab load, M3.06)**
 
 A character package exports one character definition: plain, JSON-serializable data that names
 everything a fighter is built from.

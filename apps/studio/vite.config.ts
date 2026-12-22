@@ -58,6 +58,7 @@ export default defineConfig({
     tailwindcss(),
     readiness(),
     contentAssets('arena-training-hall', '../../arenas/training-hall', import.meta.url),
+    contentAssets('character-mannequin', '../../characters/mannequin', import.meta.url),
   ],
   server: {
     port: 5174,

@@ -19,6 +19,7 @@
     "@mortal-doctrine/arena-training-hall": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
+    "@mortal-doctrine/character-mannequin": "workspace:*",
     "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",
     "@mortal-doctrine/effects": "workspace:*",

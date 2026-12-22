@@ -15,12 +15,7 @@ import {
   type ScreenBox,
   type Tick,
 } from '@mortal-doctrine/match-view';
-import {
-  fighterClip,
-  PLAYGROUND_SESSION_OPTIONS,
-  PRESENTATION,
-  toneAudio,
-} from '@mortal-doctrine/match-view/testing';
+import { CAMERA_CONFIG, toneAudio } from '@mortal-doctrine/match-view/testing';
 import {
   createReplayPlayer,
   createReplayRecorder,
@@ -37,6 +32,7 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { expect } from 'vitest';
+import { characterClip, characterPose, PLAYGROUND_SESSION } from '../src/labs/fighters';
 import { createDummy, walkToCorner, type DummyBehaviour } from '../src/labs/sandbox/dummy';
 import { createReadouts, foldReadouts, readoutTexts } from '../src/labs/sandbox/readouts';
 
@@ -83,7 +79,7 @@ export const presses =
 /** The inputs of the corner reset's walk-in to the right wall, as the lab scripts it. */
 const RIGHT_CORNER: readonly FrameInputs[] = (() => {
   const inputs: FrameInputs[] = [];
-  let state = createInitialState(PLAYGROUND_SESSION_OPTIONS);
+  let state = createInitialState(PLAYGROUND_SESSION);
   walkToCorner('right', state, (frame) => {
     inputs.push(frame);
     return (state = step(state, frame).state);
@@ -98,10 +94,10 @@ const RIGHT_CORNER: readonly FrameInputs[] = (() => {
  * both players' resources, and a non-empty text for every readout.
  */
 export function play(session: Session): Played {
-  const runner = createSimulationRunner(PLAYGROUND_SESSION_OPTIONS);
+  const runner = createSimulationRunner(PLAYGROUND_SESSION);
   runner.pause();
   const recorder = createReplayRecorder({
-    options: PLAYGROUND_SESSION_OPTIONS,
+    options: PLAYGROUND_SESSION,
     getState: () => runner.state,
   });
   const dummy = createDummy();
@@ -134,8 +130,9 @@ export function play(session: Session): Played {
   let memory: HudMemory | undefined;
   let drawn: Shown | undefined;
   const presenter = createPresenter({
-    ...PRESENTATION,
-    initial: createInitialState(PLAYGROUND_SESSION_OPTIONS),
+    camera: CAMERA_CONFIG,
+    pose: characterPose,
+    initial: createInitialState(PLAYGROUND_SESSION),
     audio,
     draw: ({ state, events, view }) => {
       foldReadouts(readouts, state, events);
@@ -168,8 +165,8 @@ function expectShown(state: SimulationState, { boxes, hud, texts }: Shown): void
   const combat = combatBoxes(state.combat, state.fighters);
   const projectiles = projectileBoxes(state.combat);
   for (const player of [0, 1] as const) {
-    expect(() => fighterClip(state, player), at).not.toThrow();
-    expect(fighterClip(state, player).clip, at).toBeDefined();
+    expect(() => characterClip(state, player), at).not.toThrow();
+    expect(characterClip(state, player).clip, at).toBeDefined();
     const count = (kind: ScreenBox['kind']) =>
       boxes.filter((box) => box.player === player && box.kind === kind).length;
     const { hitboxes, throw: throwBox, proximity } = combat[player];

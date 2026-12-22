@@ -21,8 +21,9 @@ const FOREARM_LENGTH = 28;
 
 describe('placeholder mannequin limbs', () => {
   it('draws a slot on every limb bone, behind the body, face and staff', () => {
-    expect(STAGE.rig.id).toBe('mannequin');
-    const slot = (bone: string) => STAGE.rig.slots.find((candidate) => candidate.bone === bone);
+    expect(STAGE.characters[0].rig.id).toBe('mannequin');
+    const slot = (bone: string) =>
+      STAGE.characters[0].rig.slots.find((candidate) => candidate.bone === bone);
     expect(slot('spine')).toMatchObject({ id: 'body', drawOrder: 0, attachment: 'body-plain' });
     expect(slot('head')).toMatchObject({ id: 'face', drawOrder: 1, attachment: 'face-neutral' });
     expect(slot('hand-right')).toMatchObject({ id: 'held-right', drawOrder: 2 });
@@ -37,7 +38,7 @@ describe('placeholder mannequin limbs', () => {
     (id, data) => {
       const clip = loadClip(data);
       for (let frame = 0; frame <= clip.duration; frame += 1) {
-        const { slots } = evaluate(STAGE.rig, sample(clip, frame));
+        const { slots } = evaluate(STAGE.characters[0].rig, sample(clip, frame));
         const forearm = slots.find((slot) => slot.id === 'forearm-right')!.transform;
         const held = slots.find((slot) => slot.id === 'held-right')!.transform;
         expect(forearm.tx + forearm.a * FOREARM_LENGTH, `${id} ${frame}`).toBeCloseTo(held.tx, 9);

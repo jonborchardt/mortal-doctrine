@@ -1012,6 +1012,56 @@ describe('deserializeReplay', () => {
   });
 });
 
+describe('character ids', () => {
+  /** A short recording of `SEEDED_OPTIONS` with the given character ids. */
+  const recordWith = (characters: readonly [string, string]) => {
+    const runner = createSimulationRunner(SEEDED_OPTIONS);
+    const recorder = createReplayRecorder({
+      options: SEEDED_OPTIONS,
+      characters,
+      getState: () => runner.state,
+    });
+    const provider = recorder.provider(walkCycleScript);
+    for (let i = 0; i < 130; i++) runner.stepOnce(provider);
+    return { replay: recorder.finish(), hash: hashState(runner.state) };
+  };
+
+  it('are written by the recorder and survive serializeReplay and deserializeReplay', () => {
+    const { replay, hash } = recordWith(['mannequin', 'mannequin']);
+    expect(replay.characters).toEqual(['mannequin', 'mannequin']);
+    const imported = deserializeReplay(serializeReplay(replay));
+    expect(imported.characters).toEqual(['mannequin', 'mannequin']);
+    expect(imported).toEqual(replay);
+    const player = createReplayPlayer(imported);
+    player.seek(player.length);
+    expect(player.desync).toBeNull();
+    expect(hashState(player.state)).toBe(hash);
+  });
+
+  it('are absent from a recording made without them, which imports and plays', () => {
+    const { replay } = record(130);
+    expect('characters' in replay).toBe(false);
+    const json = serializeReplay(replay);
+    expect(json).not.toContain('characters');
+    const player = createReplayPlayer(deserializeReplay(json));
+    player.seek(player.length);
+    expect(player.frame).toBe(130);
+    expect(player.desync).toBeNull();
+  });
+
+  it('reject an id that breaks the character id rule, naming replay.characters', () => {
+    const { replay } = recordWith(['mannequin', 'mannequin']);
+    const json = JSON.parse(serializeReplay(replay)) as { characters: unknown };
+    json.characters = ['mannequin', 'Monk_One'];
+    expect(() => deserializeReplay(JSON.stringify(json))).toThrow(
+      'Invalid replay: replay.characters.1: id "Monk_One" must be kebab-case',
+    );
+    json.characters = ['mannequin'];
+    expect(() => deserializeReplay(JSON.stringify(json))).toThrow(/replay\.characters/);
+    expect(() => recordWith(['mannequin', 'Monk_One'])).toThrow('must be kebab-case');
+  });
+});
+
 describe('hashState', () => {
   const initial = createInitialState(SEEDED_OPTIONS);
   const later = runFrames(initial, walkCycleScript, 200).state;

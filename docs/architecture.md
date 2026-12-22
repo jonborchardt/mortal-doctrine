@@ -186,8 +186,9 @@ neutral fighter). Each hitbox carries `damage` and the reaction to its hit: `hit
 `blockPushback` and `chip` (default 0). Each move's `cancels` name the moves it can be
 cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). The
 optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
-(training playgrounds only: `PLAYGROUND_SESSION_OPTIONS`). The optional `airBlock` is the
-air-blocking rule switch of that fighter (off when absent; on in the playground data).
+(free play: the Combat Sandbox's `PLAYGROUND_SESSION` in `apps/studio/src/labs/fighters.ts`
+and the game's free-play session). The optional `airBlock` is the
+air-blocking rule switch of that fighter (off when absent; on in both free-play sessions).
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -698,8 +699,10 @@ Integration Lab share: `createTickSource` splits a runner advance into per-tick
 `{ state, events }`; `createPresenter` feeds the camera and audio every tick, then draws once
 through the camera's view; `mountMatchStage` builds the Pixi stage (renderer, arena, two
 skeletons, effects) and queues mounts so a teardown and the next build never interleave. It names no rig,
-arena, cue or effect: the placeholder match is its `./testing` fixture. The game uses it for
-the fighters, commands, effects and audio, and the Training Hall for the arena. Its combat debug
+arena, cue or effect: each fighter is a loaded character definition per player
+(`loadCharacter`, `sessionOptions`), and the placeholder match is its `./testing` fixture. The
+game loads the mannequin character package for both fighters, uses the fixture for the camera,
+effects and audio, and the Training Hall for the arena. Its combat debug
 overlay (`createBoxOverlay`, caller-registered on the `overlay` layer, hidden by default) draws each
 fighter's pushbox, hurtboxes and active hitboxes from the snapshot (`combatBoxes`, `pushboxOf`)
 through the camera's view; the Integration Lab toggles it. Its combat HUD (`createHud`,

@@ -1,10 +1,5 @@
 import type { AnimatedPose } from '@mortal-doctrine/animation';
-import {
-  fighterClip,
-  fighterPose,
-  SEED,
-  SESSION_OPTIONS,
-} from '@mortal-doctrine/match-view/testing';
+import { SEED } from '@mortal-doctrine/match-view/testing';
 import { createReplayPlayer } from '@mortal-doctrine/replay';
 import {
   createInitialState,
@@ -14,14 +9,15 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
+import { characterClip, characterPose, SESSION } from '../src/labs/fighters';
 import { createSession, scriptedInputs } from '../src/labs/integration/session';
 
 // 100 simulated seconds of the lab's scripted fight.
 const FRAMES = 6000;
 
 const posesOf = (state: SimulationState): [AnimatedPose, AnimatedPose] => [
-  fighterPose(state, 0),
-  fighterPose(state, 1),
+  characterPose(state, 0),
+  characterPose(state, 1),
 ];
 
 // Four passes over the fight with deep comparisons: longer than Vitest's 5 s default on a loaded
@@ -46,7 +42,7 @@ it(
       expect(posesOf(state)).toEqual(poses);
       if (frame % 25 === 0) expect(posesOf(deserializeState(serializeState(state)))).toEqual(poses);
       live.push(poses);
-      for (const player of [0, 1] as const) clips.add(fighterClip(state, player).clip.id);
+      for (const player of [0, 1] as const) clips.add(characterClip(state, player).clip.id);
       if (state.combat[0].hitstop > 0) frozen += 1;
     }
     session.stop();
@@ -108,7 +104,7 @@ it(
     expect(posesOf(player.state)).toEqual(live[middle - 1]);
 
     // Stepped directly and restored from its serialized form every 500 frames.
-    let state = createInitialState(SESSION_OPTIONS);
+    let state = createInitialState(SESSION);
     for (let frame = 0; frame < FRAMES; frame++) {
       if (frame % 500 === 250) state = deserializeState(serializeState(state));
       state = step(state, script(frame)).state;
