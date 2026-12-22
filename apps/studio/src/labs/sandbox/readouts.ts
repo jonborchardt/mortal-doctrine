@@ -1,6 +1,7 @@
 // The Combat Sandbox's frame-data readouts, folded from each tick's events and snapshot.
 // Headless (no React, Pixi or DOM).
 import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+import { advantageText, recordFree, startExchange, type Exchange } from '../frame-advantage';
 
 type Player = 0 | 1;
 
@@ -12,14 +13,8 @@ export interface Readouts {
    * again after it: the first `stun-end`, or `move-end` other than `interrupted`, of that
    * fighter since.
    */
-  contact: {
-    type: 'hit' | 'block';
-    attacker: Player;
-    move: string;
-    damage: number;
-    counter: boolean;
-    free: [number | null, number | null];
-  } | null;
+  contact:
+    (Exchange & { type: 'hit' | 'block'; move: string; damage: number; counter: boolean }) | null;
   /** The latest combo: its totals so far while `live`, then those of its `combo-end`. */
   combo: { attacker: Player; hits: number; damage: number; live: boolean } | null;
   /** The latest throw tech: the fighters whose `throw-tech` that tick emitted, and the tick. */
@@ -51,16 +46,14 @@ export function foldReadouts(
       }
       case 'hit':
       case 'block': {
-        const { type, attacker, move, damage } = event;
+        const { type, move, damage } = event;
         const counter = event.type === 'hit' && event.counter === true;
-        readouts.contact = { type, attacker, move, damage, counter, free: [null, null] };
+        readouts.contact = { type, move, damage, counter, ...startExchange(event) };
         break;
       }
       case 'move-end':
       case 'stun-end':
-        // The fighter can act again, unless its move ended because it was hit.
-        if (event.type === 'move-end' && event.reason === 'interrupted') break;
-        if (readouts.contact) readouts.contact.free[event.player] ??= event.frame;
+        recordFree(readouts.contact, event);
         break;
       case 'combo':
       case 'combo-end': {
@@ -75,17 +68,6 @@ export function foldReadouts(
         break;
     }
   }
-}
-
-/**
- * Frame advantage of the latest hit or block, from the attacker's point of view: the defender's
- * first free frame minus the attacker's. `null` until both are known.
- */
-function advantageOf({ contact }: Readouts): number | null {
-  if (!contact) return null;
-  const attackerFree = contact.free[contact.attacker];
-  const defenderFree = contact.free[contact.attacker === 0 ? 1 : 0];
-  return attackerFree === null || defenderFree === null ? null : defenderFree - attackerFree;
 }
 
 /**
@@ -130,7 +112,6 @@ const guardText = (state: SimulationState, player: Player) =>
 /** The text of every frame-data readout, by readout key; `-` for what has not happened yet. */
 export function readoutTexts(readouts: Readouts, state: SimulationState): Record<string, string> {
   const { lastMove, contact, combo, tech } = readouts;
-  const advantage = advantageOf(readouts);
   return {
     'last-move': lastMove ? `${name(lastMove.player)} ${lastMove.move}` : '-',
     startup: lastMove ? String(lastMove.startup) : '-',
@@ -138,7 +119,7 @@ export function readoutTexts(readouts: Readouts, state: SimulationState): Record
       ? `${name(contact.attacker)} ${contact.move} ${contact.type}${contact.counter ? ' counter' : ''}`
       : '-',
     'contact-damage': contact ? String(contact.damage) : '-',
-    advantage: advantage === null ? '-' : advantage > 0 ? `+${advantage}` : String(advantage),
+    advantage: advantageText(contact),
     combo: combo
       ? `${name(combo.attacker)} ${combo.hits} hits ${combo.damage} ${combo.live ? 'live' : 'ended'}`
       : '-',
