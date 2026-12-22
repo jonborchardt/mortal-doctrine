@@ -200,7 +200,7 @@ test('live input: crouch while held, and player 2 on the numpad', async ({ page 
   await expect(page.getByTestId('movement-p1-x')).toHaveText('24000');
 });
 
-test('live input: a jump lands on the scripted frame; Reset drains held keys', async ({
+test('live input: a jump lands on the scripted frame; Reset drains held keys; a scripted scenario then plays its script', async ({
   page,
 }, testInfo) => {
   await openLive(page);

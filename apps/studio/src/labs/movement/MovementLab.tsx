@@ -36,7 +36,10 @@ const VIEW_BELOW = 20;
 
 interface Session {
   runner: SimulationRunner;
-  /** Window-level captures, one per player; created once per mount and sampled only while live. */
+  /**
+   * Window-level captures, one per player, created once per mount. Sampled once per live tick,
+   * and drained on every `load` in any mode, so a press latched earlier never reaches a live Step.
+   */
   readonly players: readonly [InputCapture, InputCapture];
   /** The scripted scenario, or `undefined` for live input (default arena rules). */
   scenario: MovementScenario | undefined;
@@ -327,7 +330,8 @@ export function MovementLab() {
         scripted input through production <code>step</code>; boxes are the current pushboxes, lines
         the path of each fighter&apos;s origin (bottom centre). Live input: player 1 ← → ↑ ↓ or W A
         S D; player 2 numpad 4 6 8 5 (left, right, up, down). Pause, hold keys, then Step to move
-        frame by frame.
+        frame by frame. While live, those keys do not change a focused Scenario or Parameters list:
+        open it with Alt+↓ or Space, then choose with the arrows and Enter.
       </p>
     </section>
   );
