@@ -1,11 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
-import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
-import { FIGHTER_WIDTH } from '@mortal-doctrine/simulation';
 import type { Renderable } from './renderer';
-import { blendFighterX, worldToScreen } from './view';
+import { placeholderFighterRect } from './view';
 
-// Presentation-only sizes in world units: these never feed back into the simulation.
-const FIGHTER_HEIGHT = 140;
 const FLOOR_COLOR = 0x4a4458;
 const FIGHTER_COLORS = [0xe0533d, 0x3d8fe0] as const;
 
@@ -23,26 +19,20 @@ export function createPlaceholderFloor(width: number, height: number): Renderabl
   };
 }
 
-/** Both fighters as rectangles standing on the ground line, x interpolated when asked. */
+/** Both fighters as rectangles with their feet at (x, y), sized by the current pushbox. */
 export function createPlaceholderFighters(): Renderable {
   const container = new Container({ label: 'placeholder-fighters' });
-  // Drawn in world units with the origin at the fighter's feet; the view scales them.
-  const fighterWidth = FIGHTER_WIDTH / SUBUNITS_PER_UNIT;
-  const bodies = FIGHTER_COLORS.map((color) =>
-    new Graphics()
-      .rect(-fighterWidth / 2, -FIGHTER_HEIGHT, fighterWidth, FIGHTER_HEIGHT)
-      .fill(color),
-  );
+  // A unit square with its origin at the bottom centre, scaled to the pushbox each frame.
+  const bodies = FIGHTER_COLORS.map((color) => new Graphics().rect(-0.5, -1, 1, 1).fill(color));
   container.addChild(...bodies);
   return {
     layer: 'fighters',
     container,
     update({ state, previous, alpha, view }) {
       bodies.forEach((body, player) => {
-        const x = blendFighterX(previous, state, player as 0 | 1, alpha);
-        const screen = worldToScreen(view, x, 0);
-        body.position.set(screen.x, screen.y);
-        body.scale.set(view.scale);
+        const rect = placeholderFighterRect(view, state, player as 0 | 1, previous, alpha);
+        body.position.set(rect.x, rect.y);
+        body.scale.set(rect.width, rect.height);
       });
     },
     destroy: () => container.destroy({ children: true }),

@@ -1,3 +1,4 @@
+import { pushboxOf } from '@mortal-doctrine/movement';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 import type { SimulationState } from '@mortal-doctrine/simulation';
 
@@ -45,4 +46,30 @@ export function blendFighterX(
   if (!previous || previous.frame !== current.frame - 1) return to;
   const from = previous.fighters[player].x;
   return from + (to - from) * alpha;
+}
+
+/** A placeholder fighter rectangle in logical pixels: bottom-centre (`x`, `y`) and size. */
+export interface PlaceholderFighterRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The placeholder rectangle of `player`: feet at the fighter's (x, y), sized by its current
+ * pushbox. Only x is blended (`blendFighterX`); y and the pushbox come from `current`.
+ */
+export function placeholderFighterRect(
+  view: View,
+  current: SimulationState,
+  player: 0 | 1,
+  previous?: SimulationState,
+  alpha = 0,
+): PlaceholderFighterRect {
+  const fighter = current.fighters[player];
+  const box = pushboxOf(fighter);
+  const feet = worldToScreen(view, blendFighterX(previous, current, player, alpha), fighter.y);
+  const pixels = view.scale / SUBUNITS_PER_UNIT;
+  return { x: feet.x, y: feet.y, width: box.width * pixels, height: box.height * pixels };
 }
