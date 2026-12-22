@@ -51,13 +51,12 @@ export const DEFAULT_COMBAT_PAIR = [
   DEFAULT_FIGHTER_COMBAT_DATA,
 ] as const;
 
+const characterIdSchema = characterDefinitionSchema.unwrap().shape.id;
 /**
  * Player 0's and player 1's character ids, under the character definition's id rule. Optional:
  * the options carry all the gameplay data; the ids only tell a presenter what to draw.
  */
-export const replayCharactersSchema = z
-  .tuple([characterDefinitionSchema.unwrap().shape.id, characterDefinitionSchema.unwrap().shape.id])
-  .readonly();
+export const replayCharactersSchema = z.tuple([characterIdSchema, characterIdSchema]).readonly();
 
 export const replaySchema = z
   .object({

@@ -39,7 +39,8 @@ Every simulation-layer subsystem must show:
   fighters `@mortal-doctrine/character-mannequin` (M3.06). A second, mannequin-only exception:
   `@mortal-doctrine/character-mannequin` re-exports `MANNEQUIN_CHARACTER` from
   `@mortal-doctrine/match-view/testing` as its definition, so the data has one copy while the
-  engine tests still build on it (M3.05; moving the data into the package is a follow-up). Other character packages must not import `testing`.
+  engine tests still build on it (M3.05; moving the data into the package is a follow-up). Other
+  character packages must not import `testing`.
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and

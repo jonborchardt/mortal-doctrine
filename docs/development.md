@@ -214,8 +214,10 @@ and its loaders are implemented:
   including a soak of ten simulated minutes (`apps/studio/tests/integration-soak.test.ts`).
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
-  overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, running from the
-  fixture with `PLAYGROUND_SESSION_OPTIONS`, so a fighter's health refills on the tick the combo
+  overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, with both fighters from
+  the mannequin character package (`@mortal-doctrine/character-mannequin`), running
+  `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts` (`sessionOptions` over the loaded
+  characters plus the free-play flags), so a fighter's health refills on the tick the combo
   against it ends and air blocking is on (a jumping fighter holding back blocks everything but
   the air-unblockable overhead; the box overlay shows the overhead's proximity guard box in
   yellow). Pause/Play, Step (one tick with the keys held at that moment), Advance 10 (ten such

@@ -186,7 +186,8 @@ neutral fighter). Each hitbox carries `damage` and the reaction to its hit: `hit
 `blockPushback` and `chip` (default 0). Each move's `cancels` name the moves it can be
 cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). The
 optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
-(training playgrounds only: `PLAYGROUND_SESSION_OPTIONS`). The optional `airBlock` is the
+(training playgrounds only: `PLAYGROUND_SESSION` in `apps/studio/src/labs/fighters.ts`
+and the game's free-play session). The optional `airBlock` is the
 air-blocking rule switch of that fighter (off when absent; on in the playground data).
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and

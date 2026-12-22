@@ -57,8 +57,9 @@ export const SESSION_OPTIONS = {
 
 const PLAYGROUND_COMBAT_DATA = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true, airBlock: true };
 /**
- * `SESSION_OPTIONS` for free play (`apps/game`, the Combat Sandbox): each fighter's health
- * refills when a combo against it ends, so play never stops, and air blocking is on.
+ * `SESSION_OPTIONS` for free play, the fixture for tests of the playground rules: each fighter's
+ * health refills when a combo against it ends, so play never stops, and air blocking is on.
+ * The Combat Sandbox runs `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts`.
  */
 export const PLAYGROUND_SESSION_OPTIONS = {
   ...SESSION_OPTIONS,

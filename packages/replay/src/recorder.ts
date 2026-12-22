@@ -11,10 +11,10 @@ import {
 } from '@mortal-doctrine/simulation';
 import {
   combatPairSchema,
-  replayCharactersSchema,
   DEFAULT_COMBAT_PAIR,
   DEFAULT_MOVEMENT_PAIR,
   movementPairSchema,
+  replayCharactersSchema,
   REPLAY_VERSION,
   type Replay,
   type ReplayChecksum,
