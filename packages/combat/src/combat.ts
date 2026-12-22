@@ -1461,11 +1461,13 @@ function withState(
 
 /**
  * `fighter` after `effects`, in list order, pushing a `state-change` onto `events` for each one
- * that changes a stored value. The schema guarantees every effect fits its state, so on parsed
- * data the `!entry || before === undefined` guard never skips and the `Math.max` / `Math.min`
- * fallbacks never clamp. They cover the unparsed path: `initialCombat` and typed callers take
- * typed data that no parse has checked, where an effect may name an undeclared state, a value
- * outside its range or an unknown mode value.
+ * that changes a stored value. A counter `add` stops at the counter's bounds: the schema does not
+ * range-check its amount, so that `Math.min` / `Math.max` clamp runs on parsed data too. The
+ * `!entry || before === undefined` guard and the `Math.max(0, ...)` on `enter` are fallbacks for
+ * the unparsed path only: `initialCombat` and typed callers take typed data that no parse has
+ * checked, where an effect may name an undeclared state or an unknown mode value. On parsed data
+ * the schema guarantees every effect names a declared state and a known mode value, so neither
+ * fires.
  */
 function applyEffects(
   fighter: CombatSlice[number],
