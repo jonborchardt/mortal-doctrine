@@ -1282,6 +1282,22 @@ export const FIREBALL_SCENARIO: CombatScenario = {
   data: MOVE_SET_COMBAT_DATA,
 };
 
+/**
+ * The Combat Lab's throw scenario (`MOVE_SET_COMMANDS`, `MOVE_SET_COMBAT_DATA`,
+ * `COMBAT_LAB_ARENA`): player 1 presses A5 alone on frame 2 from the starting positions, 20000
+ * apart, so `MOVE_SET_THROW` whiffs and its throw box shows on move frames 3 and 4. Player 2
+ * stands still.
+ */
+export const THROW_SCENARIO: CombatScenario = {
+  id: 'throw',
+  name: 'Throw (standing, 3 / 2 / 20; whiffs)',
+  move: MOVE_SET_THROW,
+  start: 2,
+  inputs: (frame) => [frame === 2 ? A5 : 0, 0],
+  commands: MOVE_SET_COMMANDS,
+  data: MOVE_SET_COMBAT_DATA,
+};
+
 /** A fixture move with no hitbox: 3 / 2 / 7 (12 frames). */
 const conditional = (id: string, command: string, stance: Move['stance']): Move => ({
   id,
