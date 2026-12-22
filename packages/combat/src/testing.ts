@@ -5,7 +5,7 @@ import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterBoxes, FighterCombatData, Move, WorldBox } from './combat';
 
-const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
 const press = (id: string, button: 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6'): CommandDefinition => ({
   id,
@@ -569,7 +569,7 @@ export const CHAIN_SCENARIO: CombatScenario = {
 
 /**
  * Crouching `punch`: 5 / 3 / 8 (16 frames), a `low` along the ground, 40 damage. Slower than the
- * light; a standing guard does not stop it.
+ * light; a standing guard does not stop it. Starting it sets the `marked` flag.
  */
 export const MOVE_SET_LOW: Move = {
   id: 'low',
@@ -598,6 +598,7 @@ export const MOVE_SET_LOW: Move = {
   ],
   hurtboxes: [],
   cancels: [],
+  onStart: [{ op: 'set', state: 'marked', value: 1 }],
 };
 
 /**
@@ -638,7 +639,7 @@ export const MOVE_SET_JUMP_ATTACK: Move = {
  * set; a crouching guard does not stop it. Its `proximity` box reaches 16000 in front of the
  * fighter on move frames 0..14, so an opponent holding back inside it guards instead of walking
  * away, and it is `airUnblockable`: a fighter with `airBlock` on cannot block it in the air. A
- * whiff gains the fighter 1 `focus`.
+ * whiff gains the fighter 1 `focus`. Starting it enters the `fury` `stance` (90 ticks).
  */
 export const MOVE_SET_OVERHEAD: Move = {
   id: 'overhead',
@@ -670,6 +671,7 @@ export const MOVE_SET_OVERHEAD: Move = {
   proximity: { x: 0, y: 0, width: 16_000, height: 17_500 },
   airUnblockable: true,
   gainOnWhiff: [{ resource: 'focus', amount: 1 }],
+  onStart: [{ op: 'enter', state: 'stance', value: 'fury' }],
 };
 
 /** A4 press: the move set's `lunge`. */
@@ -679,7 +681,7 @@ export const LUNGE = press('lunge', 'A4');
  * Standing `lunge` (A4): 4 / 3 / 12 (19 frames), a `mid` thrust, 60 damage. Its `motion` carries
  * the fighter forward 1000 sub-units a frame on move frames 1..6 (6000 in all); from frame 7
  * ground friction stops the slide (600, 200, then 0 with the default 400 friction). Its hit gains
- * the attacker 20 `meter`, a block 10.
+ * the attacker 20 `meter`, a block 10; a hit also adds 1 to its `streak`, a block takes 1.
  */
 export const MOVE_SET_LUNGE: Move = {
   id: 'lunge',
@@ -704,6 +706,8 @@ export const MOVE_SET_LUNGE: Move = {
           ...guard('mid', 8, 800, 5),
           gainOnHit: [{ resource: 'meter', amount: 20 }],
           gainOnBlock: [{ resource: 'meter', amount: 10 }],
+          onHit: [{ op: 'add', state: 'streak', amount: 1 }],
+          onBlock: [{ op: 'add', state: 'streak', amount: -1 }],
         },
       ],
     },
@@ -716,7 +720,8 @@ export const MOVE_SET_LUNGE: Move = {
 /**
  * Crouching `heavy` (A3): 6 / 3 / 18 (27 frames), a `low` along the ground, 70 damage. A hit
  * knocks a grounded defender down on the spot for 30 frames (`knockdown: { on: 'hit' }`, the
- * longer of the set's two lengths); an airborne one falls and goes down when it lands.
+ * longer of the set's two lengths); an airborne one falls and goes down when it lands. Starting
+ * it clears the `marked` flag.
  */
 export const MOVE_SET_SWEEP: Move = {
   id: 'sweep',
@@ -746,6 +751,7 @@ export const MOVE_SET_SWEEP: Move = {
   ],
   hurtboxes: [],
   cancels: [],
+  onStart: [{ op: 'clear', state: 'marked' }],
 };
 
 /** A6 press: the move set's `launcher`. */
@@ -998,6 +1004,18 @@ export const MOVE_SET_RESOURCES: NonNullable<FighterCombatData['resources']> = [
 ];
 
 /**
+ * The move set's named state (#542; `CONDITION_COMBAT_DATA`'s moves read it, #543): the flag
+ * `marked` (set by the `low`, cleared by the `sweep`, on start), the counter `streak` (0..3; the
+ * `lunge` adds 1 on hit and takes 1 on block) and the timed mode `stance` (`neutral` or, for 90
+ * ticks after the `overhead` starts, `fury`).
+ */
+export const MOVE_SET_STATE: NonNullable<FighterCombatData['state']> = [
+  { kind: 'counter', id: 'marked', min: 0, max: 1, start: 0 },
+  { kind: 'counter', id: 'streak', min: 0, max: 3, start: 0 },
+  { kind: 'mode', id: 'stance', values: ['neutral', 'fury'], frames: 90 },
+];
+
+/**
  * Standing `super` (quarter-circle forward + A1): 8 / 4 / 24 (36 frames), a wide `mid`, 200
  * damage. It costs 50 `meter`, so it starts only with that much (else the same input starts the
  * light). The move set's `special` cancels into it.
@@ -1168,8 +1186,8 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
 /**
  * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): seventeen moves, a 5-frame buffer,
  * 6 frames of throw protection, hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
- * crouching) and the two `MOVE_SET_RESOURCES`. `light` is the chain fixture's move and `heavy`
- * and `special` are the chain fixture's with one more cancel each, so light → heavy → special
+ * crouching), the two `MOVE_SET_RESOURCES` and the three `MOVE_SET_STATE`. `light` is the chain
+ * fixture's move and `heavy` and `special` are the chain fixture's with one more cancel each, so light → heavy → special
  * cancels, the heavy cancels into the special out of its recovery for 30 `meter`, and the special
  * into the `super` (50 `meter`). Being hit gains a fighter 5 `meter`. `super` comes before
  * `light`, `special` before `overhead` and `fireball` (a projectile) before `heavy`, so a motion
@@ -1207,6 +1225,7 @@ export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
   throwProtection: 6,
   resources: MOVE_SET_RESOURCES,
   gainOnBeingHit: [{ resource: 'meter', amount: 5 }],
+  state: MOVE_SET_STATE,
   hurtboxes: {
     standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],
     crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
@@ -1262,3 +1281,135 @@ export const FIREBALL_SCENARIO: CombatScenario = {
   commands: MOVE_SET_COMMANDS,
   data: MOVE_SET_COMBAT_DATA,
 };
+
+/**
+ * The Combat Lab's throw scenario (`MOVE_SET_COMMANDS`, `MOVE_SET_COMBAT_DATA`,
+ * `COMBAT_LAB_ARENA`): player 1 presses A5 alone on frame 2 from the starting positions, 20000
+ * apart, so `MOVE_SET_THROW` whiffs and its throw box shows on move frames 3 and 4. Player 2
+ * stands still.
+ */
+export const THROW_SCENARIO: CombatScenario = {
+  id: 'throw',
+  name: 'Throw (standing, 3 / 2 / 20; whiffs)',
+  move: MOVE_SET_THROW,
+  start: 2,
+  inputs: (frame) => [frame === 2 ? A5 : 0, 0],
+  commands: MOVE_SET_COMMANDS,
+  data: MOVE_SET_COMBAT_DATA,
+};
+
+/** A fixture move with no hitbox: 3 / 2 / 7 (12 frames). */
+const conditional = (id: string, command: string, stance: Move['stance']): Move => ({
+  id,
+  command,
+  stance,
+  startup: 3,
+  active: 2,
+  recovery: 7,
+  hitboxes: [],
+  hurtboxes: [],
+  cancels: [],
+});
+
+/** Crouching `kick` (down + A2) while the `stance` mode is `fury`: fixture (a), with the calm. */
+export const CONDITION_FURY_KICK: Move = {
+  ...conditional('fury-kick', 'kick', 'crouching'),
+  requires: [{ kind: 'mode', state: 'stance', value: 'fury' }],
+};
+
+/**
+ * Crouching `kick` (down + A2) while the `stance` mode is `neutral`: fixture (a). Starting it adds
+ * 1 to `streak`. On move frames 2..6 it cancels into the `sweep` (down + A3), but only while the
+ * `marked` flag is set: fixture (b). The sweep clears the flag as it starts.
+ */
+export const CONDITION_CALM_KICK: Move = {
+  ...conditional('calm-kick', 'kick', 'crouching'),
+  requires: [{ kind: 'mode', state: 'stance', value: 'neutral' }],
+  cancels: [
+    {
+      into: 'sweep',
+      from: 2,
+      to: 6,
+      on: 'always',
+      requires: [{ kind: 'counter', state: 'marked', compare: 'eq', value: 1 }],
+    },
+  ],
+  onStart: [{ op: 'add', state: 'streak', amount: 1 }],
+};
+
+/**
+ * Crouching `throw` command (down + A5; no throw): it starts only with a `streak` of at least 2,
+ * and clears the streak as it starts. Fixture (c).
+ */
+export const CONDITION_RELEASE: Move = {
+  ...conditional('release', 'throw', 'crouching'),
+  requires: [{ kind: 'counter', state: 'streak', compare: 'gte', value: 2 }],
+  onStart: [{ op: 'clear', state: 'streak' }],
+};
+
+/**
+ * Standing `punch` (A1) with at least 2 `focus`, of which it spends 1: fixture (d). With less,
+ * the same input starts the light, the next `punch` move in the list.
+ */
+export const CONDITION_FOCUS_JAB: Move = {
+  ...conditional('focus-jab', 'punch', 'standing'),
+  requires: [{ kind: 'resource', resource: 'focus', compare: 'gte', value: 2 }],
+  cost: { resource: 'focus', amount: 1 },
+};
+
+/**
+ * `MOVE_SET_COMBAT_DATA` (with `MOVE_SET_COMMANDS`) plus the four conditional moves (#543), for
+ * tests: the two crouching kicks and the `release` first, the `focus-jab` directly before the
+ * `light`, so the `super` motion still wins over its button.
+ */
+export const CONDITION_COMBAT_DATA: FighterCombatData = {
+  ...MOVE_SET_COMBAT_DATA,
+  moves: [
+    CONDITION_FURY_KICK,
+    CONDITION_CALM_KICK,
+    CONDITION_RELEASE,
+    ...MOVE_SET_COMBAT_DATA.moves.flatMap((move) =>
+      move === CHAIN_LIGHT ? [CONDITION_FOCUS_JAB, move] : [move],
+    ),
+  ],
+};
+
+/**
+ * A session for `CONDITION_COMBAT_DATA` from the default start positions (player 1 on the left):
+ * each player in turn (player 2 seven frames later) whiffs the overhead (fury, 1 `focus`) with a
+ * punch buffered that starts the `focus-jab` as it completes, starts the `fury-kick`, then after
+ * the fury two `calm-kick`s (the second with a heavy inside its cancel window that is refused: the
+ * flag is unset), the `release`, the `low` (the flag) and a `calm-kick` cancelled into the `sweep`.
+ * From frame 200 they walk in; player 1's lunge hits on 274 and is blocked on 304, and its
+ * overhead counter-hits player 2's lunge on 342.
+ */
+export function conditionScript(frame: number): FrameInputs {
+  const crouch = (button: number, at: number, f: number) =>
+    f === at ? DOWN | button : f === at - 1 ? DOWN : 0;
+  const solo = (f: number) =>
+    (f === 0 ? A2 : 0) |
+    (f === 28 ? A1 : 0) |
+    crouch(A2, 50, f) |
+    crouch(A2, 95, f) |
+    crouch(A2, 110, f) |
+    (f >= 111 && f <= 113 ? DOWN : 0) |
+    (f === 113 ? A3 : 0) |
+    crouch(A5, 125, f) |
+    crouch(A1, 140, f) |
+    crouch(A2, 160, f) |
+    (f >= 161 && f <= 163 ? DOWN : 0) |
+    (f === 163 ? A3 : 0);
+  const p0 =
+    frame < 200 ? solo(frame) : frame < 262 ? RIGHT : frame === 270 || frame === 300 ? A4 : 0;
+  const p1 =
+    frame < 207
+      ? solo(frame - 7)
+      : frame < 262
+        ? LEFT
+        : frame >= 295 && frame <= 312
+          ? RIGHT
+          : frame === 340
+            ? A4
+            : 0;
+  return [p0 | (frame === 330 ? A2 : 0), p1];
+}

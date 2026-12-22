@@ -34,7 +34,9 @@ starts only when the fighter has enough (see Resources). A move can be authored 
 stunned fighter starts nothing (see Actions out of stun). A move can spawn a projectile on an
 authored frame: an entity owned by the fighter that flies on its own, carries its own hitbox and
 hit data, and is gone on hit, on block, out of the arena or after its lifetime; opposing
-projectiles cancel each other (see Projectiles).
+projectiles cancel each other (see Projectiles). A fighter's data can declare named state of its
+own (flags, counters and modes) that only its moves' typed effects and a timed mode's timer
+change (see Named state).
 
 **Non-goals.** Built elsewhere, on this package's state and events: the hit and block effects,
 sounds and camera shake (`match-view` fixture, M2.09 #249), the combo HUD (`match-view`, M2.10
@@ -91,12 +93,16 @@ blockstun, blockPushback, chip }`: a box plus its hit `group` (≥ 0), the `dama
   pass the same rules. Optional, for resources (see Resources): `gainOnHit` and `gainOnBlock`,
   each a non-empty list of **amounts** `{ resource, amount }` (`resource` a resource id of this
   fighter's data, `amount` > 0): what the attacker gains when this box's group hits or is
-  blocked. They are not `counter` fields: a counter-hit gains the same as a hit.
+  blocked. They are not `counter` fields: a counter-hit gains the same as a hit. Optional, for
+  named state (see Named state): `onHit` and `onBlock`, each a non-empty list of **effects**,
+  applied to the attacker at the same two points; not `counter` fields either, and rejected on a
+  projectile's hitbox.
   Hurtboxes are plain boxes. A group may have several boxes on one frame (e.g. a sweetspot
   listed before a sourspot) and may span several ranges (one hit with a changing shape); a
   multi-hit move uses one group per hit.
 - **Move** `{ id, command, stance, startup, active, recovery, hitboxes, hurtboxes, cancels,
-motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff?, fromStun? }`. `id` and
+motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff?, fromStun?, projectile?,
+onStart?, requires? }`. `id` and
   `command` are non-empty; `command` is the id of the command definition that starts the move;
   `stance` is `standing`, `crouching` or `airborne`; `startup ≥ 0`, `active ≥ 1`, `recovery ≥ 0`
   and the total `T = startup + active + recovery` is an int32. Move frames are numbered
@@ -106,12 +112,13 @@ motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff?, fromStun? }`.
   inside the active window `[startup, startup + active − 1]` and has at least one box. A
   **hurtbox** range replaces the default hurtboxes on its frames; an empty `boxes` means the
   fighter has no hurtbox there.
-- `cancels` is a list of `{ into, from, to, on, cost? }`, required (`[]` for none): on move
-  frames `from..to` (inclusive, `0 ≤ from ≤ to < T`) the move can be cancelled into the move whose
+- `cancels` is a list of `{ into, from, to, on, cost?, requires? }`, required (`[]` for none):
+  on move frames `from..to` (inclusive, `0 ≤ from ≤ to < T`) the move can be cancelled into the move whose
   id is `into` (a move of the same fighter data) when the condition `on` holds: `hit`, `block`,
   `either` or `always` (see Buffer and cancels). Entries may overlap and may name the same
   target. `cost` (optional, one amount): taking this entry also costs it, on top of the target
-  move's own `cost` (see Resources).
+  move's own `cost` (see Resources). `requires` (optional): the entry is taken only while all
+  of its conditions hold, on top of the target move's own `requires` (see Conditions).
 - `motion` (optional; absent = none) is a list of `{ from, to, vx, vy }` over move frames,
   inclusive, `0 ≤ from ≤ to < T`, ascending and non-overlapping, `vx` and `vy` int32 in
   sub-units/frame: `vx` > 0 is toward the fighter's own facing (authored facing right, like
@@ -141,9 +148,19 @@ motion?, proximity?, airUnblockable?, throw?, cost?, gainOnWhiff?, fromStun? }`.
   move cannot start yet; `limit` (> 0; absent = none) how often this fighter may start this move
   out of this stun kind in a round. `{}` is a valid entry: free and unrestricted. Not allowed on
   an `airborne` move or a throw move (see Actions out of stun).
+- `onStart` (optional; absent = none): a non-empty list of **effects** applied to the fighter on
+  the tick the move starts, however it starts, a throw move included (see Named state).
+- `requires` (optional; absent = none): a non-empty list of **conditions** on the fighter's own
+  named state and resources; the move starts only while all of them hold (see Conditions).
+- **Effect**, one change to a named state of the same fighter's data, one of
+  `{ op: 'set', state, value }` (a counter; `value` an int32 in its `min..max`),
+  `{ op: 'add', state, amount }` (a counter; `amount` a non-zero int32),
+  `{ op: 'enter', state, value }` (a mode; `value` one of its `values`) and
+  `{ op: 'clear', state }` (either kind). `state` is the id of a state the fighter's data
+  declares.
 - **Fighter combat data** `{ maxHealth, buffer, moves, hurtboxes: { standing, crouching,
 airborne }, scaling?, maxAirHits?, refillOnComboEnd?, airBlock?, throwProtection?, resources?,
-gainOnBeingHit? }`: the starting health (> 0), the input buffer length
+gainOnBeingHit?, state? }`: the starting health (> 0), the input buffer length
   `buffer` in frames (≥ 0, required; `0` means no buffering), the move list (ids unique, order is
   priority) and the default hurtboxes per stance. Optional, for this fighter's combos (see
   Combos): `scaling`, a non-empty list of integer percentages in `0..100` (absent: 100 % for
@@ -162,9 +179,20 @@ gainOnBeingHit? }`: the starting health (> 0), the input buffer length
   non-empty and unique, `max` > 0, `0 ≤ start ≤ max`; absent = no resources), and
   `gainOnBeingHit`, a non-empty list of amounts this fighter gains on every `hit` it takes. Every
   amount anywhere in the data (move, cancel and `fromStun` costs, the hitboxes' and the move's
-  gains, `gainOnBeingHit`) must name one of these resources.
+  gains, `gainOnBeingHit`) must name one of these resources. Optional, for named state (see
+  Named state): `state`, a non-empty list in display order of
+  `{ kind: 'counter', id, min, max, start }` (int32s with `min < max` and `min ≤ start ≤ max`;
+  a flag is a counter `0..1`) and `{ kind: 'mode', id, values, frames? }` (`values` at least two
+  unique non-empty names, the first being the default; `frames` > 0 makes the mode timed). Ids
+  are non-empty and unique across both kinds; absent = no state, and then no effect anywhere in
+  the data is valid.
 - **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, resources?, stunUses?,
-guarding?, throwProtected? }, …]`. `resources` is present exactly when `data.resources` is: an
+projectiles?, state?, stateTimers?, guarding?, throwProtected? }, …]`. `state` is present
+  exactly when `data.state` is: an object with one int32 per declared id and no other key, a
+  counter's value in `min..max` or a mode's index in its `values` (0 is the default);
+  `initialCombat` sets a counter to `start` and a mode to 0. `stateTimers` is present only while
+  a timed mode is away from its default: one entry per such mode, the unfrozen ticks until it
+  returns to its default, `1..frames` (see Named state). `resources` is present exactly when `data.resources` is: an
   object with one integer amount per declared id, `0 ≤ amount ≤ max`, and no other key;
   `initialCombat` sets each to its `start`. `stunUses` counts the starts out of a stun that a
   `limit` restricts: a non-empty list of `{ move, stun, uses }` in first-use order, one entry per
@@ -248,7 +276,18 @@ undeclared resource), `state.combat.1.action.elapsed` (0, on another stun kind, 
 data's largest `after` for the kind), or `state.combat.1.stunUses` (empty),
 `state.combat.1.stunUses.0.move` (unknown, or its entry for that kind has no `limit`),
 `…stunUses.0.uses` (0, or above the `limit`) and `…stunUses.1.stun` (a second entry for the same
-move and kind, or a kind that is not `hitstun` or `blockstun`).
+move and kind, or a kind that is not `hitstun` or `blockstun`). Named state:
+`state.combat.0.data.state.1.id` (duplicate), `…state.0.max` (not above `min`), `…state.0.start`
+(outside `min..max`), `…state.0.values.1` (a duplicate mode value), `…moves.0.onStart.0.state`,
+`…hitboxes.0.boxes.0.onHit.0.state` and `…boxes.0.onBlock.0.state` (an undeclared state),
+`…onStart.0.op` (`set` or `add` on a mode, `enter` on a counter), `…onStart.0.value` (a `set`
+outside `min..max`, or an `enter` of a value the mode does not have), `…onStart.0.amount` (0),
+`…moves.0.projectile.hitbox.onHit` and `…projectile.hitbox.onBlock` (effects on a projectile's
+hitbox), `state.combat.0.state` (present without `data.state` or missing with it),
+`state.combat.0.state.streak` (missing, unknown or out of range), and
+`state.combat.0.stateTimers.stance` (on a counter or an untimed mode, on a mode at its default,
+0 or above `frames`, missing for a timed mode away from its default, or an unknown id) and
+`state.combat.0.stateTimers` (empty).
 
 ## Phases and timing (D2)
 
@@ -257,7 +296,8 @@ guard**, (4) movement, (5) **combat landing**, then the **projectiles**, (6) **c
 collect events, then `frame + 1`.
 
 - **Phase 3, `updateCombatActions`**, per fighter in player order, reads the start-of-tick
-  fighters and this tick's `command` events. A running move's `frame` goes up by 1; if it reaches
+  fighters and this tick's `command` events. First the fighter's timed modes count down, and one
+  whose timer runs out returns to its default (`state-change`; see Named state). A running move's `frame` goes up by 1; if it reaches
   `T` the action becomes neutral (`move-end`, reason `completed`). A `down` stun whose `frames`
   is 0 becomes `wakeup` with `frames = WAKE_UP_FRAMES − 1` (`stun-start` `wakeup`, no
   `stun-end`). A `hitstun`, `blockstun`, `landing` or `wakeup` stun
@@ -273,7 +313,8 @@ collect events, then `frame + 1`.
   neutral
   (also when its move or stun just ended), still in a move with an open cancel window, or still
   in `hitstun` or `blockstun` (only its `fromStun` moves, see Actions out of stun), over this
-  tick's commands and the buffered ones; if nothing starts, the buffer is updated (see Buffer and
+  tick's commands and the buffered ones; a move that starts applies its `onStart` effects (see
+  Named state); if nothing starts, the buffer is updated (see Buffer and
   cancels). A fighter in a `throw` or `thrown` selects nothing. Last, a thrown fighter whose own
   throw command fired on this tick inside the tech window breaks the throw (see Throws).
 - **Proximity guard, `updateProximityGuard`**, between phases 3 and 4, reads the slice after
@@ -298,9 +339,12 @@ collect events, then `frame + 1`.
   Blocking), counts and scales combo hits and applies the juggle limit (see Combos), gives
   every fighter that was hit or blocked its reaction (see Hit reactions) and adds the hits' and
   blocks' resource gains (see Resources). It tests each fighter's projectiles after its strikes
-  and counts the projectiles' own hitstop down (see Projectiles).
+  and counts the projectiles' own hitstop down (see Projectiles). Last it applies the `onHit`
+  and `onBlock` effects of the groups that hit or were blocked to their attackers (see Named
+  state).
 - **Hitstop.** While the slice's `hitstop` is above 0 at the start of a tick, the tick is
-  frozen: phase 3 only records this tick's commands in the buffers, the proximity guard and
+  frozen: phase 3 only records this tick's commands in the buffers (no timed mode counts down),
+  the proximity guard and
   phase 5 and the projectiles return the slice unchanged, and phase 6 tests nothing and only
   lowers `hitstop` by 1. Each function decides this from the slice it is given. A projectile's
   hitstop is not this shared counter: it holds only its defender and itself (see Projectiles).
@@ -364,7 +408,8 @@ in its `buffered` list. Then exactly one of three things happens:
 
 1. **Neutral** (also when the move or stun just ended): the D3 rule over the candidates. The
    first move in move-list order whose `command` is a candidate, whose `stance` is the
-   start-of-tick stance and whose `cost` the fighter can pay starts.
+   start-of-tick stance, whose `requires` holds (see Conditions) and whose `cost` the fighter
+   can pay starts.
 2. **Still in a move, on new move frame `k`:** take the move's `cancels` entries with
    `from ≤ k ≤ to` whose condition holds. The D3 rule runs over the candidates, restricted to
    the moves those entries name (`into`); move-list order still decides between several, and the
@@ -538,6 +583,7 @@ rules (walls, separation limit, pushboxes) cut the steps short.
 { type: 'bounce', frame, player, surface: 'wall' | 'ground' }
 { type: 'projectile-spawn', frame, player, id, move, x, y }
 { type: 'projectile-remove', frame, player, id, reason: 'hit' | 'block' | 'expired' | 'off-screen' | 'clash' }
+{ type: 'state-change', frame, player, state, value }
 ```
 
 Frozen, stamped with the processed frame; `move` is the move id. `hit` fields: `attacker` and
@@ -567,7 +613,9 @@ off `surface` (phase 5, see Counter-hits and bounces); it emits no `stun-start`.
 `hit` or `block` has the owner as `attacker`, its spawning move as `move` and its `id` as
 `projectile` (absent on a strike's). `projectile-spawn` is the tick a move spawns projectile
 `id` of owner `player` at `x`, `y`; `projectile-remove` the tick it is gone, with the `reason`
-(see Projectiles).
+(see Projectiles). `state-change` is the tick `player`'s named state `state` (its id) changed,
+with the new stored `value` (a counter's value, or a mode's index in its `values`); it is
+emitted only when the stored value really changes (see Named state).
 
 Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
 `stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`; a move started out of a stun is `stun-end`, `combo-end` if the opponent had a combo, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
@@ -587,7 +635,11 @@ in player order with the rest, then a tech's `throw-tech`, `move-end` `interrupt
 thrower) and both `stun-start` `blockstun`, or a damage tick's `hit`, `combo`, `combo-end`; a
 phase 6 that connects a throw emits only `throw`, `move-end` `interrupted` (a defender in a move)
 and `stun-start` `thrown`, or, for two throws, both `throw-tech`, then per player `move-end`
-`interrupted` and `stun-start` `blockstun`.
+`interrupted` and `stun-start` `blockstun`. Named state (see Named state): in phase 3 a player's
+timer expiries (`state-change`, in data order) come before that player's other phase-3 events,
+and each `onStart` change directly after its `move-start`, in effect order; phase 6 changes come
+after every other phase-6 event (the `projectile-remove`s included), by attacker in player order,
+then in the order of that attacker's `hit` and `block` events, then in effect order.
 
 ## Hits (D8)
 
@@ -1273,7 +1325,8 @@ both on a throw move); the throw's damage is a `hit`, so it gives the defender i
 **Costs.** A move's `cost` is one amount. Selection (phase 3, D3 and D11) skips a move the
 fighter cannot pay for, as if its command were not a candidate: with two moves on one command
 (a motion and the button it also fires), an unaffordable first one lets the next one in list
-order start. A cancel entry may carry its own `cost`; taking it costs the entry's cost plus the
+order start (a move whose `requires` fails is skipped by the same rule, see Conditions). A
+cancel entry may carry its own `cost`; taking it costs the entry's cost plus the
 target move's, summed per resource, and of several open entries into the same target the first
 in list order whose total the fighter can pay is used. A cost is spent on the tick the move
 starts: the state after its `move-start` tick no longer has it. A command that cannot be paid
@@ -1300,6 +1353,176 @@ light instead; with 50 it starts and leaves 0. From the corner with 100 meter, t
 free window 5..9: 100 → 70), and the special (hits on 22) cancels into the super with A1 on 33
 (70 → 20). With 50 the costed cancel leaves 20 and the super's input is refused; a super first
 (50 → 0) leaves the heavy's costed window closed.
+
+## Named state (#542)
+
+A fighter's data may declare **named state**: values of its own that its moves change and that
+moves and cancels read through `requires` (see Conditions, #543). It follows
+resources: declared in the data, stored per fighter in the slice, changed at authored points of a
+move. Without `state` a fighter has none, its data can carry no effect, and its slice entry has
+no `state` key, so data and state without it keep their shape.
+
+**Kinds.** Two, in `data.state`, in display order:
+
+| Kind      | Data                                       | Stored in `slice[p].state[id]`     | Initial value  |
+| --------- | ------------------------------------------ | ---------------------------------- | -------------- |
+| `counter` | `{ kind: 'counter', id, min, max, start }` | its value, an int32 in `min..max`  | `start`        |
+| `mode`    | `{ kind: 'mode', id, values, frames? }`    | the index of its value in `values` | 0, the default |
+
+A **flag** is a counter `0..1`. A mode's first value is its **default**; with `frames` it is
+**timed**. Every stored value is an int32, so the state is one flat record.
+
+**Effects.** A closed set of four, each naming one of the fighter's own states (`state`); the
+schema checks the name, the kind and the value against the data that declares it. Effects in a
+list apply in list order, each on the value the one before it left.
+
+| Effect                          | On      | Does                                                                                                                       |
+| ------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `{ op: 'set', state, value }`   | counter | the value becomes `value` (in `min..max`)                                                                                  |
+| `{ op: 'add', state, amount }`  | counter | adds `amount` (non-zero, either sign); the result stops at `min` or `max`                                                  |
+| `{ op: 'enter', state, value }` | mode    | the mode becomes `value`; on a timed mode a non-default value (re)starts the timer at `frames`, and the default removes it |
+| `{ op: 'clear', state }`        | either  | back to `start` or the default; removes the timer                                                                          |
+
+**Points.** Three, the smallest set that mirrors the resource gains. Each field is an optional
+non-empty list of effects, and each applies to the fighter whose move it is.
+
+| Point     | Authored on | When                                                                                                      | Phase |
+| --------- | ----------- | --------------------------------------------------------------------------------------------------------- | ----- |
+| `onStart` | the move    | the tick of its `move-start`, however it starts (neutral, a cancel, out of a stun), a throw move included | 3     |
+| `onHit`   | the hitbox  | once per group that hits; a counter-hit counts as a hit                                                   | 6     |
+| `onBlock` | the hitbox  | once per group that is blocked                                                                            | 6     |
+
+The hitbox is the one that decides the hit (as for `gainOnHit`); `counter` has no effect fields.
+A projectile's hitbox cannot carry effects (the schema rejects them), and there is no effect on
+the opponent, on a whiff, on being hit or at the end of a move: a temporary state is a timed
+mode. A change is in the snapshot of the tick it happens on: an `onStart` change in the state
+after the `move-start` tick, an `onHit` or `onBlock` change in the state after the `hit` or
+`block` tick.
+
+**Timed modes and hitstop.** A timed mode away from its default has a timer in
+`slice[p].stateTimers[id]`: the unfrozen ticks until it returns to its default. The timer counts
+**unfrozen ticks only**, like a stun: it stands still while the shared `hitstop` is above 0. A
+projectile's hitstop on its defender (the stun's `hold`) does not stop it. Counting happens at
+the start of phase 3 on each unfrozen tick, before anything else of that fighter; a timer that
+reaches 0 returns the mode to its default on that tick. So a mode entered on tick `E` with no
+freeze shows its value in the snapshots after ticks `E..E + frames − 1` and is back at its
+default after tick `E + frames`; each frozen tick in between pushes that end back by one tick.
+Entering the same value again restarts the timer at `frames` (no event); `stateTimers` is absent
+while no timer runs.
+
+**No implicit reset.** Nothing else changes the state: not a move ending, being interrupted or
+cancelled, a stun, a knockdown, a throw or a combo ending. Only effects, a timer running out and
+a new initial state do (a session is one round until rounds exist).
+
+**Events.** `{ type: 'state-change', frame, player, state, value }` whenever a stored value
+really changes; `value` is the new stored int32. A `set` to the value it has, an `add` at its
+bound, a `clear` at the start value and a timer restart emit nothing. Order within a frame: see
+Events.
+
+The move set's state, worked through `step` (`packages/simulation/tests/state.test.ts`):
+`marked` (a flag), `streak` (0..3) and `stance` (`neutral` or `fury`, 90 frames). The low
+started on tick 1 has `marked` at 1 in the state after tick 1 (`move-start`, then
+`state-change`), and a later sweep clears it on its start tick. A lunge started on tick 0 hits on
+tick 4: `streak` is 1 after tick 4, its `state-change` last among that tick's events; blocked,
+it takes 1 instead, and at 3 a hit (or at 0 a block) changes nothing and emits nothing. The
+overhead started on tick 0 enters `fury`: whiffed, the state after ticks 0..89 has `stance` at 1
+with the timer going 90, 89, … 1, and after tick 90 it is 0 again; when it hits on tick 12
+(hitstop 5), ticks 13..17 are frozen and the fury ends after tick 95, exactly 5 ticks later.
+
+## Conditions (#543)
+
+A move and a cancel entry may declare `requires`: a non-empty list of **conditions** over the
+fighter's own named state and resources. All of them must hold (a conjunction; there is no `or`,
+`not` or nesting: an alternative is a second move or a second cancel entry). Data without
+`requires` behaves exactly as before, and the slice has no new field.
+
+**Format.** Each condition is a strict object discriminated on `kind`. A state is named by
+`state`, a resource by `resource`, as in effects and costs, so the two id spaces never mix.
+
+| `kind`     | Fields                                               | Holds when                              |
+| ---------- | ---------------------------------------------------- | --------------------------------------- |
+| `mode`     | `state: <mode id>`, `value: <one of its values>`     | the mode is at `value`                  |
+| `counter`  | `state: <counter id>`, `compare`, `value: <int>`     | the counter compares true with `value`  |
+| `resource` | `resource: <resource id>`, `compare`, `value: <int>` | the resource compares true with `value` |
+
+`compare` is one of `'eq'`, `'gte'`, `'lte'`, with the current value on the left (`gte` is "at
+least"); integers make `<` and `>` redundant. A flag is a counter `0..1`: "set" is
+`{ kind: 'counter', state, compare: 'eq', value: 1 }`, "unset" the same with `0`; there is no
+flag kind. `value` must be inside the counter's `min..max` or the resource's `0..max`.
+`fighterCombatDataSchema` rejects, under `moves.<i>.requires.<j>` and
+`moves.<i>.cancels.<k>.requires.<j>`: an undeclared state (`.state`) or resource (`.resource`),
+a `mode` condition naming a counter or a `counter` condition naming a mode (`.state`), a value
+the mode does not have or a constant out of range (`.value`), an unknown comparison
+(`.compare`), an unknown `kind` or an extra key, and an empty list (the path ends at `requires`).
+
+**Where.** On a **move**, `requires` applies however the move starts: from neutral, through a
+cancel, or out of a stun (`fromStun`). On a **cancel entry** it applies to that entry, on top of
+the target move's own. A `fromStun` entry has none of its own. Conditions never read the
+opponent, distance, health or anything but the fighter's own state and resources.
+
+**When.** Conditions are read in phase 3 on the tick the move would start, at the same point as
+`cost` and against the same fighter: after its timed modes' timers have counted on this tick (a
+mode whose timer runs out on the tick is at its default) and after the whiff gain of a move that
+completes on the tick, and before the starting move's cost is spent and before its `onStart`
+effects. So a move that requires a resource `gte` 2 and costs 1 of it starts at 2 and leaves 1;
+and a command buffered during a whiffing move starts a move whose condition the whiff gain makes
+true on the tick that move completes. (An airborne move that lands gains its whiff in phase 5,
+after selection: the gain counts from the next tick.)
+
+**Skip to the next move.** A move whose `requires` fails is skipped exactly as a move whose cost
+cannot be paid is (see Resources): the two rules are one. It is as if its command were not a
+candidate for it; the next move in move-list order whose command is a candidate and that can
+start does, on the same tick. In a cancel, the first entry into the target whose window, `on`,
+`requires` and cost all hold is the one taken. A command that starts nothing stays in the buffer
+as always, so a buffered command starts its move on the first tick inside the buffer on which
+its condition holds.
+
+**The availability query.** `moveAvailability(slice, fighters, player)` (`fighters` are the
+start-of-tick movement fighters) is pure and returns plain data:
+
+```ts
+interface MoveAvailability {
+  moves: { move: string; reasons: AvailabilityReason[] }[]; // every move, in move-list order
+  cancels: { index: number; into: string; reasons: AvailabilityReason[] }[];
+}
+```
+
+It describes selection on the fighter's **next unfrozen tick**, whatever the commands and the
+buffer: an entry with no `reasons` is available, meaning its move starts on that tick if its
+command is a candidate and no available move before it in the list has a candidate command too.
+`cancels` has one entry per cancel entry of the running move, in list order (`index` in its
+`cancels`), while the fighter is still in that move on that tick, and is empty otherwise. The
+query describes the tick, not the stored frame, because selection reads the move frame after it
+advanced, the timers after they counted and a whiff gain after it landed: on the last frame of a
+move the answer is the neutral one. During hitstop or a projectile's hold it describes the
+first tick after. `step` and the query share one implementation of the predicate (`moveStart`).
+
+| Reason `kind` | Fields                              | Meaning                                                                   |
+| ------------- | ----------------------------------- | ------------------------------------------------------------------------- |
+| `requires`    | `list: 'move' \| 'cancel'`, `index` | condition `index` of the move's or the cancel entry's `requires` fails    |
+| `cost`        | `resource`                          | too little of `resource` for the costs together                           |
+| `stance`      |                                     | the move's `stance` is not the fighter's                                  |
+| `no-cancel`   |                                     | the running move has no cancel entry into the move                        |
+| `window`      |                                     | the cancel entry's `from..to` does not cover the move frame               |
+| `on`          |                                     | the cancel entry's `on` does not hold                                     |
+| `from-stun`   |                                     | the move has no `fromStun` entry for the fighter's stun                   |
+| `after`       |                                     | the stun has not run the entry's `after` ticks                            |
+| `limit`       |                                     | the entry's `limit` is used up                                            |
+| `action`      |                                     | the fighter's action selects nothing (a throw, a stun other than the two) |
+
+Every failing condition and every unaffordable resource is named. In a move, a move's entry
+carries the reasons of the first cancel entry into it that can be taken (none), else of the
+first entry into it, else `no-cancel`.
+
+The fixture fighter (`CONDITION_COMBAT_DATA`), worked through `step`
+(`packages/simulation/tests/conditions.test.ts`): the overhead started on tick 0 enters `fury`
+for 90 ticks, and a crouching kick starts the `fury-kick` on ticks 40, 88 and 89 and the
+`calm-kick` on 90 and 91. Each calm kick adds 1 to `streak`: the `release` is refused at 1 and
+starts at 2. At 1 `focus` a punch starts the light, not the `focus-jab` (which needs 2 and costs
+1); a punch on tick 27 of a whiffing overhead waits in the buffer and starts the focus jab on
+tick 30, when the overhead completes and gains 1, leaving 1. A calm kick started on tick 20 with
+`marked` set cancels into the sweep for a heavy on ticks 22..26 (move frames 2..6), and with it
+unset on none.
 
 ## Actions out of stun (#339)
 
@@ -1547,6 +1770,8 @@ Both messages contain the unknown command id.
 | `heldFighters(slice)`                                                                      | `[boolean, boolean]` for `MovementContext.held` (#327)           |
 | `projectileBoxes(slice)`, `Projectile`                                                     | Each fighter's projectile hitboxes (D6); the state type (#327)   |
 | `ProjectileSpawnEvent`, `ProjectileRemoveEvent`                                            | Event types (D5, #327)                                           |
+| `StateChangeEvent`                                                                         | Event type (D5, #542)                                            |
+| `moveAvailability(slice, fighters, player)`, `MoveAvailability`, `AvailabilityReason`      | What selection allows on the next unfrozen tick, and why not     |
 | `lockedFighters(slice)`                                                                    | `[boolean, boolean]` for `MovementContext.locked`: move or stun  |
 | `moveFrames(move)`, `movePhase(move, frame)`                                               | `T`; `startup`, `active` or `recovery` for a move frame          |
 | `combatBoxes(slice, fighters)`, `WorldBox`, `WorldHitbox`, `FighterBoxes`, `CombatFighter` | The box query (D6)                                               |
@@ -1599,6 +1824,28 @@ and the one `counter` bonus, `{ damage: 80, hitstop: 10 }`) and `MOVE_SET_GROUND
 (`ground-bounce`, crouching `launcher`, down + A6: `launchGrounded`, `knockdown: { on: 'landing',
 frames: 16 }`, a ground `bounce`), both in the move set. No new commands or input bits.
 
+Named state fixtures (#542): `MOVE_SET_STATE` (the flag `marked`, the counter `streak` 0..3 and
+the timed mode `stance`, `neutral` or `fury` for 90 frames) in `MOVE_SET_COMBAT_DATA`;
+`MOVE_SET_LOW` sets `marked` and `MOVE_SET_SWEEP` clears it (`onStart`), the lunge's hitbox adds
+1 to `streak` on hit and takes 1 on block (`onHit`, `onBlock`), and `MOVE_SET_OVERHEAD` enters
+`fury` (`onStart`): every op and every point once. No new moves, commands or input bits.
+
+Condition fixtures (#543): `CONDITION_COMBAT_DATA`, a fixture fighter for tests built on the
+move set (as `MOTION_COMBAT_DATA` is; `MOVE_SET_COMBAT_DATA` itself is unchanged), with
+`MOVE_SET_COMMANDS`, `MOVE_SET_STATE` and `MOVE_SET_RESOURCES`, and four more moves, none with a
+hitbox (3 / 2 / 7, 12 frames). (a) `CONDITION_FURY_KICK` and `CONDITION_CALM_KICK`, both the
+crouching `kick` (down + A2): the first requires the `stance` mode at `fury`, the second at
+`neutral`, so one command starts a different move per mode value; the calm kick adds 1 to
+`streak` on start. (b) The calm kick's one cancel entry, into the `sweep` on move frames 2..6
+(`always`), requires the `marked` flag set (the low sets it; the sweep clears it as it starts).
+(c) `CONDITION_RELEASE`, the crouching `throw` command (down + A5; not a throw), requires
+`streak` `gte` 2 and clears it on start. (d) `CONDITION_FOCUS_JAB`, a standing `punch` listed
+directly before the light, requires `focus` `gte` 2 and costs 1 `focus` (`focus` starts at 1 of
+3; the overhead gains 1 on whiff): with less, the punch starts the light. The first three come
+first in the list. `conditionScript(frame)` is a 420-frame session for it from the default start
+positions in which both players start and are refused each of (a) to (d), then walk in and trade
+a hit, a block and a counter-hit. No new commands or input bits.
+
 Resource fixtures (#326): `MOVE_SET_RESOURCES` (`meter`, max 100, start 0; `focus`, max 3,
 start 1) and `gainOnBeingHit` 5 meter in `MOVE_SET_COMBAT_DATA`; the lunge's hitbox gains 20
 meter on hit and 10 on block, and the overhead 1 focus on whiff; `SUPER` (the `super` command:
@@ -1628,7 +1875,9 @@ the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THRO
 `MOVE_SET_BACK_THROW` (standing, 3 / 2 / 20, the throw box `{ x: 1000, y: 5000, width: 5000,
 height: 6000 }`, `x` 8000 and −8000; `MOVE_SET_THROW_DATA` is the forward throw's `throw` data),
 in the move set with the back throw first, and
-`throwProtection: 6` in `MOVE_SET_COMBAT_DATA` (see Throws).
+`throwProtection: 6` in `MOVE_SET_COMBAT_DATA` (see Throws); and `THROW_SCENARIO` (id `throw`),
+the Combat Lab scenario in which player 1 presses A5 on frame 2 from the starting positions and
+the throw whiffs, so its throw box shows on move frames 3 and 4.
 
 The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
 A2) and `CHAIN_COMMANDS` (`PUNCH`, `HEAVY`, `SPECIAL`); the moves `CHAIN_LIGHT` (`light`,
@@ -1673,8 +1922,12 @@ Reaction data of the fixture hitboxes:
 `MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `SUPER`,
 `FIREBALL`, `LUNGE`, `LAUNCHER`, `THROW`, `BACK_THROW`, `GUARD_CANCEL` and `BURST`) is the small, complete
 move set the placeholder match is played with (`@mortal-doctrine/match-view/testing`, the
-Integration Lab): seventeen moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6 and the two resources (see Resource
-fixtures above). `light` is `CHAIN_LIGHT` unchanged and `heavy` and `special` are
+Integration Lab): seventeen moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6, the two resources (see Resource
+fixtures above) and the three named states (`MOVE_SET_STATE`, #542: `marked`, set on start by the
+low and cleared on start by the sweep; `streak`, 0..3, +1 on a lunge hit and −1 on its block;
+`stance`, `neutral` or for 90 frames `fury`, entered on start by the overhead; no move of
+the move set reads them, so they change no gameplay there: `CONDITION_COMBAT_DATA` does, #543).
+`light` is `CHAIN_LIGHT` unchanged and `heavy` and `special` are
 `MOVE_SET_HEAVY` and `MOVE_SET_SPECIAL`, the chain fixture's with one more cancel each, so the
 chain is the cancel route light → heavy → special and not a seventh move; `MOVE_SET_SUPER` is the
 one move with a `cost` and the heavy's entry into the special out of its recovery the one costed
@@ -1763,7 +2016,8 @@ frame and the frame a command was buffered on marked; a command buffered while p
 stunned (`CHAIN_STUN_SCENARIO`) is marked in a last row by its frame number. P1 and P2 combo
 readouts show each fighter's live combo (`3 hits, 220 damage`), or `-` without one. Its
 fireball scenario (`FIREBALL_SCENARIO`) draws the projectile's hitbox as player 1's hitbox while
-it flies.
+it flies. Its throw scenario (`THROW_SCENARIO`) draws player 1's throw box (`combatBoxes`'
+`throw`) on the whiffing throw's active frames, labelled `P1 grab`.
 
 ## Tests
 
@@ -1898,6 +2152,25 @@ table per level, the counter-hit, `maxAirHits`, never the owner, the hold with t
 the spawn, the state round trip and the version-7 rejection, restore on every tick) in
 `packages/simulation/tests/projectiles.test.ts`, and a session with fireballs from both players
 restored mid-flight and replayed in `packages/replay/tests/projectiles.test.ts`.
+Named state: `tests/state.test.ts` (the schema rejections with their paths for the data, the
+effects and the slice, the initial values, each op at each point, the events and their order,
+the timer under hitstop and under a projectile's hold, the parse key order); through `step`
+(each point's change in the snapshot of its tick, the timed mode's exact end, the clamps, the
+hitstop rule, the phase-3 and phase-6 event order, no reset through an interrupted move, a
+knockdown and a hitstun, mirror symmetry, the state round trip and the version-8 rejection,
+restore on every tick and mid-timer) in `packages/simulation/tests/state.test.ts`, and a session
+restored mid-timer and replayed, with a version-8 recording reporting a desync, in
+`packages/replay/tests/state.test.ts`.
+Conditions: `tests/conditions.test.ts` (the `requires` schema with each failing path on a move
+and on a cancel entry, the mode-switched command and the exact tick a timed mode returns, each
+comparison, the resource read before the cost and after the whiff gain, the conditional cancel
+per window frame and flag, skip-to-next for a failing condition and for an unaffordable cost,
+the buffer from neutral and through a cancel, `fromStun` with cost and `limit`, and the query:
+purity, each reason, the next-tick rule, hitstop and a hold); through `step` (the same frame
+tables, the query against what `step` starts on every unfrozen tick of a 3,600-tick run for
+both players, mirror symmetry, determinism, restore on every tick, mid timed mode and inside the
+conditional cancel window) in `packages/simulation/tests/conditions.test.ts`, and the session
+restored and replayed in `packages/replay/tests/conditions.test.ts`.
 The whole system with the move set (M2.13 #253): `apps/studio/tests/integration-soak.test.ts`
 (every move of the move set starts in ten simulated minutes, under seeded restores and replay),
 `integration-mirror.test.ts` (a 7,800-frame scripted fight with hits, blocks and combos equals

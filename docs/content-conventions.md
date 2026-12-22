@@ -192,6 +192,37 @@ Combos).
   narrowest hurtbox's, or it can fly through a fighter between two ticks. The move needs no
   hitbox of its own. Its `hitstop` holds only the defender and the projectile; the owner keeps
   running, so the advantage includes it. Details in the combat README's Projectiles section.
+- **Named state (#542).** Fighter field `state` declares this fighter's own named values, in
+  display order (ids unique, kebab-case): a counter `{ kind: 'counter', id, min, max, start }`
+  (`min < max`, `min ≤ start ≤ max`; a flag is a counter `0..1`) or a mode
+  `{ kind: 'mode', id, values, frames? }` (at least two unique value names, the first is the
+  default; `frames` makes it timed: it returns to the default that many unfrozen ticks after it
+  was entered, and hitstop does not count). Only effects change them, each a typed entry naming
+  one of this fighter's own states: `{ op: 'set', state, value }` and
+  `{ op: 'add', state, amount }` on a counter (`add` stops at `min` and `max`),
+  `{ op: 'enter', state, value }` on a mode, `{ op: 'clear', state }` on either (back to `start`
+  or the default). Effects are non-empty lists at three points, applied in list order to the
+  fighter whose move it is: `onStart` on a move (its start tick, a throw move included), `onHit`
+  and `onBlock` on a hitbox (per group; a counter-hit is a hit; not on a projectile's hitbox).
+  Nothing resets a state implicitly (no move end, stun, knockdown or combo end): use a timed mode
+  for a temporary state, or a `clear` on the move that should end it. There is no effect on the
+  opponent. Details in the combat README's Named state section.
+- **Conditions (#543).** Move field `requires` and cancel entry field `requires` are non-empty
+  lists of typed conditions on this fighter's own state and resources; all must hold (no `or`,
+  `not` or nesting: author a second move or cancel entry for an alternative). Three kinds:
+  `{ kind: 'mode', state, value }` (the mode is at `value`),
+  `{ kind: 'counter', state, compare, value }` and
+  `{ kind: 'resource', resource, compare, value }`, with `compare` one of `'eq'`, `'gte'`,
+  `'lte'` (the current value on the left) and `value` inside the counter's `min..max` or the
+  resource's `0..max`. A flag is a counter `0..1`: set is `eq` 1, unset `eq` 0. A move's
+  `requires` applies however it starts (neutral, a cancel, out of a stun); a cancel entry's
+  applies to that entry, on top of the target's. They are read on the tick the move would start,
+  where `cost` is: after the timed modes' timers and a completed move's whiff gain, before the
+  cost is spent and before `onStart`. A move whose conditions fail is skipped like one whose
+  cost cannot be paid: the next matching move in list order starts, so order two moves on one
+  command from the most specific to the fallback. There are no conditions on the opponent,
+  distance or health, and none on a `fromStun` entry, a hitbox or a projectile. Details in the
+  combat README's Conditions section.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and
@@ -246,8 +277,9 @@ Each content package keeps assets in `assets/` with an `assets/manifest.json`:
 - The app that composes a content package serves its `assets/` unmodified at
   `/content/<package name without scope>/` on the app's own origin (dev middleware plus a copy
   into `dist/content/<name>/` at build), so the manifest URL is
-  `/content/<name>/manifest.json`. Example: `apps/game/vite.config.ts` serves
-  `/content/arena-training-hall/`. See ADR 0008.
+  `/content/<name>/manifest.json`. Both apps do it with the shared plugin
+  `scripts/content-assets.ts`: `apps/game/vite.config.ts` and `apps/studio/vite.config.ts`
+  serve `/content/arena-training-hall/`. See ADR 0008.
 - Texture files: `<attachment-or-name>@2x.png`, kebab-case.
 - Every content file (manifest, rig, animation set, move list) has an integer `schemaVersion`;
   loaders validate with the Zod schema for that version and reject unknown versions.

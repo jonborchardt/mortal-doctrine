@@ -91,6 +91,32 @@ truth), as for M1 and M2. This table only maps planning ids to tickets.
 | M2b.08 | #328 | M2b integration and acceptance: extended combat mechanics together (done)           | P1       | 01–07, 09         | simulation |
 | M2b.09 | #339 | Defensive actions out of stun: moves that can start during hitstun or blockstun     | P1       | 01, 06 (done)     | simulation |
 
+## M3 backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1, M2 and M2b. This table only maps planning ids to tickets.
+
+| ID    | orch | Ticket                                                                                                  | Priority | Depends on (orch) | Layer(s)   |
+| ----- | ---- | ------------------------------------------------------------------------------------------------------- | -------- | ----------------- | ---------- |
+| M3.02 | #542 | Named per-fighter state: character-declared flags, counters and modes, changed by typed effects (built) | P1       | —                 | simulation |
+| M3.03 | #543 | Typed conditions on moves and cancels: availability that depends on state and resources (built)         | P1       | #542 (done)       | simulation |
+
+M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
+fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
+per id in the fighter's slice entry (`state`, with `stateTimers` for running timed modes), four
+effects (`set`, `add`, `enter`, `clear`) at three points (`onStart`, `onHit`, `onBlock`), a
+`state-change` event per real change, timers that count unfrozen ticks only, and no implicit
+reset. `SCHEMA_VERSION` is 9. The Combat Sandbox reads each fighter's state (P1 and P2 named
+state).
+
+M3.03 as built ([combat README](../packages/combat/README.md), Conditions): `requires` on a move
+and on a cancel entry, a list of typed conditions (`mode`, `counter`, `resource`; `eq`, `gte`,
+`lte`) on the fighter's own state and resources, all of which must hold, read on the tick the
+move would start where `cost` is; a move whose conditions fail is skipped like an unaffordable
+one. `moveAvailability` reports what selection allows on the next unfrozen tick and why not. No
+slice change: `SCHEMA_VERSION` stays 9. The fixture fighter is `CONDITION_COMBAT_DATA`
+(`./testing`); the move set is unchanged.
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the
@@ -125,7 +151,8 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 
 - **#222** Texture manifests: share one loaded manifest between several renderables. The lab
   hands one mannequin a non-releasing copy of the other's textures.
-- **#219** Animation Lab: draw with the Pixi skeletal renderer (deferred from M1.18).
+- **#219** (closed) Animation Lab: draw with the Pixi skeletal renderer (deferred from M1.18).
+  The lab's canvas is the Skeleton Lab's, fed the pipeline pose every frame.
 - **#216** (closed) Replay records and plays sessions created with `movement` or `arena`
   options. The lab's session still uses the default movement parameters and arena.
 
@@ -148,20 +175,20 @@ combat engine runs as one system. M2b is done: the extended mechanics run togeth
 | ---------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Combat data format and validation        | done   | `fighterCombatDataSchema`; [content-conventions.md](content-conventions.md#moves-and-boxes)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Moves, hits, reactions, blocking, combos | done   | `packages/simulation/tests/*` per mechanic; every move-set move starts in the soak                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Determinism with combat (soak, restore)  | done   | `integration-soak.test.ts`: 36,037 frames, 7,938 events (8,912 since the lunge, #321; 9,743 since knockdown, #322; 10,165 since throws, #323; 10,625 since counter-hit and bounces, #324; 10,514 since resources and the reordered script, #326; 12,260 since actions out of stun and the reordered script, #339; 12,402 since projectiles, #327), 24 seeded restores, replay to the same hash                                                                                                 |
+| Determinism with combat (soak, restore)  | done   | `integration-soak.test.ts`: 36,037 frames, 7,938 events (8,912 since the lunge, #321; 9,743 since knockdown, #322; 10,165 since throws, #323; 10,625 since counter-hit and bounces, #324; 10,514 since resources and the reordered script, #326; 12,260 since actions out of stun and the reordered script, #339; 12,402 since projectiles, #327; 12,879 since named state, #542: 477 `state-change` events, the other 12,402 unchanged), 24 seeded restores, replay to the same hash          |
 | Mirror symmetry of a whole fight         | done   | `integration-mirror.test.ts`: 7,800 frames, hits, blocks and combos, players swapped                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Replay equality (HUD included)           | done   | `integration-replay.test.ts`; `e2e/studio-integration.spec.ts` (whole-match replay in the browser)                                                                                                                                                                                                                                                                                                                                                                                             |
 | Combat Sandbox record and playback       | done   | `e2e/studio-sandbox.spec.ts`: a recorded player 2 fight plays back to the same health and combo                                                                                                                                                                                                                                                                                                                                                                                                |
 | Frame budget with combat                 | done   | [development.md](development.md#m2-integration-2026-11-29-combat-sandbox)                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                                                                                                                                                                                                                                                                                                                                                      |
-| Animation authoring view                 | gap    | The Animation Lab does not draw with the Pixi skeletal renderer #219                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Animation authoring view                 | done   | The Animation Lab draws its pose with `skeleton-renderer` beside the bone view (#219); `e2e/studio-animation.spec.ts`                                                                                                                                                                                                                                                                                                                                                                          |
 | Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `scripts/mannequin-art/` #319                                                                                                                                                                                                                                                                                                                                                                        |
 | Extended combat mechanics                | done   | Lunges #321, knockdown #322, throws #323, counter-hit and bounces #324, air block and proximity guard #325, resources #326, actions out of stun #339, projectiles #327, together in the sandbox #328: `sandbox-m2b-scenarios.test.ts` (combined scenarios, each deterministic, restorable mid-mechanic and replayed), `sandbox-counterplay.test.ts` (counterplay for each core option), `sandbox-coverage.test.ts` (every action and stun kind through the sandbox, HUD, overlay and readouts) |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
 
-- **#219** Animation Lab: draw with the Pixi skeletal renderer.
+- None open. **#219** (closed) Animation Lab: draw with the Pixi skeletal renderer.
 
 What the character format now has to describe, beyond M2's moves, boxes, reactions, guard
 levels and cancels (each as `fighterCombatDataSchema` validates it; the sections named are the
@@ -225,10 +252,12 @@ Intent recorded for M3 planning, from the player-expression review of 2026-11-30
 are requirements on the character format and the Character Lab, not a backlog.
 
 - **Named per-fighter state.** Stances, temporary modes, counters, flags and character-specific
-  mechanics are named values in simulation state, declared by the character's data.
+  mechanics are named values in simulation state, declared by the character's data. Built by M3.02
+  (#542): the values, their effects and events; see the M3 backlog.
 - **Conditions and controlled changes.** Moves and cancels can evaluate the relevant character
   state and resource conditions (M2b.06, #326) and apply controlled state changes: a closed set
-  of typed conditions and effects.
+  of typed conditions and effects. Built by M3.02 (#542, the effects) and M3.03 (#543, the
+  conditions and the availability query); see the M3 backlog.
 - **Typed, bounded overrides of universal rules**, where a character justifies one (for example
   its own juggle limit). No unrestricted callbacks, no arbitrary state mutation, and no
   character-specific exceptions embedded in the combat engine: engine packages still never
@@ -281,8 +310,8 @@ are requirements on the character format and the Character Lab, not a backlog.
   each follow the coordinate conventions on their own; M1.18 verifies they agree.
 - **M1.04 is provisional.** Its spec challenge must confirm a meaningful capability with several
   consumers, or recommend folding it into M1.06.
-- **Skeleton Lab** is extended in sequence by M1.10 and M1.16; the Animation Lab adopts Pixi
-  rendering later (#219, deferred from M1.18).
+- **Skeleton Lab** is extended in sequence by M1.10 and M1.16; the Animation Lab adopted Pixi
+  rendering in #219 (deferred from M1.18), reusing the Skeleton Lab's canvas.
 - **Shared-file hotspots:** `packages/simulation` composition (M1.03, M1.05, M1.15 add phases or
   hooks), `apps/studio/package.json` and `pnpm-lock.yaml` (every lab; see
   [build-system.md](build-system.md#lockfile-conflicts)), and `apps/game/src/match.ts` (the

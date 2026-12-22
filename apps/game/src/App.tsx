@@ -133,7 +133,7 @@ export function App() {
               <td>Y</td>
             </tr>
             <tr>
-              <th scope="row">Heavy</th>
+              <th scope="row">Heavy (sweep when crouching)</th>
               <td>O</td>
               <td>3</td>
               <td>RB</td>
@@ -143,6 +143,12 @@ export function App() {
               <td>J</td>
               <td>4</td>
               <td>A</td>
+            </tr>
+            <tr>
+              <th scope="row">Launcher (ground bounce when crouching)</th>
+              <td>L</td>
+              <td>6</td>
+              <td>RT</td>
             </tr>
           </tbody>
         </table>

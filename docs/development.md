@@ -118,8 +118,8 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   effects, audio cues) plus optional custom mechanics through engine-provided extension points.
 - Assets under the package's `assets/` with a manifest; see
   [content-conventions.md](content-conventions.md). The composing app serves them at
-  `/content/<package name without scope>/` (ADR 0008; `apps/game/vite.config.ts` does it for
-  `arena-training-hall`).
+  `/content/<package name without scope>/` (ADR 0008; `apps/game/vite.config.ts` and
+  `apps/studio/vite.config.ts` do it for `arena-training-hall` with `scripts/content-assets.ts`).
 - Its clips are shown through `@mortal-doctrine/match-view`: a `ClipTable` given to `poseFor`,
   checked against its moves with `clipCoverage` (that package's README, "Pose mapping").
 - Adding a character must not require engine changes for ordinary behavior. If it does, the
@@ -160,7 +160,9 @@ Character APIs do not exist yet (M2–M3). The fixed parts:
   (`pushboxOf`) with text labels. Move select, Play/Pause, Step and Reset. The chain scenario
   (`CHAIN_SCENARIO`) plays light, heavy, special with a buffered input and two cancels: readouts
   list player 1's move sequence and buffered commands, and the timeline gets one row per move
-  with cancel windows, the cancelled frame and the buffered frame marked.
+  with cancel windows, the cancelled frame and the buffered frame marked. The throw scenario
+  (`THROW_SCENARIO`) plays the move set's throw, which whiffs: the view draws player 1's throw
+  box (`combatBoxes`' `throw`, labelled `P1 grab`) on its active frames.
 - The Pose Constraints Lab (`/labs/pose-constraints`) runs the mannequin's rest pose through the
   production constraint stage (`MANNEQUIN_REACH`: two-bone IK on the right arm, an aim on the
   head, angle limits). Drag the target or type its position; a mix slider and a bend control

@@ -18,6 +18,7 @@ import {
   FIREBALL_SCENARIO,
   FIXTURE_COMBAT_DATA,
   FIXTURE_COMMANDS,
+  THROW_SCENARIO,
   type CombatScenario,
 } from '@mortal-doctrine/combat/testing';
 import { pushboxOf } from '@mortal-doctrine/movement';
@@ -28,6 +29,7 @@ import {
   type SimulationRunner,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
+import { advantageText, recordFree, startExchange, type Exchange } from '../frame-advantage';
 
 const PLAYERS = [0, 1] as const;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -36,13 +38,14 @@ const VIEW_WIDTH = COMBAT_LAB_ARENA.width / SUBUNITS_PER_UNIT;
 const VIEW_HEIGHT = 320;
 const VIEW_BELOW = 24;
 
-type BoxKind = 'pushbox' | 'hurtbox' | 'hitbox';
+type BoxKind = 'pushbox' | 'hurtbox' | 'hitbox' | 'throw';
 // Each kind has its own colour, dash pattern and text label, so it is not told by colour only.
-// All three measure at least 7:1 against the view background, which is also the labels' halo.
+// All four measure at least 7:1 against the view background, which is also the labels' halo.
 const BOX_STYLES: Record<BoxKind, { label: string; color: string; dash?: string; fill: string }> = {
   pushbox: { label: 'push', color: '#b8b0c8', dash: '4 3', fill: '0' },
   hurtbox: { label: 'hurt', color: '#5aa9ff', fill: '0.18' },
   hitbox: { label: 'hit', color: '#ff7a66', dash: '1.5 1.5', fill: '0.45' },
+  throw: { label: 'grab', color: '#ff9cf0', dash: '6 2 1 2', fill: '0.25' },
 };
 // Cell backgrounds under #f5f5f5 text: 5.48:1, 6.02:1 and 6.16:1 (WCAG 1.4.3 asks for 4.5:1).
 const PHASE_COLORS = { startup: '#7a6016', active: '#a33a2b', recovery: '#2f5f8a' } as const;
@@ -87,7 +90,7 @@ interface Session {
    */
   contacts: readonly Contact[];
   /** The latest hit's or block's attacker and the frame each fighter could act again (`null`: not yet). */
-  exchange: { attacker: 0 | 1; free: [number | null, number | null] } | null;
+  exchange: Exchange | null;
   /** The moves player 1 started since the last load, in order. */
   sequence: SequenceEntry[];
   /** Commands buffered while player 1 was not in a move, since the last load. */
@@ -101,6 +104,7 @@ const SCENARIOS: readonly CombatScenario[] = [
   CHAIN_SCENARIO,
   CHAIN_STUN_SCENARIO,
   FIREBALL_SCENARIO,
+  THROW_SCENARIO,
 ];
 const DEFAULT_SCENARIO = SCENARIOS[0] as CombatScenario;
 
@@ -183,7 +187,7 @@ export function CombatLab() {
         write('block', contactsText(session.contacts, 'block'));
         write('p2-stun', stunText(state, 1));
         write('hitstop', String(state.combat[0].hitstop));
-        write('advantage', advantageText(session));
+        write('advantage', advantageText(session.exchange));
         const boxes = drawBoxes(state, session.contacts);
         write('hitboxes', String(boxes.hitboxes));
         boxLayer.replaceChildren(...boxes.elements);
@@ -428,7 +432,7 @@ export function CombatLab() {
       <svg
         data-testid="combat-view"
         role="img"
-        aria-label="Both fighters' pushboxes, hurtboxes and hitboxes"
+        aria-label="Both fighters' pushboxes, hurtboxes, hitboxes and throw boxes"
         aria-describedby="combat-readouts combat-health combat-reaction combat-chain"
         className="w-full max-w-[720px] rounded"
         style={{ backgroundColor: VIEW_BACKGROUND }}
@@ -442,17 +446,18 @@ export function CombatLab() {
         scenario uses its own data set, with a 5-frame input buffer and cancels. P1 sequence lists
         the moves P1 started since the last load with how each ended, and P1 buffer the buffered
         commands with the unfrozen ticks each has left. Boxes come from <code>combatBoxes</code>{' '}
-        (hurt, hit), <code>projectileBoxes</code> (a fireball&apos;s projectile, as its owner&apos;s
-        hit; the fireball scenario uses the move set) and <code>pushboxOf</code> (push), drawn in
-        world units ({SUBUNITS_PER_UNIT} sub-units; y up, ground 0) in a {COMBAT_LAB_ARENA.width}{' '}
-        sub-unit arena. Player 2 stands still; with P2 guard <code>stand</code> it holds back
-        (right) and with <code>crouch</code> down-back on every tick. When a hit registers, its
-        contact point is marked with a cross labelled HIT and the Last hit readout names its frame;
-        a blocked hit is labelled BLOCK with its chip damage and named by Last block. Both stay
-        until the next hit or block. P2 stun shows the stun state and the frames it has left,
-        Hitstop left the frozen ticks still to come, and Frame advantage the measured result of the
-        latest hit or block: the frame the defender could act again minus the frame the attacker
-        could (shown once both have happened).
+        (hurt, hit, and grab: the throw box, shown on the throw&apos;s active frames only; the throw
+        scenario uses the move set and whiffs), <code>projectileBoxes</code> (a fireball&apos;s
+        projectile, as its owner&apos;s hit; the fireball scenario uses the move set) and{' '}
+        <code>pushboxOf</code> (push), drawn in world units ({SUBUNITS_PER_UNIT} sub-units; y up,
+        ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit arena. Player 2 stands still; with P2 guard{' '}
+        <code>stand</code> it holds back (right) and with <code>crouch</code> down-back on every
+        tick. When a hit registers, its contact point is marked with a cross labelled HIT and the
+        Last hit readout names its frame; a blocked hit is labelled BLOCK with its chip damage and
+        named by Last block. Both stay until the next hit or block. P2 stun shows the stun state and
+        the frames it has left, Hitstop left the frozen ticks still to come, and Frame advantage the
+        measured result of the latest hit or block: the frame the defender could act again minus the
+        frame the attacker could (shown once both have happened).
       </p>
     </section>
   );
@@ -586,14 +591,8 @@ function keepEvents(session: Session, events: readonly SimulationEvent[]): void 
         }
       }
     }
-    if (isContact(event)) {
-      session.exchange = { attacker: event.attacker, free: [null, null] };
-    } else if (
-      session.exchange &&
-      (event.type === 'stun-end' || (event.type === 'move-end' && event.reason !== 'interrupted'))
-    ) {
-      session.exchange.free[event.player] ??= event.frame;
-    }
+    if (isContact(event)) session.exchange = startExchange(event);
+    else recordFree(session.exchange, event);
   }
   before.clear();
 }
@@ -602,16 +601,6 @@ function stunText(state: SimulationState, player: 0 | 1): string {
   const { action } = state.combat[player];
   if (action.kind !== 'stun') return 'none';
   return action.stun === 'air' ? 'air' : `${action.stun} ${action.frames}`;
-}
-
-/** Defender's first free frame minus the attacker's, signed; `-` until both are known. */
-function advantageText({ exchange }: Session): string {
-  if (!exchange) return '-';
-  const attackerFree = exchange.free[exchange.attacker];
-  const defenderFree = exchange.free[exchange.attacker === 0 ? 1 : 0];
-  if (attackerFree === null || defenderFree === null) return '-';
-  const advantage = defenderFree - attackerFree;
-  return advantage > 0 ? `+${advantage}` : String(advantage);
 }
 
 function healthText(state: SimulationState, player: 0 | 1): string {
@@ -683,6 +672,7 @@ function drawBoxes(
       ...boxes[player].hurtboxes.map((box) => drawBox(box, 'hurtbox', player, 'inside')),
       ...boxes[player].hitboxes.map((box) => drawBox(box, 'hitbox', player, 'above')),
       ...projectiles[player].map((box) => drawBox(box, 'hitbox', player, 'above')),
+      ...(boxes[player].throw ? [drawBox(boxes[player].throw, 'throw', player, 'above')] : []),
     ];
   });
   drawn.push(...contacts.map(drawContact));
