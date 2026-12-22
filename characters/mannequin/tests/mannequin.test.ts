@@ -18,7 +18,8 @@ import { describe, expect, it } from 'vitest';
 import { MANNEQUIN } from '../src/index';
 
 const LOADED = loadCharacter(MANNEQUIN);
-const manifestUrl = new URL('../assets/manifest.json', import.meta.url);
+const assetsUrl = new URL('../assets/', import.meta.url);
+const manifestUrl = new URL('manifest.json', assetsUrl);
 
 describe('mannequin definition', () => {
   it('loads, with the manifest URL derived from its id', () => {
@@ -54,7 +55,7 @@ describe('mannequin assets', () => {
 
   it('names only files that exist under assets/', () => {
     for (const url of Object.values(textures)) {
-      expect(url.startsWith(new URL('../assets/', import.meta.url).href), url).toBe(true);
+      expect(url.startsWith(assetsUrl.href), url).toBe(true);
       expect(existsSync(new URL(url)), url).toBe(true);
     }
   });

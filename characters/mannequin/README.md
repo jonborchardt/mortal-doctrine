@@ -35,20 +35,10 @@ not.
 
 ## Assets
 
-`assets/manifest.json` (`schemaVersion: 1`) has one texture per rig attachment (15):
-`body-plain`, `body-robe`, `face-neutral`, `face-angry`, `staff`, `hips-plain`, `pelvis-plain`,
-`thigh-left-plain`, `thigh-right-plain`, `shin-left-plain`, `shin-right-plain`,
-`upper-arm-left-plain`, `upper-arm-right-plain`, `forearm-left-plain`, `forearm-right-plain`,
-each at `textures/<id>@2x.png`. All but `body-robe` are written by `scripts/mannequin-art.ts`
+`assets/manifest.json` (`schemaVersion: 1`) maps each of the 15 rig attachment ids to
+`textures/<id>@2x.png`. All but `body-robe` are written by `scripts/mannequin-art.ts`
 into both this package and the Studio skeleton fixture
 ([docs/development.md](../../docs/development.md#placeholder-mannequin-art)); `body-robe` is a
 byte copy of the Studio fixture's. The PNGs are committed; no build step runs the script.
 
-## Checks (`tests/`)
-
-The definition loads and parses with id `mannequin`, also from a JSON round trip, and is the
-fixture object itself; `clipCoverage` reports no gap; the manifest's texture ids are exactly
-the rig's attachment ids, `checkCharacterTextures` passes and every path exists; and each of
-the 17 moves starts (`move-start`) in a scripted headless run of a session built from the
-definition's gameplay part, the stun moves out of the opponent's light or heavy and the super
-with its meter.
+The checks are in `tests/mannequin.test.ts`.
