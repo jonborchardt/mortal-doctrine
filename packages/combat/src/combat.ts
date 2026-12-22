@@ -34,6 +34,56 @@ const resourceAmountSchema = z
 /** Gains: each adds its `amount` to its resource, which stops at its `max`. */
 const gainsSchema = z.array(resourceAmountSchema).min(1).readonly();
 
+/**
+ * One change to a named state of the fighter whose data it is in (`FighterCombatData.state`):
+ * `set` puts a counter at `value` (inside its `min..max`); `add` adds the non-zero `amount` to a
+ * counter, which stops at its bounds; `enter` puts a mode at `value` (one of its `values`), and
+ * (re)starts a timed mode's timer unless `value` is its default; `clear` returns either kind to
+ * its `start` or default.
+ */
+const stateEffectSchema = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('set'), state: z.string().min(1), value: int32Schema }).readonly(),
+  z
+    .strictObject({
+      op: z.literal('add'),
+      state: z.string().min(1),
+      amount: int32Schema.refine((amount) => amount !== 0, 'must not be 0'),
+    })
+    .readonly(),
+  z
+    .strictObject({ op: z.literal('enter'), state: z.string().min(1), value: z.string().min(1) })
+    .readonly(),
+  z.strictObject({ op: z.literal('clear'), state: z.string().min(1) }).readonly(),
+]);
+/** Effects: applied in list order. */
+const effectsSchema = z.array(stateEffectSchema).min(1).readonly();
+
+/**
+ * A named state (`FighterCombatData.state`). A `counter` is an integer in `min..max` that starts
+ * at `start` (a flag is a counter `0..1`). A `mode` is one of `values`, the first being its
+ * default; with `frames` it is timed: `frames` unfrozen ticks after it was entered, a
+ * non-default value returns to the default.
+ */
+const stateSchema = z.discriminatedUnion('kind', [
+  z
+    .strictObject({
+      kind: z.literal('counter'),
+      id: z.string().min(1),
+      min: int32Schema,
+      max: int32Schema,
+      start: int32Schema,
+    })
+    .readonly(),
+  z
+    .strictObject({
+      kind: z.literal('mode'),
+      id: z.string().min(1),
+      values: z.array(z.string().min(1)).min(2).readonly(),
+      frames: positive.optional(),
+    })
+    .readonly(),
+]);
+
 /** Sub-units/frame; `vx` is away from the attacker, `vy` > 0 is up. */
 const velocitySchema = z.strictObject({ vx: int32Schema, vy: int32Schema }).readonly();
 
@@ -102,7 +152,8 @@ function checkReaction(
  * bounce needs `knockdown`), `counter` (on a counter-hit, these reaction fields replace the
  * hitbox's own; the merged hitbox follows the same rules), and `gainOnHit` / `gainOnBlock` (the
  * attacker's resource gains when this box's group hits or is blocked; a counter-hit gains the
- * same as a hit).
+ * same as a hit), and `onHit` / `onBlock` (the attacker's state effects at the same points; not
+ * on a projectile's hitbox).
  */
 const hitboxSchema = z
   .strictObject({
@@ -122,6 +173,8 @@ const hitboxSchema = z
     bounce: bounceSchema.optional(),
     gainOnHit: gainsSchema.optional(),
     gainOnBlock: gainsSchema.optional(),
+    onHit: effectsSchema.optional(),
+    onBlock: effectsSchema.optional(),
     counter: z
       .strictObject({
         damage: int32Schema.nonnegative().exactOptional(),
@@ -330,8 +383,22 @@ export const moveSchema = z
      * Absent: it never does.
      */
     projectile: projectileDataSchema.optional(),
+    /**
+     * Optional: state effects for the fighter on the tick the move starts (its `move-start`),
+     * however it starts. Absent: none.
+     */
+    onStart: effectsSchema.optional(),
   })
   .superRefine((move, ctx) => {
+    for (const key of ['onHit', 'onBlock'] as const) {
+      if (move.projectile?.hitbox[key]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['projectile', 'hitbox', key],
+          message: "is not supported on a projectile's hitbox",
+        });
+      }
+    }
     if (move.fromStun) {
       const issue = (message: string) =>
         ctx.addIssue({ code: 'custom', path: ['fromStun'], message });
@@ -456,8 +523,54 @@ export const fighterCombatDataSchema = z
       .optional(),
     /** Gains for this fighter on every `hit` it takes (a throw's damage included). */
     gainOnBeingHit: gainsSchema.optional(),
+    /**
+     * This fighter's named state (counters and modes), in display order; changed only by the
+     * moves' effects (`onStart`, `onHit`, `onBlock`) and a timed mode's timer. Ids are unique.
+     * Absent: no state, and no effects.
+     */
+    state: z.array(stateSchema).min(1).readonly().optional(),
   })
   .superRefine((data, ctx) => {
+    const states = data.state ?? [];
+    states.forEach((entry, index) => {
+      const issue = (field: PropertyKey[], message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['state', index, ...field], message });
+      if (states.findIndex((other) => other.id === entry.id) !== index) {
+        issue(['id'], `duplicate id "${entry.id}"`);
+      }
+      if (entry.kind === 'counter') {
+        if (entry.max <= entry.min) issue(['max'], `must be above min (${entry.min})`);
+        else if (entry.start < entry.min || entry.start > entry.max) {
+          issue(['start'], `must be in min..max (${entry.min}..${entry.max})`);
+        }
+        return;
+      }
+      entry.values.forEach((value, valueIndex) => {
+        if (entry.values.indexOf(value) !== valueIndex) {
+          issue(['values', valueIndex], `duplicate value "${value}"`);
+        }
+      });
+    });
+    // Every effect names a state of this fighter, with an op and a value of its kind.
+    const effects = (path: readonly PropertyKey[], list: readonly StateEffect[] = []) =>
+      list.forEach((effect, index) => {
+        const issue = (field: string, message: string) =>
+          ctx.addIssue({ code: 'custom', path: [...path, index, field], message });
+        const entry = states.find(({ id }) => id === effect.state);
+        if (!entry) {
+          issue('state', `undeclared state "${effect.state}"`);
+        } else if (effect.op !== 'clear' && (effect.op === 'enter') !== (entry.kind === 'mode')) {
+          issue('op', `"${effect.op}" does not apply to the ${entry.kind} "${entry.id}"`);
+        } else if (effect.op === 'enter' && entry.kind === 'mode') {
+          if (!entry.values.includes(effect.value)) {
+            issue('value', `"${effect.value}" is not a value of "${entry.id}"`);
+          }
+        } else if (effect.op === 'set' && entry.kind === 'counter') {
+          if (effect.value < entry.min || effect.value > entry.max) {
+            issue('value', `must be in min..max (${entry.min}..${entry.max})`);
+          }
+        }
+      });
     const declared = data.resources ?? [];
     declared.forEach(({ id, max, start }, index) => {
       if (declared.findIndex((other) => other.id === id) !== index) {
@@ -490,6 +603,7 @@ export const fighterCombatDataSchema = z
     data.moves.forEach((move, index) => {
       const at = ['moves', index];
       named([...at, 'cost'], move.cost);
+      effects([...at, 'onStart'], move.onStart);
       gains([...at, 'gainOnWhiff'], move.gainOnWhiff);
       for (const kind of FROM_STUN_KINDS) {
         named([...at, 'fromStun', kind, 'cost'], move.fromStun?.[kind]?.cost);
@@ -502,6 +616,8 @@ export const fighterCombatDataSchema = z
           const boxAt = [...at, 'hitboxes', rangeIndex, 'boxes', boxIndex];
           gains([...boxAt, 'gainOnHit'], box.gainOnHit);
           gains([...boxAt, 'gainOnBlock'], box.gainOnBlock);
+          effects([...boxAt, 'onHit'], box.onHit);
+          effects([...boxAt, 'onBlock'], box.onBlock);
         });
       });
       const projectile = move.projectile?.hitbox;
@@ -719,6 +835,19 @@ const fighterCombatSchema = z
      */
     projectiles: z.array(projectileSchema).min(1).readonly().optional(),
     /**
+     * Each named state's value by id, present exactly when `data.state` is: one entry per declared
+     * state. A counter's value (`min..max`); a mode's index in its `values` (0 = the default).
+     * Declared before the optional flags below for the same reason as `resources`.
+     */
+    state: z.record(z.string(), int32Schema).readonly().optional(),
+    /**
+     * The timed modes' timers by id, present only while some timed mode is away from its
+     * default, with one entry per such mode, in data order: the unfrozen ticks until it returns
+     * to its default (`1..frames`). Declared before the optional flags below for the same reason
+     * as `resources`.
+     */
+    stateTimers: z.record(z.string(), positive).readonly().optional(),
+    /**
      * The proximity guard, present (`true`) only while it holds: this neutral fighter held back
      * inside the opponent's proximity box on the last unfrozen tick (`updateProximityGuard`), so
      * it did not walk. For presentation.
@@ -734,6 +863,57 @@ const fighterCombatSchema = z
     const { data, action, health, buffered, guarding, throwProtected, resources } = fighter;
     const { stunUses = [] } = fighter;
     const { projectiles = [] } = fighter;
+    const { state, stateTimers } = fighter;
+    if ((data.state === undefined) !== (state === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['state'],
+        message: data.state ? 'is required with data.state' : 'needs data.state',
+      });
+    }
+    if (state) {
+      for (const entry of data.state ?? []) {
+        const value = Object.hasOwn(state, entry.id) ? state[entry.id] : undefined;
+        const [min, max] =
+          entry.kind === 'counter' ? [entry.min, entry.max] : [0, entry.values.length - 1];
+        if (value === undefined || value < min || value > max) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['state', entry.id],
+            message: value === undefined ? 'is missing' : `must be in ${min}..${max}`,
+          });
+        }
+      }
+      for (const id of Object.keys(state)) {
+        if (data.state?.some((entry) => entry.id === id)) continue;
+        ctx.addIssue({ code: 'custom', path: ['state', id], message: `unknown state "${id}"` });
+      }
+    }
+    if (stateTimers && Object.keys(stateTimers).length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['stateTimers'], message: 'must not be empty' });
+    }
+    // Exactly the timed modes away from their default have a timer.
+    for (const entry of data.state ?? []) {
+      const timer = stateTimers && Object.hasOwn(stateTimers, entry.id) ? stateTimers[entry.id] : 0;
+      const frames = entry.kind === 'mode' ? entry.frames : undefined;
+      const stored = state && Object.hasOwn(state, entry.id) ? state[entry.id] : 0;
+      const away = frames !== undefined && stored !== 0;
+      const message =
+        timer && frames === undefined
+          ? `"${entry.id}" is not a timed mode`
+          : timer && !away
+            ? `"${entry.id}" is at its default`
+            : timer && frames !== undefined && timer > frames
+              ? `must be at most frames (${frames})`
+              : !timer && away
+                ? 'is missing'
+                : undefined;
+      if (message) ctx.addIssue({ code: 'custom', path: ['stateTimers', entry.id], message });
+    }
+    for (const id of Object.keys(stateTimers ?? {})) {
+      if (data.state?.some((entry) => entry.id === id)) continue;
+      ctx.addIssue({ code: 'custom', path: ['stateTimers', id], message: `unknown state "${id}"` });
+    }
     projectiles.forEach((projectile, index) => {
       const issue = (field: 'id' | 'move' | 'age', message: string) =>
         ctx.addIssue({ code: 'custom', path: ['projectiles', index, field], message });
@@ -935,6 +1115,7 @@ type Stance = z.infer<typeof stanceSchema>;
 type Velocity = z.infer<typeof velocitySchema>;
 type Bounce = z.infer<typeof bounceSchema>;
 type ResourceAmount = z.infer<typeof resourceAmountSchema>;
+type StateEffect = z.infer<typeof stateEffectSchema>;
 type ThrowData = z.infer<typeof throwSchema>;
 export type Move = z.infer<typeof moveSchema>;
 export type FighterCombatData = z.infer<typeof fighterCombatDataSchema>;
@@ -1067,6 +1248,16 @@ export interface ProjectileRemoveEvent extends SimulationEventEnvelope<'projecti
   readonly id: number;
   readonly reason: 'hit' | 'block' | 'expired' | 'off-screen' | 'clash';
 }
+/**
+ * `player`'s named state `state` changed to `value` (a counter's value, or a mode's index in its
+ * `values`): by an effect or a timed mode's timer running out. Only real changes are events.
+ */
+export interface StateChangeEvent extends SimulationEventEnvelope<'state-change'> {
+  readonly player: 0 | 1;
+  /** The state's `id`. */
+  readonly state: string;
+  readonly value: number;
+}
 export type CombatEvent =
   | MoveStartEvent
   | MoveEndEvent
@@ -1080,7 +1271,8 @@ export type CombatEvent =
   | ThrowTechEvent
   | BounceEvent
   | ProjectileSpawnEvent
-  | ProjectileRemoveEvent;
+  | ProjectileRemoveEvent
+  | StateChangeEvent;
 
 /** What combat reads of a fighter (a structural subset of movement's `FighterState`). */
 export interface CombatFighter {
@@ -1135,6 +1327,11 @@ export function initialCombat(
     ...(own.resources && {
       resources: Object.fromEntries(own.resources.map(({ id, start }) => [id, start])),
     }),
+    ...(own.state && {
+      state: Object.fromEntries(
+        own.state.map((entry) => [entry.id, entry.kind === 'counter' ? entry.start : 0]),
+      ),
+    }),
   });
   return [fighter(data[0]), fighter(data[1])];
 }
@@ -1158,6 +1355,95 @@ function adjustResources(
     next[amount.resource] = Math.min(max, Math.max(0, value));
   }
   return { ...fighter, resources: next };
+}
+
+/**
+ * `fighter` with `state` and `timers` (absent when empty; kept in data order), its keys in the
+ * order a parse gives, as in `withStunUse`.
+ */
+function withState(
+  fighter: CombatSlice[number],
+  state: Readonly<Record<string, number>>,
+  timers: Readonly<Record<string, number>>,
+): CombatSlice[number] {
+  const { guarding, throwProtected, ...rest } = fighter;
+  const kept: { -readonly [K in keyof typeof rest]: (typeof rest)[K] } = { ...rest, state };
+  delete kept.stateTimers;
+  const ordered = (fighter.data.state ?? []).flatMap(({ id }): [string, number][] => {
+    const timer = Object.hasOwn(timers, id) ? timers[id] : undefined;
+    return timer === undefined ? [] : [[id, timer]];
+  });
+  return {
+    ...kept,
+    ...(ordered.length > 0 ? { stateTimers: Object.fromEntries(ordered) } : {}),
+    ...(guarding ? { guarding } : {}),
+    ...(throwProtected === undefined ? {} : { throwProtected }),
+  };
+}
+
+/**
+ * `fighter` after `effects`, in list order, pushing a `state-change` onto `events` for each one
+ * that changes a stored value. The schema guarantees every effect fits its state.
+ */
+function applyEffects(
+  fighter: CombatSlice[number],
+  effects: readonly StateEffect[] | undefined,
+  frame: number,
+  player: 0 | 1,
+  events: CombatEvent[],
+): CombatSlice[number] {
+  if (!effects || !fighter.state) return fighter;
+  const state = { ...fighter.state };
+  const timers = { ...fighter.stateTimers };
+  for (const effect of effects) {
+    const entry = fighter.data.state?.find(({ id }) => id === effect.state);
+    const before = state[effect.state];
+    if (!entry || before === undefined) continue;
+    let value: number;
+    if (entry.kind === 'counter') {
+      value =
+        effect.op === 'set'
+          ? effect.value
+          : effect.op === 'add'
+            ? Math.min(entry.max, Math.max(entry.min, before + effect.amount))
+            : entry.start;
+    } else {
+      value = effect.op === 'enter' ? Math.max(0, entry.values.indexOf(effect.value)) : 0;
+      if (entry.frames !== undefined && value !== 0) timers[entry.id] = entry.frames;
+      else delete timers[entry.id];
+    }
+    if (value === before) continue;
+    state[entry.id] = value;
+    events.push(Object.freeze({ type: 'state-change', frame, player, state: entry.id, value }));
+  }
+  return withState(fighter, state, timers);
+}
+
+/**
+ * `fighter` with its timed modes' timers one unfrozen tick shorter: a mode whose timer runs out
+ * returns to its default (a `state-change` pushed onto `events`, in data order).
+ */
+function tickStateTimers(
+  fighter: CombatSlice[number],
+  frame: number,
+  player: 0 | 1,
+  events: CombatEvent[],
+): CombatSlice[number] {
+  if (!fighter.state || !fighter.stateTimers) return fighter;
+  const state = { ...fighter.state };
+  const timers: Record<string, number> = {};
+  // In data order, whatever the key order of a restored `stateTimers`.
+  for (const { id } of fighter.data.state ?? []) {
+    const timer = Object.hasOwn(fighter.stateTimers, id) ? fighter.stateTimers[id] : undefined;
+    if (timer === undefined) continue;
+    if (timer > 1) {
+      timers[id] = timer - 1;
+      continue;
+    }
+    state[id] = 0;
+    events.push(Object.freeze({ type: 'state-change', frame, player, state: id, value: 0 }));
+  }
+  return withState(fighter, state, timers);
 }
 
 /** Does `fighter` have enough for all of `costs` together (summed per resource)? */
@@ -1227,7 +1513,15 @@ function withStunUse(
   move: string,
   kind: FromStunKind,
 ): CombatSlice[number] {
-  const { stunUses = [], projectiles, guarding, throwProtected, ...rest } = fighter;
+  const {
+    stunUses = [],
+    projectiles,
+    state,
+    stateTimers,
+    guarding,
+    throwProtected,
+    ...rest
+  } = fighter;
   const counted = stunUses.some((used) => used.move === move && used.stun === kind)
     ? stunUses.map((used) =>
         used.move === move && used.stun === kind ? { ...used, uses: used.uses + 1 } : used,
@@ -1237,6 +1531,8 @@ function withStunUse(
     ...rest,
     stunUses: counted,
     ...(projectiles ? { projectiles } : {}),
+    ...(state ? { state } : {}),
+    ...(stateTimers ? { stateTimers } : {}),
     ...(guarding ? { guarding } : {}),
     ...(throwProtected === undefined ? {} : { throwProtected }),
   };
@@ -1250,11 +1546,13 @@ function withProjectiles(
   fighter: CombatSlice[number],
   projectiles: readonly Projectile[],
 ): CombatSlice[number] {
-  const { projectiles: current, guarding, throwProtected, ...rest } = fighter;
+  const { projectiles: current, state, stateTimers, guarding, throwProtected, ...rest } = fighter;
   if (current === projectiles) return fighter;
   return {
     ...rest,
     ...(projectiles.length > 0 ? { projectiles } : {}),
+    ...(state ? { state } : {}),
+    ...(stateTimers ? { stateTimers } : {}),
     ...(guarding ? { guarding } : {}),
     ...(throwProtected === undefined ? {} : { throwProtected }),
   };
@@ -1332,7 +1630,11 @@ function cancelHolds(
  * otherwise a throw on its `damageFrame` deals its damage (`throwDamage`: `hit`, `combo`,
  * `combo-end`; the defender gains its `gainOnBeingHit`). A fighter held by a projectile's
  * hitstop (its stun's `hold`) has a frozen tick of its own: its commands only enter its buffer,
- * and its stun, `elapsed` and throw protection do not count. Pure.
+ * and its stun, `elapsed` and throw protection do not count. Named state (#542): before anything
+ * else of a fighter on an unfrozen tick (a held fighter included), its timed modes' timers count
+ * down and one that runs out returns its mode to the default (`state-change`); a move that
+ * starts applies its `onStart` effects (`state-change` per changed value, after its
+ * `move-start`). Pure.
  */
 export function updateCombatActions(
   slice: CombatSlice,
@@ -1360,11 +1662,12 @@ export function updateCombatActions(
   const events: CombatEvent[] = [];
   const advance = (player: 0 | 1): CombatSlice[number] => {
     const { data, buffered } = slice[player];
+    // The timed modes count first; a projectile's hold does not stop them.
+    let self = tickStateTimers(slice[player], frame, player, events);
     // Held by a projectile's hitstop: a frozen tick for this fighter only.
     if (isHeld(slice[player].action)) {
-      return { ...slice[player], buffered: record(buffered, firedBy(player), data.buffer) };
+      return { ...self, buffered: record(buffered, firedBy(player), data.buffer) };
     }
-    let self = slice[player];
     let action = self.action;
     const running = currentMove(slice[player]);
     let protection = Math.max(0, (slice[player].throwProtected ?? 0) - 1);
@@ -1495,9 +1798,12 @@ export function updateCombatActions(
           -1,
         );
         const limited = stunKind && start.fromStun?.[stunKind]?.limit !== undefined;
-        return withProtection(
-          limited ? withStunUse(started, start.id, stunKind) : started,
-          protection,
+        return applyEffects(
+          withProtection(limited ? withStunUse(started, start.id, stunKind) : started, protection),
+          start.onStart,
+          frame,
+          player,
+          events,
         );
       }
     }
@@ -2121,7 +2427,10 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * action and does not raise the shared `hitstop`. A defender whose reaction comes from a
  * projectile gets a stun flagged `projectile` with a `hold` of the largest projectile `hitstop`
  * it took; a projectile with hits left loses one and is held for its hitbox's `hitstop`, one at 0
- * is removed (`projectile-remove` `hit` or `block`, after the other events, by owner). Pure.
+ * is removed (`projectile-remove` `hit` or `block`, after the other events, by owner). Named
+ * state (#542): last, each attacker's groups that hit or were blocked apply their `onHit` or
+ * `onBlock` effects to it, in event order (`state-change` per changed value, after every other
+ * event, by attacker). Pure.
  */
 export function updateCombatHits(
   start: CombatSlice,
@@ -2375,7 +2684,20 @@ export function updateCombatHits(
     }
   }
   events.push(...removals);
-  return { slice: endCombosOnDown(next), events };
+  // The attackers' state effects, after every other event: per hit or block, in event order.
+  const affected = (player: 0 | 1): CombatSlice[number] =>
+    hits[player].reduce(
+      (fighter, { hitbox, event }) =>
+        applyEffects(
+          fighter,
+          event.type === 'hit' ? hitbox.onHit : hitbox.onBlock,
+          frame,
+          player,
+          events,
+        ),
+      next[player],
+    );
+  return { slice: endCombosOnDown([affected(0), affected(1)]), events };
 }
 
 /**

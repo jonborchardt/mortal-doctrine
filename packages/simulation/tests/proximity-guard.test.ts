@@ -184,7 +184,8 @@ describe('timing', () => {
       [16, 16, false, X1 + 800],
       [17, 17, false, X1 + 1200],
     ]);
-    expect(ticks.flatMap(({ events }) => types(events))).toEqual(['move-start']);
+    // The overhead's `onStart` enters the `fury` stance on its start tick (#542).
+    expect(ticks.flatMap(({ events }) => types(events))).toEqual(['move-start', 'state-change']);
   });
 
   it('does not guard without back input', () => {
@@ -287,7 +288,7 @@ describe('state', () => {
     if (!tick) throw new Error('no tick');
     expect(tick.state.combat[1].guarding).toBe(true);
     const json = serializeState(tick.state);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 8 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 9 });
     expect(deserializeState(json)).toEqual(tick.state);
     expect(serializeState(deserializeState(json))).toBe(json);
 
@@ -308,9 +309,9 @@ describe('state', () => {
 
   it('rejects a version-1 envelope', () => {
     const state = createInitialState(OPTIONS);
-    expect(SCHEMA_VERSION).toBe(8);
+    expect(SCHEMA_VERSION).toBe(9);
     expect(() => deserializeState(JSON.stringify({ schemaVersion: 1, state }))).toThrow(
-      'Unsupported simulation state schemaVersion 1; supported: 8',
+      'Unsupported simulation state schemaVersion 1; supported: 9',
     );
   });
 });
