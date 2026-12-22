@@ -73,7 +73,7 @@ current snapshot).
 `{ textures, urls, release }` keyed by texture id. A failed texture rejects with its id and URL,
 after releasing the rest.
 `parseTextureManifest(json, manifestUrl)` is the Pixi-free validator (relative paths, forward
-slashes, no `..` segment, plain or percent-encoded, unknown versions rejected; errors name the field or texture id) returning
+slashes, no `..` segment, plain or percent-encoded, no control characters or leading/trailing spaces, unknown versions rejected; errors name the field or texture id) returning
 id → absolute URL.
 
 Every call returns its own handle, and several handles may hold the same URL: Pixi caches one

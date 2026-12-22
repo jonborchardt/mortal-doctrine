@@ -241,7 +241,8 @@ Each content package keeps assets in `assets/` with an `assets/manifest.json`:
 }
 ```
 
-- Paths are relative to the manifest, forward slashes, no `..`.
+- Paths are relative to the manifest, forward slashes, no `..`, no control characters or
+  leading/trailing spaces.
 - The app that composes a content package serves its `assets/` unmodified at
   `/content/<package name without scope>/` on the app's own origin (dev middleware plus a copy
   into `dist/content/<name>/` at build), so the manifest URL is
