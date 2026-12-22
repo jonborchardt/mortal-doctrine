@@ -189,9 +189,12 @@ test('the rendered view is one canvas beside the one bone view, across rigs and 
   await openLab(page, ANIMATION_LAB, 'Animation Lab');
   const main = page.getByRole('main');
   const rig = page.getByLabel('Rig', { exact: true });
+  const expectOneOfEach = async () => {
+    await expect(main.locator('canvas')).toHaveCount(1);
+    await expect(main.locator('svg')).toHaveCount(1);
+  };
   // React StrictMode remounts in development: a leaked renderer would leave a second canvas.
-  await expect(main.locator('canvas')).toHaveCount(1);
-  await expect(main.locator('svg')).toHaveCount(1);
+  await expectOneOfEach();
   await expect(arenaCanvas(page)).toHaveAttribute('width', '520');
   await expect(page.getByTestId('arena')).toHaveAttribute('role', 'img');
   await expect(page.getByTestId('arena')).toHaveAccessibleName('mannequin rig rendered view');
@@ -201,13 +204,11 @@ test('the rendered view is one canvas beside the one bone view, across rigs and 
   await expectColours(page, [{ point: SHELL, colour: SHELL_PLAIN }]);
   await rig.selectOption({ label: 'Mannequin' });
   await expectColours(page, MANNEQUIN_DRAWN);
-  await expect(main.locator('canvas')).toHaveCount(1);
-  await expect(main.locator('svg')).toHaveCount(1);
+  await expectOneOfEach();
 
   await button(page, 'Reset').click();
   await expectColours(page, MANNEQUIN_DRAWN);
-  await expect(main.locator('canvas')).toHaveCount(1);
-  await expect(main.locator('svg')).toHaveCount(1);
+  await expectOneOfEach();
 });
 
 test('the canvas follows playback to the last frame of a clip that does not loop', async ({

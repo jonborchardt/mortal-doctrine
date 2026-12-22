@@ -79,7 +79,8 @@ export function AnimationLab() {
     const frameReadout = byTestId('animation-frame');
     const scrub = root.querySelector<HTMLInputElement>('input[data-scrub]');
 
-    // All pose math is the production packages'; this only writes the result to the DOM.
+    // All pose math is the production packages'; this writes the result to the DOM and passes
+    // the pose to the canvas.
     const draw = () => {
       const head = headRef.current;
       const pose = runPipeline(
@@ -324,8 +325,8 @@ export function AnimationLab() {
       <p className="text-sm text-neutral-400">
         Poses come from <code>@mortal-doctrine/animation</code> (sample, then the blend stage when a
         second clip is chosen, both clips at the same frame) and <code>@mortal-doctrine/rig</code>;
-        the line drawing is a lab-local debug view of the bones. The canvas beside it is the
-        production <code>@mortal-doctrine/skeleton-renderer</code> renderable drawing the same pose
+        the line drawing is a lab-local debug view of the bones. The canvas is the production{' '}
+        <code>@mortal-doctrine/skeleton-renderer</code> renderable drawing the same pose
         (attachments and draw order included) with placeholder textures. Playback advances 60 frames
         per second and samples between frames; Pause, Step and the Frame slider land on whole
         frames.
