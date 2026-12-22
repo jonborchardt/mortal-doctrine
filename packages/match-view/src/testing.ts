@@ -205,7 +205,8 @@ const LIMBS: RigData = {
 /**
  * The full mannequin character definition: the simulation gameplay fixture plus the mannequin
  * rig with its drawn limbs (arms, hips and legs, so the figure stands on its origin and the staff
- * is held at the end of its right arm) and the clip data `CLIPS` is built from, in their authored form. `loadCharacter` accepts it.
+ * is held at the end of its right arm) and the clip data `CLIPS` is built from, in their
+ * authored form. `loadCharacter` accepts it.
  */
 export const MANNEQUIN_CHARACTER = {
   ...GAMEPLAY_CHARACTER,

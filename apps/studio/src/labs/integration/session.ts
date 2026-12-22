@@ -1,7 +1,9 @@
 // The Integration Lab's session, without React, DOM or Pixi objects: a scripted input generator
 // and the record / playback session. The presentation order and the stage are
-// `@mortal-doctrine/match-view`; the fighters are the mannequin character (`../fighters`). The lab and the Node tests in `apps/studio/tests`
-// both run this module, so the tests exercise the session the lab shows.
+// `@mortal-doctrine/match-view`; the fighters are the mannequin character (`../fighters`). The
+// lab and the Node tests in `apps/studio/tests` both run this module, so the tests exercise the
+// session the lab shows.
+import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { createTickSource, type Tick } from '@mortal-doctrine/match-view';
 import {
   createReplayPlayer,
@@ -19,7 +21,7 @@ import {
   type SimulationRunner,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
-import { CHARACTER_IDS, SESSION } from '../fighters';
+import { SESSION } from '../fighters';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 const SEGMENT_FRAMES = 12;
@@ -136,7 +138,7 @@ export function createSession(inputs: InputProvider): Session {
     recorder = record
       ? createReplayRecorder({
           options: SESSION,
-          characters: CHARACTER_IDS,
+          characters: [MANNEQUIN.id, MANNEQUIN.id],
           getState: () => runner.state,
         })
       : null;

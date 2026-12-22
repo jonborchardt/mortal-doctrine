@@ -11,8 +11,6 @@ const mannequin = loadCharacter(MANNEQUIN);
 
 /** Player 0's and player 1's loaded characters, for `mountMatchStage`. */
 export const CHARACTERS = [mannequin, mannequin] as const;
-/** Their ids, for the replay recorder. */
-export const CHARACTER_IDS = [MANNEQUIN.id, MANNEQUIN.id] as const;
 
 /** The Integration Lab's `createInitialState` options. */
 export const SESSION = { seed: SEED, ...sessionOptions(CHARACTERS) };
