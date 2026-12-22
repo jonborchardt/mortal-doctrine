@@ -10,11 +10,16 @@ import {
   type HudView,
   type Tick,
 } from '@mortal-doctrine/match-view';
-import { CUES, PRESENTATION, SEED, STAGE, toneAudio } from '@mortal-doctrine/match-view/testing';
+import { CAMERA_CONFIG, CUES, SEED, STAGE, toneAudio } from '@mortal-doctrine/match-view/testing';
 import { createReplayPlayer } from '@mortal-doctrine/replay';
 import { InputBit } from '@mortal-doctrine/sim-core';
-import type { InputProvider, SimulationState } from '@mortal-doctrine/simulation';
+import {
+  createInitialState,
+  type InputProvider,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
+import { characterPose, SESSION } from '../src/labs/fighters';
 import { createSession, scriptedInputs } from '../src/labs/integration/session';
 
 // 25 simulated seconds: longer than the effects and audio dedupe windows (600 frames).
@@ -46,7 +51,9 @@ function createHeadless() {
   let lastFrame = -1;
 
   const presenter = createPresenter({
-    ...PRESENTATION,
+    camera: CAMERA_CONFIG,
+    initial: createInitialState(SESSION),
+    pose: characterPose,
     audio,
     draw({ state, events, view, poses: drawn }) {
       // A lower frame clears the effects, so nothing drawn before it counts as known.

@@ -29,8 +29,9 @@ node scripts/mannequin-art.ts
 It writes each PNG twice, to the Studio skeleton fixture (`apps/studio/public/fixtures/skeleton`)
 and to the mannequin character package (`characters/mannequin/assets`), each at the path its
 own manifest names; `scripts/mannequin-art.test.ts` checks the two copies are identical. No
-build or CI step runs the generator: the committed Studio fixture PNGs are what both apps
-serve; no app serves the package copies yet (M3.06). Chromium's
+build or CI step runs the generator: both apps serve the package copies at
+`/content/character-mannequin/` for the fighters (M3.06); the Studio fixture copies are what the
+Skeleton Lab draws. Chromium's
 antialiasing differs between machines, so a re-run elsewhere can change bytes without changing
 the art; commit regenerated PNGs only with a source change.
 
@@ -115,7 +116,8 @@ the same id in `labs/index.ts`.
 ## Adding a character
 
 One character package exists: [`characters/mannequin`](../characters/README.md) (M3.05). The
-apps do not load definitions yet (M3.06). The format and its loaders are implemented:
+game, the Combat Sandbox and the Integration Lab load it for both players (M3.06). The format
+and its loaders are implemented:
 
 - One package per character: `characters/<id>/`, name `@mortal-doctrine/character-<id>`,
   layer `content`, depending only on public engine entry points; never on another character.
@@ -134,10 +136,15 @@ apps do not load definitions yet (M3.06). The format and its loaders are impleme
 - Assets under the package's `assets/` with a manifest; see
   [content-conventions.md](content-conventions.md). The composing app serves them at
   `/content/<package name without scope>/` (ADR 0008; `apps/game/vite.config.ts` and
-  `apps/studio/vite.config.ts` do it for `arena-training-hall` with `scripts/content-assets.ts`),
+  `apps/studio/vite.config.ts` do it for `arena-training-hall` and `character-mannequin` with
+  `scripts/content-assets.ts`),
   so the manifest URL is `/content/character-<id>/manifest.json`, which the loader derives from
   `id`. Once the manifest is loaded, `checkCharacterTextures` checks that every rig attachment
-  has a texture.
+  has a texture; `mountMatchStage` runs it for each fighter.
+- To put a character in the game or the labs: add its package as a dependency of the app, serve
+  its `assets/` with `contentAssets`, `loadCharacter` it, and pass the loaded value per player
+  to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor` (`apps/game/src/match.ts`,
+  `apps/studio/src/labs/fighters.ts`).
 - The fixtures to copy from are `GAMEPLAY_CHARACTER` (`@mortal-doctrine/simulation/testing`) and
   `MANNEQUIN_CHARACTER` (`@mortal-doctrine/match-view/testing`).
 - Adding a character must not require engine changes for ordinary behavior. If it does, the
@@ -194,13 +201,15 @@ apps do not load definitions yet (M3.06). The format and its loaders are impleme
   fighters' midpoint.
 - The Integration Lab (`/labs/integration`) composes every M1 system from its production
   package, starting paused at frame 0 of a seeded fixture: live device capture, `step` with the
-  generic commands, two mannequin rigs posed by a placeholder state-to-clip mapping and drawn by
-  the skeletal renderer, the camera, `PLACEHOLDER_ARENA`, and effects and audio driven by
+  generic commands, both fighters loaded from the mannequin character package
+  (`apps/studio/src/labs/fighters.ts`: rig, clips through the public `poseFor`, textures and
+  gameplay) and drawn by the skeletal renderer, the camera, `PLACEHOLDER_ARENA`, and effects and audio driven by
   simulation events. Reset, Play/Pause, Step, Record, Stop and Play replay; readouts show the
   frame, seed, mode, each fighter's x, y and state, active and spawned effects, triggered audio
   cues, the visible span, the final frame and state hash of the recording and of its playback,
-  render FPS, tick rate, frame CPU time and simulation update time. The presentation order, the
-  stage and the placeholder fixture are `packages/match-view`, shared with `apps/game`; the
+  render FPS, tick rate, frame CPU time and simulation update time. The presentation order and
+  the stage are `packages/match-view`, shared with `apps/game`; the camera, effects, cues and
+  seed are its placeholder fixture. Its recordings name the characters; the
   lab's record / playback session (`apps/studio/src/labs/integration/session.ts`) also runs headless in the Studio's Node tests,
   including a soak of ten simulated minutes (`apps/studio/tests/integration-soak.test.ts`).
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same

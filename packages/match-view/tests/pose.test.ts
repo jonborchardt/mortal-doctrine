@@ -104,7 +104,7 @@ describe('fighterPose', () => {
         expect(pose, `${move.id} ${frame}`).toEqual(sample(clip, frame));
         expect(pose, `${move.id} ${frame}`).not.toEqual(REST);
         // The clip fits the rig: every bone and attachment it names exists.
-        expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
+        expect(() => evaluate(STAGE.characters[0].rig, pose)).not.toThrow();
         // The simulation frame is not an input.
         expect(fighterPose({ ...state, frame: state.frame + 17 }, 0)).toEqual(pose);
         return JSON.stringify(pose);
@@ -125,7 +125,7 @@ describe('fighterPose', () => {
         expect(pose, stance).toEqual(sample(clip, frame));
         expect(pose, stance).not.toEqual(REST);
         expect(pose, stance).not.toEqual(fighterPose(posed({ kind: 'neutral' }, stance), 0));
-        expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
+        expect(() => evaluate(STAGE.characters[0].rig, pose)).not.toThrow();
         expect(fighterPose({ ...state, frame: state.frame + 17 }, 0)).toEqual(pose);
         if (stun !== 'air') {
           expect(frame).toBe(clip.duration - frames);
@@ -164,7 +164,7 @@ describe('fighterPose', () => {
         const pose = fighterPose(state, 0);
         expect(pose, stance).not.toEqual(REST);
         expect(pose, stance).not.toEqual(rest(stance));
-        expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
+        expect(() => evaluate(STAGE.characters[0].rig, pose)).not.toThrow();
         expect(fighterPose({ ...state, frame: state.frame + 17 }, 0)).toEqual(pose);
       }
     }
@@ -181,7 +181,7 @@ describe('fighterPose', () => {
         expect(fighterClip(state, 0)).toEqual({ clip, frame });
         const pose = fighterPose(state, 0);
         expect(pose, `${move.id} ${frame}`).toEqual(sample(clip, frame));
-        expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
+        expect(() => evaluate(STAGE.characters[0].rig, pose)).not.toThrow();
         expect(fighterPose({ ...state, frame: state.frame + 17 }, 0)).toEqual(pose);
         return JSON.stringify(pose);
       });
@@ -196,7 +196,7 @@ describe('fighterPose', () => {
       const pose = fighterPose(thrown, 0);
       expect(pose, stance).not.toEqual(REST);
       expect(pose, stance).not.toEqual(fighterPose(posed({ kind: 'neutral' }, stance), 0));
-      expect(() => evaluate(STAGE.rig, pose)).not.toThrow();
+      expect(() => evaluate(STAGE.characters[0].rig, pose)).not.toThrow();
     }
   });
 
@@ -246,7 +246,7 @@ describe('fighterPose', () => {
     );
     const { clip, frame } = fighterClip(state, 0);
     expect([clip.id, frame]).toEqual(['blockstun-standing', clip.duration - 4]);
-    expect(() => evaluate(STAGE.rig, fighterPose(state, 0))).not.toThrow();
+    expect(() => evaluate(STAGE.characters[0].rig, fighterPose(state, 0))).not.toThrow();
   });
 });
 

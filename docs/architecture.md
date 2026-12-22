@@ -698,8 +698,10 @@ Integration Lab share: `createTickSource` splits a runner advance into per-tick
 `{ state, events }`; `createPresenter` feeds the camera and audio every tick, then draws once
 through the camera's view; `mountMatchStage` builds the Pixi stage (renderer, arena, two
 skeletons, effects) and queues mounts so a teardown and the next build never interleave. It names no rig,
-arena, cue or effect: the placeholder match is its `./testing` fixture. The game uses it for
-the fighters, commands, effects and audio, and the Training Hall for the arena. Its combat debug
+arena, cue or effect: each fighter is a loaded character definition per player
+(`loadCharacter`, `sessionOptions`), and the placeholder match is its `./testing` fixture. The
+game loads the mannequin character package for both fighters, uses the fixture for the camera,
+effects and audio, and the Training Hall for the arena. Its combat debug
 overlay (`createBoxOverlay`, caller-registered on the `overlay` layer, hidden by default) draws each
 fighter's pushbox, hurtboxes and active hitboxes from the snapshot (`combatBoxes`, `pushboxOf`)
 through the camera's view; the Integration Lab toggles it. Its combat HUD (`createHud`,

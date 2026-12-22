@@ -1,4 +1,4 @@
-import { SEED, SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
+import { SEED } from '@mortal-doctrine/match-view/testing';
 import { mirrorEvent, mirrorFighter, mirrorFrame } from '@mortal-doctrine/movement/testing';
 import {
   createInitialState,
@@ -8,6 +8,7 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
+import { SESSION } from '../src/labs/fighters';
 import { scriptedInputs } from '../src/labs/integration/session';
 
 // The seeded script's blocks in these frames fall on 389 and 5801 (`integration-soak`'s run); the
@@ -60,7 +61,7 @@ const sorted = (events: readonly SimulationEvent[]) =>
   events.map((event) => JSON.stringify(Object.fromEntries(Object.entries(event).sort()))).sort();
 
 function run(inputs: InputProvider) {
-  let state = createInitialState(SESSION_OPTIONS);
+  let state = createInitialState(SESSION);
   const ticks: { state: SimulationState; events: readonly SimulationEvent[] }[] = [];
   for (let frame = 0; frame < FRAMES; frame++) {
     const result = step(state, inputs(frame));
@@ -84,7 +85,7 @@ it(
 
     // The fixture's start positions are mirror images, so the same initial state is its own mirror
     // with the players swapped.
-    const initial = createInitialState(SESSION_OPTIONS);
+    const initial = createInitialState(SESSION);
     const width = initial.arena.width;
     const [f0, f1] = initial.fighters;
     expect(initial.fighters).toEqual([mirrorFighter(f1, width), mirrorFighter(f0, width)]);

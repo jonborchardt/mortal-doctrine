@@ -11,6 +11,7 @@ import {
 } from '@mortal-doctrine/simulation';
 import {
   combatPairSchema,
+  replayCharactersSchema,
   DEFAULT_COMBAT_PAIR,
   DEFAULT_MOVEMENT_PAIR,
   movementPairSchema,
@@ -25,6 +26,8 @@ const DEFAULT_CHECKSUM_INTERVAL = 60;
 export interface ReplayRecorderConfig {
   /** The options the recorded session was created with. */
   readonly options?: InitialStateOptions;
+  /** Player 0's and player 1's character ids, written to the replay. Default none. */
+  readonly characters?: readonly [string, string];
   /** Ticks between checksums, an integer >= 1. Default 60. */
   readonly checksumInterval?: number;
   /** The live state of the recorded session, e.g. `() => runner.state`. */
@@ -58,6 +61,8 @@ export function createReplayRecorder(config: ReplayRecorderConfig): ReplayRecord
     arena: arenaRulesSchema.parse(config.options?.arena ?? DEFAULT_ARENA_RULES),
     combat: combatPairSchema.parse(config.options?.combat ?? DEFAULT_COMBAT_PAIR),
   };
+  const characters =
+    config.characters === undefined ? undefined : replayCharactersSchema.parse(config.characters);
   if (serializeState(getState()) !== serializeState(createInitialState(options))) {
     throw new Error('Replay recording must start from createInitialState(options)');
   }
@@ -107,7 +112,14 @@ export function createReplayRecorder(config: ReplayRecorderConfig): ReplayRecord
       }
       finished = true;
       takeChecksum(state);
-      return { replayVersion: REPLAY_VERSION, options, checksumInterval, inputs, checksums };
+      return {
+        replayVersion: REPLAY_VERSION,
+        options,
+        ...(characters && { characters }),
+        checksumInterval,
+        inputs,
+        checksums,
+      };
     },
   };
 }

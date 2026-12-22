@@ -26,6 +26,7 @@ export {
   checkCharacterTextures,
   fullCharacterDefinitionSchema,
   loadCharacter,
+  sessionOptions,
   type FullCharacterDefinitionData,
   type LoadedCharacter,
 } from './character';
