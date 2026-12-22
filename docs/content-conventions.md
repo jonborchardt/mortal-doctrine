@@ -206,8 +206,23 @@ Combos).
   and `onBlock` on a hitbox (per group; a counter-hit is a hit; not on a projectile's hitbox).
   Nothing resets a state implicitly (no move end, stun, knockdown or combo end): use a timed mode
   for a temporary state, or a `clear` on the move that should end it. There is no effect on the
-  opponent and no state condition yet (M3.03). Details in the combat README's Named state
-  section.
+  opponent. Details in the combat README's Named state section.
+- **Conditions (#543).** Move field `requires` and cancel entry field `requires` are non-empty
+  lists of typed conditions on this fighter's own state and resources; all must hold (no `or`,
+  `not` or nesting: author a second move or cancel entry for an alternative). Three kinds:
+  `{ kind: 'mode', state, value }` (the mode is at `value`),
+  `{ kind: 'counter', state, compare, value }` and
+  `{ kind: 'resource', resource, compare, value }`, with `compare` one of `'eq'`, `'gte'`,
+  `'lte'` (the current value on the left) and `value` inside the counter's `min..max` or the
+  resource's `0..max`. A flag is a counter `0..1`: set is `eq` 1, unset `eq` 0. A move's
+  `requires` applies however it starts (neutral, a cancel, out of a stun); a cancel entry's
+  applies to that entry, on top of the target's. They are read on the tick the move would start,
+  where `cost` is: after the timed modes' timers and a completed move's whiff gain, before the
+  cost is spent and before `onStart`. A move whose conditions fail is skipped like one whose
+  cost cannot be paid: the next matching move in list order starts, so order two moves on one
+  command from the most specific to the fallback. There are no conditions on the opponent,
+  distance or health, and none on a `fromStun` entry, a hitbox or a projectile. Details in the
+  combat README's Conditions section.
 - **Fighter data fields.** `maxHealth`, `buffer` (input buffer frames, 0 = none), `moves` (ids
   unique, kebab-case per Identifiers, list order is priority; each `command` names a command
   definition id), the default `hurtboxes` per stance (`standing`, `crouching`, `airborne`) and

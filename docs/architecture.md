@@ -393,8 +393,9 @@ timers beside them (`stateTimers`, only while one runs). They change only throug
 typed effects (`set`, `add`, `enter`, `clear`) authored at three points of the fighter's own
 moves (`onStart` on a move, `onHit` and `onBlock` on a hitbox), and when a timed mode's timer
 runs out; the timer counts unfrozen ticks only (not during hitstop). Nothing resets the state
-implicitly. Each real change is a `state-change` event. Nothing reads the state yet: conditions
-are M3.03.
+implicitly. Each real change is a `state-change` event. A move and a cancel entry read
+state and resources through `requires` (#543): a closed set of typed conditions, checked in
+phase 3 where `cost` is; `moveAvailability` is the pure query of that selection.
 
 **Intended (not built).** The extended mechanics are integrated by #328. KO, rounds and match flow are M4: today health stops
 at 0 and nothing else happens. Character move lists are content (M3); the only move set is the
