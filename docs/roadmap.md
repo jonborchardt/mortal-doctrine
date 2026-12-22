@@ -114,6 +114,13 @@ M3.09 depend on.
 Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 → 05 → 06 → 07 → 08 → 09;
 02 → 03 must land before 07.
 
+M3.05 as built ([character-mannequin README](../characters/mannequin/README.md)):
+`characters/mannequin` exports `MANNEQUIN`, which is the match-view fixture `MANNEQUIN_CHARACTER`
+re-exported (one copy of the data; engine fixtures unchanged), and `assets/` with a manifest of
+one texture per rig attachment (15), written by `scripts/mannequin-art.ts` alongside the Studio
+skeleton fixture. Its tests load the definition, find no clip gap, check the manifest against
+the rig and start all 17 moves in a scripted run. No app loads it yet (M3.06).
+
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
 per id in the fighter's slice entry (`state`, with `stateTimers` for running timed modes), four
