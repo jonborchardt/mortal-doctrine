@@ -209,8 +209,10 @@ guard cancel, a hit on the start tick, the counterplay of each, a session with `
 `limit` under restore on every tick, the version-6 rejection). `tests/projectiles.test.ts`
 covers projectiles through `step` (the fireball's spawn, flight and each removal, the limit, the
 hit rules, the defender hold, the corner, the clash, the owner hit or thrown, the round trip,
-the version-7 rejection and restore on every tick). `tests/buffer-cancels.test.ts`, `tests/combo.test.ts`
-and `tests/move-set.test.ts` cover buffering and cancels, combos and the fixture move set the
+the version-7 rejection and restore on every tick). `tests/conditions.test.ts` covers typed
+conditions through `step` (the fixture fighter's frame tables, `moveAvailability` against every
+tick of a long run, mirror symmetry, restore on every tick). `tests/buffer-cancels.test.ts`,
+`tests/combo.test.ts` and `tests/move-set.test.ts` cover buffering and cancels, combos and the fixture move set the
 same way (combat README, Tests). The whole system with the move set (soak, player-swapped
 mirror of a whole fight, replay with the HUD) is tested in `apps/studio/tests/integration-*`.
 `tests/step.bench.ts` (`pnpm bench`) times 3,600 frames of the walk cycle and 3,600 frames of a

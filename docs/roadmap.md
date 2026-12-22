@@ -99,6 +99,7 @@ truth), as for M1, M2 and M2b. This table only maps planning ids to tickets.
 | ID    | orch | Ticket                                                                                                  | Priority | Depends on (orch) | Layer(s)   |
 | ----- | ---- | ------------------------------------------------------------------------------------------------------- | -------- | ----------------- | ---------- |
 | M3.02 | #542 | Named per-fighter state: character-declared flags, counters and modes, changed by typed effects (built) | P1       | —                 | simulation |
+| M3.03 | #543 | Typed conditions on moves and cancels: availability that depends on state and resources (built)         | P1       | #542 (done)       | simulation |
 
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
@@ -106,7 +107,15 @@ per id in the fighter's slice entry (`state`, with `stateTimers` for running tim
 effects (`set`, `add`, `enter`, `clear`) at three points (`onStart`, `onHit`, `onBlock`), a
 `state-change` event per real change, timers that count unfrozen ticks only, and no implicit
 reset. `SCHEMA_VERSION` is 9. The Combat Sandbox reads each fighter's state (P1 and P2 named
-state). Nothing reads the state yet: conditions are M3.03.
+state).
+
+M3.03 as built ([combat README](../packages/combat/README.md), Conditions): `requires` on a move
+and on a cancel entry, a list of typed conditions (`mode`, `counter`, `resource`; `eq`, `gte`,
+`lte`) on the fighter's own state and resources, all of which must hold, read on the tick the
+move would start where `cost` is; a move whose conditions fail is skipped like an unaffordable
+one. `moveAvailability` reports what selection allows on the next unfrozen tick and why not. No
+slice change: `SCHEMA_VERSION` stays 9. The fixture fighter is `CONDITION_COMBAT_DATA`
+(`./testing`); the move set is unchanged.
 
 ## M2 readiness
 
@@ -247,7 +256,8 @@ are requirements on the character format and the Character Lab, not a backlog.
   (#542): the values, their effects and events; see the M3 backlog.
 - **Conditions and controlled changes.** Moves and cancels can evaluate the relevant character
   state and resource conditions (M2b.06, #326) and apply controlled state changes: a closed set
-  of typed conditions and effects.
+  of typed conditions and effects. Built by M3.02 (#542, the effects) and M3.03 (#543, the
+  conditions and the availability query); see the M3 backlog.
 - **Typed, bounded overrides of universal rules**, where a character justifies one (for example
   its own juggle limit). No unrestricted callbacks, no arbitrary state mutation, and no
   character-specific exceptions embedded in the combat engine: engine packages still never
