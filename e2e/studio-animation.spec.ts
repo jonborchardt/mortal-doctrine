@@ -229,7 +229,9 @@ test('the canvas follows playback to the last frame of a clip that does not loop
   // (10 - 28 cos 45, 176 + 28 sin 45) = (-9.8, 195.8), above the canvas's top edge (y = 195), so
   // the staff is not in the picture here. The blend test below shows it on the canvas.
   await expectColours(page, MANNEQUIN_DRAWN);
-  // Review evidence: the canvas beside the bone view, paused on the clip's last frame.
+  // Review evidence: the canvas beside the bone view, paused on the clip's last frame. The two
+  // panels wrap onto two rows at the default viewport, so widen it for the picture only.
+  await page.setViewportSize({ width: 1600, height: 1000 });
   await page.screenshot({
     path: testInfo.outputPath('animation-lab-rendered-raise-staff-20.png'),
     fullPage: true,
