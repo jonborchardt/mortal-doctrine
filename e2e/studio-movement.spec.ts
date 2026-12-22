@@ -130,3 +130,140 @@ test('review evidence: forward-jump arc with trace, and a corner push', async ({
   await expect(page.getByTestId('movement-p2-x')).toHaveText('93000');
   await page.screenshot({ path: testInfo.outputPath('movement-lab-corner-push.png') });
 });
+
+const LIVE_LABEL = 'Live input (keyboard / gamepad)';
+
+/** Opens the lab and chooses the live source: paused at frame 0 on the start positions. */
+async function openLive(page: Page) {
+  await openLab(page, MOVEMENT_LAB, 'Movement Lab');
+  await page.getByRole('combobox', { name: 'Scenario' }).selectOption({ label: LIVE_LABEL });
+  await expect(page.getByRole('combobox', { name: 'Scenario' })).toHaveValue('live');
+  await expect(page.getByTestId('movement-frame')).toHaveText('0');
+}
+
+async function expectStart(page: Page) {
+  await expect(page.getByTestId('movement-frame')).toHaveText('0');
+  await expect(page.getByTestId('movement-events').getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByTestId('movement-p1-x')).toHaveText('24000');
+  await expect(page.getByTestId('movement-p2-x')).toHaveText('72000');
+  for (const player of ['p1', 'p2']) {
+    await expect(page.getByTestId(`movement-${player}-y`)).toHaveText('0');
+    await expect(page.getByTestId(`movement-${player}-state`)).toHaveText('standing');
+  }
+}
+
+test('live input: idle at the start, then walking matches the scripted walk', async ({ page }) => {
+  await openLab(page, MOVEMENT_LAB, 'Movement Lab');
+  const x = page.getByTestId('movement-p1-x');
+  // The scripted reference: `walk-forward` (the default scenario) after 5 ticks.
+  await stepTo(page, 5);
+  const scripted = await x.textContent();
+  expect(Number(scripted)).toBeGreaterThan(24000);
+
+  await page.getByRole('combobox', { name: 'Scenario' }).selectOption({ label: LIVE_LABEL });
+  await expectStart(page);
+  await expect(button(page, 'Play')).toBeVisible();
+  // No key held: nothing moves.
+  await stepTo(page, 3);
+  await expect(x).toHaveText('24000');
+  await expect(page.getByTestId('movement-p2-x')).toHaveText('72000');
+  await button(page, 'Reset').click();
+  await expectStart(page);
+
+  await page.keyboard.down('KeyD');
+  await stepTo(page, 5);
+  await page.keyboard.up('KeyD');
+  await expect(x).toHaveText(scripted ?? '');
+  await expect(page.getByTestId('movement-p1-state')).toHaveText('standing');
+  await expect(page.getByTestId('movement-p2-x')).toHaveText('72000');
+  // Released: the fighter stops (one tick for any slide, then x holds).
+  await stepTo(page, 6);
+  const stopped = await x.textContent();
+  await stepTo(page, 9);
+  await expect(x).toHaveText(stopped ?? '');
+});
+
+test('live input: crouch while held, and player 2 on the numpad', async ({ page }) => {
+  await openLive(page);
+  const state = page.getByTestId('movement-p1-state');
+  await page.keyboard.down('KeyS');
+  await stepTo(page, 1);
+  await expect(state).toHaveText('crouching');
+  await page.keyboard.up('KeyS');
+  await stepTo(page, 2);
+  await expect(state).toHaveText('standing');
+
+  await page.keyboard.down('Numpad4');
+  await stepTo(page, 4);
+  await page.keyboard.up('Numpad4');
+  expect(Number(await page.getByTestId('movement-p2-x').textContent())).toBeLessThan(72000);
+  await expect(page.getByTestId('movement-p1-x')).toHaveText('24000');
+});
+
+test('live input: a jump lands on the scripted frame; Reset drains held keys', async ({
+  page,
+}, testInfo) => {
+  await openLive(page);
+  const scenario = page.getByRole('combobox', { name: 'Scenario' });
+  const y = page.getByTestId('movement-p1-y');
+  const state = page.getByTestId('movement-p1-state');
+  const events = page.getByTestId('movement-events').getByRole('listitem');
+  await page.keyboard.down('KeyW');
+  await stepTo(page, 1);
+  await page.keyboard.up('KeyW');
+  await expect(state).toHaveText('airborne');
+  await expect(y).toHaveText('1950');
+  await expect(events).toHaveText(['frame 0: jump P1']);
+  await stepTo(page, 20);
+  await expect(y).toHaveText('20000');
+  await page.screenshot({ path: testInfo.outputPath('movement-lab-live-jump.png') });
+  await stepTo(page, 40);
+  await expect(state).toHaveText('standing');
+  await expect(events).toHaveText(['frame 0: jump P1', 'frame 39: land P1']);
+
+  // A key held across Reset, and one tapped before it, are gone by the next Step.
+  await page.keyboard.press('KeyW');
+  await page.keyboard.down('KeyD');
+  await button(page, 'Reset').click();
+  await page.keyboard.up('KeyD');
+  await expect(scenario).toHaveValue('live');
+  await expectStart(page);
+  await stepTo(page, 2);
+  await expect(page.getByTestId('movement-p1-x')).toHaveText('24000');
+  await expect(y).toHaveText('0');
+  await expect(events).toHaveCount(0);
+
+  // Back on a scripted scenario the script drives player 1 again, whatever the keyboard does.
+  await scenario.selectOption('neutral-jump');
+  await expect(page.getByTestId('movement-frame')).toHaveText('0');
+  await stepTo(page, 1);
+  await expect(y).toHaveText('1950');
+  await expect(events).toHaveText(['frame 0: jump P1']);
+});
+
+test('live input: gameplay keys on a focused select drive the fighter, not the select', async ({
+  page,
+}) => {
+  await openLive(page);
+  const scenario = page.getByRole('combobox', { name: 'Scenario' });
+  const set = page.getByRole('combobox', { name: 'Parameter set' });
+  const frame = page.getByTestId('movement-frame');
+  // `live` is the last option: without the guard ArrowUp would select the scenario above it.
+  await scenario.focus();
+  await page.keyboard.down('ArrowUp');
+  await expect(scenario).toHaveValue('live');
+  await button(page, 'Step').click();
+  await page.keyboard.up('ArrowUp');
+  await expect(scenario).toHaveValue('live');
+  await expect(frame).toHaveText('1');
+  await expect(page.getByTestId('movement-p1-state')).toHaveText('airborne');
+
+  // `default` is the first set: without the guard ArrowDown would select `ramped` and reload.
+  await stepTo(page, 3);
+  await expect(set).toHaveValue('default');
+  await set.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(set).toHaveValue('default');
+  await expect(frame).toHaveText('3');
+  await expect(scenario).toHaveValue('live');
+});

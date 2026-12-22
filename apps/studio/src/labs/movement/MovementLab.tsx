@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  createInputCapture,
+  DEFAULT_PLAYER_BINDINGS,
+  type InputCapture,
+} from '@mortal-doctrine/input';
 import { DEFAULT_ARENA_RULES, pushboxOf, type FighterState } from '@mortal-doctrine/movement';
 import {
   MOVEMENT_SCENARIOS,
@@ -6,14 +11,18 @@ import {
   type MovementScenario,
   type ParameterSet,
 } from '@mortal-doctrine/movement/testing';
-import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
+import { SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/sim-core';
 import {
   createSimulationRunner,
   type SimulationEvent,
   type SimulationRunner,
 } from '@mortal-doctrine/simulation';
 
+const LIVE = 'live';
 const PLAYERS = [0, 1] as const;
+const GAMEPLAY_KEYS = new Set(
+  DEFAULT_PLAYER_BINDINGS.flatMap(({ keyboard }) => Object.values(keyboard ?? {}).flat()),
+);
 // Both measure at least 4.5:1 against the view background (#171717): 4.67:1 and 5.09:1.
 const COLORS = ['#e0533d', '#3d8be0'] as const;
 // Player 2 is also dashed, and each box carries a "P1"/"P2" label, so identity is not colour only.
@@ -27,7 +36,10 @@ const VIEW_BELOW = 20;
 
 interface Session {
   runner: SimulationRunner;
-  scenario: MovementScenario;
+  /** Window-level captures, one per player; created once per mount and sampled only while live. */
+  readonly players: readonly [InputCapture, InputCapture];
+  /** The scripted scenario, or `undefined` for live input (default arena rules). */
+  scenario: MovementScenario | undefined;
   set: ParameterSet;
   /** Per player, the fighter's origin at every frame shown so far, in world units. */
   readonly trace: [string[], string[]];
@@ -57,6 +69,10 @@ export function MovementLab() {
     if (!root || !svg || !logList) return;
     const session: Session = {
       runner: createSimulationRunner(),
+      players: [
+        createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
+        createInputCapture(DEFAULT_PLAYER_BINDINGS[1]),
+      ],
       scenario: DEFAULT_SCENARIO,
       set: DEFAULT_SET,
       trace: [[], []],
@@ -121,6 +137,7 @@ export function MovementLab() {
 
     return () => {
       cancelAnimationFrame(request);
+      for (const player of session.players) player.dispose();
       sessionRef.current = null;
     };
   }, []);
@@ -131,7 +148,7 @@ export function MovementLab() {
     if (!session) return;
     action(session);
     setPaused(session.runner.paused);
-    setScenarioId(session.scenario.id);
+    setScenarioId(session.scenario?.id ?? LIVE);
     setSetId(session.set.id);
   };
   const togglePause = () =>
@@ -150,7 +167,8 @@ export function MovementLab() {
   const reset = () => control(load);
   const chooseScenario = (id: string) =>
     control((session) => {
-      session.scenario = MOVEMENT_SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO;
+      session.scenario =
+        id === LIVE ? undefined : (MOVEMENT_SCENARIOS.find((s) => s.id === id) ?? DEFAULT_SCENARIO);
       load(session);
     });
   const chooseSet = (id: string) =>
@@ -162,6 +180,14 @@ export function MovementLab() {
   const buttonClass =
     'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
   const selectClass = 'rounded bg-neutral-800 px-2 py-1 text-sm text-neutral-100';
+  // While live, a focused select would turn gameplay keys (arrows, letter type-ahead) into a
+  // selection change and a reload. The key still reaches the window-level capture; Alt+Arrow,
+  // Tab, Enter, Space and the mouse still change the selection.
+  const keepGameplayKeys = (event: KeyboardEvent) => {
+    if (scenarioId === LIVE && !event.altKey && GAMEPLAY_KEYS.has(event.code)) {
+      event.preventDefault();
+    }
+  };
   const arena = MOVEMENT_SCENARIOS.find((s) => s.id === scenarioId)?.arena ?? DEFAULT_ARENA_RULES;
   const width = arena.width / SUBUNITS_PER_UNIT;
 
@@ -181,12 +207,14 @@ export function MovementLab() {
             className={selectClass}
             value={scenarioId}
             onChange={(event) => chooseScenario(event.target.value)}
+            onKeyDown={keepGameplayKeys}
           >
             {MOVEMENT_SCENARIOS.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
+            <option value={LIVE}>Live input (keyboard / gamepad)</option>
           </select>
         </label>
         <label className="text-sm text-neutral-400">
@@ -196,6 +224,7 @@ export function MovementLab() {
             className={selectClass}
             value={setId}
             onChange={(event) => chooseSet(event.target.value)}
+            onKeyDown={keepGameplayKeys}
           >
             {PARAMETER_SETS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -296,7 +325,9 @@ export function MovementLab() {
       <p className="text-sm text-neutral-400">
         Positions in sub-units (100 per world unit; y up, ground 0). Scenarios play player 1&apos;s
         scripted input through production <code>step</code>; boxes are the current pushboxes, lines
-        the path of each fighter&apos;s origin (bottom centre).
+        the path of each fighter&apos;s origin (bottom centre). Live input: player 1 ← → ↑ ↓ or W A
+        S D; player 2 numpad 4 6 8 5 (left, right, up, down). Pause, hold keys, then Step to move
+        frame by frame.
       </p>
     </section>
   );
@@ -307,9 +338,11 @@ function load(session: Session) {
   const { scenario, set } = session;
   session.runner = createSimulationRunner({
     movement: [set.params, set.params],
-    ...(scenario.arena ? { arena: scenario.arena } : {}),
+    ...(scenario?.arena ? { arena: scenario.arena } : {}),
   });
   session.runner.pause();
+  // Drop presses latched while the lab was not sampling.
+  for (const player of session.players) player.sample();
   session.trace[0].length = 0;
   session.trace[1].length = 0;
   session.lastTraced = -1;
@@ -318,10 +351,11 @@ function load(session: Session) {
   addTrace(session);
 }
 
-function provide(session: Session, frame: number) {
+function provide(session: Session, frame: number): FrameInputs {
   // The runner still holds the state before this tick: trace it before it is replaced.
   addTrace(session);
-  return session.scenario.inputs(frame);
+  const { scenario, players } = session;
+  return scenario ? scenario.inputs(frame) : [players[0].sample(), players[1].sample()];
 }
 
 function addTrace(session: Session) {
