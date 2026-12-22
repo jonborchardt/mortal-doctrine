@@ -6,7 +6,7 @@ import { commandListSchema } from '@mortal-doctrine/commands';
 import { movementParametersSchema } from '@mortal-doctrine/movement';
 import { z } from 'zod';
 
-export const CHARACTER_SCHEMA_VERSION = 1;
+const CHARACTER_SCHEMA_VERSION = 1;
 
 /**
  * A character definition as the simulation layer sees it. Strict: an unknown key is rejected.

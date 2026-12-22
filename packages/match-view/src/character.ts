@@ -49,8 +49,6 @@ export const fullCharacterDefinitionSchema = characterDefinitionSchema
 
 /** What a character package writes. */
 export type FullCharacterDefinitionData = z.input<typeof fullCharacterDefinitionSchema>;
-/** A parsed full definition. */
-export type FullCharacterDefinition = z.output<typeof fullCharacterDefinitionSchema>;
 
 /** What `loadCharacter` returns: the runtime values a match is built from. */
 export interface LoadedCharacter {

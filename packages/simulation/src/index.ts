@@ -18,7 +18,6 @@ export {
   type SimulationRunner,
 } from './runner';
 export {
-  CHARACTER_SCHEMA_VERSION,
   characterDefinitionSchema,
   parseCharacterDefinition,
   type CharacterDefinition,
