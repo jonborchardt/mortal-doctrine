@@ -873,7 +873,7 @@ const fighterCombatSchema = z
     }
     if (state) {
       for (const entry of data.state ?? []) {
-        const value = Object.hasOwn(state, entry.id) ? state[entry.id] : undefined;
+        const value = ownValue(state, entry.id);
         const [min, max] =
           entry.kind === 'counter' ? [entry.min, entry.max] : [0, entry.values.length - 1];
         if (value === undefined || value < min || value > max) {
@@ -894,9 +894,9 @@ const fighterCombatSchema = z
     }
     // Exactly the timed modes away from their default have a timer.
     for (const entry of data.state ?? []) {
-      const timer = stateTimers && Object.hasOwn(stateTimers, entry.id) ? stateTimers[entry.id] : 0;
+      const timer = (stateTimers && ownValue(stateTimers, entry.id)) ?? 0;
       const frames = entry.kind === 'mode' ? entry.frames : undefined;
-      const stored = state && Object.hasOwn(state, entry.id) ? state[entry.id] : 0;
+      const stored = (state && ownValue(state, entry.id)) ?? 0;
       const away = frames !== undefined && stored !== 0;
       const message =
         timer && frames === undefined
@@ -1357,6 +1357,11 @@ function adjustResources(
   return { ...fighter, resources: next };
 }
 
+/** `record[key]` when it is an own key, not an inherited one such as `constructor`. */
+function ownValue(record: Readonly<Record<string, number>>, key: string): number | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /**
  * `fighter` with `state` and `timers` (absent when empty; kept in data order), its keys in the
  * order a parse gives, as in `withStunUse`.
@@ -1370,7 +1375,7 @@ function withState(
   const kept: { -readonly [K in keyof typeof rest]: (typeof rest)[K] } = { ...rest, state };
   delete kept.stateTimers;
   const ordered = (fighter.data.state ?? []).flatMap(({ id }): [string, number][] => {
-    const timer = Object.hasOwn(timers, id) ? timers[id] : undefined;
+    const timer = ownValue(timers, id);
     return timer === undefined ? [] : [[id, timer]];
   });
   return {
@@ -1434,7 +1439,7 @@ function tickStateTimers(
   const timers: Record<string, number> = {};
   // In data order, whatever the key order of a restored `stateTimers`.
   for (const { id } of fighter.data.state ?? []) {
-    const timer = Object.hasOwn(fighter.stateTimers, id) ? fighter.stateTimers[id] : undefined;
+    const timer = ownValue(fighter.stateTimers, id);
     if (timer === undefined) continue;
     if (timer > 1) {
       timers[id] = timer - 1;
