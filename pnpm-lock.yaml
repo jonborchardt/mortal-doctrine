@@ -576,6 +576,9 @@ importers:
 
   packages/renderer:
     dependencies:
+      '@mortal-doctrine/movement':
+        specifier: workspace:*
+        version: link:../movement
       '@mortal-doctrine/sim-core':
         specifier: workspace:*
         version: link:../sim-core
