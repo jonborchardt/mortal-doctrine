@@ -29,7 +29,8 @@ node scripts/mannequin-art.ts
 It writes each PNG twice, to the Studio skeleton fixture (`apps/studio/public/fixtures/skeleton`)
 and to the mannequin character package (`characters/mannequin/assets`), each at the path its
 own manifest names; `scripts/mannequin-art.test.ts` checks the two copies are identical. No
-build or CI step runs the generator: the committed PNGs are what both apps serve. Chromium's
+build or CI step runs the generator: the committed Studio fixture PNGs are what both apps
+serve; no app serves the package copies yet (M3.06). Chromium's
 antialiasing differs between machines, so a re-run elsewhere can change bytes without changing
 the art; commit regenerated PNGs only with a source change.
 

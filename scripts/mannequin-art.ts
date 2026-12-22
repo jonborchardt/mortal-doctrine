@@ -40,10 +40,16 @@ export function manifestTextures(dir = FIXTURE): Record<string, string> {
 }
 
 if (import.meta.main) {
-  const targets = [FIXTURE, PACKAGE_ASSETS].map((dir) => ({
-    dir,
-    textures: manifestTextures(dir),
-  }));
+  // Resolve every output path before drawing: a missing texture id writes nothing.
+  const outputs = new Map<string, string[]>();
+  for (const dir of [FIXTURE, PACKAGE_ASSETS]) {
+    const textures = manifestTextures(dir);
+    for (const id of Object.keys(PARTS)) {
+      const path = textures[id];
+      if (path === undefined) throw new Error(`Texture "${id}" is not in ${dir}/manifest.json`);
+      outputs.set(id, [...(outputs.get(id) ?? []), join(dir, path)]);
+    }
+  }
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch();
   try {
@@ -53,11 +59,9 @@ if (import.meta.main) {
       const drawn = flip ? svg.replace('<svg ', '<svg style="transform:scaleY(-1)" ') : svg;
       await page.setContent(`<body style="margin:0">${drawn}</body>`);
       const png = await page.locator('svg').screenshot({ omitBackground: true, type: 'png' });
-      for (const { dir, textures } of targets) {
-        const path = textures[id];
-        if (path === undefined) throw new Error(`Texture "${id}" is not in ${dir}/manifest.json`);
-        writeFileSync(join(dir, path), png);
-        console.log(`${source} -> ${join(dir, path)}`);
+      for (const path of outputs.get(id) ?? []) {
+        writeFileSync(path, png);
+        console.log(`${source} -> ${path}`);
       }
     }
   } finally {
