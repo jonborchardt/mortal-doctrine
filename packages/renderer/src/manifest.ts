@@ -3,6 +3,11 @@ import { z } from 'zod';
 const texturePath = z
   .string()
   .min(1)
+  // The URL parser silently drops these, so the string checked here would not be the one resolved.
+  .refine(
+    (path) => !path.startsWith(' ') && !path.endsWith(' ') && ![...path].some((char) => char < ' '),
+    'must not contain control characters or leading/trailing spaces',
+  )
   .refine((path) => !path.includes('\\'), 'must use forward slashes')
   .refine(
     (path) => !path.startsWith('/') && !/^[a-z][a-z\d+.-]*:/i.test(path),

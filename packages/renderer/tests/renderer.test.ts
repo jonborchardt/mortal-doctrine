@@ -213,6 +213,29 @@ describe('parseTextureManifest', () => {
     expect(parse({ schemaVersion: 1, textures: { hero: path } })).toThrow(error);
   });
 
+  // The URL parser drops these characters, so the validated string must not contain them.
+  it.each([
+    ' /abs.png',
+    ' https://evil.example/x.png',
+    '\n//evil.example/x.png',
+    '\u0000/abs.png',
+    'ht\ttps://evil.example/x.png',
+    ' ../secret.png',
+    '.\t./secret.png',
+    'x.png ',
+    'x.png\n',
+  ])('rejects a path the URL parser would alter (%j), naming the texture id', (path) => {
+    expect(parse({ schemaVersion: 1, textures: { hero: path } })).toThrow(
+      /^Invalid asset manifest .*textures\.hero: must not contain control characters/,
+    );
+  });
+
+  it('accepts an interior space', () => {
+    expect(parse({ schemaVersion: 1, textures: { hero: 'a b.png' } })()).toEqual({
+      hero: 'https://example.test/characters/monk/assets/a%20b.png',
+    });
+  });
+
   it.each([
     ['textures missing', { schemaVersion: 1 }, /textures:/],
     ['textures not an object', { schemaVersion: 1, textures: [] }, /textures:/],

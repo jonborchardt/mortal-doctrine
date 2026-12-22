@@ -12,20 +12,20 @@ production sounds, queueing events that arrive while locked, matching on event f
 
 ## API
 
-| Export                                                         | Meaning                                                                                                                                  |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `createAudioPlayer({ context, cues, buffers, gestureTarget })` | Builds the player. Validates `cues` and throws `Cue "<id>" names sound "<sound>", which has no buffer` for a variation without a buffer. |
-| `player.play(events)`                                          | Triggers the cue bound to each new event's `type`, once per event identity. Dropped while `locked` or `disposed`.                        |
-| `player.state`                                                 | `'locked'` until the first `pointerdown`/`keydown` on `gestureTarget`, then `'unlocked'`; `'disposed'` after `dispose()`.                |
-| `player.setVolume(bus, 0..1)` / `player.setMuted(bus, bool)`   | Set the bus gain immediately (clamped to 0..1). Muted gain is 0; unmuting restores the last volume. `player.bus(bus)` reads both.        |
-| `player.voices`                                                | Playing voices `{ cue, bus }`, oldest first; a voice leaves when its source ends.                                                        |
-| `player.log`                                                   | Triggered cues `{ frame, type, cue, variation }`, oldest first, last 64.                                                                 |
-| `player.clear()`                                               | Starts a new timeline: forgets every played identity, stops voices, empties `log`. Keeps the context, `state`, volume and mute.          |
-| `player.dispose()`                                             | Stops voices, removes gesture and `ended` listeners, closes the context. Idempotent.                                                     |
-| `parseCueRegistry(json)`                                       | Validates `CueDefinition[]` `{ id, bus: 'sfx'\|'voice'\|'music', variations: soundId[], events: type[] }`; rejects duplicate ids.        |
-| `parseSoundManifest(json, manifestUrl)`                        | Validates `{ schemaVersion: 1, sounds: { id: path } }` (relative, forward slashes, no `..`) and returns id → absolute URL.               |
-| `loadSoundManifest(manifestUrl, { fetch, context })`           | Fetches the manifest and every sound, decodes with `context.decodeAudioData`; buffers keyed by sound id. Failures name the id and URL.   |
-| `AUDIO_BUSES`, `DEDUPE_WINDOW_FRAMES`, `AudioContextLike`      | Bus names, the dedupe window, and the Web Audio subset the player needs (a real `AudioContext` satisfies it).                            |
+| Export                                                         | Meaning                                                                                                                                                                      |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createAudioPlayer({ context, cues, buffers, gestureTarget })` | Builds the player. Validates `cues` and throws `Cue "<id>" names sound "<sound>", which has no buffer` for a variation without a buffer.                                     |
+| `player.play(events)`                                          | Triggers the cue bound to each new event's `type`, once per event identity. Dropped while `locked` or `disposed`.                                                            |
+| `player.state`                                                 | `'locked'` until the first `pointerdown`/`keydown` on `gestureTarget`, then `'unlocked'`; `'disposed'` after `dispose()`.                                                    |
+| `player.setVolume(bus, 0..1)` / `player.setMuted(bus, bool)`   | Set the bus gain immediately (clamped to 0..1). Muted gain is 0; unmuting restores the last volume. `player.bus(bus)` reads both.                                            |
+| `player.voices`                                                | Playing voices `{ cue, bus }`, oldest first; a voice leaves when its source ends.                                                                                            |
+| `player.log`                                                   | Triggered cues `{ frame, type, cue, variation }`, oldest first, last 64.                                                                                                     |
+| `player.clear()`                                               | Starts a new timeline: forgets every played identity, stops voices, empties `log`. Keeps the context, `state`, volume and mute.                                              |
+| `player.dispose()`                                             | Stops voices, removes gesture and `ended` listeners, closes the context. Idempotent.                                                                                         |
+| `parseCueRegistry(json)`                                       | Validates `CueDefinition[]` `{ id, bus: 'sfx'\|'voice'\|'music', variations: soundId[], events: type[] }`; rejects duplicate ids.                                            |
+| `parseSoundManifest(json, manifestUrl)`                        | Validates `{ schemaVersion: 1, sounds: { id: path } }` (relative, forward slashes, no `..`, no control characters or leading/trailing spaces) and returns id → absolute URL. |
+| `loadSoundManifest(manifestUrl, { fetch, context })`           | Fetches the manifest and every sound, decodes with `context.decodeAudioData`; buffers keyed by sound id. Failures name the id and URL.                                       |
+| `AUDIO_BUSES`, `DEDUPE_WINDOW_FRAMES`, `AudioContextLike`      | Bus names, the dedupe window, and the Web Audio subset the player needs (a real `AudioContext` satisfies it).                                                                |
 
 The player owns the context it is given: `dispose()` closes it. Errors name the offending field
 (`1.bus`, `4.id: duplicate cue id "jump"`, `sounds.hit: must not contain ".."`).

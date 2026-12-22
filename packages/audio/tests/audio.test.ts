@@ -330,6 +330,31 @@ describe('cue registry and sound manifest', () => {
     ).toThrow(/sounds\.hit: must not contain "\.\."/);
   });
 
+  // The URL parser drops these characters, so the validated string must not contain them.
+  it.each([
+    ' /abs.ogg',
+    ' https://evil.example/x.ogg',
+    '\n//evil.example/x.ogg',
+    '\u0000/abs.ogg',
+    'ht\ttps://evil.example/x.ogg',
+    ' ../secret.ogg',
+    '.\t./secret.ogg',
+    'x.ogg ',
+    'x.ogg\n',
+  ])('rejects a path the URL parser would alter (%j), naming the sound id', (path) => {
+    expect(() =>
+      parseSoundManifest({ schemaVersion: 1, sounds: { hit: path } }, MANIFEST_URL),
+    ).toThrow(/^Invalid sound manifest .*sounds\.hit: must not contain control characters/);
+  });
+
+  it('accepts an interior space', () => {
+    expect(
+      parseSoundManifest({ schemaVersion: 1, sounds: { hit: 'a b.ogg' } }, MANIFEST_URL),
+    ).toEqual({
+      hit: 'https://example.test/audio/a%20b.ogg',
+    });
+  });
+
   const files: Record<string, unknown> = {
     'https://example.test/audio/sfx/hit.ogg': new ArrayBuffer(3),
     'https://example.test/audio/bad.ogg': new ArrayBuffer(0),
