@@ -1004,10 +1004,8 @@ export const MOVE_SET_RESOURCES: NonNullable<FighterCombatData['resources']> = [
 ];
 
 /**
- * The move set's named state (#542; `CONDITION_COMBAT_DATA`'s moves read it, #543): the flag
- * `marked` (set by the `low`, cleared by the `sweep`, on start), the counter `streak` (0..3; the
- * `lunge` adds 1 on hit and takes 1 on block) and the timed mode `stance` (`neutral` or, for 90
- * ticks after the `overhead` starts, `fury`).
+ * The move set's three named states (#542; `CONDITION_COMBAT_DATA`'s moves read them, #543):
+ * described in the package README, "Named state fixtures".
  */
 export const MOVE_SET_STATE: NonNullable<FighterCombatData['state']> = [
   { kind: 'counter', id: 'marked', min: 0, max: 1, start: 0 },
@@ -1187,11 +1185,11 @@ export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
  * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): seventeen moves, a 5-frame buffer,
  * 6 frames of throw protection, hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
  * crouching), the two `MOVE_SET_RESOURCES` and the three `MOVE_SET_STATE`. `light` is the chain
- * fixture's move and `heavy` and `special` are the chain fixture's with one more cancel each, so light → heavy → special
- * cancels, the heavy cancels into the special out of its recovery for 30 `meter`, and the special
- * into the `super` (50 `meter`). Being hit gains a fighter 5 `meter`. `super` comes before
- * `light`, `special` before `overhead` and `fireball` (a projectile) before `heavy`, so a motion
- * wins over the button it also fires.
+ * fixture's move and `heavy` and `special` are the chain fixture's with one more cancel each, so
+ * light → heavy → special cancels, the heavy cancels into the special out of its recovery for 30
+ * `meter`, and the special into the `super` (50 `meter`). Being hit gains a fighter 5 `meter`.
+ * `super` comes before `light`, `special` before `overhead` and `fireball` (a projectile) before
+ * `heavy`, so a motion wins over the button it also fires.
  * `sweep` knocks down and `launcher` launches a grounded defender. `back-throw` comes
  * before `throw`, so back + A5 (which fires both commands) throws backwards. `wall-bounce` and
  * `ground-bounce` are the crouching moves of the `lunge` and `launcher` commands (no other move

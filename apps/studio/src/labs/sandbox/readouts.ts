@@ -108,9 +108,12 @@ function namedStateText(state: SimulationState, player: Player): string {
   if (!data.state) return '-';
   return data.state
     .map((entry) => {
-      const value = values?.[entry.id] ?? 0;
+      // Own keys only: an id such as `constructor` must not read an inherited property.
+      const own = (record: Readonly<Record<string, number>> | undefined) =>
+        record && Object.hasOwn(record, entry.id) ? record[entry.id] : undefined;
+      const value = own(values) ?? 0;
       if (entry.kind === 'counter') return `${entry.id} ${value}/${entry.max}`;
-      const left = stateTimers?.[entry.id];
+      const left = own(stateTimers);
       return `${entry.id} ${entry.values[value] ?? value}${left === undefined ? '' : ` ${left}`}`;
     })
     .join(' ');
