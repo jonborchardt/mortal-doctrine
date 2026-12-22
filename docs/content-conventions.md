@@ -232,6 +232,44 @@ Combos).
   moves flagged `airUnblockable`. `refillOnComboEnd` is for training playgrounds only, never for
   match content.
 
+## Character definition
+
+**(implemented: `parseCharacterDefinition` in `@mortal-doctrine/simulation`, `loadCharacter` and
+`checkCharacterTextures` in `@mortal-doctrine/match-view`; no character package exports one yet)**
+
+A character package exports one character definition: plain, JSON-serializable data that names
+everything a fighter is built from.
+
+```ts
+{
+  schemaVersion: 1,
+  id: 'monk', // the character id (Identifiers)
+  name: 'The Monk', // display name
+  gameplay: { combat, commands, movement },
+  presentation: { rig, clips },
+}
+```
+
+- `gameplay` is the simulation's part: `combat` is the fighter's combat data (Moves and boxes),
+  `commands` the command definitions its moves name, in priority order, and `movement` its
+  movement parameters. Simulation-layer code parses it with `parseCharacterDefinition` and never
+  imports rig, clip or presentation code.
+- `presentation` is the match view's part: `rig` is the authored rig and `clips` the authored
+  clips, inline, under the keys of match-view's `ClipTable` (`moves` and `throws` are records
+  keyed by move id; `hitstun` and `blockstun` are `{ standing, crouching }`). Angles are in
+  degrees; the rig and clip loaders convert them once.
+- The definition composes the existing schemas (combat data, command list, movement parameters,
+  rig, clip) and redefines none. It is strict: an unknown key is an error.
+- The asset manifest location is derived from `id`, not authored:
+  `/content/character-<id>/manifest.json` (Asset manifests, ADR 0008). A `manifest` key is
+  rejected.
+- Loading (`loadCharacter`) rejects an unknown `schemaVersion`, then checks, naming the failing
+  path (`character.gameplay.combat.moves.2.command`, `character.presentation.clips.moves.jab`):
+  every move's command exists; every move has a clip of its length, and every throw a sequence
+  clip of its length; every clip's bone channels name bones of the rig. Once the manifest is
+  loaded, `checkCharacterTextures` checks that every rig attachment has a texture of its id.
+- Not in the definition: constraints and meshes, effects and audio cues, atlases.
+
 ## Arena presentation data
 
 **(implemented: `parseArena` in `@mortal-doctrine/arena`)**

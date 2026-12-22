@@ -22,3 +22,11 @@ export {
   type HudView,
 } from './hud-model';
 export { clipCoverage, clipFor, poseFor, type ClipTable, type StanceClips } from './clip-table';
+export {
+  checkCharacterTextures,
+  fullCharacterDefinitionSchema,
+  loadCharacter,
+  type FullCharacterDefinition,
+  type FullCharacterDefinitionData,
+  type LoadedCharacter,
+} from './character';
