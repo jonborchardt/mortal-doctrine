@@ -4,6 +4,12 @@ import { BOX_COLOURS, screenBoxes } from './boxes';
 
 /** Opaque and wide enough to survive the canvas's CSS scaling. */
 const STROKE_WIDTH = 3;
+/**
+ * The throw box's pink is below 3:1 on light arena props, so a dark casing (the stage colour) is
+ * stroked under it and shows this many px on each side of the pink line.
+ */
+const THROW_CASING_SIDE = 2;
+const THROW_CASING_COLOUR = '#15131c';
 
 export interface BoxOverlay extends Renderable {
   /** Hidden by default. While hidden, `update` draws nothing. */
@@ -31,6 +37,11 @@ export function createBoxOverlay(): BoxOverlay {
       if (graphics.destroyed || !graphics.visible) return;
       graphics.clear();
       for (const box of screenBoxes(state, view)) {
+        if (box.kind === 'throw') {
+          graphics
+            .rect(box.x, box.y, box.width, box.height)
+            .stroke({ width: STROKE_WIDTH + 2 * THROW_CASING_SIDE, color: THROW_CASING_COLOUR });
+        }
         graphics
           .rect(box.x, box.y, box.width, box.height)
           .stroke({ width: STROKE_WIDTH, color: BOX_COLOURS[box.kind] });

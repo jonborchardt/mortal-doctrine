@@ -290,6 +290,76 @@ describe('createBoxOverlay', () => {
     expect(container.visible).toBe(true);
   });
 
+  it('draws each throw box as a dark casing stroke under its pink stroke; other kinds once', () => {
+    // Both players on the move set's throw, move frame 3 (its first active frame).
+    let state = createInitialState({
+      commands: MOVE_SET_COMMANDS,
+      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+    });
+    for (let tick = 0; tick <= 3; tick++) state = step(state, tick === 0 ? [A5, A5] : [0, 0]).state;
+    expect(state.combat[0].action).toMatchObject({ move: 'throw', frame: 3 });
+
+    const hex = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
+    /** Every stroke the overlay drew, in order: its rectangle, width and colour. */
+    const strokes = (drawn: SimulationState) => {
+      const overlay = createBoxOverlay();
+      overlay.visible = true;
+      overlay.update({ ...frame, state: drawn });
+      const { instructions } = (overlay.container as Graphics).context;
+      overlay.destroy();
+      return instructions.map((instruction) => {
+        if (instruction.action !== 'stroke') throw new Error(`drew a ${instruction.action}`);
+        const { path, style } = instruction.data;
+        // Pixi starts every path after the first with a `moveTo`; the shape is the one rectangle.
+        const shapes = path.instructions.filter(({ action }) => action !== 'moveTo');
+        expect(shapes.map(({ action }) => action)).toEqual(['rect']);
+        const [x, y, width, height] = shapes[0]!.data as number[];
+        expect(style.alpha).toBe(1);
+        return { rect: { x, y, width, height }, width: style.width, colour: hex(style.color) };
+      });
+    };
+    const rect = ({ x, y, width, height }: ScreenBox) => ({ x, y, width, height });
+
+    const drawn = strokes(state);
+    const expected = screenBoxes(state, VIEW).flatMap((screen) => [
+      ...(screen.kind === 'throw' ? [{ rect: rect(screen), width: 7, colour: '#15131c' }] : []),
+      { rect: rect(screen), width: 3, colour: BOX_COLOURS[screen.kind] },
+    ]);
+    expect(drawn).toEqual(expected);
+    // Two throw boxes, so two casings, each directly before the pink stroke of the same rectangle.
+    const casings = drawn.filter(({ colour }) => colour === '#15131c');
+    expect(casings).toHaveLength(2);
+    expect(drawn.filter(({ colour }) => colour === BOX_COLOURS.throw)).toHaveLength(2);
+    expect(drawn).toHaveLength(screenBoxes(state, VIEW).length + 2);
+
+    // A frame without a throw box: one stroke per box, nothing else.
+    expect(strokes(TWO_HIT)).toEqual(
+      screenBoxes(TWO_HIT, VIEW).map((screen) => ({
+        rect: rect(screen),
+        width: 3,
+        colour: BOX_COLOURS[screen.kind],
+      })),
+    );
+
+    // WCAG 2.x contrast of the casing against the pink line and against the mid-block prop.
+    const luminance = (colour: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const channel = parseInt(colour.slice(at, at + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const contrast = (a: string, b: string) => {
+      const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+      return (high! + 0.05) / (low! + 0.05);
+    };
+    const casing = casings[0]!.colour;
+    expect(contrast(casing, BOX_COLOURS.throw)).toBeGreaterThanOrEqual(3);
+    expect(contrast(casing, '#3c966e')).toBeGreaterThanOrEqual(3);
+    // The defect this casing answers: the pink line alone on the mid-block.
+    expect(contrast(BOX_COLOURS.throw, '#3c966e')).toBeLessThan(3);
+  });
+
   it('destroy() destroys its container, the only Pixi object it creates; again is a no-op', () => {
     const overlay = createBoxOverlay();
     overlay.visible = true;
