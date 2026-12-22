@@ -94,6 +94,10 @@ test('integration lab is listed under Analysis and loads the seeded fixture', as
     .locator('canvas')
     .screenshot({ path: testInfo.outputPath('integration-lab-resting-limbs.png') });
   await expect(readout(page, 'seed')).toHaveText('1180199');
+  // The move-set help names the crouching-heavy sweep and the launcher's keys (ticket 0346).
+  const moves = page.getByTestId('integration-moves');
+  await expect(moves).toContainText('O (3): heavy; while crouching, the sweep.');
+  await expect(moves).toContainText('L (6): launcher');
   // The camera frames both fighters inside the arena's visual bounds.
   await expect.poll(numberOf(page, 'camera-left')).toBeGreaterThanOrEqual(-4000);
   await expect.poll(numberOf(page, 'camera-left')).toBeLessThan(24000);

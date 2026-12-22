@@ -5,10 +5,12 @@
 // packages/combat/tests/throw.test.ts.
 import { combatBoxes, type FighterCombatData, type Move } from '@mortal-doctrine/combat';
 import {
+  COMBAT_LAB_ARENA,
   MOVE_SET_COMBAT_DATA,
   MOVE_SET_COMMANDS,
   MOVE_SET_THROW,
   MOVE_SET_THROW_DATA,
+  THROW_SCENARIO,
 } from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
@@ -163,6 +165,39 @@ describe('connect and whiff', () => {
       width: 5000,
       height: 6000,
     });
+  });
+});
+
+describe('the Combat Lab throw scenario', () => {
+  it('whiffs from the lab start: throw box on move frames 3 and 4 only, no contact', () => {
+    const { start, inputs, commands, data, move } = THROW_SCENARIO;
+    expect(move).toBe(MOVE_SET_THROW);
+    const initial = createInitialState({
+      commands: commands!,
+      combat: [data!, data!],
+      arena: COMBAT_LAB_ARENA,
+    });
+    const ticks = trace(initial, inputs, start + 30);
+    const starts = ticks.flatMap((tick) => tick.events.filter((e) => e.type === 'move-start'));
+    expect(starts).toEqual([{ type: 'move-start', frame: start, player: 0, move: 'throw' }]);
+    // The state after `start + k + 1` ticks shows move frame `k`.
+    const throwBox = (k: number) => {
+      const { state } = ticks[start + k]!;
+      expect(state.combat[0].action).toMatchObject({ kind: 'move', move: 'throw', frame: k });
+      return combatBoxes(state.combat, state.fighters)[0].throw;
+    };
+    expect(throwBox(2)).toBeUndefined();
+    expect(throwBox(3)).toBeDefined();
+    expect(throwBox(4)).toBeDefined();
+    expect(throwBox(5)).toBeUndefined();
+    const types = ticks.flatMap((tick) => tick.events.map((event) => event.type));
+    expect(types).not.toContain('throw');
+    expect(types).not.toContain('hit');
+    expect(types).not.toContain('block');
+    expect(ticks.flatMap((tick) => tick.events.filter((e) => e.type === 'move-end'))).toEqual([
+      { type: 'move-end', frame: start + 25, player: 0, move: 'throw', reason: 'completed' },
+    ]);
+    expect(ticks.at(-1)!.state.combat[1].health).toBe(data!.maxHealth);
   });
 });
 

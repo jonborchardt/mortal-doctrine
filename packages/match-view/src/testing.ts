@@ -41,6 +41,8 @@ import {
   type InitialStateOptions,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
+import { GAMEPLAY_CHARACTER } from '@mortal-doctrine/simulation/testing';
+import type { FullCharacterDefinitionData } from './character';
 import { clipFor, poseFor } from './clip-table';
 import type { ClipTable, MatchStageOptions, PresenterOptions } from './index';
 
@@ -213,6 +215,35 @@ export const STAGE: MatchStageOptions = {
   skeletonManifest: '/fixtures/skeleton/manifest.json',
   effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
 };
+
+/**
+ * The full mannequin character definition: the simulation gameplay fixture plus `STAGE`'s rig
+ * and the clip data `CLIPS` is built from, in their authored form. `loadCharacter` accepts it.
+ */
+export const MANNEQUIN_CHARACTER = {
+  ...GAMEPLAY_CHARACTER,
+  presentation: {
+    rig: extendRig(MANNEQUIN_RIG, LIMBS),
+    clips: {
+      moves: MOVE_CLIPS,
+      hitstun: { standing: HITSTUN_STANDING, crouching: HITSTUN_CROUCHING },
+      blockstun: { standing: BLOCKSTUN_STANDING, crouching: BLOCKSTUN_CROUCHING },
+      airStun: HITSTUN_AIR,
+      landing: LANDING,
+      falling: FALLING,
+      down: KNOCKED_DOWN,
+      wakeup: WAKE_UP,
+      throws: THROW_CLIPS,
+      thrown: THROWN,
+      idle: defineClip('idle', 1, {}),
+      walk: WALK_CYCLE,
+      crouch: defineClip('crouch', 1, {
+        bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } },
+      }),
+      air: RAISE_STAFF,
+    },
+  },
+} as const satisfies FullCharacterDefinitionData;
 
 /** `createAudioPlayer` options for the placeholder tone cues; add `gestureTarget`. */
 export function toneAudio(context: AudioContextLike) {

@@ -399,10 +399,11 @@ export function IntegrationLab() {
         <p>
           Both mannequins carry the fixture move set and strike with a staff (P2 keys in brackets):
         </p>
-        <ul className="list-disc pl-5">
+        <ul data-testid="integration-moves" className="list-disc pl-5">
           <li>U (1): light; while crouching, the low.</li>
           <li>I (2): overhead; in the air, the jumping attack.</li>
-          <li>O (3): heavy.</li>
+          <li>O (3): heavy; while crouching, the sweep.</li>
+          <li>L (6): launcher; while crouching, the ground bounce.</li>
           <li>
             Special: roll down, down-forward, forward, then press the overhead button just after
             reaching forward. Forward is toward the opponent, and down-forward is both keys held
