@@ -296,95 +296,108 @@ export function CombatLab() {
         P1&apos;s command fires on frame {scenario.start}: move frame 0 shows after{' '}
         {scenario.start + 1} steps. The readout shows the move id, <code>{scenario.move.id}</code>.
       </p>
-      <dl
-        id="combat-readouts"
-        role="group"
-        aria-label="Player 1 action"
-        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
-      >
-        <div className="flex gap-2">
-          <dt>P1 move</dt>
-          <dd className="text-neutral-100" data-testid="combat-p1-move" data-readout="move" />
-        </div>
-        <div className="flex gap-2">
-          <dt>P1 move frame</dt>
-          <dd
-            className="text-neutral-100"
-            data-testid="combat-p1-move-frame"
-            data-readout="move-frame"
-          />
-        </div>
-        <div className="flex gap-2">
-          <dt>P1 phase</dt>
-          <dd className="text-neutral-100" data-testid="combat-p1-phase" data-readout="phase" />
-        </div>
-        <div className="flex gap-2">
-          <dt>Hitboxes</dt>
-          <dd className="text-neutral-100" data-testid="combat-hitboxes" data-readout="hitboxes" />
-        </div>
-      </dl>
-      <dl
-        id="combat-health"
-        role="group"
-        aria-label="Health and hits"
-        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
-      >
-        <div className="flex gap-2">
-          <dt>P1 health</dt>
-          <dd
-            className="text-neutral-100"
-            data-testid="combat-p1-health"
-            data-readout="p1-health"
-          />
-        </div>
-        <div className="flex gap-2">
-          <dt>P2 health</dt>
-          <dd
-            className="text-neutral-100"
-            data-testid="combat-p2-health"
-            data-readout="p2-health"
-          />
-        </div>
-        <div className="flex gap-2">
-          <dt>P1 combo</dt>
-          <dd className="text-neutral-100" data-testid="combat-p1-combo" data-readout="p1-combo" />
-        </div>
-        <div className="flex gap-2">
-          <dt>P2 combo</dt>
-          <dd className="text-neutral-100" data-testid="combat-p2-combo" data-readout="p2-combo" />
-        </div>
-        <div className="flex gap-2">
-          <dt>Last hit</dt>
-          <dd className="text-neutral-100" data-testid="combat-hit" data-readout="hit" />
-        </div>
-        <div className="flex gap-2">
-          <dt>Last block</dt>
-          <dd className="text-neutral-100" data-testid="combat-block" data-readout="block" />
-        </div>
-      </dl>
-      <dl
-        id="combat-reaction"
-        role="group"
-        aria-label="Hit reaction"
-        className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
-      >
-        <div className="flex gap-2">
-          <dt>P2 stun</dt>
-          <dd className="text-neutral-100" data-testid="combat-p2-stun" data-readout="p2-stun" />
-        </div>
-        <div className="flex gap-2">
-          <dt>Hitstop left</dt>
-          <dd className="text-neutral-100" data-testid="combat-hitstop" data-readout="hitstop" />
-        </div>
-        <div className="flex gap-2">
-          <dt>Frame advantage</dt>
-          <dd
-            className="text-neutral-100"
-            data-testid="combat-advantage"
-            data-readout="advantage"
-          />
-        </div>
-      </dl>
+      {/* Each group names its list; a role on the dl itself would hide its items from it. */}
+      <div role="group" aria-label="Player 1 action">
+        <dl
+          id="combat-readouts"
+          className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
+        >
+          <div className="flex gap-2">
+            <dt>P1 move</dt>
+            <dd className="text-neutral-100" data-testid="combat-p1-move" data-readout="move" />
+          </div>
+          <div className="flex gap-2">
+            <dt>P1 move frame</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-p1-move-frame"
+              data-readout="move-frame"
+            />
+          </div>
+          <div className="flex gap-2">
+            <dt>P1 phase</dt>
+            <dd className="text-neutral-100" data-testid="combat-p1-phase" data-readout="phase" />
+          </div>
+          <div className="flex gap-2">
+            <dt>Hitboxes</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-hitboxes"
+              data-readout="hitboxes"
+            />
+          </div>
+        </dl>
+      </div>
+      <div role="group" aria-label="Health and hits">
+        <dl
+          id="combat-health"
+          className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
+        >
+          <div className="flex gap-2">
+            <dt>P1 health</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-p1-health"
+              data-readout="p1-health"
+            />
+          </div>
+          <div className="flex gap-2">
+            <dt>P2 health</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-p2-health"
+              data-readout="p2-health"
+            />
+          </div>
+          <div className="flex gap-2">
+            <dt>P1 combo</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-p1-combo"
+              data-readout="p1-combo"
+            />
+          </div>
+          <div className="flex gap-2">
+            <dt>P2 combo</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-p2-combo"
+              data-readout="p2-combo"
+            />
+          </div>
+          <div className="flex gap-2">
+            <dt>Last hit</dt>
+            <dd className="text-neutral-100" data-testid="combat-hit" data-readout="hit" />
+          </div>
+          <div className="flex gap-2">
+            <dt>Last block</dt>
+            <dd className="text-neutral-100" data-testid="combat-block" data-readout="block" />
+          </div>
+        </dl>
+      </div>
+      <div role="group" aria-label="Hit reaction">
+        <dl
+          id="combat-reaction"
+          className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400"
+        >
+          <div className="flex gap-2">
+            <dt>P2 stun</dt>
+            <dd className="text-neutral-100" data-testid="combat-p2-stun" data-readout="p2-stun" />
+          </div>
+          <div className="flex gap-2">
+            <dt>Hitstop left</dt>
+            <dd className="text-neutral-100" data-testid="combat-hitstop" data-readout="hitstop" />
+          </div>
+          <div className="flex gap-2">
+            <dt>Frame advantage</dt>
+            <dd
+              className="text-neutral-100"
+              data-testid="combat-advantage"
+              data-readout="advantage"
+            />
+          </div>
+        </dl>
+      </div>
       <section aria-label="Buffer and cancels">
         <dl id="combat-chain" className="flex flex-wrap gap-x-6 font-mono text-sm text-neutral-400">
           <div className="flex gap-2">
