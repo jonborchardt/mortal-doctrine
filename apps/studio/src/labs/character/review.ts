@@ -2,7 +2,6 @@
 // cancel graph, move availability for a chosen named state and resources, and the hypothetical
 // snapshot the pose and boxes are drawn from. Headless (no React, Pixi or DOM), so the Node tests
 // run the same values.
-import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import {
   moveAvailability,
   moveFrames,
@@ -17,9 +16,18 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 
-/** The character packages the lab can select. */
+/**
+ * The character packages the labs can select. `load` imports the package when called, not with
+ * this module, so a definition whose modules throw while they are imported rejects here, where
+ * `loadPackage` catches it, and the labs re-import it after a hot update.
+ */
 export const CHARACTER_PACKAGES = [
-  { id: 'mannequin', name: 'Mannequin', definition: MANNEQUIN as unknown },
+  {
+    id: 'mannequin',
+    name: 'Mannequin',
+    load: (): Promise<unknown> =>
+      import('@mortal-doctrine/character-mannequin').then((module) => module.MANNEQUIN),
+  },
 ] as const;
 
 /** One validation problem: its definition path (`character.gameplay...`) and what is wrong. */
@@ -28,6 +36,11 @@ export interface Problem {
   readonly message: string;
 }
 
+/** A loaded character, or the problems that kept it from loading. */
+export type Validation =
+  | { readonly character: LoadedCharacter; readonly problems: readonly [] }
+  | { readonly character: undefined; readonly problems: readonly Problem[] };
+
 const PREFIX = 'Invalid character definition: ';
 
 /**
@@ -35,11 +48,7 @@ const PREFIX = 'Invalid character definition: ';
  * problems, split from the loader's one `; `-joined message (a problem text containing `; `
  * would split wrongly). A message with no path prefix is one problem at `character`.
  */
-export function validate(
-  definition: unknown,
-):
-  | { readonly character: LoadedCharacter; readonly problems: readonly [] }
-  | { readonly character: undefined; readonly problems: readonly Problem[] } {
+export function validate(definition: unknown): Validation {
   try {
     return { character: loadCharacter(definition), problems: [] };
   } catch (cause) {
@@ -57,6 +66,22 @@ export function validate(
       });
     return { character: undefined, problems };
   }
+}
+
+/**
+ * Imports a package's definition and validates it. A module that throws while it is imported
+ * (a fixture loading an invalid clip or rig at its top level) is one problem at `character`
+ * with that error's text.
+ */
+export async function loadPackage(entry: (typeof CHARACTER_PACKAGES)[number]): Promise<Validation> {
+  let definition: unknown;
+  try {
+    definition = await entry.load();
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    return { character: undefined, problems: [{ path: 'character', message }] };
+  }
+  return validate(definition);
 }
 
 type Condition = NonNullable<Move['requires']>[number];

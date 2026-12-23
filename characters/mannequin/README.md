@@ -12,8 +12,9 @@ and its asset manifest. The package's tests prove the format end to end.
 
 **Used by:** `apps/game` (`src/match.ts`) and the Studio's Combat Sandbox and Integration Lab
 (`apps/studio/src/labs/fighters.ts`), which serve `assets/` at `/content/character-mannequin/`
-and load the definition for both players (M3.06), and the Studio's Character Lab
-(`/labs/character`), which reviews it (M3.07).
+and load the definition for both players (M3.06), the Studio's Character Lab
+(`/labs/character`), which reviews it (M3.07), and the Studio's Animation Lab (`/labs/animation`,
+"Rig" entry `character-mannequin`), which plays its clips (M3.08).
 
 ## API
 
@@ -42,6 +43,16 @@ package (M3.06); moving the data here still needs the engine tests rewritten ont
 fixtures (#560); copying it is not allowed. Until then this package imports `./testing`: a
 mannequin-only exception ([docs/testing.md](../../docs/testing.md#fixtures)). Real fighters do
 not.
+
+## Editing it live
+
+With `pnpm dev:studio` running, a saved edit of `src/index.ts`, or of an engine fixture it is
+built from, shows in the Character Lab (`/labs/character?character=mannequin&move=fury-jab`) and
+the Animation Lab (`/labs/animation?rig=character-mannequin&clip=moves.fury-jab`) without a
+reload, with the selection kept; an invalid edit shows its problems there. The workflow, the
+table of where each kind of mannequin data lives and the error forms are in
+[docs/development.md](../../docs/development.md#adding-a-character). The engine fixtures are
+shared with the engine tests and the game: edit them to try the workflow, not to keep the change.
 
 ## Assets
 
