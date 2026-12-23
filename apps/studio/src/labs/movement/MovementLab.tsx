@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   createInputCapture,
   DEFAULT_PLAYER_BINDINGS,
+  GAMEPLAY_KEYS,
   type InputCapture,
 } from '@mortal-doctrine/input';
 import { DEFAULT_ARENA_RULES, pushboxOf, type FighterState } from '@mortal-doctrine/movement';
@@ -20,9 +21,6 @@ import {
 
 const LIVE = 'live';
 const PLAYERS = [0, 1] as const;
-const GAMEPLAY_KEYS = new Set(
-  DEFAULT_PLAYER_BINDINGS.flatMap(({ keyboard }) => Object.values(keyboard ?? {}).flat()),
-);
 // Both measure at least 4.5:1 against the view background (#171717): 4.67:1 and 5.09:1.
 const COLORS = ['#e0533d', '#3d8be0'] as const;
 // Player 2 is also dashed, and each box carries a "P1"/"P2" label, so identity is not colour only.
