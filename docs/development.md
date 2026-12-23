@@ -499,5 +499,6 @@ These are the first rows since ticket 0558 gave the bench fighter its five move-
 they are the baseline to compare later `pnpm bench` runs against. The fight row is still about 1.5
 times M2's 112.2 ms (M3 recorded about twice); that rise is not a new regression: it predates this
 commit and is recorded in the M3 section above (cause still not investigated). An earlier run on
-the same commit measured 52.7 ms and 185.0 ms (fight 7.8% higher). Caveats as in M3: Vitest's module runner overhead inflates both
-rows; other processes on the machine were not controlled; compare only rows of one run.
+the same commit measured 52.7 ms and 185.0 ms (fight 7.8% higher). Caveats as in M3:
+Vitest's module runner overhead inflates both rows; other processes on the machine were not
+controlled; compare only rows of one run.
