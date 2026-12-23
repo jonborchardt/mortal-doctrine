@@ -1234,16 +1234,6 @@ export const MOTION_HOP: Move = {
   motion: [{ from: 0, to: 0, vx: 300, vy: 1500 }],
 };
 
-/** The motion fixture's commands: every command a move of `MOTION_COMBAT_DATA` names. */
-export const MOTION_COMMANDS: readonly CommandDefinition[] = [
-  ...FIXTURE_COMMANDS,
-  SPECIAL,
-  SUPER,
-  LUNGE,
-  THROW,
-  HOP,
-];
-
 /**
  * The motion fixture (with `MOTION_COMMANDS`), for tests of vertical and horizontal move motion:
  * `MOTION_HOP`, the light (with its cancel targets: the heavy, the special and the super), the
@@ -1260,6 +1250,9 @@ export const MOTION_COMBAT_DATA: FighterCombatData = moveSetFighter(
   MOVE_SET_JUMP_ATTACK,
   MOVE_SET_THROW,
 );
+
+/** The motion fixture's commands: every command a move of `MOTION_COMBAT_DATA` names. */
+export const MOTION_COMMANDS: readonly CommandDefinition[] = moveSetCommands(MOTION_COMBAT_DATA);
 
 /**
  * The fireball scenario's fighter: the fireball, the heavy, which the fireball's input also fires
@@ -1365,20 +1358,6 @@ export const CONDITION_FOCUS_JAB: Move = {
 };
 
 /**
- * The condition fixture's commands: every command a move of `CONDITION_COMBAT_DATA` names.
- */
-export const CONDITION_COMMANDS: readonly CommandDefinition[] = [
-  ...FIXTURE_COMMANDS,
-  SPECIAL,
-  SUPER,
-  LUNGE,
-  LAUNCHER,
-  THROW,
-  GUARD_CANCEL,
-  BURST,
-];
-
-/**
  * The condition fixture (with `CONDITION_COMMANDS`), for tests: the four conditional moves (#543)
  * and the moves the condition tests' inputs reach, with their cancel targets. The two crouching kicks and the `release` come
  * first, the `focus-jab` directly before the `light`, and the `super` before both, so its motion
@@ -1405,6 +1384,10 @@ export const CONDITION_COMBAT_DATA: FighterCombatData = moveSetFighter(
   MOVE_SET_GUARD_CANCEL,
   MOVE_SET_BURST,
 );
+
+/** The condition fixture's commands: every command a move of `CONDITION_COMBAT_DATA` names. */
+export const CONDITION_COMMANDS: readonly CommandDefinition[] =
+  moveSetCommands(CONDITION_COMBAT_DATA);
 
 /**
  * A session for `CONDITION_COMBAT_DATA` from the default start positions (player 1 on the left):
