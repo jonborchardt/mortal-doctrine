@@ -201,3 +201,11 @@ export function toneAudio(context: AudioContextLike) {
     buffers: createToneBuffers(context),
   } satisfies Partial<AudioPlayerOptions>;
 }
+
+export {
+  SECOND_CHARACTER,
+  SECOND_FRAMES,
+  SECOND_MOVES,
+  SECOND_SCRIPT,
+  TAIL_BONES,
+} from './second-character';
