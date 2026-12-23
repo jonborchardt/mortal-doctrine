@@ -5,11 +5,17 @@
 // packages/combat/tests/throw.test.ts.
 import { combatBoxes, type FighterCombatData, type Move } from '@mortal-doctrine/combat';
 import {
+  CHAIN_LIGHT,
   COMBAT_LAB_ARENA,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
   MOVE_SET_THROW,
   MOVE_SET_THROW_DATA,
+  moveSetCommands,
+  moveSetFighter,
   THROW_SCENARIO,
 } from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
@@ -27,16 +33,29 @@ import {
 import type { InputProvider } from '../src/runner';
 import { sorted } from './sorted-events';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_THROW,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A5 } = InputBit;
 const WIDTH = 96_000;
 const THROW = MOVE_SET_THROW_DATA;
 const { window: WINDOW, recovery: RECOVERY, pushback: PUSHBACK } = THROW.tech;
-const PROTECTION = MOVE_SET_COMBAT_DATA.throwProtection!;
+const PROTECTION = FIGHTER.throwProtection!;
 const FRICTION = 400;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -205,8 +224,8 @@ describe('throw protection', () => {
   /** The throw with a 60-frame active window from frame 0, so it tests on every tick. */
   const HELD_THROW: Move = { ...MOVE_SET_THROW, startup: 0, active: 60, recovery: 0 };
   const DATA: FighterCombatData = {
-    ...MOVE_SET_COMBAT_DATA,
-    moves: MOVE_SET_COMBAT_DATA.moves.map((move) => (move.id === 'throw' ? HELD_THROW : move)),
+    ...FIGHTER,
+    moves: FIGHTER.moves.map((move) => (move.id === 'throw' ? HELD_THROW : move)),
   };
   const options = { ...OPTIONS, combat: [DATA, DATA] } as const;
   const THROWING = script({ 0: A5 });

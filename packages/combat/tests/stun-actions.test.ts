@@ -16,7 +16,7 @@ import {
   type FighterCombatData,
   type Move,
 } from '../src/index';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_THROW } from '../src/testing';
+import { MOVE_SET_THROW, moveSetFighter } from '../src/testing';
 
 const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
   result.error?.issues.map((issue) => issue.path.join('.'));
@@ -81,7 +81,7 @@ function dataWith(...moves: Move[]): FighterCombatData {
     maxHealth: 1000,
     buffer: 5,
     moves,
-    hurtboxes: MOVE_SET_COMBAT_DATA.hurtboxes,
+    hurtboxes: moveSetFighter().hurtboxes,
     throwProtection: 4,
     resources: [
       { id: 'meter', max: 50, start: 20 },

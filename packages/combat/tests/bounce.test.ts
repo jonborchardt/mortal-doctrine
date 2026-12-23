@@ -20,7 +20,26 @@ import {
   type Move,
   type WallSide,
 } from '../src/index';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_GROUND_BOUNCE, MOVE_SET_WALL_BOUNCE } from '../src/testing';
+import {
+  MOVE_SET_GROUND_BOUNCE,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_WALL_BOUNCE,
+  moveSetFighter,
+} from '../src/testing';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_WALL_BOUNCE,
+  MOVE_SET_GROUND_BOUNCE,
+);
 
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
 type Stun = CombatAction & { kind: 'stun' };
@@ -42,11 +61,11 @@ function wallBounceWith(patch: Partial<HitboxData>): FighterCombatData {
   }
   const move: Move = { ...MOVE_SET_WALL_BOUNCE, hitboxes: [{ from: 7, to: 9, boxes: [box] }] };
   return {
-    ...MOVE_SET_COMBAT_DATA,
-    moves: MOVE_SET_COMBAT_DATA.moves.map((other) => (other.id === move.id ? move : other)),
+    ...FIGHTER,
+    moves: FIGHTER.moves.map((other) => (other.id === move.id ? move : other)),
   };
 }
-const WALL_INDEX = MOVE_SET_COMBAT_DATA.moves.findIndex(({ id }) => id === 'wall-bounce');
+const WALL_INDEX = FIGHTER.moves.findIndex(({ id }) => id === 'wall-bounce');
 
 const P0: CombatFighter = { x: 40_000, y: 0, grounded: true, crouching: true, facing: 1 };
 /** 6000 in front of player 0, standing: inside both bounce moves' boxes. */
@@ -75,7 +94,7 @@ const COMBO: Combo = { hits: 1, damage: 50, airHits: 0 };
 function slice(
   p0: CombatAction,
   p1: CombatAction,
-  { data = MOVE_SET_COMBAT_DATA, combo = null as Combo | null } = {},
+  { data = FIGHTER, combo = null as Combo | null } = {},
 ): CombatSlice {
   const [a, b] = initialCombat([data, data]);
   return combatSliceSchema.parse([
@@ -100,7 +119,7 @@ describe('schema', () => {
   const at = `moves.${WALL_INDEX}.hitboxes.0.boxes.0`;
 
   it('parses the fixture bounces and leaves `bounce` out when absent', () => {
-    expect(fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toEqual(MOVE_SET_COMBAT_DATA);
+    expect(fighterCombatDataSchema.parse(FIGHTER)).toEqual(FIGHTER);
     expect(WALL).toEqual({ surface: 'wall', vx: 700, vy: 1300, max: 1 });
     expect(GROUND).toEqual({ surface: 'ground', vx: 100, vy: 1200, max: 1 });
     expect(paths({ bounce: undefined })).toBe(undefined);
@@ -340,7 +359,7 @@ describe('ground bounce', () => {
 
 describe('juggle limit and event order', () => {
   it('a rebounding defender past the juggle limit still rebounds but is not hit again', () => {
-    const data: FighterCombatData = { ...MOVE_SET_COMBAT_DATA, maxAirHits: 1 };
+    const data: FighterCombatData = { ...FIGHTER, maxAirHits: 1 };
     const combo = { hits: 2, damage: 110, airHits: 1 };
     const pending = stun('falling', { down: 16, bounce: GROUND });
     const bounced = land(slice(NEUTRAL, pending, { data, combo }), GROUNDED);

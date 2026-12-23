@@ -16,7 +16,24 @@ import {
   type CombatFighter,
   type CombatSlice,
 } from '../src/index';
-import { CHAIN_LIGHT, MOVE_SET_COMBAT_DATA, MOVE_SET_OVERHEAD } from '../src/testing';
+import {
+  CHAIN_LIGHT,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetFighter,
+} from '../src/testing';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_OVERHEAD,
+);
 
 const { LEFT, RIGHT, UP, DOWN } = InputBit;
 
@@ -42,7 +59,7 @@ const overheadAt = (frame: number) => inMove('overhead', frame);
 const NEUTRAL: CombatAction = { kind: 'neutral' };
 /** Both fighters with the move set, in the given actions. */
 function slice(p0: CombatAction, p1: CombatAction = NEUTRAL): CombatSlice {
-  const [a, b] = initialCombat([MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA]);
+  const [a, b] = initialCombat([FIGHTER, FIGHTER]);
   return combatSliceSchema.parse([
     { ...a, action: p0 },
     { ...b, action: p1 },
@@ -59,7 +76,7 @@ describe('proximity schema', () => {
     // Existing data without the field parses unchanged, with no key added.
     expect(moveSchema.parse(CHAIN_LIGHT)).toEqual(CHAIN_LIGHT);
     expect('proximity' in moveSchema.parse(CHAIN_LIGHT)).toBe(false);
-    expect(fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toEqual(MOVE_SET_COMBAT_DATA);
+    expect(fighterCombatDataSchema.parse(FIGHTER)).toEqual(FIGHTER);
   });
 
   it('rejects a malformed box with its path', () => {

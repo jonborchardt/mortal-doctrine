@@ -7,7 +7,7 @@
 import {
   CONDITION_COMBAT_DATA,
   conditionScript,
-  MOVE_SET_COMMANDS,
+  CONDITION_COMMANDS,
 } from '@mortal-doctrine/combat/testing';
 import {
   createInitialState,
@@ -30,7 +30,7 @@ import {
 
 const OPTIONS = {
   seed: 543,
-  commands: MOVE_SET_COMMANDS,
+  commands: CONDITION_COMMANDS,
   combat: [CONDITION_COMBAT_DATA, CONDITION_COMBAT_DATA],
 } satisfies InitialStateOptions;
 const TICKS = 420;

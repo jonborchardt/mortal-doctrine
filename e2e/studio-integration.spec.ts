@@ -365,7 +365,7 @@ test('a move shows its clip on the move frame, and the idle clip again when it e
 
 // The overlay's hitbox outline colour (`BOX_COLOURS.hitbox`).
 const HITBOX: Rgb = [0xff, 0x7a, 0x66];
-// The fixture move set (`MOVE_SET_COMBAT_DATA` in `@mortal-doctrine/combat/testing`), for player
+// The mannequin's moves (`COMBAT` in `characters/mannequin/src/moves.ts`), for player
 // one on the keyboard. `keys`: the keys held on each tick up to the one the move starts on (the
 // low and the two bounce moves crouch first, the jumping attack jumps first, the special's
 // button follows its motion one tick after the first forward tick, inside the motion's 12

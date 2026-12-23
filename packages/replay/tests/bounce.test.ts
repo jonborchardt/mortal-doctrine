@@ -3,7 +3,13 @@
 // same state hash on every frame live, restored from serialized state on every tick and in the
 // middle of the combo (with a rebound pending, and after one happened), and played back from its
 // recording.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_GROUND_BOUNCE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_WALL_BOUNCE,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -25,12 +31,17 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_OVERHEAD, MOVE_SET_WALL_BOUNCE, MOVE_SET_GROUND_BOUNCE);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, DOWN, A2, A4, A6 } = InputBit;
 
 const OPTIONS = {
   seed: 324,
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 /**

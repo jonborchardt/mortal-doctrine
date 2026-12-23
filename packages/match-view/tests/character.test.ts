@@ -18,11 +18,11 @@ import {
   sessionOptions,
   type MatchStageOptions,
 } from '../src/index';
-import { CLIPS, MANNEQUIN_CHARACTER, SESSION_OPTIONS, STAGE } from '../src/testing';
+import { CLIPS, PLACEHOLDER_CHARACTER, SESSION_OPTIONS, STAGE } from '../src/testing';
 
 /** A deep, mutable copy of the fixture with `change` applied. */
 function broken(change: (definition: MutableDefinition) => void): unknown {
-  const copy = structuredClone(MANNEQUIN_CHARACTER) as unknown as MutableDefinition;
+  const copy = structuredClone(PLACEHOLDER_CHARACTER) as unknown as MutableDefinition;
   change(copy);
   return copy;
 }
@@ -37,30 +37,30 @@ interface MutableDefinition {
   };
 }
 
-const LOADED = loadCharacter(MANNEQUIN_CHARACTER);
+const LOADED = loadCharacter(PLACEHOLDER_CHARACTER);
 
 describe('full character definition', () => {
   it('is plain JSON data whose parse is stable over a round trip', () => {
     const json = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
-    const parsed = fullCharacterDefinitionSchema.parse(MANNEQUIN_CHARACTER);
-    expect(fullCharacterDefinitionSchema.parse(json(MANNEQUIN_CHARACTER))).toEqual(parsed);
+    const parsed = fullCharacterDefinitionSchema.parse(PLACEHOLDER_CHARACTER);
+    expect(fullCharacterDefinitionSchema.parse(json(PLACEHOLDER_CHARACTER))).toEqual(parsed);
     expect(fullCharacterDefinitionSchema.parse(json(parsed))).toEqual(parsed);
   });
 
   it('loads into the placeholder rig and a clip table that covers the moves', () => {
     expect(clipCoverage(LOADED.gameplay.combat.moves, LOADED.clips)).toEqual([]);
     expect(LOADED.clips).toEqual(CLIPS);
-    expect(LOADED.rig).toEqual(loadRig(MANNEQUIN_CHARACTER.presentation.rig));
+    expect(LOADED.rig).toEqual(loadRig(PLACEHOLDER_CHARACTER.presentation.rig));
     expect(STAGE.characters).toEqual([LOADED, LOADED]);
     // The same from JSON text, as a content file would arrive.
-    expect(loadCharacter(JSON.parse(JSON.stringify(MANNEQUIN_CHARACTER)))).toEqual(LOADED);
+    expect(loadCharacter(JSON.parse(JSON.stringify(PLACEHOLDER_CHARACTER)))).toEqual(LOADED);
   });
 
   it('converts authored degrees to radians exactly once', () => {
-    const { rig, clips } = MANNEQUIN_CHARACTER.presentation;
-    expect(rig.bones.find((bone) => bone.id === 'pelvis')?.rotation).toBe(180);
-    expect(LOADED.rig.bones.find((bone) => bone.id === 'pelvis')?.rest.rotation).toBe(
-      180 * (Math.PI / 180),
+    const { rig, clips } = PLACEHOLDER_CHARACTER.presentation;
+    expect(rig.bones.find((bone) => bone.id === 'hips')?.rotation).toBe(90);
+    expect(LOADED.rig.bones.find((bone) => bone.id === 'hips')?.rest.rotation).toBe(
+      90 * (Math.PI / 180),
     );
     expect(clips.walk.bones?.['shin-left']?.rotation?.[1]?.value).toBe(30);
     expect(LOADED.clips.walk.bones['shin-left']?.rotation?.[1]?.value).toBe(30 * (Math.PI / 180));
@@ -69,7 +69,7 @@ describe('full character definition', () => {
   it('gives the match view a rig, a manifest URL and poses for idle and every move', () => {
     const { gameplay, rig, clips, manifestUrl } = LOADED;
     const stage: Pick<MatchStageOptions, 'characters'> = { characters: [LOADED, LOADED] };
-    expect(stage.characters[0].manifestUrl).toBe('/content/character-mannequin/manifest.json');
+    expect(stage.characters[0].manifestUrl).toBe('/content/character-placeholder/manifest.json');
     expect(manifestUrl).toBe(stage.characters[1].manifestUrl);
 
     const initial = createInitialState(sessionOptions([LOADED, LOADED]));
@@ -110,7 +110,7 @@ describe('loadCharacter rejects', () => {
       'Invalid character definition: character.presentation.clips.moves.light: No clip for move "light"',
     );
 
-    const [throwId] = Object.keys(MANNEQUIN_CHARACTER.presentation.clips.throws);
+    const [throwId] = Object.keys(PLACEHOLDER_CHARACTER.presentation.clips.throws);
     const wrong = broken((copy) => {
       delete copy.presentation.clips.throws[throwId!];
       copy.presentation.clips.moves.light!.duration += 1;
@@ -151,33 +151,33 @@ describe('loadCharacter rejects', () => {
   });
 
   it('an unknown schemaVersion, naming the supported one', () => {
-    expect(() => loadCharacter({ ...MANNEQUIN_CHARACTER, schemaVersion: 2 })).toThrow(
+    expect(() => loadCharacter({ ...PLACEHOLDER_CHARACTER, schemaVersion: 2 })).toThrow(
       'Unsupported character schemaVersion 2; supported: 1',
     );
   });
 
   it('an id that is not kebab-case', () => {
-    expect(() => loadCharacter({ ...MANNEQUIN_CHARACTER, id: 'Monk_One' })).toThrow(
+    expect(() => loadCharacter({ ...PLACEHOLDER_CHARACTER, id: 'Monk_One' })).toThrow(
       'character.id: id "Monk_One" must be kebab-case',
     );
   });
 
   it('unknown keys, including an authored manifest, and a missing presentation part', () => {
-    expect(() => loadCharacter({ ...MANNEQUIN_CHARACTER, manifest: '/m.json' })).toThrow(
+    expect(() => loadCharacter({ ...PLACEHOLDER_CHARACTER, manifest: '/m.json' })).toThrow(
       /^Invalid character definition: character: .*"manifest"/,
     );
     const extra = broken((copy) => {
       copy.presentation.meshes = [];
     });
     expect(() => loadCharacter(extra)).toThrow(/character\.presentation: .*"meshes"/);
-    expect(() => loadCharacter({ ...MANNEQUIN_CHARACTER, presentation: undefined })).toThrow(
+    expect(() => loadCharacter({ ...PLACEHOLDER_CHARACTER, presentation: undefined })).toThrow(
       /character\.presentation: /,
     );
   });
 });
 
 describe('sessionOptions', () => {
-  it('gives the mannequin twice the placeholder session', () => {
+  it('gives the placeholder character twice the placeholder session', () => {
     const options = sessionOptions([LOADED, LOADED]);
     expect(serializeState(createInitialState({ seed: SESSION_OPTIONS.seed, ...options }))).toBe(
       serializeState(createInitialState(SESSION_OPTIONS)),
@@ -204,7 +204,7 @@ describe('sessionOptions', () => {
     expect(initial.combat[0].health).toBe(initial.combat[1].health + 100);
   });
 
-  /** The mannequin as character "other" with its command list replaced by `change`'s result. */
+  /** The placeholder character as character "other" with its command list replaced by `change`'s result. */
   const withCommands = (
     change: (commands: Record<string, unknown>[]) => Record<string, unknown>[],
   ) =>
@@ -223,13 +223,13 @@ describe('sessionOptions', () => {
   };
 
   it("merges two lists by id: player 0's order, then player 1's new ids in its order", () => {
-    // "other" has an id the mannequin lacks, first, then the mannequin's commands reversed.
+    // "other" has an id the placeholder lacks, first, then the placeholder's commands reversed.
     const other = withCommands((commands) => [EXTRA, ...commands.reverse()]);
-    const mannequin = ids(LOADED.gameplay.commands);
-    expect(ids(sessionOptions([LOADED, other]).commands)).toEqual([...mannequin, 'extra']);
+    const placeholder = ids(LOADED.gameplay.commands);
+    expect(ids(sessionOptions([LOADED, other]).commands)).toEqual([...placeholder, 'extra']);
     expect(ids(sessionOptions([other, LOADED]).commands)).toEqual([
       'extra',
-      ...[...mannequin].reverse(),
+      ...[...placeholder].reverse(),
     ]);
     expect(() => createInitialState(sessionOptions([LOADED, other]))).not.toThrow();
   });
@@ -239,7 +239,7 @@ describe('sessionOptions', () => {
       commands.map((command) => Object.fromEntries(Object.entries(command).reverse())),
     );
     // Guard: the authored keys start with `id`, so reversing them really changes the order.
-    expect(Object.keys(MANNEQUIN_CHARACTER.gameplay.commands[0]!)[0]).toBe('id');
+    expect(Object.keys(PLACEHOLDER_CHARACTER.gameplay.commands[0]!)[0]).toBe('id');
     expect(ids(sessionOptions([LOADED, reordered]).commands)).toEqual(
       ids(LOADED.gameplay.commands),
     );
@@ -252,15 +252,15 @@ describe('sessionOptions', () => {
       ...rest,
     ]);
     expect(() => sessionOptions([LOADED, changed])).toThrow(
-      `sessionOptions: characters "mannequin" and "other" define command "${first!.id}" differently`,
+      `sessionOptions: characters "placeholder" and "other" define command "${first!.id}" differently`,
     );
     expect(() => sessionOptions([changed, LOADED])).toThrow(
-      `sessionOptions: characters "other" and "mannequin" define command "${first!.id}" differently`,
+      `sessionOptions: characters "other" and "placeholder" define command "${first!.id}" differently`,
     );
   });
 
   it("gives each loaded character its definition's id", () => {
-    expect(LOADED.id).toBe(MANNEQUIN_CHARACTER.id);
+    expect(LOADED.id).toBe(PLACEHOLDER_CHARACTER.id);
     expect(withCommands((commands) => commands).id).toBe('other');
   });
 });
@@ -273,7 +273,7 @@ describe('checkCharacterTextures', () => {
         schemaVersion: 1,
         textures: Object.fromEntries(textureIds.map((id) => [id, `textures/${id}@2x.png`])),
       },
-      'https://example.test/content/character-mannequin/manifest.json',
+      'https://example.test/content/character-placeholder/manifest.json',
     );
 
   it('passes when the manifest has a texture for every rig attachment', () => {
@@ -284,7 +284,7 @@ describe('checkCharacterTextures', () => {
   it('fails naming each attachment without a texture', () => {
     const [first, second, ...rest] = ids;
     expect(() => checkCharacterTextures(LOADED, manifest(rest))).toThrow(
-      `Invalid character textures (/content/character-mannequin/manifest.json): rig attachment "${first}" has no texture "${first}"; rig attachment "${second}" has no texture "${second}"`,
+      `Invalid character textures (/content/character-placeholder/manifest.json): rig attachment "${first}" has no texture "${first}"; rig attachment "${second}" has no texture "${second}"`,
     );
   });
 });
