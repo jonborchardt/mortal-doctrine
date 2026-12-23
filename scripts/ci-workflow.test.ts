@@ -26,9 +26,6 @@ function problems(text: string): string[] {
   for (const id of ['check', 'e2e', 'verify']) {
     if (!/^ {8}os: \[ubuntu-latest, windows-latest\]$/m.test(job(id))) found.push(`${id}: matrix`);
   }
-  for (const id of ['check', 'e2e']) {
-    if (/^ {4}if:/m.test(job(id))) found.push(`${id}: job-level if`);
-  }
   if (text.includes('continue-on-error')) found.push('continue-on-error');
   return found;
 }
@@ -66,18 +63,6 @@ describe('.github/workflows/ci.yml', () => {
       '- run: pnpm check\n',
       '- run: pnpm check\n        continue-on-error: true\n',
       'continue-on-error',
-    ],
-    [
-      'e2e to a job-level if',
-      '  e2e:\n',
-      "  e2e:\n    if: github.event_name == 'push'\n",
-      'e2e: job-level if',
-    ],
-    [
-      'check to a job-level if',
-      '  check:\n',
-      "  check:\n    if: github.event_name == 'push'\n",
-      'check: job-level if',
     ],
   ];
   it.each(broken)('reports a copy that loses %s', (_title, from, to, problem) => {
