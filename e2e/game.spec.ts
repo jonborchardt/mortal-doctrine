@@ -248,3 +248,21 @@ test('arrow keys do not scroll the game screen', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 300 });
   await expectArrowKeysDoNotScroll(page, page.getByTestId('sim-frame'));
 });
+
+test('the readout row wraps inside a 375px viewport', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
+  const row = page.getByTestId('readouts');
+  await expect
+    .poll(() =>
+      row.evaluate((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return {
+          inside: left >= 0 && right <= 375,
+          fits: element.scrollWidth <= element.clientWidth,
+        };
+      }),
+    )
+    .toEqual({ inside: true, fits: true });
+  await page.screenshot({ path: testInfo.outputPath('game-375.png'), fullPage: true });
+});

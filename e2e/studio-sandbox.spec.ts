@@ -1382,3 +1382,34 @@ test('player two bursts out of hitstun for 1 focus and guard cancels out of bloc
   await page.screenshot({ path: testInfo.outputPath('sandbox-out-of-stun.png'), fullPage: true });
   expect(errors).toEqual([]);
 });
+
+test('the header and diagnostics readouts fit the lab column at a 375px viewport', async ({
+  page,
+}, testInfo) => {
+  await openLab(page);
+  await expect(readout(page, 'p1-resources')).toHaveText(/\S/);
+  const heading = page.getByRole('heading', { name: 'Combat Sandbox' });
+  const header = page.locator('header', { has: heading });
+  const list = page.getByRole('group', { name: /^Diagnostics/ }).locator('dl');
+  // At the desktop width the list keeps its four columns: label, value, label, value.
+  await expect
+    .poll(() => list.evaluate((dl) => getComputedStyle(dl).gridTemplateColumns.split(' ').length))
+    .toBe(4);
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  for (const row of [header, list]) {
+    await expect
+      .poll(() =>
+        row.evaluate((element) => {
+          const lab = element.closest('section')!.getBoundingClientRect();
+          const { left, right } = element.getBoundingClientRect();
+          return {
+            inside: left >= lab.left && right <= lab.right,
+            fits: element.scrollWidth <= element.clientWidth,
+          };
+        }),
+      )
+      .toEqual({ inside: true, fits: true });
+  }
+  await page.screenshot({ path: testInfo.outputPath('sandbox-375.png'), fullPage: true });
+});
