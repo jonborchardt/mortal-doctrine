@@ -209,6 +209,7 @@ export function MovementLab() {
             value={scenarioId}
             onChange={(event) => chooseScenario(event.target.value)}
             onKeyDown={keepGameplayKeys}
+            aria-describedby="movement-help"
           >
             {MOVEMENT_SCENARIOS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -226,6 +227,7 @@ export function MovementLab() {
             value={setId}
             onChange={(event) => chooseSet(event.target.value)}
             onKeyDown={keepGameplayKeys}
+            aria-describedby="movement-help"
           >
             {PARAMETER_SETS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -323,7 +325,7 @@ export function MovementLab() {
         <h2 className="mb-1 text-sm text-neutral-400">Events (oldest first, last {LOG_KEPT})</h2>
         <ol ref={logRef} data-testid="movement-events" className="space-y-0.5" />
       </section>
-      <p className="text-sm text-neutral-400">
+      <p id="movement-help" className="text-sm text-neutral-400">
         Positions in sub-units (100 per world unit; y up, ground 0). Scenarios play player 1&apos;s
         scripted input through production <code>step</code>; boxes are the current pushboxes, lines
         the path of each fighter&apos;s origin (bottom centre). Live input: player 1 ← → ↑ ↓ or W A
