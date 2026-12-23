@@ -70,3 +70,29 @@ export async function expectArrowKeysDoNotScroll(page: Page, frame: Locator) {
   await expect.poll(frameNow).toBeGreaterThan(pressed + 5);
   expect(await page.evaluate(() => (globalThis as unknown as Scrollable).scrollY)).toBe(0);
 }
+
+type Span = { x: number; width: number } | null;
+
+/**
+ * `row` lies within the horizontal `bounds` and its content does not overflow it. Retried, since
+ * readout text changes every frame.
+ */
+export async function expectFitsAcross(row: Locator, bounds: () => Span | Promise<Span>) {
+  await expect
+    .poll(async () => {
+      const [box, outer, fits] = await Promise.all([
+        row.boundingBox(),
+        bounds(),
+        row.evaluate((element: unknown) => {
+          const { scrollWidth, clientWidth } = element as {
+            scrollWidth: number;
+            clientWidth: number;
+          };
+          return scrollWidth <= clientWidth;
+        }),
+      ]);
+      if (!box || !outer) return null;
+      return { inside: box.x >= outer.x && box.x + box.width <= outer.x + outer.width, fits };
+    })
+    .toEqual({ inside: true, fits: true });
+}

@@ -42,7 +42,10 @@ export function App() {
       className="flex min-h-screen flex-col items-center gap-4 bg-neutral-950 p-6 text-neutral-100"
     >
       <h1 className="text-3xl font-bold tracking-widest uppercase">Mortal Doctrine</h1>
-      <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 font-mono text-sm text-neutral-400">
+      <div
+        data-testid="readouts"
+        className="flex flex-wrap justify-center gap-x-6 gap-y-1 font-mono text-sm text-neutral-400"
+      >
         <span>
           Frame <span data-testid="sim-frame" data-readout="frame" />
         </span>
