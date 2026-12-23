@@ -13,16 +13,18 @@ import {
   createSkeletonRenderable,
   type SkeletonRenderable,
 } from '@mortal-doctrine/skeleton-renderer';
+import { findById, queryFrame, queryValue, replaceQuery, resolveSelection } from '../selection';
 import {
   availabilityRows,
   CHARACTER_PACKAGES,
   cancelRows,
   keyPoses,
+  loadPackage,
   moveRows,
   snapshot,
   startValues,
-  validate,
   type FighterValues,
+  type Validation,
 } from './review';
 
 // One canvas: the three key poses on the left, then the stepped pose with its combat boxes at
@@ -103,11 +105,32 @@ function NumberField({
 }
 
 export function CharacterLab() {
-  const [packageId, setPackageId] = useState<string>(CHARACTER_PACKAGES[0].id);
-  const definition = (
-    CHARACTER_PACKAGES.find(({ id }) => id === packageId) ?? CHARACTER_PACKAGES[0]
-  ).definition;
-  const validation = useMemo(() => validate(definition), [definition]);
+  // The selection lives in the URL query (`?character=&move=&frame=`), so it survives a hot
+  // update, an invalid definition (which unmounts `Review`) and a reload.
+  const [packageId, setPackageId] = useState<string>(
+    () => findById(CHARACTER_PACKAGES, queryValue('character')).id,
+  );
+  // The last load, with the package it was for; another package's result reads as loading.
+  const [loaded, setLoaded] = useState<{ readonly id: string; readonly validation: Validation }>();
+  const validation = loaded?.id === packageId ? loaded.validation : undefined;
+  // The named state and resources set in `Review`, with the package they are for. Held here so
+  // they survive an invalid definition, as they survive a valid hot update.
+  const [kept, setKept] = useState<{ readonly id: string; readonly values: FighterValues }>();
+
+  // Runs after mount, on a package change and again after a hot update of the package or
+  // anything it imports: `review.ts` is evaluated again then, so `entry` is a new object whose
+  // `load` imports the edited modules.
+  const entry = findById(CHARACTER_PACKAGES, packageId);
+  useEffect(() => {
+    let stale = false;
+    void loadPackage(entry).then((next) => {
+      if (!stale) setLoaded({ id: entry.id, validation: next });
+    });
+    replaceQuery({ character: entry.id });
+    return () => {
+      stale = true;
+    };
+  }, [entry]);
 
   return (
     <section className="space-y-4">
@@ -129,11 +152,16 @@ export function CharacterLab() {
           ))}
         </select>
       </div>
-      <section aria-labelledby="character-validation-heading">
+      {/* Polite: the result changes after a save in the editor, with the focus elsewhere. */}
+      <section aria-labelledby="character-validation-heading" aria-live="polite">
         <h2 id="character-validation-heading" className="text-sm text-neutral-400">
           Validation (<code>loadCharacter</code>)
         </h2>
-        {validation.character ? (
+        {!validation ? (
+          <p data-testid="character-validation" className="font-mono text-sm text-neutral-400">
+            loading…
+          </p>
+        ) : validation.character ? (
           <p data-testid="character-validation" className="font-mono text-sm text-green-400">
             valid
           </p>
@@ -147,24 +175,52 @@ export function CharacterLab() {
           </ul>
         )}
       </section>
-      {validation.character && <Review key={packageId} character={validation.character} />}
+      {validation?.character && (
+        <Review
+          key={packageId}
+          character={validation.character}
+          kept={kept?.id === packageId ? kept.values : undefined}
+          onValues={(values) => setKept({ id: packageId, values })}
+        />
+      )}
     </section>
   );
 }
 
-function Review({ character }: { readonly character: LoadedCharacter }) {
+function Review({
+  character,
+  kept,
+  onValues: setValues,
+}: {
+  readonly character: LoadedCharacter;
+  /** The values set so far; `undefined` for the character's start values. */
+  readonly kept: FighterValues | undefined;
+  readonly onValues: (values: FighterValues) => void;
+}) {
   const { moves, state: declared = [], resources = [] } = character.gameplay.combat;
   const fixture = useMemo(() => startValues(character), [character]);
-  const [values, setValues] = useState<FighterValues>(fixture);
+  const values = kept ?? fixture;
   const firstMove = moves[0]?.id ?? '';
-  const [moveId, setMoveId] = useState(firstMove);
-  const [frame, setFrame] = useState(0);
+  // What was last chosen (at first, by the URL); `selected` is what the definition still has.
+  const [moveId, setMoveId] = useState(() => queryValue('move') ?? firstMove);
+  const [wantedFrame, setFrame] = useState(queryFrame);
+  const selected = resolveSelection(
+    moves.map((entry) => ({ id: entry.id, last: moveFrames(entry) - 1, move: entry })),
+    moveId,
+    wantedFrame,
+  );
+  const selectedId = selected?.entry.id;
+  const selectedFrame = selected?.frame;
+  useEffect(() => {
+    if (selectedId !== undefined && selectedFrame !== undefined)
+      replaceQuery({ move: selectedId, frame: selectedFrame });
+  }, [selectedId, selectedFrame]);
   const availability = useMemo(() => availabilityRows(character, values), [character, values]);
   const rows = useMemo(() => moveRows(character), [character]);
   const cancels = useMemo(() => cancelRows(character), [character]);
-  const move = moves.find(({ id }) => id === moveId) ?? moves[0];
-  if (!move) return <p className="text-sm text-neutral-400">No moves to review.</p>;
-  const last = moveFrames(move) - 1;
+  if (!selected) return <p className="text-sm text-neutral-400">No moves to review.</p>;
+  const { frame } = selected;
+  const { move, last } = selected.entry;
   const keys = keyPoses(move);
 
   const preview = snapshot(character, values, { move: move.id, frame });

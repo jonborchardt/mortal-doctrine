@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arenaCanvas, COLOUR_POLL_TIMEOUT_MS, countPixels, type Rgb } from './canvas';
-import { openLab } from './lab';
+import {
+  CLIP_FIXTURES_SOURCE,
+  MANNEQUIN_SOURCE,
+  openLab,
+  rewriteModule,
+  SHORT_LIGHT_CLIP,
+  UNKNOWN_CANCEL,
+} from './lab';
 
 // The Character Lab (ticket 0547) on the mannequin: its listing, validation, move list, stepped
 // pose with boxes, key poses, availability under a chosen state and resources, cancel graph and
@@ -186,4 +193,72 @@ test('availability follows the resources and named state; the cancel graph lists
   await expect(superRow).toHaveText(['no', 'cost: not enough meter']);
   await expect(furyRow).toHaveText(['no', 'requires stance = fury']);
   await expect(arenaCanvas(page)).toHaveCount(1);
+});
+
+// Ticket 0548: the selection lives in the URL query, so it survives a hot update and a reload.
+test('the URL query selects the move and frame, and the controls keep it current', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  const move = page.getByRole('combobox', { name: 'Move' });
+  await openLab(page, `${CHARACTER_LAB}?character=mannequin&move=heavy&frame=3`, 'Character Lab');
+  await expect(move).toHaveValue('heavy');
+  await expect(readout(page, 'frame')).toHaveText('3');
+  await expectPixels(page, BODY_PLAIN, true);
+
+  // A navigation would drop this mark: the query changes in place.
+  await page.evaluate(() => Object.assign(globalThis, { sameDocument: true }));
+  await button(page, 'Step').click();
+  await expect(readout(page, 'frame')).toHaveText('4');
+  await expect(page).toHaveURL(/\?character=mannequin&move=heavy&frame=4$/);
+  await move.selectOption('light');
+  await expect(page).toHaveURL(/\?character=mannequin&move=light&frame=0$/);
+  expect(await page.evaluate(() => 'sameDocument' in globalThis)).toBe(true);
+
+  // A move the definition does not have is the first move; a frame past the end is the last.
+  await openLab(page, `${CHARACTER_LAB}?move=no-such-move&frame=999`, 'Character Lab');
+  const first = await move.locator('option').first().getAttribute('value');
+  expect(first).not.toBeNull();
+  await expect(move).toHaveValue(first ?? '');
+  const frames = Number(await readout(page, 'frames').textContent());
+  await expect(readout(page, 'frame')).toHaveText(String(frames - 1));
+  await expect(page).toHaveURL(new RegExp(`[?&]move=${first}&frame=${frames - 1}`));
+  expect(errors).toEqual([]);
+});
+
+// Ticket 0548: an invalid edit, served as the dev server would serve the edited file.
+test('a cancel into an unknown move is listed with its definition path', async ({ page }) => {
+  const pageErrors: Error[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error));
+  const expectRewritten = await rewriteModule(page, MANNEQUIN_SOURCE, UNKNOWN_CANCEL);
+  await openLab(page, `${CHARACTER_LAB}?move=fury-jab&frame=2`, 'Character Lab');
+  const problems = readout(page, 'validation').getByRole('listitem');
+  await expect(problems.first()).toHaveText(/^character\.gameplay\..+: .*no-such-move/);
+  expectRewritten();
+  // The result is announced when it changes: its section is a polite live region.
+  await expect(page.getByRole('region', { name: /^Validation/ })).toHaveAttribute(
+    'aria-live',
+    'polite',
+  );
+  // The lab and the Studio shell are still there; only the review is replaced by the list.
+  await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Move' })).toHaveCount(0);
+  // The selection stays in the URL for when the definition is valid again.
+  await expect(page).toHaveURL(/move=fury-jab&frame=2/);
+  expect(pageErrors).toEqual([]);
+});
+
+test('a clip that fails while the package is imported is listed, naming the clip', async ({
+  page,
+}) => {
+  const pageErrors: Error[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error));
+  const expectRewritten = await rewriteModule(page, CLIP_FIXTURES_SOURCE, SHORT_LIGHT_CLIP);
+  await openLab(page, `${CHARACTER_LAB}?move=light&frame=2`, 'Character Lab');
+  await expect(readout(page, 'validation').getByRole('listitem')).toHaveText([
+    /^character: Invalid clip "light": .+ is beyond duration 10/,
+  ]);
+  expectRewritten();
+  await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });

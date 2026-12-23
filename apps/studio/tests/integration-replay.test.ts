@@ -16,6 +16,7 @@ import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
   type InputProvider,
+  type SimulationEvent,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
@@ -42,6 +43,8 @@ function createHeadless() {
   const cameras: CameraOutput[] = [];
   const poses: DrawFrame['poses'][] = [];
   const huds: HudView[] = [];
+  /** Per presented frame: the simulation events of its ticks. */
+  const events: SimulationEvent[][] = [];
   let hud: HudMemory | undefined;
   /** Per presented frame: the effects spawned by it, as `id key`. */
   const spawned: string[][] = [];
@@ -72,11 +75,13 @@ function createHeadless() {
     cameras,
     poses,
     huds,
+    events,
     spawned,
     cues,
     active,
     context,
     present(state: SimulationState, ticks: readonly Tick[]) {
+      events.push(ticks.flatMap((tick) => tick.events));
       const started = context.sources.length;
       cameras.push(presenter.present(state, ticks));
       const { log } = audio;
@@ -118,6 +123,7 @@ function playBack(session: Session, live: ReturnType<typeof createHeadless>) {
   expect(playback.cues).toEqual(live.cues);
   expect(playback.poses).toEqual(live.poses);
   expect(playback.huds).toEqual(live.huds);
+  expect(playback.events).toEqual(live.events);
   return playback;
 }
 
@@ -150,6 +156,13 @@ it(
     expect(players.some(({ health }) => health < 1)).toBe(true);
     expect(players.some(({ health, trail }) => trail > health)).toBe(true);
     expect(players.some(({ combo }) => combo !== null)).toBe(true);
+    // Through the character definition (ticket 0549): a named-state change and the mannequin's
+    // conditional `fury-jab` happen in the recording, so the playback equalities cover them.
+    const liveEvents = live.events.flat();
+    expect(liveEvents.some((event) => event.type === 'state-change')).toBe(true);
+    expect(
+      liveEvents.some((event) => event.type === 'move-start' && event.move === 'fury-jab'),
+    ).toBe(true);
 
     const playback = playBack(session, live);
 

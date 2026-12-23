@@ -8,7 +8,7 @@ Directional; refined as subsystems mature. Work is tracked as orch tickets, not 
 | **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.**            |
 | **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins. **Done.**         |
 | **M2b** — Extended combat mechanics                    | Moves that move the fighter, knockdown, throws, bounces, air block, resources, projectiles, stun actions. **Done.** |
-| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab.                         |
+| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab. **Done.**               |
 | **M4** — First playable game                           | Two complete fighters, each with at least two meaningfully different playstyles; one arena, match flow.             |
 | **M5** — Six-character roster                          | Four more fighters; balance and expression tooling.                                                                 |
 | **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                                          |
@@ -101,15 +101,15 @@ M3.09 depend on.
 
 | ID    | orch | Ticket                                                                                                  | Priority | Depends on (orch)  | Layer(s)                  |
 | ----- | ---- | ------------------------------------------------------------------------------------------------------- | -------- | ------------------ | ------------------------- |
-| M3.01 | #541 | Character definition format                                                                             | P1       | —                  | simulation, presentation  |
+| M3.01 | #541 | Character definition format (built)                                                                     | P1       | —                  | simulation, presentation  |
 | M3.02 | #542 | Named per-fighter state: character-declared flags, counters and modes, changed by typed effects (built) | P1       | —                  | simulation                |
 | M3.03 | #543 | Typed conditions on moves and cancels: availability that depends on state and resources (built)         | P1       | #542 (done)        | simulation                |
-| M3.04 | #544 | Studio serves content packages at `/content/<package>/`                                                 | P1       | —                  | application (tooling)     |
-| M3.05 | #545 | Mannequin as the first character package                                                                | P1       | 01                 | content                   |
+| M3.04 | #544 | Studio serves content packages at `/content/<package>/` (built)                                         | P1       | —                  | application (tooling)     |
+| M3.05 | #545 | Mannequin as the first character package (built)                                                        | P1       | 01                 | content                   |
 | M3.06 | #546 | Game and Combat Sandbox load fighters from a character definition (built)                               | P1       | 04, 05             | presentation, application |
 | M3.07 | #547 | Character Lab (built)                                                                                   | P1       | 02, 03, 04, 05, 06 | application               |
-| M3.08 | #548 | Authoring workflow: edit data files, see them live in the labs                                          | P2       | 07, #219           | application               |
-| M3.09 | #549 | M3 integration and acceptance                                                                           | P1       | 01–08, #219        | application               |
+| M3.08 | #548 | Authoring workflow: edit data files, see them live in the labs (built)                                  | P2       | 07, #219           | application               |
+| M3.09 | #549 | M3 integration and acceptance (built)                                                                   | P1       | 01–08, #219        | application               |
 
 Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 → 05 → 06 → 07 → 08 → 09;
 02 → 03 must land before 07.
@@ -144,6 +144,20 @@ fury-jab instead of a light while in fury: the Studio soak now starts all 18 mov
 determinism checks are unchanged), and the labs' sessions start from the placeholder fixture
 with that move list.
 
+M3.08 as built ([development.md](development.md#adding-a-character)): no watcher, plugin or
+engine change. The Character Lab and the Animation Lab keep their selection in the URL query
+(`?character=&move=&frame=`, `?rig=&clip=&frame=`) and import a character package when they
+mount and again after each hot update, inside a catch, so an edit of the definition or of a file
+it imports shows without a reload, an invalid edit shows its problems in the lab (a
+`loadCharacter` problem with its definition path; an error thrown while the modules are imported
+at the path `character`), and the next valid save restores the view on the same selection. The
+Animation Lab lists each character package as a "Rig" entry (`character-mannequin`): its rig,
+every clip of its clip table under the table key, its own textures. "Adding a character" is the
+numbered workflow. Not covered: texture and manifest changes need a page reload; the game, the
+Combat Sandbox and the Integration Lab still load the character when their module is imported.
+The mannequin's data is still mostly engine fixtures (#560), so its import-time errors carry the
+fixture loader's text, not a definition path.
+
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
 per id in the fighter's slice entry (`state`, with `stateTimers` for running timed modes), four
@@ -159,6 +173,16 @@ move would start where `cost` is; a move whose conditions fail is skipped like a
 one. `moveAvailability` reports what selection allows on the next unfrozen tick and why not. No
 slice change: `SCHEMA_VERSION` stays 9. The fixture fighter is `CONDITION_COMBAT_DATA`
 (`./testing`); the move set is unchanged.
+
+M3.09 as built ([M4 readiness](#m4-readiness)): tests and docs only, no runtime change. The
+Studio soak also restores on the first frame a timed mode runs (its 24 seeded restores, event
+count and final hash unchanged), and the mirror and replay tests assert a `state-change` and a
+`fury-jab` start inside the windows they compare. A throwaway second character
+(`packages/match-view/tests/second-character.ts`: 12 bones with a tail, two commands and three
+moves of its own) loads with `loadCharacter`, fights a scripted run headless, restores mid-move
+and is posed by `poseFor` and `createPresenter` over every bone, with no engine change. The
+frame budget with package-loaded fighters is in
+[development.md](development.md#m3-integration-2026-12-22-combat-sandbox).
 
 ## M2 readiness
 
@@ -257,6 +281,47 @@ levels and cancels (each as `fighterCombatDataSchema` validates it; the sections
 
 Out of scope and not an M3 gap: the Combat Sandbox records and plays back player 2 only; the
 Integration Lab covers whole-match record and playback.
+
+## M4 readiness
+
+Checked by M3.09 (#549) on 2026-12-22 through the Studio tests
+`apps/studio/tests/integration-*.test.ts` (fighters from `SESSION`, the loaded `MANNEQUIN`), the
+second-character dry run (`packages/match-view/tests/second-character.test.ts`), the Character
+Lab's e2e specs and the frame budget measurement. "Done" means M4 can rely on it as built; a gap
+names the ticket that closes it. M3 is done: a character is one validated definition that the
+game and the labs load.
+
+| Item                                    | Status | Evidence or gap                                                                                                                                                                                                                                                           |
+| --------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Definition format and loader            | done   | `fullCharacterDefinitionSchema`, `loadCharacter` (#541); `packages/match-view/tests/character.test.ts`; the second character loads the same from JSON text                                                                                                                |
+| Named state                             | done   | Flags, counters and timed modes (#542); `state-change` in the soak (477 events), the mirror and the replay test                                                                                                                                                           |
+| Conditions and availability             | done   | `requires`, `moveAvailability` (#543); the mannequin's conditional `fury-jab` starts in the soak, the mirror and the replay test                                                                                                                                          |
+| Content serving                         | done   | `/content/<package>/` in the Studio and the game (#544); texture and manifest edits need a page reload (M3.08)                                                                                                                                                            |
+| Mannequin package                       | gap    | `characters/mannequin` exports `MANNEQUIN` (#545), but its data is still the engine fixture `MANNEQUIN_CHARACTER` (`MANNEQUIN_RIG`, the `/content/character-mannequin/` URL in match-view tests): #560, #558; what a new character starts from: #564                      |
+| Game and labs loading from a definition | done   | `apps/game/src/match.ts`, `apps/studio/src/labs/fighters.ts` load `MANNEQUIN` (#546); `e2e/game.spec.ts`, `e2e/studio-sandbox.spec.ts`                                                                                                                                    |
+| Mixed match of two different characters | gap    | `sessionOptions` throws on two different command lists (commands are session-wide): #557, #559                                                                                                                                                                            |
+| Character Lab (axe)                     | done   | #547; `e2e/studio-character-axe.spec.ts`, `e2e/studio-character.spec.ts` (screenshots); polish #563                                                                                                                                                                       |
+| Authoring workflow                      | done   | Edits of a package's definition show live in the Character and Animation Labs, selection in the URL (#548); [Adding a character](development.md#adding-a-character)                                                                                                       |
+| Second-character dry run                | done   | `second-character.test.ts`: a non-mannequin definition (12 bones vs the mannequin's 14, a tail chain, its own commands and three moves) loads, starts every move, hits, replays and restores mid-move equal, and is posed over every bone. Headless only: drawing it #565 |
+| Engine free of the mannequin package    | done   | `pnpm check:boundaries`: `Dependency boundaries OK (21 workspace packages).`; `git grep -n "character-mannequin" -- "packages/*/src/**"` prints only two comments: `packages/match-view/src/testing.ts:3` and `packages/match-view/src/testing.ts:242`                    |
+| Determinism through the definition      | done   | `integration-soak.test.ts` (36,037 frames, 24 seeded restores plus one in a timed mode, replay to the same hash), `integration-mirror.test.ts`, `integration-replay.test.ts`, all run from `SESSION`                                                                      |
+| Frame budget                            | done   | [development.md](development.md#m3-integration-2026-12-22-combat-sandbox): 60 FPS, frame CPU median 1.35 ms; the bench fight row doubled since M2, not investigated: #561                                                                                                 |
+
+State-dependent overrides of universal rules were not built in M3. The per-fighter rule fields
+`maxAirHits`, `scaling`, `throwProtection`, `airBlock` and `buffer` exist in
+`fighterCombatDataSchema`; a further override (or one that depends on named state) is added when
+an M4 fighter needs one, as a typed, bounded field (see
+[M3 planning input: character state and rules](#m3-planning-input-character-state-and-rules)).
+
+Gaps, as orch tickets (`orch ticket show <id>`):
+
+- **#557**, **#559** Two characters' command lists in one match (merge or decide how).
+- **#560**, **#558** Move the mannequin's data out of the engine fixtures into
+  `characters/mannequin`; **#564** what a new character starts from.
+- **#565** Draw a non-mannequin character with `mountMatchStage` in a browser test (the dry run
+  is headless).
+- **#561** Re-baseline (or explain) the `pnpm bench` move-set fight row.
+- **#563** Character Lab polish.
 
 ## M3 planning input: character artwork
 
