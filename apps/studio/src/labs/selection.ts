@@ -35,21 +35,23 @@ export interface ClipEntry extends SelectionEntry {
   readonly clip: Clip;
 }
 
+/** `clip` under `id`. `last` is the clip's duration (the playhead's last position). */
+export const clipEntry = (id: string, clip: Clip): ClipEntry => ({ id, clip, last: clip.duration });
+
 /**
  * Every clip of `table`, one entry per table key. Keys, not clip ids: several keys may share one
- * clip. `last` is the clip's duration (the playhead's last position).
+ * clip.
  */
 export function clipEntries(table: ClipTable): ClipEntry[] {
   const { moves, hitstun, blockstun, throws, ...single } = table;
-  const entry = (id: string, clip: Clip): ClipEntry => ({ id, clip, last: clip.duration });
   const group = (name: string, clips: Iterable<readonly [string, Clip]>) =>
-    [...clips].map(([id, clip]) => entry(`${name}.${id}`, clip));
+    [...clips].map(([id, clip]) => clipEntry(`${name}.${id}`, clip));
   return [
     ...group('moves', moves),
     ...group('hitstun', Object.entries(hitstun)),
     ...group('blockstun', Object.entries(blockstun)),
     ...group('throws', throws),
-    ...Object.entries(single).map(([id, clip]) => entry(id, clip)),
+    ...Object.entries(single).map(([id, clip]) => clipEntry(id, clip)),
   ];
 }
 

@@ -15,6 +15,7 @@ import { CHARACTER_PACKAGES, loadPackage, type Problem } from '../character/revi
 import {
   clampFrame,
   clipEntries,
+  clipEntry,
   queryFrame,
   queryValue,
   replaceQuery,
@@ -48,7 +49,7 @@ const fixture = (rig: unknown, clips: readonly unknown[]) => (): Promise<Loaded>
       rig: loadRig(rig),
       clips: clips.map((data) => {
         const clip = loadClip(data);
-        return { id: clip.id, clip, last: clip.duration };
+        return clipEntry(clip.id, clip);
       }),
     },
   }));
