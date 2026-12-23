@@ -1,4 +1,3 @@
-import { MOVE_SET_COMBAT_DATA } from '@mortal-doctrine/combat/testing';
 import { SEED } from '@mortal-doctrine/match-view/testing';
 import {
   createReplayPlayer,
@@ -81,11 +80,12 @@ it(
       'throw-tech',
       'wall-contact',
     ]);
-    // Every move of the fixture move set starts at least once, for one player or the other.
+    // Every move of the mannequin starts at least once, for one player or the other: the fixture
+    // move set and, since ticket 0547, its `fury-jab` (A1 in the overhead's fury stance).
     const started = new Set(
       events.flat().flatMap((event) => (event.type === 'move-start' ? [event.move] : [])),
     );
-    expect([...started].sort()).toEqual(MOVE_SET_COMBAT_DATA.moves.map(({ id }) => id).sort());
+    expect([...started].sort()).toEqual(SESSION.combat[0].moves.map(({ id }) => id).sort());
 
     // The same run again, serialized and restored at seeded random frames.
     const restores = restoreFrames(RESTORES);
