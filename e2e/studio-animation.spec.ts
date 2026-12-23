@@ -420,10 +420,11 @@ for (const { name, file, edit, problem } of [
     problem: /^character\.gameplay\..+: .*no-such-move/,
   },
   {
-    name: 'a clip that fails while the package is imported',
+    name: 'an invalid clip, with its definition path,',
     file: CLIP_FIXTURES_SOURCE,
     edit: SHORT_LIGHT_CLIP,
-    problem: /^character: Invalid clip "light": .+ is beyond duration 10/,
+    problem:
+      /^character\.presentation\.clips\.moves\.light: Invalid clip "light": .+ is beyond duration 10/,
   },
 ]) {
   test(`${name} is listed in place of the character rig's view`, async ({ page }) => {

@@ -208,14 +208,11 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    next valid save brings the view back on the same selection. Two forms:
    - a problem `loadCharacter` finds, with its definition path:
      `character.gameplay.combat.moves.4.cancels.0.into: unknown move "no-such-move"`,
-     `character.presentation.clips.moves.fury-jab: Clip for move "fury-jab" is 11 frames long; the move is 12`;
+     `character.presentation.clips.moves.fury-jab: Clip for move "fury-jab" is 11 frames long; the move is 12`,
+     `character.presentation.clips.moves.light: Invalid clip "light": bone "upper-arm-right" rotation key frame 11 is beyond duration 10`.
+     A clip shared under two keys (the mannequin's `light` and `fury-jab`) is listed under each;
    - an error thrown while the package's modules are imported, at the path `character` with the
-     error's own text. The mannequin checks each of its clips as `src/clips.ts` is evaluated
-     (`loadClip`), so an invalid clip is listed once, by its id:
-     `character: Invalid clip "light": bone "upper-arm-right" rotation key frame 11 is beyond duration 10`.
-     A clip that fails its schema there has no id in the text
-     (`character: Invalid clip: clip.duration: ...`). Its moves, commands and rig are not checked
-     at import: `loadCharacter` reports them in the first form.
+     error's own text.
 
    A syntax error is not a validation problem: Vite shows it in its own overlay over the page,
    which goes away with the fix. The game app, the Combat Sandbox and the Integration Lab do not

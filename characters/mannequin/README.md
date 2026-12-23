@@ -2,7 +2,7 @@
 
 **Layer:** `content` · **May depend on:** `match-view` (the `FullCharacterDefinitionData` type),
 `combat` and `commands` (the `Move`, `FighterCombatData` and `CommandDefinition` types), `rig`
-(the `RigData` type) and `animation` (`defineClip`, `key`, `loadClip`): public entry points only,
+(the `RigData` type) and `animation` (`defineClip`, `key`): public entry points only,
 no `./testing` entry. Tests also use `camera` (`visibleSpan`), `renderer`
 (`parseTextureManifest`, `worldToScreen`), `simulation` (`parseCharacterDefinition`,
 `createInitialState`, `step`), `sim-core` (`InputBit`), the fixtures `CAMERA_CONFIG`
@@ -53,8 +53,8 @@ pieces that began as these moves, and `@mortal-doctrine/rig/testing` keeps `MANN
 engine's reference test skeleton (this rig without the drawn limbs). They may diverge from the
 character; no test compares them, and engine packages may not import this package.
 
-`src/clips.ts` checks each clip with `loadClip` as it is evaluated, so an invalid clip fails the
-import by its id (`Invalid clip "light": ...`), as it did when the clips were engine fixtures.
+`src/clips.ts` is data only: `loadCharacter` checks each clip and reports an invalid one at its
+definition path (`character.presentation.clips.moves.light: Invalid clip "light": ...`).
 
 ## Editing it live
 
