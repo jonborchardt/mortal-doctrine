@@ -45,8 +45,10 @@ const PREFIX = 'Invalid character definition: ';
 
 /**
  * `loadCharacter` (the game's loading path) on `definition`: the loaded character, or its
- * problems, split from the loader's one `; `-joined message (a problem text containing `; `
- * would split wrongly). A message with no path prefix is one problem at `character`.
+ * problems, split from the loader's one `; `-joined message. Every problem starts with its path,
+ * so the split is only at a `; ` followed by `character.` or `character:`; a problem text that
+ * itself contains `; character.` or `; character:` would split wrongly. A message with no path
+ * prefix is one problem at `character`.
  */
 export function validate(definition: unknown): Validation {
   try {
@@ -57,7 +59,7 @@ export function validate(definition: unknown): Validation {
       return { character: undefined, problems: [{ path: 'character', message: text }] };
     const problems = text
       .slice(PREFIX.length)
-      .split('; ')
+      .split(/; (?=character[.:])/)
       .map((problem) => {
         const at = problem.indexOf(': ');
         return at < 0

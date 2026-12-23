@@ -9,8 +9,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Ticket 0235: check and e2e ran back to back in one job per OS (runs 51355754789 and
+# 51348153295: windows 737-898 s, ubuntu 492-532 s, of which pnpm test:e2e 356-682 s). They now
+# run in parallel, e2e in 2 shards, behind the `verify (<os>)` jobs branch protection requires.
 jobs:
-  verify:
+  check:
     strategy:
       fail-fast: false
       matrix:
@@ -26,20 +29,57 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      # Browser tests run on pull requests only. A push to main stops after `pnpm check`: the
-      # up-to-date PR already ran them on this tree; the push run keeps main's commit status and
-      # the main-scoped pnpm cache that PR runs restore from.
+
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        shard: [1, 2]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Browser tests run on pull requests only (ticket 0236). On a push to main the steps below
+      # are skipped: the up-to-date PR already ran them on this tree. The job still succeeds, so
+      # `verify` passes, and the push run keeps main's commit status and the main-scoped pnpm
+      # cache that PR runs restore from.
       # --with-deps only on Linux (apt packages, ~11 s). On Windows it installs the Media
       # Foundation feature, ~3 min of a 203 s step (run 46161755688), which the suite does not use.
       - if: github.event_name == 'pull_request'
         run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
       - if: github.event_name == 'pull_request'
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/2
       - if: failure() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-${{ matrix.os }}
+          name: playwright-${{ matrix.os }}-shard-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+
+  # Branch protection requires the names `verify (ubuntu-latest)` and `verify (windows-latest)`.
+  # GitHub counts a skipped required job as passing, so this job always runs and fails unless
+  # every needed job succeeded. A matrix job has one combined result, so a failure on either OS
+  # fails both legs. scripts/ci-workflow.test.ts guards this job.
+  verify:
+    needs: [check, e2e]
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "check: $CHECK, e2e: $E2E"
+          test "$CHECK" = success && test "$E2E" = success

@@ -50,10 +50,12 @@ silently drop a dependency change.
 `pnpm check` = `format:check` → `lint` → `typecheck` → `check:boundaries` → `test` → `build`,
 stopping at the first failure with a nonzero exit code. None of these modify files; `pnpm format`
 is the only writing command. Browser tests are separate (`pnpm test:e2e`) because they launch
-Chromium and dev servers; `pnpm check:all` runs both and is what CI runs on a pull request. On a
-push to `main` CI runs install and `pnpm check` only: the pull request already ran the browser
-tests on that tree, and the push run keeps `main`'s commit status and the pnpm cache for pull
-request runs warm.
+Chromium and dev servers; `pnpm check:all` runs both. CI runs the same two gates as parallel
+jobs, with e2e in 2 shards per OS; local and orch verification still run `pnpm check:all` /
+unsharded `pnpm test:e2e`. On a push to `main` CI runs install and `pnpm check` only (the `e2e`
+jobs skip their browser steps and succeed): the pull request already ran the browser tests on
+that tree, and the push run keeps `main`'s commit status and the pnpm cache for pull request
+runs warm.
 
 ## Branch protection (GitHub)
 
@@ -61,7 +63,10 @@ request runs warm.
 `verify (windows-latest)` from GitHub Actions, and an up-to-date branch. It applies to admins too,
 and forbids force pushes, deletion and nothing else (merge commits are allowed; no linear
 history). This matches orch, which merges with `gh pr merge --merge --match-head-commit` and
-never `--admin`. **If the CI matrix or job name changes, the required check names must be updated
+never `--admin`. The two required names are aggregator jobs: `verify` runs nothing itself, always
+runs (`if: always()`), and fails unless the `check` and `e2e` jobs it needs both ended in
+`success`, so a failed, cancelled or skipped job on either OS fails both
+(`scripts/ci-workflow.test.ts` guards this). **If the CI matrix or job name changes, the required check names must be updated
 in the branch protection rule in the same change**, or every PR will wait forever.
 
 ## Worktree isolation

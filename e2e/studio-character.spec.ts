@@ -248,15 +248,16 @@ test('a cancel into an unknown move is listed with its definition path', async (
   expect(pageErrors).toEqual([]);
 });
 
-test('a clip that fails while the package is imported is listed, naming the clip', async ({
-  page,
-}) => {
+test('an invalid clip is listed with its definition path', async ({ page }) => {
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
   const expectRewritten = await rewriteModule(page, CLIP_FIXTURES_SOURCE, SHORT_LIGHT_CLIP);
   await openLab(page, `${CHARACTER_LAB}?move=light&frame=2`, 'Character Lab');
   await expect(readout(page, 'validation').getByRole('listitem')).toHaveText([
-    /^character: Invalid clip "light": .+ is beyond duration 10/,
+    /^character\.presentation\.clips\.moves\.light: Invalid clip "light": .+ is beyond duration 10$/,
+    /^character\.presentation\.clips\.moves\.fury-jab: Invalid clip "light": .+ is beyond duration 10$/,
+    /^character\.presentation\.clips\.moves\.fury-jab: Clip for move "fury-jab" is 10 frames long; the move is 11$/,
+    /^character\.presentation\.clips\.moves\.light: Clip for move "light" is 10 frames long; the move is 11$/,
   ]);
   expectRewritten();
   await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();

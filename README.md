@@ -24,19 +24,19 @@ Studio labs have direct URLs, e.g. http://localhost:5174/labs/simulation.
 
 ## Commands
 
-| Command                                | Purpose                                                                  |
-| -------------------------------------- | ------------------------------------------------------------------------ |
-| `pnpm dev` / `dev:game` / `dev:studio` | Vite dev servers (both / game / Studio)                                  |
-| `pnpm build`                           | Production builds of both apps (`apps/*/dist`)                           |
-| `pnpm typecheck`                       | `tsc` for the root project and every workspace package                   |
-| `pnpm lint`                            | ESLint (includes layer/determinism import rules)                         |
-| `pnpm format` / `format:check`         | Prettier write / verify                                                  |
-| `pnpm check:boundaries`                | Workspace dependency-layer verification                                  |
-| `pnpm test`                            | Vitest unit and integration tests (Node, headless)                       |
-| `pnpm test:e2e`                        | Playwright browser tests (starts its own isolated servers)               |
-| `pnpm bench`                           | Headless simulation benchmarks                                           |
-| `pnpm check`                           | All non-browser gates: format, lint, typecheck, boundaries, tests, build |
-| `pnpm check:all`                       | `check` + browser tests (what CI runs on a pull request)                 |
+| Command                                | Purpose                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev` / `dev:game` / `dev:studio` | Vite dev servers (both / game / Studio)                                                                                               |
+| `pnpm build`                           | Production builds of both apps (`apps/*/dist`)                                                                                        |
+| `pnpm typecheck`                       | `tsc` for the root project and every workspace package                                                                                |
+| `pnpm lint`                            | ESLint (includes layer/determinism import rules)                                                                                      |
+| `pnpm format` / `format:check`         | Prettier write / verify                                                                                                               |
+| `pnpm check:boundaries`                | Workspace dependency-layer verification                                                                                               |
+| `pnpm test`                            | Vitest unit and integration tests (Node, headless)                                                                                    |
+| `pnpm test:e2e`                        | Playwright browser tests (starts its own isolated servers)                                                                            |
+| `pnpm bench`                           | Headless simulation benchmarks                                                                                                        |
+| `pnpm check`                           | All non-browser gates: format, lint, typecheck, boundaries, tests, build                                                              |
+| `pnpm check:all`                       | `check` + browser tests, as local and orch verification run them; CI runs the same two gates as parallel jobs, e2e in 2 shards per OS |
 
 ## Repository layout
 
