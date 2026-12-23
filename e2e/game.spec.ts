@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectColours, type Rgb } from './canvas';
-import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
+import {
+  expectArrowKeysDoNotScroll,
+  expectBindings,
+  expectFitsAcross,
+  restingPushboxes,
+} from './playground';
 
 // What the page requested and what went wrong, collected from before the navigation.
 const requested = new WeakMap<Page, string[]>();
@@ -253,16 +258,6 @@ test('the readout row wraps inside a 375px viewport', async ({ page }, testInfo)
   await page.setViewportSize({ width: 375, height: 700 });
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
   const row = page.getByTestId('readouts');
-  await expect
-    .poll(() =>
-      row.evaluate((element) => {
-        const { left, right } = element.getBoundingClientRect();
-        return {
-          inside: left >= 0 && right <= 375,
-          fits: element.scrollWidth <= element.clientWidth,
-        };
-      }),
-    )
-    .toEqual({ inside: true, fits: true });
+  await expectFitsAcross(row, () => ({ x: 0, width: 375 }));
   await page.screenshot({ path: testInfo.outputPath('game-375.png'), fullPage: true });
 });

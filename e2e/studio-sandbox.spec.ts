@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arenaCanvas, countPixels, expectColours, type Rgb } from './canvas';
-import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
+import {
+  expectArrowKeysDoNotScroll,
+  expectBindings,
+  expectFitsAcross,
+  restingPushboxes,
+} from './playground';
 
 const SANDBOX = '/labs/sandbox';
 // Both fighters standing at their start positions at full health. The lab starts running, so
@@ -1392,24 +1397,10 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
   const header = page.locator('header', { has: heading });
   const list = page.getByRole('group', { name: /^Diagnostics/ }).locator('dl');
   // At the desktop width the list keeps its four columns: label, value, label, value.
-  await expect
-    .poll(() => list.evaluate((dl) => getComputedStyle(dl).gridTemplateColumns.split(' ').length))
-    .toBe(4);
+  await expect(list).toHaveCSS('grid-template-columns', /^\S+ \S+ \S+ \S+$/);
 
   await page.setViewportSize({ width: 375, height: 700 });
-  for (const row of [header, list]) {
-    await expect
-      .poll(() =>
-        row.evaluate((element) => {
-          const lab = element.closest('section')!.getBoundingClientRect();
-          const { left, right } = element.getBoundingClientRect();
-          return {
-            inside: left >= lab.left && right <= lab.right,
-            fits: element.scrollWidth <= element.clientWidth,
-          };
-        }),
-      )
-      .toEqual({ inside: true, fits: true });
-  }
+  const lab = page.locator('section', { has: heading });
+  for (const row of [header, list]) await expectFitsAcross(row, () => lab.boundingBox());
   await page.screenshot({ path: testInfo.outputPath('sandbox-375.png'), fullPage: true });
 });
