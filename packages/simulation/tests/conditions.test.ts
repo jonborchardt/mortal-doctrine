@@ -268,8 +268,8 @@ describe('moveAvailability against step on every tick of a long run', () => {
   });
 });
 
-// An explicit budget (ticket 0562): these tests round-trip a full state on every one of 420
-// ticks, which exceeds Vitest's 5 s default on a loaded machine.
+// An explicit budget (ticket 0562): these tests serialize, restore and deeply compare a full
+// state per tick over 420 ticks, which exceeds Vitest's 5 s default on a loaded machine.
 describe('mirror symmetry, determinism and restore', { timeout: 60_000 }, () => {
   const COUNT = 420;
   const swapPlayer = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);
