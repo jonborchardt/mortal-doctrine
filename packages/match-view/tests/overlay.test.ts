@@ -206,6 +206,41 @@ describe('screenBoxes', () => {
     expect(others.map(([, colour]) => colour)).not.toContain(BOX_COLOURS.throw);
   });
 
+  it('draws the throw box that connected on the connect tick, and none after it', () => {
+    // Player 0 at 40000 throws player 1 at 47000 (in reach); it connects on move frame 3.
+    const initial = createInitialState({ commands: COMMANDS, combat: [FIGHTER, FIGHTER] });
+    const [p0, p1] = initial.fighters;
+    let state: SimulationState = {
+      ...initial,
+      fighters: [
+        { ...p0, x: 40_000 },
+        { ...p1, x: 47_000 },
+      ],
+    };
+    let connected = false;
+    while (!connected && state.frame < 10) {
+      const result = step(state, state.frame === 0 ? [A5, 0] : [0, 0]);
+      state = result.state;
+      connected = result.events.some((event) => event.type === 'throw');
+    }
+    expect(connected).toBe(true);
+    expect(state.combat[0].action).toMatchObject({ kind: 'throw', frame: 0 });
+    // 41000..46000 × 5000..11000 sub-units: one box, after player 0's hurtbox.
+    expect(screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw')).toEqual([
+      box('throw', 0, 920, 280, 100, 120),
+    ]);
+    // The thrown player 1 has no hurtbox.
+    expect(screenBoxes(state, VIEW).map(({ kind, player }) => `${kind} ${player}`)).toEqual([
+      'pushbox 0',
+      'hurtbox 0',
+      'throw 0',
+      'pushbox 1',
+    ]);
+    state = step(state, [0, 0]).state;
+    expect(state.combat[0].action).toMatchObject({ kind: 'throw', frame: 1 });
+    expect(screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw')).toEqual([]);
+  });
+
   it("draws each projectile's hitbox for its owner, as a hitbox, last", () => {
     // Player 0 throws the fireball from frame 0 (it spawns on 15), player 1 from frame 5 (on 20).
     const motion = (forward: number) => [DOWN, DOWN | forward, forward, forward | A3];
