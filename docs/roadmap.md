@@ -124,8 +124,8 @@ the rig and start all 17 moves in a scripted run.
 M3.06 as built ([match-view README](../packages/match-view/README.md), Stage and Character
 definition): `mountMatchStage` takes `characters: [LoadedCharacter, LoadedCharacter]` instead of
 `rig` and `skeletonManifest`, and `sessionOptions(characters)` builds the `createInitialState`
-commands, movement and combat from the two characters (one command list: unequal lists throw,
-merging is M4). The game, the Combat Sandbox and the Integration Lab load `MANNEQUIN` with
+commands, movement and combat from the two characters (one command list: unequal lists threw
+at first; since #557 they merge by id, player 0's order first). The game, the Combat Sandbox and the Integration Lab load `MANNEQUIN` with
 `loadCharacter` once per app and use it for both players: rig, textures
 (`/content/character-mannequin/`, served by both apps; the game no longer serves `/fixtures/`),
 clips and gameplay. A replay may name its characters (`characters: [id, id]`, optional;
@@ -299,7 +299,7 @@ game and the labs load.
 | Content serving                         | done   | `/content/<package>/` in the Studio and the game (#544); texture and manifest edits need a page reload (M3.08)                                                                                                                                                            |
 | Mannequin package                       | gap    | `characters/mannequin` exports `MANNEQUIN` (#545), but its data is still the engine fixture `MANNEQUIN_CHARACTER` (`MANNEQUIN_RIG`, the `/content/character-mannequin/` URL in match-view tests): #560, #558; what a new character starts from: #564                      |
 | Game and labs loading from a definition | done   | `apps/game/src/match.ts`, `apps/studio/src/labs/fighters.ts` load `MANNEQUIN` (#546); `e2e/game.spec.ts`, `e2e/studio-sandbox.spec.ts`                                                                                                                                    |
-| Mixed match of two different characters | gap    | `sessionOptions` throws on two different command lists (commands are session-wide): #557, #559                                                                                                                                                                            |
+| Mixed match of two different characters | done   | `sessionOptions` merges the two command lists by id (#557); `packages/match-view/tests/mixed-match.test.ts`: the mannequin against the second character, each starts its own moves, restored mid-run equal                                                                |
 | Character Lab (axe)                     | done   | #547; `e2e/studio-character-axe.spec.ts`, `e2e/studio-character.spec.ts` (screenshots); polish #563                                                                                                                                                                       |
 | Authoring workflow                      | done   | Edits of a package's definition show live in the Character and Animation Labs, selection in the URL (#548); [Adding a character](development.md#adding-a-character)                                                                                                       |
 | Second-character dry run                | done   | `second-character.test.ts`: a non-mannequin definition (12 bones vs the mannequin's 14, a tail chain, its own commands and three moves) loads, starts every move, hits, replays and restores mid-move equal, and is posed over every bone. Headless only: drawing it #565 |
@@ -315,7 +315,6 @@ an M4 fighter needs one, as a typed, bounded field (see
 
 Gaps, as orch tickets (`orch ticket show <id>`):
 
-- **#557**, **#559** Two characters' command lists in one match (merge or decide how).
 - **#560**, **#558** Move the mannequin's data out of the engine fixtures into
   `characters/mannequin`; **#564** what a new character starts from.
 - **#565** Draw a non-mannequin character with `mountMatchStage` in a browser test (the dry run

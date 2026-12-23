@@ -53,6 +53,8 @@ export type FullCharacterDefinitionData = z.input<typeof fullCharacterDefinition
 
 /** What `loadCharacter` returns: the runtime values a match is built from. */
 export interface LoadedCharacter {
+  /** The definition's `id`. */
+  readonly id: string;
   /** The parsed gameplay part, for `createInitialState` options. */
   readonly gameplay: CharacterGameplay;
   /** The runtime rig (radians), drawn by `mountMatchStage` (`characters`). */
@@ -145,7 +147,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
   if (!rig || problems.length > 0) {
     throw new Error(`Invalid character definition: ${problems.join('; ')}`);
   }
-  return { gameplay, rig, clips, manifestUrl: `/content/character-${id}/manifest.json` };
+  return { id, gameplay, rig, clips, manifestUrl: `/content/character-${id}/manifest.json` };
 }
 
 /**
@@ -169,17 +171,25 @@ export function checkCharacterTextures(
 /**
  * `createInitialState` options for a match of two loaded characters (player 0, player 1): each
  * fighter's movement and combat data, and the one command list the simulation keeps for both
- * players. Throws when the two characters' command lists differ (merging them is not decided).
+ * players: player 0's commands in order, then player 1's commands whose id player 0 lacks, in
+ * player 1's order. Throws when both define one command id differently, naming both characters.
  */
 export function sessionOptions(characters: readonly [LoadedCharacter, LoadedCharacter]) {
-  const [{ gameplay: one }, { gameplay: two }] = characters;
-  if (JSON.stringify(one.commands) !== JSON.stringify(two.commands)) {
-    throw new Error(
-      'sessionOptions: the two characters have different command lists; one match has one list',
-    );
+  const [{ id: oneId, gameplay: one }, { id: twoId, gameplay: two }] = characters;
+  const byId = new Map(one.commands.map((command) => [command.id, command]));
+  const commands = [...one.commands];
+  for (const command of two.commands) {
+    const own = byId.get(command.id);
+    if (own === undefined) commands.push(command);
+    // Parsed Zod output has a deterministic key order, so its JSON compares definitions.
+    else if (JSON.stringify(own) !== JSON.stringify(command)) {
+      throw new Error(
+        `sessionOptions: characters "${oneId}" and "${twoId}" define command "${command.id}" differently`,
+      );
+    }
   }
   return {
-    commands: one.commands,
+    commands,
     movement: [one.movement, two.movement],
     combat: [one.combat, two.combat],
   } as const satisfies InitialStateOptions;

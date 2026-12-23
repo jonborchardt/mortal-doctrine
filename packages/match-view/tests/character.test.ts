@@ -204,18 +204,61 @@ describe('sessionOptions', () => {
     expect(initial.combat[0].health).toBe(initial.combat[1].health + 100);
   });
 
-  it('rejects two characters with different command lists', () => {
-    const fewer = loadCharacter(
+  /** The mannequin as character "other" with its command list replaced by `change`'s result. */
+  const withCommands = (change: (commands: Record<string, unknown>[]) => unknown[]) =>
+    loadCharacter(
       broken((copy) => {
-        const gameplay = copy.gameplay as unknown as { commands: { id: string }[] };
-        const used = new Set(copy.gameplay.combat.moves.map((move) => move.command));
-        gameplay.commands = gameplay.commands.filter((command) => used.has(command.id));
+        copy.id = 'other';
+        const gameplay = copy.gameplay as unknown as { commands: Record<string, unknown>[] };
+        gameplay.commands = change(gameplay.commands) as Record<string, unknown>[];
       }),
     );
-    expect(fewer.gameplay.commands.length).toBeLessThan(LOADED.gameplay.commands.length);
-    expect(() => sessionOptions([LOADED, fewer])).toThrow(
-      'sessionOptions: the two characters have different command lists',
+  const ids = (commands: readonly { id: string }[]) => commands.map(({ id }) => id);
+  const EXTRA = {
+    id: 'extra',
+    trigger: { buttons: ['A6'], edge: 'press', chordWindow: 0 },
+    maxFrames: 1,
+  };
+
+  it("merges two lists by id: player 0's order, then player 1's new ids in its order", () => {
+    // "other" has an id the mannequin lacks, first, then the mannequin's commands reversed.
+    const other = withCommands((commands) => [EXTRA, ...commands.reverse()]);
+    const mannequin = ids(LOADED.gameplay.commands);
+    expect(ids(sessionOptions([LOADED, other]).commands)).toEqual([...mannequin, 'extra']);
+    expect(ids(sessionOptions([other, LOADED]).commands)).toEqual([
+      'extra',
+      ...[...mannequin].reverse(),
+    ]);
+    expect(() => createInitialState(sessionOptions([LOADED, other]))).not.toThrow();
+  });
+
+  it('compares shared commands as parsed: authored key order does not matter', () => {
+    const reordered = withCommands((commands) =>
+      commands.map((command) => Object.fromEntries(Object.entries(command).reverse())),
     );
+    expect(Object.keys(MANNEQUIN_CHARACTER.gameplay.commands[0]!)[0]).toBe('id');
+    expect(ids(sessionOptions([LOADED, reordered]).commands)).toEqual(
+      ids(LOADED.gameplay.commands),
+    );
+  });
+
+  it('rejects one command id defined differently, naming both characters and the command', () => {
+    const [first] = LOADED.gameplay.commands;
+    const changed = withCommands(([head, ...rest]) => [
+      { ...head, maxFrames: (head!.maxFrames as number) + 1 },
+      ...rest,
+    ]);
+    expect(() => sessionOptions([LOADED, changed])).toThrow(
+      `sessionOptions: characters "mannequin" and "other" define command "${first!.id}" differently`,
+    );
+    expect(() => sessionOptions([changed, LOADED])).toThrow(
+      `sessionOptions: characters "other" and "mannequin" define command "${first!.id}" differently`,
+    );
+  });
+
+  it("gives each loaded character its definition's id", () => {
+    expect(LOADED.id).toBe(MANNEQUIN_CHARACTER.id);
+    expect(withCommands((commands) => commands).id).toBe('other');
   });
 });
 
