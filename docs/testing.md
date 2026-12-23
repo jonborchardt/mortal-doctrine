@@ -128,9 +128,12 @@ tolerance — not pixel-perfect full-page snapshots. None exist yet.
 
 ## CI
 
-GitHub Actions runs `pnpm check` and `pnpm test:e2e` on Ubuntu and Windows with a frozen
-lockfile; Playwright reports and traces are uploaded on failure. Headless Chromium uses
-SwiftShader for WebGL (`--enable-unsafe-swiftshader`).
+On a pull request, GitHub Actions runs `pnpm check` and `pnpm test:e2e` on Ubuntu and Windows with
+a frozen lockfile; Playwright reports and traces are uploaded on failure. On a push to `main` it
+runs the same install and `pnpm check` only, with no browser tests: the up-to-date pull request
+already ran them on that tree, and the push run is kept so `main` has a commit status and the
+pnpm cache that pull request runs restore from stays warm. Headless Chromium uses SwiftShader for
+WebGL (`--enable-unsafe-swiftshader`).
 
 Failure traces keep DOM snapshots, the action log, console, network and a final screenshot, but
 no screencast (its per-frame readbacks loaded slow runners); rerun with `--trace on` for a film

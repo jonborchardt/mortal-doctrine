@@ -36,7 +36,7 @@ Studio labs have direct URLs, e.g. http://localhost:5174/labs/simulation.
 | `pnpm test:e2e`                        | Playwright browser tests (starts its own isolated servers)               |
 | `pnpm bench`                           | Headless simulation benchmarks                                           |
 | `pnpm check`                           | All non-browser gates: format, lint, typecheck, boundaries, tests, build |
-| `pnpm check:all`                       | `check` + browser tests (what CI runs)                                   |
+| `pnpm check:all`                       | `check` + browser tests (what CI runs on a pull request)                 |
 
 ## Repository layout
 

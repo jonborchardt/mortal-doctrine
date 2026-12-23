@@ -50,7 +50,10 @@ silently drop a dependency change.
 `pnpm check` = `format:check` → `lint` → `typecheck` → `check:boundaries` → `test` → `build`,
 stopping at the first failure with a nonzero exit code. None of these modify files; `pnpm format`
 is the only writing command. Browser tests are separate (`pnpm test:e2e`) because they launch
-Chromium and dev servers; `pnpm check:all` runs both and is what CI runs.
+Chromium and dev servers; `pnpm check:all` runs both and is what CI runs on a pull request. On a
+push to `main` CI runs install and `pnpm check` only: the pull request already ran the browser
+tests on that tree, and the push run keeps `main`'s commit status and the pnpm cache for pull
+request runs warm.
 
 ## Branch protection (GitHub)
 

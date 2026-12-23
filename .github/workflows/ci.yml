@@ -26,11 +26,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # Browser tests run on pull requests only. A push to main stops after `pnpm check`: the
+      # up-to-date PR already ran them on this tree; the push run keeps main's commit status and
+      # the main-scoped pnpm cache that PR runs restore from.
       # --with-deps only on Linux (apt packages, ~11 s). On Windows it installs the Media
       # Foundation feature, ~3 min of a 203 s step (run 46161755688), which the suite does not use.
-      - run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
-      - run: pnpm test:e2e
-      - if: failure()
+      - if: github.event_name == 'pull_request'
+        run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - if: github.event_name == 'pull_request'
+        run: pnpm test:e2e
+      - if: failure() && github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: playwright-${{ matrix.os }}
