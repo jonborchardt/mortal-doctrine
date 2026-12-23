@@ -215,18 +215,24 @@ describe('mirror symmetry, determinism and restore', () => {
     });
   });
 
-  it('is deterministic and equal tick by tick when restored on every tick', () => {
-    expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
-      ticks.map((t) => serializeState(t.state)),
-    );
-    let state = mid();
-    ticks.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(restored, `tick ${i}`).toEqual(state);
-      const result = step(restored, SESSION(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      expect(result.events, `tick ${i}`).toEqual(tick.events);
-      state = tick.state;
-    });
-  });
+  // A second full trace plus a serialize, validated restore and step on every tick: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'is deterministic and equal tick by tick when restored on every tick',
+    { timeout: 60_000 },
+    () => {
+      expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
+        ticks.map((t) => serializeState(t.state)),
+      );
+      let state = mid();
+      ticks.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(restored, `tick ${i}`).toEqual(state);
+        const result = step(restored, SESSION(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        expect(result.events, `tick ${i}`).toEqual(tick.events);
+        state = tick.state;
+      });
+    },
+  );
 });
