@@ -143,7 +143,7 @@ describe('schema', () => {
 });
 
 describe('the throw box and the placement', () => {
-  it('exposes the throw box on the active frames only, mirrored by facing', () => {
+  it('exposes the throw box on the active frames and the connect tick only, mirrored by facing', () => {
     const boxesOn = (frame: number) =>
       combatBoxes(slice(inMove('throw', frame), inMove('throw', frame)), [P0, P1]);
     for (const frame of [0, 2, 5, 24]) {
@@ -156,7 +156,18 @@ describe('the throw box and the placement', () => {
       ]);
       expect(boxesOn(frame)[0].hitboxes).toEqual([]);
     }
-    // In the sequence: no throw box, and the thrown fighter has no hurtboxes.
+    // On the connect tick (sequence frame 0): the box that connected, placed as on an active
+    // frame and mirrored for player 1 facing left (47 000 − 1000 − 5000).
+    const BOX = { x: 41_000, y: 5000, width: 5000, height: 6000 };
+    const connect = combatBoxes(slice(sequence(0), THROWN), [P0, P1]);
+    expect(connect[0].throw).toEqual(BOX);
+    expect(connect[1].hurtboxes).toEqual([]);
+    const [a, b] = slice(sequence(0), THROWN);
+    const mirrored = combatBoxes([b, a], [P0, P1]);
+    expect(mirrored[1].throw).toEqual(BOX);
+    expect(mirrored[0].throw).toBeUndefined();
+    expect(mirrored[0].hurtboxes).toEqual([]);
+    // Later in the sequence: no throw box, and the thrown fighter has no hurtboxes.
     const held = combatBoxes(slice(sequence(5), THROWN), [P0, P1]);
     expect(held[0].throw).toBeUndefined();
     expect(held[0].hurtboxes).toHaveLength(1);

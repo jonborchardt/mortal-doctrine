@@ -1100,7 +1100,9 @@ Control on `L + 12 + 1 + 12 = 73`; the attacker was free on 28, so the advantage
 
 A move with `throw` data (see Data) is a throw: an unblockable close-range attack that beats
 blocking. It runs like any move (startup, active, recovery, the lock, `move-start`), but instead
-of hitboxes it has one **throw box**, exposed on its active frames (`combatBoxes` `throw`). If
+of hitboxes it has one **throw box**, exposed on its active frames (`combatBoxes` `throw`) and,
+when it connects, on the connect tick (sequence frame 0 of the `throw` action: the box that
+connected, which overlaps no hurtbox any more because the defender is `thrown`). If
 the box connects, both fighters are locked in a paired sequence; if not, the move whiffs and ends
 `completed` after its `T` frames like any other.
 
@@ -1722,7 +1724,8 @@ keep data order:
 - `proximity`: the move's proximity box, placed the same way, while the fighter is in a move
   that has one and the move frame is in `0..startup + active − 1`; the key is absent otherwise.
 - `throw`: the move's throw box, placed the same way, while the fighter is in a throw move on
-  an active frame; the key is absent otherwise (also during the paired sequence).
+  an active frame or in the `throw` action on sequence frame 0 (the connect tick: the box that
+  connected); the key is absent otherwise (also on sequence frames 1 and later).
 
 `projectileBoxes(slice)` returns per fighter its projectiles' hitboxes in list order, as
 `WorldHitbox`es placed the same way around each projectile's position with the facing it was
@@ -2070,8 +2073,9 @@ neutral and no hurtboxes in `down` and `wakeup`; `tests/throw.test.ts`: the `thr
 `throwProtection` data round trip and each rejection with its path (air throw, throw with
 hitboxes, tech window, damage frame, negative protection, `thrown` without a `throw` and the
 reverse, a sequence frame at or above `frames`, the protection counter's range), the throw box
-on active frames only, `throwPlacement`, a buffered command that does not tech, the protection
-countdown across hitstop, and a protected or stunned defender that is not thrown;
+on active frames and the connect tick only, `throwPlacement`, a buffered command that does not
+tech, the protection countdown across hitstop, and a protected or stunned defender that is not
+thrown;
 `tests/counter-hit.test.ts`: which hits are counter-hits (startup and active, also a throw's, not
 recovery, neutral, stunned, or a throw's damage `hit`), the same state but the flag without a
 bonus, the bonus overrides (damage scaled in health, event and combo; hitstun; a grounded
