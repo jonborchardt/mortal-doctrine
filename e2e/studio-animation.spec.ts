@@ -439,6 +439,13 @@ for (const { name, file, edit, problem } of [
       problem,
     );
     expectRewritten();
+    // Announced: the list is inside the lab's one alert, under a visible heading.
+    const alert = page.getByRole('main').getByRole('alert');
+    await expect(alert).toHaveCount(1);
+    await expect(alert.getByRole('heading', { name: 'Validation' })).toBeVisible();
+    await expect(
+      alert.getByRole('list', { name: 'Problems' }).getByRole('listitem').first(),
+    ).toHaveText(problem);
     // The lab, its rig picker and the Studio shell are still there; the view is not.
     await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();
     await expect(page.getByLabel('Rig', { exact: true })).toHaveValue(CHARACTER_RIG);
@@ -451,6 +458,7 @@ for (const { name, file, edit, problem } of [
     await rig.selectOption({ label: 'Mannequin' });
     await expect(page.getByLabel('Clip', { exact: true })).toHaveValue('walk-cycle');
     await expect(rig).toBeFocused();
+    await expect(alert).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
 }

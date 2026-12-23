@@ -16,6 +16,7 @@ import {
   clampFrame,
   clipEntries,
   clipEntry,
+  findById,
   queryFrame,
   queryValue,
   replaceQuery,
@@ -69,7 +70,6 @@ const SOURCES: readonly [Entry, ...Entry[]] = [
     },
   })),
 ];
-const findSource = (id: string | null) => SOURCES.find((entry) => entry.id === id) ?? SOURCES[0];
 
 const NONE = '';
 // Stable: a new list would rebuild the canvas's renderable.
@@ -87,7 +87,7 @@ export function AnimationLab() {
   // survives a hot update, an invalid edit and a reload.
   const headRef = useRef(queryFrame());
   const canvasRef = useRef<SkeletonCanvasHandle>(null);
-  const [rigId, setRigId] = useState(() => findSource(queryValue('rig')).id);
+  const [rigId, setRigId] = useState(() => findById(SOURCES, queryValue('rig')).id);
   const [loaded, setLoaded] = useState<Loaded>();
   const [clipId, setClipId] = useState(() => queryValue('clip'));
   const [secondId, setSecondId] = useState(NONE);
@@ -99,14 +99,16 @@ export function AnimationLab() {
   // Runs after mount, on a rig change and again after a hot update of anything this module
   // imports: the module is evaluated again then, so `chosen` is a new object whose `load` reads
   // the edited fixtures or imports the edited character package.
-  const chosen = findSource(rigId);
+  const chosen = findById(SOURCES, rigId);
   useEffect(() => {
     let stale = false;
     void chosen
       .load()
       .catch((cause: unknown): Loaded => {
+        // A fixture that fails to load: one problem at `rig`, as a package that fails while it is
+        // imported is one problem at `character`. The loader's text names the rig or clip.
         const message = cause instanceof Error ? cause.message : String(cause);
-        return { problems: [{ path: chosen.id, message }] };
+        return { problems: [{ path: 'rig', message }] };
       })
       .then((next) => {
         if (!stale) setLoaded(next);
@@ -252,17 +254,21 @@ export function AnimationLab() {
         </header>
         <div className="flex flex-wrap items-center gap-4">{rigSelect}</div>
         {loaded?.problems ? (
-          <ul
-            aria-label="Problems"
-            data-testid="animation-problems"
-            className="font-mono text-sm text-red-400"
-          >
-            {loaded.problems.map(({ path, message }) => (
-              <li key={`${path}: ${message}`}>
-                {path}: {message}
-              </li>
-            ))}
-          </ul>
+          // An alert: the view was replaced, and nothing else tells a screen reader why.
+          <div role="alert">
+            <h2 className="text-sm text-neutral-400">Validation</h2>
+            <ul
+              aria-label="Problems"
+              data-testid="animation-problems"
+              className="font-mono text-sm text-red-400"
+            >
+              {loaded.problems.map(({ path, message }) => (
+                <li key={`${path}: ${message}`}>
+                  {path}: {message}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : (
           <p className="text-sm text-neutral-400">{loaded ? 'No clips.' : 'Loading…'}</p>
         )}

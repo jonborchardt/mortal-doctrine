@@ -235,6 +235,11 @@ test('a cancel into an unknown move is listed with its definition path', async (
   const problems = readout(page, 'validation').getByRole('listitem');
   await expect(problems.first()).toHaveText(/^character\.gameplay\..+: .*no-such-move/);
   expectRewritten();
+  // The result is announced when it changes: its section is a polite live region.
+  await expect(page.getByRole('region', { name: /^Validation/ })).toHaveAttribute(
+    'aria-live',
+    'polite',
+  );
   // The lab and the Studio shell are still there; only the review is replaced by the list.
   await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Move' })).toHaveCount(0);

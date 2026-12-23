@@ -13,7 +13,7 @@ import {
   createSkeletonRenderable,
   type SkeletonRenderable,
 } from '@mortal-doctrine/skeleton-renderer';
-import { queryFrame, queryValue, replaceQuery, resolveSelection } from '../selection';
+import { findById, queryFrame, queryValue, replaceQuery, resolveSelection } from '../selection';
 import {
   availabilityRows,
   CHARACTER_PACKAGES,
@@ -104,21 +104,23 @@ function NumberField({
   );
 }
 
-const findPackage = (id: string | null) =>
-  CHARACTER_PACKAGES.find((entry) => entry.id === id) ?? CHARACTER_PACKAGES[0];
-
 export function CharacterLab() {
   // The selection lives in the URL query (`?character=&move=&frame=`), so it survives a hot
   // update, an invalid definition (which unmounts `Review`) and a reload.
-  const [packageId, setPackageId] = useState<string>(() => findPackage(queryValue('character')).id);
+  const [packageId, setPackageId] = useState<string>(
+    () => findById(CHARACTER_PACKAGES, queryValue('character')).id,
+  );
   // The last load, with the package it was for; another package's result reads as loading.
   const [loaded, setLoaded] = useState<{ readonly id: string; readonly validation: Validation }>();
   const validation = loaded?.id === packageId ? loaded.validation : undefined;
+  // The named state and resources set in `Review`, with the package they are for. Held here so
+  // they survive an invalid definition, as they survive a valid hot update.
+  const [kept, setKept] = useState<{ readonly id: string; readonly values: FighterValues }>();
 
   // Runs after mount, on a package change and again after a hot update of the package or
   // anything it imports: `review.ts` is evaluated again then, so `entry` is a new object whose
   // `load` imports the edited modules.
-  const entry = findPackage(packageId);
+  const entry = findById(CHARACTER_PACKAGES, packageId);
   useEffect(() => {
     let stale = false;
     void loadPackage(entry).then((next) => {
@@ -150,7 +152,8 @@ export function CharacterLab() {
           ))}
         </select>
       </div>
-      <section aria-labelledby="character-validation-heading">
+      {/* Polite: the result changes after a save in the editor, with the focus elsewhere. */}
+      <section aria-labelledby="character-validation-heading" aria-live="polite">
         <h2 id="character-validation-heading" className="text-sm text-neutral-400">
           Validation (<code>loadCharacter</code>)
         </h2>
@@ -172,15 +175,31 @@ export function CharacterLab() {
           </ul>
         )}
       </section>
-      {validation?.character && <Review key={packageId} character={validation.character} />}
+      {validation?.character && (
+        <Review
+          key={packageId}
+          character={validation.character}
+          kept={kept?.id === packageId ? kept.values : undefined}
+          onValues={(values) => setKept({ id: packageId, values })}
+        />
+      )}
     </section>
   );
 }
 
-function Review({ character }: { readonly character: LoadedCharacter }) {
+function Review({
+  character,
+  kept,
+  onValues: setValues,
+}: {
+  readonly character: LoadedCharacter;
+  /** The values set so far; `undefined` for the character's start values. */
+  readonly kept: FighterValues | undefined;
+  readonly onValues: (values: FighterValues) => void;
+}) {
   const { moves, state: declared = [], resources = [] } = character.gameplay.combat;
   const fixture = useMemo(() => startValues(character), [character]);
-  const [values, setValues] = useState<FighterValues>(fixture);
+  const values = kept ?? fixture;
   const firstMove = moves[0]?.id ?? '';
   // What was last chosen (at first, by the URL); `selected` is what the definition still has.
   const [moveId, setMoveId] = useState(() => queryValue('move') ?? firstMove);

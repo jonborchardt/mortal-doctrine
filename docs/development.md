@@ -219,6 +219,11 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    which goes away with the fix. The game app, the Combat Sandbox and the Integration Lab do not
    show these lists; they load the character when their module is imported.
 
+   Known limit of the keyboard flow: the problem list replaces every control of the lab except
+   the "Character" and "Rig" pickers. If the keyboard focus was on one of the replaced controls
+   (the move or clip select, a step button), it is not put back when the view returns: Tab starts
+   from the top of the page again.
+
 8. **Run the checks.** Give the package a test like `characters/mannequin/tests/mannequin.test.ts`
    (the definition loads with no clip gap, the manifest covers the rig, every move starts in a
    scripted run), then `pnpm --filter @mortal-doctrine/character-<id> test`, `pnpm check` and

@@ -15,6 +15,12 @@ export interface SelectionEntry {
 export const clampFrame = (frame: number, last: number): number =>
   Number.isNaN(frame) ? 0 : Math.min(Math.max(frame, 0), last);
 
+/** The entry with `id`, or the first entry when there is none (any more). */
+export const findById = <T extends { readonly id: string }>(
+  entries: readonly [T, ...T[]],
+  id: string | null,
+): T => entries.find((candidate) => candidate.id === id) ?? entries[0];
+
 /**
  * A wanted `id` and `frame` against what a definition has now: the entry with that id, or the
  * first entry when it is gone; the frame clamped to `0..last` of that entry (0 for a non-number).

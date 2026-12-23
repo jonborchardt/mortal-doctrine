@@ -3,7 +3,7 @@
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_PACKAGES, loadPackage, validate } from '../src/labs/character/review';
-import { clipEntries, resolveSelection } from '../src/labs/selection';
+import { clipEntries, findById, resolveSelection } from '../src/labs/selection';
 
 const LIGHT = { id: 'light', last: 10 };
 const HEAVY = { id: 'heavy', last: 18 };
@@ -32,10 +32,20 @@ describe('resolveSelection', () => {
   });
 });
 
+describe('findById', () => {
+  it('finds the entry with the id, or the first entry when there is none', () => {
+    expect(findById([LIGHT, HEAVY], 'heavy')).toBe(HEAVY);
+    expect(findById([LIGHT, HEAVY], 'fury-jab')).toBe(LIGHT);
+    expect(findById([LIGHT, HEAVY], null)).toBe(LIGHT);
+  });
+});
+
 describe('clipEntries', () => {
   const { clips } = MANNEQUIN.presentation;
   const stances = ['standing', 'crouching'];
-  // The authored table's keys, flattened: the expectation comes from the definition, not the lab.
+  // The authored table's keys, flattened without the lab's code: the move and throw keys are read
+  // from the definition; the stance keys and the single clips are typed here by hand from the
+  // `ClipTable` fields, so a new field needs a line here.
   const expected = [
     ...Object.keys(clips.moves).map((id) => `moves.${id}`),
     ...stances.map((stance) => `hitstun.${stance}`),
