@@ -4,6 +4,7 @@ import {
   createInputCapture,
   DEFAULT_GAMEPAD_BINDINGS,
   DEFAULT_PLAYER_BINDINGS,
+  GAMEPLAY_KEYS,
   type GamepadLike,
   type InputSources,
   type PlayerBindings,
@@ -232,6 +233,15 @@ describe('default bindings', () => {
     }
     io.state.pads = [pad(expected.map(([button]) => button))];
     expect(input.sample()).toBe(ALL_BITS);
+  });
+
+  it('GAMEPLAY_KEYS holds exactly the keyboard codes of both players', () => {
+    const expected = [...keys.p1, ...keys.p2].map(([code]) => code);
+    expect(expected).toHaveLength(24);
+    expect([...GAMEPLAY_KEYS].sort()).toEqual(expected.sort());
+    for (const code of ['ArrowUp', 'KeyW', 'Numpad8', 'Digit6'])
+      expect(GAMEPLAY_KEYS.has(code)).toBe(true);
+    for (const code of ['Space', 'Enter']) expect(GAMEPLAY_KEYS.has(code)).toBe(false);
   });
 
   it('are plain data, use disjoint keys, and every sample is a valid InputFrame', () => {
