@@ -24,7 +24,6 @@ export function MatchStageLab() {
     const host = hostRef.current;
     if (!host) return;
     let disposed = false;
-    let unsubscribe = () => {};
     const mount = mountMatchStage(host, { ...STAGE, characters: CHARACTERS_SHOWN });
 
     mount.ready
@@ -37,8 +36,8 @@ export function MatchStageLab() {
           audio: SILENT,
           draw: stage.draw,
         });
-        // Static: the frame-0 snapshot, redrawn each display frame (no ticks).
-        unsubscribe = stage.renderer.onFrame(() => presenter.present(INITIAL, []));
+        // Static: the frame-0 snapshot, drawn once (Pixi's ticker keeps rendering the scene).
+        presenter.present(INITIAL, []);
       })
       .catch((cause: unknown) => {
         console.error(cause);
@@ -47,7 +46,6 @@ export function MatchStageLab() {
 
     return () => {
       disposed = true;
-      unsubscribe();
       mount.dispose();
     };
   }, []);
