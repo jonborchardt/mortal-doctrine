@@ -124,8 +124,8 @@ the rig and start all 17 moves in a scripted run.
 M3.06 as built ([match-view README](../packages/match-view/README.md), Stage and Character
 definition): `mountMatchStage` takes `characters: [LoadedCharacter, LoadedCharacter]` instead of
 `rig` and `skeletonManifest`, and `sessionOptions(characters)` builds the `createInitialState`
-commands, movement and combat from the two characters (one command list: unequal lists threw
-at first; since #557 they merge by id, player 0's order first). The game, the Combat Sandbox and the Integration Lab load `MANNEQUIN` with
+commands, movement and combat from the two characters (one command list, merged by id in
+player 0's order). The game, the Combat Sandbox and the Integration Lab load `MANNEQUIN` with
 `loadCharacter` once per app and use it for both players: rig, textures
 (`/content/character-mannequin/`, served by both apps; the game no longer serves `/fixtures/`),
 clips and gameplay. A replay may name its characters (`characters: [id, id]`, optional;

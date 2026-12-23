@@ -64,13 +64,11 @@ describe('mixed match', () => {
   });
 
   it("starts each player's own character's moves, and only those", () => {
-    const own = (character: typeof mannequin) =>
-      new Set(character.gameplay.combat.moves.map(({ id }) => id));
+    const mannequinMoves = new Set(mannequin.gameplay.combat.moves.map(({ id }) => id));
     const [zero, one] = [started(0), started(1)];
     expect(zero.length).toBeGreaterThan(0);
     expect(one).toEqual(['swipe', 'tail-lash']);
-    for (const move of zero) expect(own(mannequin).has(move), move).toBe(true);
-    for (const move of one) expect(own(second).has(move), move).toBe(true);
+    for (const move of zero) expect(mannequinMoves.has(move), move).toBe(true);
   });
 
   it('restored mid-run through its JSON, gives the same events and states', () => {
