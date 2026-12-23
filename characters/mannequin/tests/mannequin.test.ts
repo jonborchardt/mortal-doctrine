@@ -113,6 +113,8 @@ const { gameplay } = parseCharacterDefinition(MANNEQUIN);
 const STANCE_FRAMES = gameplay.combat.state?.flatMap((entry) =>
   entry.kind === 'mode' && entry.id === 'stance' ? [entry.frames] : [],
 )[0];
+if (STANCE_FRAMES === undefined)
+  throw new Error('The mannequin stance mode declares no duration (`frames`)');
 
 function session(): SimulationState {
   return createInitialState({
@@ -147,7 +149,7 @@ function named(
   combat[player] = {
     ...fighter,
     state: next,
-    ...(next.stance && STANCE_FRAMES ? { stateTimers: { stance: STANCE_FRAMES } } : {}),
+    ...(next.stance ? { stateTimers: { stance: STANCE_FRAMES } } : {}),
   };
   return { ...state, combat };
 }
