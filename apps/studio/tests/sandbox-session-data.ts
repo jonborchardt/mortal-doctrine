@@ -39,8 +39,8 @@ const fireball = (frame: number) => ({
  * apart (0..9), lunges on 20 (blocked on 24, player 2 free on 37 and throw-protected to 42),
  * throws on 43, the tick its lunge ends; the throw connects on 46 and deals 90 on 66.
  */
-const LUNGE_THROW_P1 = (frame: number) =>
-  frame < 10 ? LEFT : (({ 20: A4, 43: A5 } as Record<number, number>)[frame] ?? 0);
+const LUNGE_THROW_PRESSES = presses({ 20: A4, 43: A5 });
+const LUNGE_THROW_P1 = (frame: number) => (frame < 10 ? LEFT : LUNGE_THROW_PRESSES(frame));
 export const LUNGE_THROW: Session = {
   start: 'right-corner',
   p1: LUNGE_THROW_P1,
@@ -72,7 +72,9 @@ export const SWEEP_MEATY_BLOCK: Session = { ...SWEEP_MEATY_PRESS, p2: HOLD_BACK 
 
 /** The combo of `JUGGLE` starts on this frame. */
 export const JUGGLE_START = 120;
-const JUGGLE_COMBO: Record<number, number> = {
+/** The three lunges that earn `JUGGLE`'s meter, before its walk back (84..113). */
+const JUGGLE_PRELUDE = presses({ 0: A4, 30: A4, 60: A4 });
+const JUGGLE_COMBO = presses({
   0: A6,
   41: A1,
   59: DOWN,
@@ -81,7 +83,7 @@ const JUGGLE_COMBO: Record<number, number> = {
   98: DOWN | RIGHT,
   99: RIGHT,
   100: RIGHT | A1,
-};
+});
 /**
  * Launcher, juggle, wall bounce and super, mid-screen. First player 1 earns the super's 50 meter
  * with three lunge hits (0, 30, 60: 20 each), which push player 2 toward the wall; then both walk
@@ -94,11 +96,11 @@ const JUGGLE_COMBO: Record<number, number> = {
 export const JUGGLE: Session = {
   start: WALK_IN,
   p1: (frame) => {
-    const prelude = ({ 0: A4, 30: A4, 60: A4 } as Record<number, number>)[frame];
-    if (prelude !== undefined) return prelude;
-    if (frame >= 84 && frame < 114) return LEFT;
+    if (frame < 84) return JUGGLE_PRELUDE(frame);
+    if (frame < 114) return LEFT;
     const t = frame - JUGGLE_START;
-    return JUGGLE_COMBO[t] ?? ((t >= 28 && t < 40) || (t >= 55 && t < 59) ? RIGHT : 0);
+    // Every combo input is non-zero; the walk-ins fill the frames between them.
+    return JUGGLE_COMBO(t) || ((t >= 28 && t < 40) || (t >= 55 && t < 59) ? RIGHT : 0);
   },
   p2: (frame) => (frame >= 84 && frame < 114 ? LEFT : 0),
   frames: 290,
@@ -242,3 +244,26 @@ export const SUPER_BLOCKED: Session = {
   p2: (frame) => (frame >= 110 && frame < 140 ? RIGHT : frame === 155 ? A1 : 0),
   frames: 180,
 };
+
+/** Every named session above, by name: the coverage test plays them all. */
+export const SESSIONS: readonly (readonly [string, Session])[] = [
+  ['LUNGE_THROW', LUNGE_THROW],
+  ['LUNGE_THROW_TECH', LUNGE_THROW_TECH],
+  ['SWEEP_MEATY_PRESS', SWEEP_MEATY_PRESS],
+  ['SWEEP_MEATY_BLOCK', SWEEP_MEATY_BLOCK],
+  ['JUGGLE', JUGGLE],
+  ['FIREBALL_CLASH', FIREBALL_CLASH],
+  ['FIREBALL_COUNTER', FIREBALL_COUNTER],
+  ...Object.entries(PROXIMITY).map(([name, session]) => [`PROXIMITY ${name}`, session] as const),
+  ['STRIKE_PRESSURE', STRIKE_PRESSURE],
+  ['THROW_WHIFF', THROW_WHIFF],
+  ['GUARD_THROWN', GUARD_THROWN],
+  ['AIR_GUARD_HEAVY', AIR_GUARD_HEAVY],
+  ['AIR_GUARD_OVERHEAD', AIR_GUARD_OVERHEAD],
+  ['RETREAT', RETREAT],
+  ['FIREBALL_LUNGED', FIREBALL_LUNGED],
+  ['LAUNCHER_BLOCKED', LAUNCHER_BLOCKED],
+  ['BURST_BLOCKED', BURST_BLOCKED],
+  ['GUARD_CANCEL_BLOCKED', GUARD_CANCEL_BLOCKED],
+  ['SUPER_BLOCKED', SUPER_BLOCKED],
+];
