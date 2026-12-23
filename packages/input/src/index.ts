@@ -81,6 +81,15 @@ export const DEFAULT_PLAYER_BINDINGS: readonly [PlayerBindings, PlayerBindings] 
   },
 ];
 
+/**
+ * Every `KeyboardEvent.code` bound in `DEFAULT_PLAYER_BINDINGS` (both players). UI that stays
+ * focused while live input runs (a Studio lab's `<select>`) uses it to keep gameplay keys from
+ * changing the control.
+ */
+export const GAMEPLAY_KEYS: ReadonlySet<string> = new Set(
+  DEFAULT_PLAYER_BINDINGS.flatMap(({ keyboard }) => Object.values(keyboard ?? {}).flat()),
+);
+
 /** The part of a browser `Gamepad` that capture reads. */
 export interface GamepadLike {
   readonly connected: boolean;

@@ -13,16 +13,17 @@ touch, rumble, right stick, analog triggers.
 
 ## API
 
-| Export                                   | Purpose                                                                                                         |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `createInputCapture(bindings, sources?)` | One capture per player. `sample()` → `InputFrame`, `inspect()` → `InputDiagnostics`, `dispose()`                |
-| `PlayerBindings`                         | One player's device assignment and bindings: `keyboard` (`KeyBindings \| null`), `gamepadIndex`, `gamepad`      |
-| `KeyBindings`                            | Every `InputBitName` → `KeyboardEvent.code` list (layout-independent)                                           |
-| `GamepadBindings`                        | Every `InputBitName` → button indices, plus `stick` axis indices and `deadzone`                                 |
-| `DEFAULT_PLAYER_BINDINGS`                | `[player 1, player 2]` defaults (below)                                                                         |
-| `DEFAULT_GAMEPAD_BINDINGS`               | Standard-mapping pad defaults (below)                                                                           |
-| `InputSources`                           | Where device state comes from: `window`, `document`, `getGamepads()`. Defaults to the browser; inject for tests |
-| `GamepadLike`, `InputDiagnostics`        | The subset of `Gamepad` that is read; the shape `inspect()` returns                                             |
+| Export                                   | Purpose                                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createInputCapture(bindings, sources?)` | One capture per player. `sample()` → `InputFrame`, `inspect()` → `InputDiagnostics`, `dispose()`                                                                                |
+| `PlayerBindings`                         | One player's device assignment and bindings: `keyboard` (`KeyBindings \| null`), `gamepadIndex`, `gamepad`                                                                      |
+| `KeyBindings`                            | Every `InputBitName` → `KeyboardEvent.code` list (layout-independent)                                                                                                           |
+| `GamepadBindings`                        | Every `InputBitName` → button indices, plus `stick` axis indices and `deadzone`                                                                                                 |
+| `DEFAULT_PLAYER_BINDINGS`                | `[player 1, player 2]` defaults (below)                                                                                                                                         |
+| `DEFAULT_GAMEPAD_BINDINGS`               | Standard-mapping pad defaults (below)                                                                                                                                           |
+| `GAMEPLAY_KEYS`                          | Every keyboard code bound in `DEFAULT_PLAYER_BINDINGS` (both players), as a `ReadonlySet`; lets a focused control (a Studio lab `<select>`) keep gameplay keys from changing it |
+| `InputSources`                           | Where device state comes from: `window`, `document`, `getGamepads()`. Defaults to the browser; inject for tests                                                                 |
+| `GamepadLike`, `InputDiagnostics`        | The subset of `Gamepad` that is read; the shape `inspect()` returns                                                                                                             |
 
 ### Sampling
 
