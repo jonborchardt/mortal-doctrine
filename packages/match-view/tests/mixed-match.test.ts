@@ -13,8 +13,7 @@ import {
 } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { loadCharacter, sessionOptions } from '../src/index';
-import { PLACEHOLDER_CHARACTER } from '../src/testing';
-import { SECOND_CHARACTER } from './second-character';
+import { PLACEHOLDER_CHARACTER, SECOND_CHARACTER } from '../src/testing';
 
 const placeholder = loadCharacter(PLACEHOLDER_CHARACTER);
 const second = loadCharacter(SECOND_CHARACTER);
