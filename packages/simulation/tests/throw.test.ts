@@ -129,17 +129,24 @@ const thrownOn = (ticks: readonly Tick[]) =>
 
 describe('connect and whiff', () => {
   it('connects on a grounded neutral defender: `throw`, `throw` / `thrown` actions', () => {
-    const ticks = trace(MID(), FORWARD, H + 1);
+    const ticks = trace(MID(), FORWARD, H + 2);
     expect(labels(ticks[H]!.events)).toEqual(['throw', 'stun-start thrown P2']);
     expect(throws(ticks)).toEqual([
       { type: 'throw', frame: H, attacker: 0, defender: 1, move: 'throw' },
     ]);
     expect(actionOf(ticks[H], 0)).toEqual({ kind: 'throw', move: 'throw', frame: 0 });
     expect(actionOf(ticks[H])).toEqual({ kind: 'stun', stun: 'thrown', frames: 0, velocity: null });
-    // A thrown fighter has no hurtboxes; the thrower's throw box is gone with its move.
+    // A thrown fighter has no hurtboxes; on the connect tick the thrower still shows the throw box
+    // that connected (its move's box at its end-of-tick position), and from the next tick none.
     const boxes = combatBoxes(ticks[H]!.state.combat, ticks[H]!.state.fighters);
     expect(boxes[1].hurtboxes).toEqual([]);
-    expect(boxes[0].throw).toBeUndefined();
+    const thrower = ticks[H]!.state.fighters[0];
+    const { box } = MOVE_SET_THROW_DATA;
+    expect(thrower.facing).toBe(1);
+    expect(boxes[0].throw).toEqual({ ...box, x: thrower.x + box.x, y: thrower.y + box.y });
+    const next = combatBoxes(ticks[H + 1]!.state.combat, ticks[H + 1]!.state.fighters);
+    expect(actionOf(ticks[H + 1], 0)).toEqual({ kind: 'throw', move: 'throw', frame: 1 });
+    expect(next[0].throw).toBeUndefined();
   });
 
   it.each([

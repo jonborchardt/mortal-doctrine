@@ -137,8 +137,8 @@ their own. If loading fails, `ready` rejects and `dispose()` still releases the 
 
 **Combat debug overlay.** `screenBoxes` composes `combatBoxes(state.combat, state.fighters)`
 (hurtboxes, active hitboxes, the proximity guard box of a move on the frames it projects, as
-its own kind `proximity`, and a throw move's throw box on its active frames, as its own kind
-`throw`), `projectileBoxes(state.combat)` (each projectile's hitbox, drawn as its owner's
+its own kind `proximity`, and a throw move's throw box on its active frames and on the tick it
+connects, as its own kind `throw`), `projectileBoxes(state.combat)` (each projectile's hitbox, drawn as its owner's
 `hitbox`, after that fighter's own boxes), `pushboxOf(fighter)` (world rectangle: left `fighter.x - width / 2`,
 bottom `fighter.y`) and the renderer's `worldToScreen`: a world box maps to its top-left corner
 `worldToScreen(view, x, y + height)` and its size in sub-units / `SUBUNITS_PER_UNIT` × `view.scale`.
@@ -147,7 +147,8 @@ The overlay draws each box as an opaque 3 px outline in its `BOX_COLOURS` colour
 snapshots only. The throw box alone has a dark casing (`#15131c`, 2 px on each side of its pink
 line, stroked underneath it), so its outline keeps at least 3:1 contrast on any background,
 including the green mid-block prop. The throw box is not told apart by colour alone: it is drawn last (on top),
-only on a throw move's active frames, as one box just in front of the thrower at chest height,
+only on a throw move's active frames and on the tick the throw connects (where it overlaps no
+drawn hurtbox: the thrown fighter has none), as one box just in front of the thrower at chest height,
 and the lab legends name it. The placeholder throw poses (the thrower's swing, the thrown
 fighter's lifted body) can overlap the HUD band; M3's character clips replace them. The caller
 registers it; `mountMatchStage` and `MatchStage.draw` do not. While
