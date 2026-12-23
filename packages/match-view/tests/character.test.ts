@@ -205,12 +205,14 @@ describe('sessionOptions', () => {
   });
 
   /** The mannequin as character "other" with its command list replaced by `change`'s result. */
-  const withCommands = (change: (commands: Record<string, unknown>[]) => unknown[]) =>
+  const withCommands = (
+    change: (commands: Record<string, unknown>[]) => Record<string, unknown>[],
+  ) =>
     loadCharacter(
       broken((copy) => {
         copy.id = 'other';
         const gameplay = copy.gameplay as unknown as { commands: Record<string, unknown>[] };
-        gameplay.commands = change(gameplay.commands) as Record<string, unknown>[];
+        gameplay.commands = change(gameplay.commands);
       }),
     );
   const ids = (commands: readonly { id: string }[]) => commands.map(({ id }) => id);
@@ -236,6 +238,7 @@ describe('sessionOptions', () => {
     const reordered = withCommands((commands) =>
       commands.map((command) => Object.fromEntries(Object.entries(command).reverse())),
     );
+    // Guard: the authored keys start with `id`, so reversing them really changes the order.
     expect(Object.keys(MANNEQUIN_CHARACTER.gameplay.commands[0]!)[0]).toBe('id');
     expect(ids(sessionOptions([LOADED, reordered]).commands)).toEqual(
       ids(LOADED.gameplay.commands),

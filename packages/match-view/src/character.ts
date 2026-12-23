@@ -179,10 +179,11 @@ export function sessionOptions(characters: readonly [LoadedCharacter, LoadedChar
   const byId = new Map(one.commands.map((command) => [command.id, command]));
   const commands = [...one.commands];
   for (const command of two.commands) {
-    const own = byId.get(command.id);
-    if (own === undefined) commands.push(command);
     // Parsed Zod output has a deterministic key order, so its JSON compares definitions.
-    else if (JSON.stringify(own) !== JSON.stringify(command)) {
+    const own = byId.get(command.id);
+    if (own === undefined) {
+      commands.push(command);
+    } else if (JSON.stringify(own) !== JSON.stringify(command)) {
       throw new Error(
         `sessionOptions: characters "${oneId}" and "${twoId}" define command "${command.id}" differently`,
       );
