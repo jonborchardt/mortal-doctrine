@@ -310,6 +310,11 @@ mount.dispose();
   unknown keys including `manifest`); `sessionOptions`: the mannequin twice starts where
   `SESSION_OPTIONS` does, two characters' movement and combat land on their own players, and
   unequal command lists throw; and the texture check, passing and naming two attachments.
+- `tests/second-character.test.ts` is the M3 dry run with a character that is not the mannequin
+  (`tests/second-character.ts`, test data only: 12 bones with a tail, two commands and three
+  moves of its own): it loads, also from JSON text, starts every move and hits in a scripted
+  run, replays and restores mid-move to the same states, is posed by `poseFor` and
+  `createPresenter` over every bone (the tail moves) and passes the texture check.
 - `tests/pose.test.ts` covers the placeholder fixture (valid move set, unique command ids) and
   the placeholder table through `fighterClip` and `fighterPose`: `clipCoverage` reports nothing
   for the fixture move set, each move clip's id is its move id and there is no other move clip,

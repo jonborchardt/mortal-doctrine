@@ -12,6 +12,7 @@ import {
   serializeState,
   step,
   type SimulationEvent,
+  type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
 import { SESSION } from '../src/labs/fighters';
@@ -33,6 +34,10 @@ function restoreFrames(count: number): Set<number> {
   return frames;
 }
 
+/** Whether a fighter of `state` has a running timed mode (a non-empty `stateTimers`). */
+const runningTimers = (state: SimulationState): boolean =>
+  state.combat.some(({ stateTimers }) => Object.keys(stateTimers ?? {}).length > 0);
+
 // The run is simulated three times (live, restored, replayed) with a state hash per tick, which
 // takes longer than Vitest's 5 s default on a loaded CI runner.
 it(
@@ -46,11 +51,14 @@ it(
     session.record();
     const hashes: string[] = [];
     const events: (readonly SimulationEvent[])[] = [];
+    // The first frame whose state (after the previous tick) has a timed mode running.
+    let timed: number | undefined;
     for (let frame = 0; frame < FRAMES; frame++) {
       const [tick] = session.step();
       if (!tick) throw new Error(`no tick ran at frame ${frame}`);
       hashes.push(hashState(tick.state));
       events.push(tick.events);
+      if (timed === undefined && runningTimers(tick.state)) timed = frame + 1;
     }
     session.stop();
     const finalHash = hashes.at(-1);
@@ -89,11 +97,24 @@ it(
     const expected = [...SESSION_OPTIONS.combat[0].moves.map(({ id }) => id), 'fury-jab'];
     expect([...started].sort()).toEqual(expected.sort());
 
-    // The same run again, serialized and restored at seeded random frames.
-    const restores = restoreFrames(RESTORES);
+    // The same run again, serialized and restored at seeded random frames and, since ticket 0549,
+    // on the first frame a timed mode (a `stateTimers` entry) runs.
+    const seeded = restoreFrames(RESTORES);
+    if (timed === undefined) throw new Error('no timed mode ran in the soak');
+    const restores = new Set([...seeded, timed]);
+    let timedRestores = 0;
     let state = createInitialState(SESSION);
     for (let frame = 0; frame < FRAMES; frame++) {
-      if (restores.has(frame)) state = deserializeState(serializeState(state));
+      if (restores.has(frame)) {
+        const restored = deserializeState(serializeState(state));
+        if (runningTimers(state)) {
+          timedRestores++;
+          expect(restored.combat.map((fighter) => fighter.stateTimers)).toEqual(
+            state.combat.map((fighter) => fighter.stateTimers),
+          );
+        }
+        state = restored;
+      }
       const result = step(state, script(frame));
       state = result.state;
       if (hashState(state) !== hashes[frame]) {
@@ -104,6 +125,7 @@ it(
         expect(result.events, `events of tick ${frame}`).toEqual(events[frame]);
       }
     }
+    expect(timedRestores).toBeGreaterThan(0);
 
     // The recording, through its export format, replays without a desync to the same state.
     const recording = session.replay;
@@ -118,7 +140,8 @@ it(
 
     console.log(
       `integration soak: ${FRAMES} frames, ${events.flat().length} events, ` +
-        `${RESTORES} restores at frames ${[...restores].sort((a, b) => a - b).join(' ')}, ` +
+        `${RESTORES} restores at frames ${[...seeded].sort((a, b) => a - b).join(' ')}, ` +
+        `${timedRestores} restores in a timed mode (the added one at frame ${timed}), ` +
         `${replay.checksums.length} replay checksums, final hash ${finalHash}`,
     );
   },
