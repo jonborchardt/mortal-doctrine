@@ -13,8 +13,7 @@ import {
 } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { loadCharacter, sessionOptions } from '../src/index';
-import { MANNEQUIN_CHARACTER } from '../src/testing';
-import { SECOND_CHARACTER } from './second-character';
+import { MANNEQUIN_CHARACTER, SECOND_CHARACTER } from '../src/testing';
 
 const mannequin = loadCharacter(MANNEQUIN_CHARACTER);
 const second = loadCharacter(SECOND_CHARACTER);

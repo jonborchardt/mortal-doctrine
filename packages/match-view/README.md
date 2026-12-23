@@ -52,6 +52,7 @@ its clips remain the caller's, content); round timer, names and portraits in the
 | `MANNEQUIN_CHARACTER` (`./testing`)                                          | The full mannequin character definition: the simulation fixture `GAMEPLAY_CHARACTER` plus the mannequin rig with its drawn limbs and the clip data `CLIPS` is built from, as authored data. `loadCharacter` gives back `CLIPS`; `STAGE.characters` is it loaded. `@mortal-doctrine/character-mannequin` extends it by one conditional move as `MANNEQUIN`.                    |
 | `fighterClip`, `fighterPose` (`./testing`)                                   | The placeholder pose mapping: `clipFor` and `poseFor` over `CLIPS`, as `(state, player)`.                                                                                                                                                                                                                                                                                     |
 | `PRESENTATION`, `STAGE`, `toneAudio(context)` (`./testing`)                  | Ready-made options for `createPresenter` (add `audio`, `draw`), `mountMatchStage` (the mannequin, `MANNEQUIN_CHARACTER` loaded, for both players), and `createAudioPlayer` (add `gestureTarget`).                                                                                                                                                                             |
+| `SECOND_CHARACTER` and its run (`./testing`)                                 | The M3 dry-run character that is not the mannequin (id `tailed`, test data): a 12-bone rig with a tail (`TAIL_BONES`), slots `tail`, `body`, `head`, three moves (`SECOND_MOVES`), a scripted run (`SECOND_SCRIPT`, `SECOND_FRAMES`). The Studio serves its textures at `/content/character-tailed/`.                                                                         |
 | `EFFECTS`, `EFFECT_MAPPING`, `CUES` (`./testing`)                            | The placeholder match's effect definitions, event → effect mapping and audio cues (see "Placeholder combat presentation"). `STAGE.effects` and `toneAudio` carry them.                                                                                                                                                                                                        |
 
 ## Rules
@@ -326,8 +327,8 @@ mount.dispose();
   merged list. Each player starts only its own character's moves, and a run restored mid-way
   through its state JSON gives the same events and states.
 - `tests/second-character.test.ts` is the M3 dry run with a character that is not the mannequin
-  (`tests/second-character.ts`, test data only: 12 bones with a tail, two commands and three
-  moves of its own): it loads, also from JSON text, starts every move and hits in a scripted
+  (`SECOND_CHARACTER` from `./testing`, in `src/second-character.ts`, test data only: 12 bones
+  with a tail, two commands and three moves of its own): it loads, also from JSON text, starts every move and hits in a scripted
   run, replays and restores mid-move to the same states, is posed by `poseFor` and
   `createPresenter` over every bone (the tail moves) and passes the texture check.
 - `tests/pose.test.ts` covers the placeholder fixture (valid move set, unique command ids) and

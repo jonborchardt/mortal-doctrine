@@ -294,6 +294,11 @@ contract is missing something: raise a separate ticket.
   seed are its placeholder fixture. Its recordings name the characters; the
   lab's record / playback session (`apps/studio/src/labs/integration/session.ts`) also runs headless in the Studio's Node tests,
   including a soak of ten simulated minutes (`apps/studio/tests/integration-soak.test.ts`).
+- The Match Stage Lab (`/labs/match-stage`) draws, with the production `mountMatchStage`, the
+  M3 dry-run character that is not the mannequin (`SECOND_CHARACTER` from
+  `@mortal-doctrine/match-view/testing`, textures from the Studio fixture
+  `/content/character-tailed/`) as player 0 next to the mannequin, at frame 0 of their mixed
+  session. Static: no input, stepping or controls.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, with both fighters from

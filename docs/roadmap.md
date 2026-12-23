@@ -178,7 +178,8 @@ M3.09 as built ([M4 readiness](#m4-readiness)): tests and docs only, no runtime 
 Studio soak also restores on the first frame a timed mode runs (its 24 seeded restores, event
 count and final hash unchanged), and the mirror and replay tests assert a `state-change` and a
 `fury-jab` start inside the windows they compare. A throwaway second character
-(`packages/match-view/tests/second-character.ts`: 12 bones with a tail, two commands and three
+(`packages/match-view/src/second-character.ts`, exported as `SECOND_CHARACTER` from
+`@mortal-doctrine/match-view/testing`: 12 bones with a tail, two commands and three
 moves of its own) loads with `loadCharacter`, fights a scripted run headless, restores mid-move
 and is posed by `poseFor` and `createPresenter` over every bone, with no engine change. The
 frame budget with package-loaded fighters is in
@@ -302,7 +303,7 @@ game and the labs load.
 | Mixed match of two different characters | done   | `sessionOptions` merges the two command lists by id (#557); `packages/match-view/tests/mixed-match.test.ts`: the mannequin against the second character, each starts its own moves, restored mid-run equal                                                                |
 | Character Lab (axe)                     | done   | #547; `e2e/studio-character-axe.spec.ts`, `e2e/studio-character.spec.ts` (screenshots); polish #563                                                                                                                                                                       |
 | Authoring workflow                      | done   | Edits of a package's definition show live in the Character and Animation Labs, selection in the URL (#548); [Adding a character](development.md#adding-a-character)                                                                                                       |
-| Second-character dry run                | done   | `second-character.test.ts`: a non-mannequin definition (12 bones vs the mannequin's 14, a tail chain, its own commands and three moves) loads, starts every move, hits, replays and restores mid-move equal, and is posed over every bone. Headless only: drawing it #565 |
+| Second-character dry run                | done   | `second-character.test.ts`: a non-mannequin definition (12 bones vs the mannequin's 14, a tail chain, own commands, three moves) loads, starts every move, hits, replays and restores mid-move equal, is posed over every bone; drawn in `e2e/studio-match-stage.spec.ts` |
 | Engine free of the mannequin package    | done   | `pnpm check:boundaries`: `Dependency boundaries OK (21 workspace packages).`; `git grep -n "character-mannequin" -- "packages/*/src/**"` prints only two comments: `packages/match-view/src/testing.ts:3` and `packages/match-view/src/testing.ts:242`                    |
 | Determinism through the definition      | done   | `integration-soak.test.ts` (36,037 frames, 24 seeded restores plus one in a timed mode, replay to the same hash), `integration-mirror.test.ts`, `integration-replay.test.ts`, all run from `SESSION`                                                                      |
 | Frame budget                            | done   | [development.md](development.md#m3-integration-2026-12-22-combat-sandbox): 60 FPS, frame CPU median 1.35 ms; the bench fight row doubled since M2, not investigated: #561                                                                                                 |
@@ -317,8 +318,6 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 
 - **#560**, **#558** Move the mannequin's data out of the engine fixtures into
   `characters/mannequin`; **#564** what a new character starts from.
-- **#565** Draw a non-mannequin character with `mountMatchStage` in a browser test (the dry run
-  is headless).
 - **#561** Re-baseline (or explain) the `pnpm bench` move-set fight row.
 - **#563** Character Lab polish.
 
