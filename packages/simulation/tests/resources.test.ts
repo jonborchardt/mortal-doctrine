@@ -6,9 +6,15 @@
 // On the combat slice alone: packages/combat/tests/resources.test.ts.
 import { setResource } from '@mortal-doctrine/combat';
 import {
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  CHAIN_LIGHT,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
   MOVE_SET_RESOURCES,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
 } from '@mortal-doctrine/combat/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
@@ -25,11 +31,23 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, DOWN, A1, A2, A3, A4 } = InputBit;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -299,7 +317,7 @@ describe('the super cancel and the costed cancel', () => {
 describe('determinism and restore', () => {
   /** Player 0 starts with 60 meter. */
   const RICH = {
-    ...MOVE_SET_COMBAT_DATA,
+    ...FIGHTER,
     resources: [
       { id: 'meter', max: 100, start: 60 },
       { id: 'focus', max: 3, start: 1 },
@@ -307,8 +325,8 @@ describe('determinism and restore', () => {
   };
   const SESSION_OPTIONS = {
     seed: 326,
-    commands: MOVE_SET_COMMANDS,
-    combat: [RICH, MOVE_SET_COMBAT_DATA],
+    commands: COMMANDS,
+    combat: [RICH, FIGHTER],
   } satisfies InitialStateOptions;
   /**
    * Player 1 walks back to the wall (0..24) and player 0 walks in (0..126). Its lunge (A4 on 130)

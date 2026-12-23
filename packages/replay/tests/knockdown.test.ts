@@ -2,7 +2,16 @@
 // a knockdown on landing, a sweep and a buffered reversal on wake-up gives the same state hash on
 // every frame when it runs live, when it is restored from serialized state on every tick and
 // when its recording is played back.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  CHAIN_LIGHT,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_SWEEP,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createSimulationRunner,
@@ -23,13 +32,25 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_SWEEP,
+  MOVE_SET_LAUNCHER,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, LEFT, DOWN, A1, A3, A6 } = InputBit;
 
 const OPTIONS = {
   seed: 322,
   arena: { width: 20_000 },
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 /**

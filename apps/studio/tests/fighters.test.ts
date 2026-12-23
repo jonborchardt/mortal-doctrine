@@ -1,13 +1,9 @@
-// The labs' fighters come from the mannequin character package (ticket 0546): the sessions they
-// build start where the placeholder fixture's did, and the Integration Lab's recordings name the
-// characters.
-import {
-  PLAYGROUND_SESSION_OPTIONS,
-  SEED,
-  SESSION_OPTIONS,
-} from '@mortal-doctrine/match-view/testing';
+// The labs' fighters come from the mannequin character package (ticket 0546): their sessions are
+// built from it, and the Integration Lab's recordings name the characters.
+import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
+import { SEED } from '@mortal-doctrine/match-view/testing';
 import { deserializeReplay, serializeReplay } from '@mortal-doctrine/replay';
-import { createInitialState, serializeState } from '@mortal-doctrine/simulation';
+import { createInitialState } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
 import { CHARACTERS, PLAYGROUND_SESSION, SESSION } from '../src/labs/fighters';
 import { createSession, scriptedInputs } from '../src/labs/integration/session';
@@ -17,25 +13,22 @@ it('builds both fighters from the mannequin package', () => {
   expect(CHARACTERS[0].manifestUrl).toBe('/content/character-mannequin/manifest.json');
 });
 
-it('starts the Integration Lab and the sandbox where the placeholder sessions started', () => {
-  // The mannequin is the placeholder fixture plus its `fury-jab` (ticket 0547): with that move
-  // list on both sides, the sessions start from the same state.
-  const moves = SESSION.combat[0].moves;
-  const fixtureIds = SESSION_OPTIONS.combat[0].moves.map(({ id }) => id);
-  expect(moves.map(({ id }) => id).filter((id) => !fixtureIds.includes(id))).toEqual(['fury-jab']);
-  // The other 17 are the fixture's, unchanged and in order.
-  expect(moves.filter(({ id }) => id !== 'fury-jab')).toEqual(SESSION_OPTIONS.combat[0].moves);
-  const withMoves = (options: typeof SESSION_OPTIONS | typeof PLAYGROUND_SESSION_OPTIONS) => ({
-    ...options,
-    combat: [
-      { ...options.combat[0], moves },
-      { ...options.combat[1], moves },
-    ] as const,
+it('builds the Integration Lab session and the sandbox playground from the mannequin', () => {
+  const { gameplay } = CHARACTERS[0];
+  expect(SESSION).toEqual({
+    seed: SEED,
+    commands: gameplay.commands,
+    movement: [gameplay.movement, gameplay.movement],
+    combat: [gameplay.combat, gameplay.combat],
   });
-  const initial = (options: Parameters<typeof createInitialState>[0]) =>
-    serializeState(createInitialState(options));
-  expect(initial(SESSION)).toBe(initial(withMoves(SESSION_OPTIONS)));
-  expect(initial(PLAYGROUND_SESSION)).toBe(initial(withMoves(PLAYGROUND_SESSION_OPTIONS)));
+  // The package's eighteen moves, in its order.
+  const ids = MANNEQUIN.gameplay.combat.moves.map(({ id }) => id);
+  expect(ids).toHaveLength(18);
+  expect(SESSION.combat[0].moves.map(({ id }) => id)).toEqual(ids);
+  // The playground: the same session with free-play rules on both fighters.
+  const playground = { ...gameplay.combat, refillOnComboEnd: true, airBlock: true };
+  expect(PLAYGROUND_SESSION).toEqual({ ...SESSION, combat: [playground, playground] });
+  expect(() => createInitialState(PLAYGROUND_SESSION)).not.toThrow();
 });
 
 it("records the characters' ids in the Integration Lab's replays", () => {

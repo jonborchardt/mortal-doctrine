@@ -19,14 +19,33 @@ import {
   type CombatSlice,
   type FighterCombatData,
 } from '../src/index';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_OVERHEAD } from '../src/testing';
+import {
+  MOVE_SET_HEAVY,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_LOW,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetFighter,
+} from '../src/testing';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LOW,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_OVERHEAD,
+);
 
 const { LEFT, RIGHT, DOWN } = InputBit;
 
 const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
   result.error?.issues.map((issue) => issue.path.join('.'));
 
-const AIR_BLOCK: FighterCombatData = { ...MOVE_SET_COMBAT_DATA, airBlock: true };
+const AIR_BLOCK: FighterCombatData = { ...FIGHTER, airBlock: true };
 const P0: CombatFighter = { x: 40_000, y: 0, grounded: true, crouching: false, facing: 1 };
 /** 6000 in front of player 0 and 2500 up: its airborne hurtbox (4500..) is in the heavy's box. */
 const AIRBORNE: CombatFighter = {
@@ -57,7 +76,7 @@ function slice(
   p1: CombatAction,
   data: FighterCombatData = AIR_BLOCK,
 ): CombatSlice {
-  const [a, b] = initialCombat([MOVE_SET_COMBAT_DATA, data]);
+  const [a, b] = initialCombat([FIGHTER, data]);
   return combatSliceSchema.parse([
     { ...a, action: p0 },
     { ...b, action: p1 },
@@ -79,7 +98,7 @@ describe('schema', () => {
   it('accepts the optional flags and existing data without them', () => {
     expect(fighterCombatDataSchema.parse(AIR_BLOCK)).toEqual(AIR_BLOCK);
     expect(fighterCombatDataSchema.parse({ ...AIR_BLOCK, airBlock: false }).airBlock).toBe(false);
-    expect('airBlock' in fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toBe(false);
+    expect('airBlock' in fighterCombatDataSchema.parse(FIGHTER)).toBe(false);
     expect(moveSchema.parse(MOVE_SET_OVERHEAD).airUnblockable).toBe(true);
     expect(moveSchema.parse({ ...MOVE_SET_OVERHEAD, airUnblockable: false })).toMatchObject({
       airUnblockable: false,
@@ -116,11 +135,11 @@ describe('who blocks in the air', () => {
   it('a neutral airborne fighter holding back, when its own data has `airBlock`', () => {
     expect(types(slice(HEAVY, NEUTRAL), RIGHT)).toEqual(['block', 'stun-start air-blockstun']);
     // Off, absent or `false`: the hit of before.
-    for (const data of [MOVE_SET_COMBAT_DATA, { ...AIR_BLOCK, airBlock: false }]) {
+    for (const data of [FIGHTER, { ...AIR_BLOCK, airBlock: false }]) {
       expect(types(slice(HEAVY, NEUTRAL, data), RIGHT)).toEqual(['hit', 'stun-start air', 'combo']);
     }
     // The attacker's flag is not the defender's.
-    const [a, b] = initialCombat([AIR_BLOCK, MOVE_SET_COMBAT_DATA]);
+    const [a, b] = initialCombat([AIR_BLOCK, FIGHTER]);
     expect(types([{ ...a, action: HEAVY }, b], RIGHT)).toEqual(['hit', 'stun-start air', 'combo']);
   });
 

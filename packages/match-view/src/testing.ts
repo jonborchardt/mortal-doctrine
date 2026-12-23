@@ -1,14 +1,7 @@
 // Public test fixtures (`@mortal-doctrine/match-view/testing`): the placeholder match, built
 // from the other packages' fixtures. For tests and labs. `apps/game` imports it too for the
-// camera, effects, cues and seed, and `@mortal-doctrine/character-mannequin` re-exports the
-// mannequin from it (see `docs/testing.md`); no other production code may.
-import {
-  defineClip,
-  key,
-  loadClip,
-  type AnimatedPose,
-  type Clip,
-} from '@mortal-doctrine/animation';
+// camera, effects, cues and seed (see `docs/testing.md`); no other production code may.
+import { defineClip, key, type AnimatedPose, type Clip } from '@mortal-doctrine/animation';
 import {
   BLOCKSTUN_CROUCHING,
   BLOCKSTUN_STANDING,
@@ -18,9 +11,7 @@ import {
   HITSTUN_STANDING,
   KNOCKED_DOWN,
   LANDING,
-  MOVE_CLIPS,
   RAISE_STAFF,
-  THROW_CLIPS,
   THROWN,
   WAKE_UP,
   WALK_CYCLE,
@@ -31,11 +22,9 @@ import type { AudioContextLike, AudioPlayerOptions, CueDefinition } from '@morta
 import { createToneBuffers, FIXTURE_CUES } from '@mortal-doctrine/audio/testing';
 import type { CameraConfig } from '@mortal-doctrine/camera';
 import { FIXTURE_CAMERA_CONFIG } from '@mortal-doctrine/camera/testing';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
-import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
+import { moveFrames } from '@mortal-doctrine/combat';
 import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
-import { extendRig, type RigData } from '@mortal-doctrine/rig';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
   createInitialState,
@@ -47,31 +36,25 @@ import { loadCharacter, type FullCharacterDefinitionData } from './character';
 import { clipFor, poseFor } from './clip-table';
 import type { ClipTable, MatchStageOptions, PresenterOptions } from './index';
 
-/** The fixture every placeholder match starts from: both fighters carry the fixture move set. */
+const { gameplay } = GAMEPLAY_CHARACTER;
+
+/**
+ * The fixture every placeholder match starts from: both fighters are the simulation fixture
+ * `GAMEPLAY_CHARACTER`, a small placeholder fighter.
+ */
 export const SEED = 1_180_199;
 export const SESSION_OPTIONS = {
   seed: SEED,
-  commands: [...GENERIC_COMMANDS, ...MOVE_SET_COMMANDS],
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
-} as const satisfies InitialStateOptions;
-
-const PLAYGROUND_COMBAT_DATA = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true, airBlock: true };
-/**
- * `SESSION_OPTIONS` for free play, the fixture for tests of the playground rules: each fighter's
- * health refills when a combo against it ends, so play never stops, and air blocking is on.
- * The Combat Sandbox runs `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts`.
- */
-export const PLAYGROUND_SESSION_OPTIONS = {
-  ...SESSION_OPTIONS,
-  combat: [PLAYGROUND_COMBAT_DATA, PLAYGROUND_COMBAT_DATA],
+  commands: gameplay.commands,
+  combat: [gameplay.combat, gameplay.combat],
 } as const satisfies InitialStateOptions;
 
 export const ARENA = parseArena(PLACEHOLDER_ARENA);
 /**
  * The arena supplies the camera's visual bounds. The headroom covers the airborne mannequin
  * pose: the raised hand (`grip-right`) is 199 world units above the feet
- * (`tests/headroom.test.ts`) and the 56-unit staff sprite, held 45° from upright, ends about
- * 238 above them.
+ * (`characters/mannequin/tests/headroom.test.ts`) and the 56-unit staff sprite, held 45° from
+ * upright, ends about 238 above them.
  */
 export const CAMERA_CONFIG: CameraConfig = {
   ...FIXTURE_CAMERA_CONFIG,
@@ -115,28 +98,64 @@ export const CUES: readonly CueDefinition[] = [
   { id: 'block', bus: 'sfx', variations: ['block-clack'], events: ['block'] },
 ];
 
+const STAFF = { 'held-right': [{ frame: 0, attachment: 'staff' }] };
+/** A placeholder clip of `frames` frames: the right arm, staff in hand, swings to `to` degrees. */
+const swing = (id: string, frames: number, to: number) =>
+  defineClip(id, frames, {
+    bones: { 'upper-arm-right': { rotation: [key(0, -150), key(frames, to)] } },
+    attachments: STAFF,
+  });
+
 /**
- * The placeholder clip table: the animation fixtures' clips, moves by move id (`MOVE_CLIPS`) and
- * throw sequences by move id (`THROW_CLIPS`).
+ * The full placeholder character definition: the simulation gameplay fixture plus the rig
+ * fixture `MANNEQUIN_RIG` (no drawn limbs) and, as authored data, one placeholder clip per move,
+ * as long as the move, one per throw sequence, and the animation fixtures' stun and neutral
+ * clips. `loadCharacter` accepts it. Not a character package's data: no app serves a manifest
+ * for it, so a stage that is drawn passes its own `characters`.
  */
-export const CLIPS: ClipTable = {
-  moves: new Map(Object.entries(MOVE_CLIPS).map(([id, data]) => [id, loadClip(data)])),
-  hitstun: { standing: loadClip(HITSTUN_STANDING), crouching: loadClip(HITSTUN_CROUCHING) },
-  blockstun: { standing: loadClip(BLOCKSTUN_STANDING), crouching: loadClip(BLOCKSTUN_CROUCHING) },
-  airStun: loadClip(HITSTUN_AIR),
-  landing: loadClip(LANDING),
-  falling: loadClip(FALLING),
-  down: loadClip(KNOCKED_DOWN),
-  wakeup: loadClip(WAKE_UP),
-  throws: new Map(Object.entries(THROW_CLIPS).map(([id, data]) => [id, loadClip(data)])),
-  thrown: loadClip(THROWN),
-  idle: loadClip(defineClip('idle', 1, {})),
-  walk: loadClip(WALK_CYCLE),
-  crouch: loadClip(
-    defineClip('crouch', 1, { bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } } }),
-  ),
-  air: loadClip(RAISE_STAFF),
-};
+export const PLACEHOLDER_CHARACTER = {
+  ...GAMEPLAY_CHARACTER,
+  presentation: {
+    rig: MANNEQUIN_RIG,
+    clips: {
+      moves: Object.fromEntries(
+        gameplay.combat.moves.map((move) => [move.id, swing(move.id, moveFrames(move), -90)]),
+      ),
+      hitstun: { standing: HITSTUN_STANDING, crouching: HITSTUN_CROUCHING },
+      blockstun: { standing: BLOCKSTUN_STANDING, crouching: BLOCKSTUN_CROUCHING },
+      airStun: HITSTUN_AIR,
+      landing: LANDING,
+      falling: FALLING,
+      down: KNOCKED_DOWN,
+      wakeup: WAKE_UP,
+      // The forward throw swings the arm down in front, the back throw up and over.
+      throws: Object.fromEntries(
+        gameplay.combat.moves.flatMap((move) =>
+          move.throw
+            ? [
+                [
+                  move.id,
+                  swing(`${move.id}-sequence`, move.throw.frames, move.throw.x > 0 ? -90 : 90),
+                ],
+              ]
+            : [],
+        ),
+      ),
+      thrown: THROWN,
+      idle: defineClip('idle', 1, {}),
+      walk: WALK_CYCLE,
+      crouch: defineClip('crouch', 1, {
+        bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } },
+      }),
+      air: RAISE_STAFF,
+    },
+  },
+} satisfies FullCharacterDefinitionData;
+
+const PLACEHOLDER_LOADED = loadCharacter(PLACEHOLDER_CHARACTER);
+
+/** The placeholder clip table: `PLACEHOLDER_CHARACTER`'s clips, loaded. */
+export const CLIPS: ClipTable = PLACEHOLDER_LOADED.clips;
 
 export { fighterActivity } from './clip-table';
 
@@ -160,93 +179,17 @@ export const PRESENTATION = {
   pose: fighterPose,
 } as const satisfies Partial<PresenterOptions>;
 
-const LIMB_BONES = [
-  'upper-arm-left',
-  'forearm-left',
-  'upper-arm-right',
-  'forearm-right',
-  'thigh-left',
-  'thigh-right',
-  'shin-left',
-  'shin-right',
-  'pelvis',
-  'hips',
-];
-
 /**
- * The mannequin's drawn limbs: one slot each on its arms, hips, thighs and shins, behind the
- * body. Without them the staff floats at the hand and the lowest drawn part is the spine, 110
- * world units above the feet. `pelvis` is the hip joint cover: a bone pointing down from the
- * hip pivot, whose part hides the thighs' tops as they turn (a sprite starts at its bone's
- * pivot, so the `hips` part cannot reach below it).
- */
-const LIMBS: RigData = {
-  schemaVersion: 1,
-  id: 'limbs',
-  bones: [
-    {
-      id: 'pelvis',
-      parent: 'hips',
-      translation: { x: 0, y: 0 },
-      rotation: 180,
-      scale: { x: 1, y: 1 },
-      length: 8,
-    },
-  ],
-  slots: LIMB_BONES.map((bone, index) => ({
-    id: bone,
-    bone,
-    drawOrder: index - LIMB_BONES.length,
-    attachment: `${bone}-plain`,
-  })),
-  attachments: LIMB_BONES.map((slot) => ({ id: `${slot}-plain`, slot })),
-  anchors: [],
-};
-
-/**
- * The full mannequin character definition: the simulation gameplay fixture plus the mannequin
- * rig with its drawn limbs (arms, hips and legs, so the figure stands on its origin and the staff
- * is held at the end of its right arm) and the clip data `CLIPS` is built from, in their
- * authored form. `loadCharacter` accepts it.
- */
-export const MANNEQUIN_CHARACTER = {
-  ...GAMEPLAY_CHARACTER,
-  presentation: {
-    rig: extendRig(MANNEQUIN_RIG, LIMBS),
-    clips: {
-      moves: MOVE_CLIPS,
-      hitstun: { standing: HITSTUN_STANDING, crouching: HITSTUN_CROUCHING },
-      blockstun: { standing: BLOCKSTUN_STANDING, crouching: BLOCKSTUN_CROUCHING },
-      airStun: HITSTUN_AIR,
-      landing: LANDING,
-      falling: FALLING,
-      down: KNOCKED_DOWN,
-      wakeup: WAKE_UP,
-      throws: THROW_CLIPS,
-      thrown: THROWN,
-      idle: defineClip('idle', 1, {}),
-      walk: WALK_CYCLE,
-      crouch: defineClip('crouch', 1, {
-        bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } },
-      }),
-      air: RAISE_STAFF,
-    },
-  },
-} as const satisfies FullCharacterDefinitionData;
-
-const MANNEQUIN_LOADED = loadCharacter(MANNEQUIN_CHARACTER);
-
-/**
- * `mountMatchStage` options for the placeholder match: the mannequin (`MANNEQUIN_CHARACTER`,
- * loaded) for both players. The arena manifest is the Studio fixture
- * (`apps/studio/public/fixtures`) and the mannequin's is `/content/character-mannequin/`, which
- * the page's own origin must serve.
+ * `mountMatchStage` options for the placeholder match: the viewport, the arena, its manifest (the
+ * Studio fixture, `apps/studio/public/fixtures`) and the effects. `characters` is
+ * `PLACEHOLDER_CHARACTER` loaded, for both players, which has no assets: the apps and labs
+ * replace it with their character packages' (`{ ...STAGE, characters }`).
  */
 export const STAGE: MatchStageOptions = {
   viewport: CAMERA_CONFIG.viewport,
   arena: ARENA,
   arenaManifest: '/fixtures/arena/manifest.json',
-  characters: [MANNEQUIN_LOADED, MANNEQUIN_LOADED],
+  characters: [PLACEHOLDER_LOADED, PLACEHOLDER_LOADED],
   effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
 };
 

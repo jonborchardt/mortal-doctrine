@@ -4,7 +4,16 @@
 // symmetry, and determinism with restore on every tick. The pure rules and the schema are in
 // packages/combat/tests/bounce.test.ts.
 import type { FighterCombatData } from '@mortal-doctrine/combat';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_GROUND_BOUNCE,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_WALL_BOUNCE,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
@@ -21,12 +30,24 @@ import {
 import type { InputProvider } from '../src/runner';
 import { sorted } from './sorted-events';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_WALL_BOUNCE,
+  MOVE_SET_GROUND_BOUNCE,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { DOWN, A2, A3, A4, A6 } = InputBit;
 const WIDTH = 96_000;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -231,8 +252,8 @@ describe('juggle limit', () => {
   });
 
   it('with `maxAirHits` reached it still rebounds, is not hit again and lands into down', () => {
-    const limited: FighterCombatData = { ...MOVE_SET_COMBAT_DATA, maxAirHits: 1 };
-    const state = at(75_000, 82_000, { ...OPTIONS, combat: [limited, MOVE_SET_COMBAT_DATA] });
+    const limited: FighterCombatData = { ...FIGHTER, maxAirHits: 1 };
+    const state = at(75_000, 82_000, { ...OPTIONS, combat: [limited, FIGHTER] });
     const ticks = trace(state, crouchPress(A4, more), 110);
     expect(timeline(ticks)).toEqual([
       '8: hit, stun-start falling P2',

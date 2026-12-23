@@ -1,6 +1,18 @@
 // Public test fixtures (`@mortal-doctrine/simulation/testing`). For tests, benchmarks and labs;
 // production code must not import this entry point.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  CHAIN_LIGHT,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_THROW,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
 import { DEFAULT_MOVEMENT_PARAMETERS } from '@mortal-doctrine/movement';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
@@ -21,17 +33,32 @@ export const P1_LEFT: FrameInputs = [InputBit.LEFT, 0];
 /** Non-default seed and capacity, so tests notice anything that ignores the options. */
 export const SEEDED_OPTIONS: InitialStateOptions = { seed: 0x9e37_79b9, historyCapacity: 8 };
 
+const PLACEHOLDER_FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_THROW,
+);
+
 /**
- * A gameplay-only character definition (no `presentation`): the fixture move set with its
- * commands after the generic ones, and the default movement parameters.
+ * A gameplay-only character definition (no `presentation`), the placeholder fighter of the engine
+ * tests: nine move-set pieces (the light, heavy, special and super chain, the fireball, the jump
+ * attack, the overhead and the two throws) on `moveSetFighter`, their commands after the generic
+ * ones, and the default movement parameters. No character package's data: the mannequin is
+ * `@mortal-doctrine/character-mannequin`.
  */
 export const GAMEPLAY_CHARACTER = {
   schemaVersion: 1,
-  id: 'mannequin',
-  name: 'Mannequin',
+  id: 'placeholder',
+  name: 'Placeholder',
   gameplay: {
-    combat: MOVE_SET_COMBAT_DATA,
-    commands: [...GENERIC_COMMANDS, ...MOVE_SET_COMMANDS],
+    combat: PLACEHOLDER_FIGHTER,
+    commands: [...GENERIC_COMMANDS, ...moveSetCommands(PLACEHOLDER_FIGHTER)],
     movement: DEFAULT_MOVEMENT_PARAMETERS,
   },
 } as const satisfies CharacterDefinitionData;

@@ -1,11 +1,27 @@
+// The placeholder camera's headroom (`CAMERA_CONFIG`, the framing the game and the labs use)
+// against the mannequin: its airborne poses stay below the viewport top.
 import { visibleSpan } from '@mortal-doctrine/camera';
+import {
+  createPresenter,
+  loadCharacter,
+  poseFor,
+  sessionOptions,
+} from '@mortal-doctrine/match-view';
+import { CAMERA_CONFIG } from '@mortal-doctrine/match-view/testing';
 import { worldToScreen } from '@mortal-doctrine/renderer';
 import { evaluate } from '@mortal-doctrine/rig';
 import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/sim-core';
-import { step } from '@mortal-doctrine/simulation';
+import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
-import { createPresenter } from '../src/index';
-import { CAMERA_CONFIG, fighterPose, PRESENTATION, STAGE } from '../src/testing';
+import { MANNEQUIN } from '../src/index';
+
+const LOADED = loadCharacter(MANNEQUIN);
+const fighterPose = (state: SimulationState, player: 0 | 1) => poseFor(LOADED.clips, state, player);
+const PRESENTATION = {
+  camera: CAMERA_CONFIG,
+  initial: createInitialState(sessionOptions([LOADED, LOADED])),
+  pose: fighterPose,
+};
 
 const { LEFT, RIGHT, UP, A2 } = InputBit;
 // Floating-point slack, in pixels.
@@ -47,7 +63,7 @@ describe('placeholder camera headroom', () => {
       for (const player of [0, 1] as const) {
         const fighter = state.fighters[player];
         highest = Math.max(highest, fighter.y);
-        const { anchors } = evaluate(STAGE.characters[0].rig, fighterPose(state, player));
+        const { anchors } = evaluate(LOADED.rig, fighterPose(state, player));
         for (const id of ['crown', 'grip-right']) {
           const anchor = anchors.find((a) => a.id === id);
           if (!anchor) throw new Error(`No anchor ${id}`);

@@ -4,7 +4,19 @@
 // stops blocks it and punishes), and a session with the `after` and `limit` restrictions under
 // restore on every tick. The combat slice alone: packages/combat/tests/stun-actions.test.ts.
 import { movePhase, setResource } from '@mortal-doctrine/combat';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  CHAIN_LIGHT,
+  MOVE_SET_BURST,
+  MOVE_SET_GUARD_CANCEL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -19,6 +31,21 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_GUARD_CANCEL,
+  MOVE_SET_BURST,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { LEFT, RIGHT, DOWN, A1, A2, A3, A4, A6 } = InputBit;
 /** The burst's input: `burst`, and with it `lunge` and `launcher`. */
 const BURST = A4 | A6;
@@ -26,8 +53,8 @@ const BURST = A4 | A6;
 const GUARD_CANCEL = A3 | A4;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -105,7 +132,7 @@ const timeline = (ticks: readonly Tick[]) =>
 const resources = (tick: Tick | undefined, player: 0 | 1) => tick?.state.combat[player].resources;
 const action = (tick: Tick | undefined, player: 0 | 1) => tick?.state.combat[player].action;
 const moveOf = (id: string) => {
-  const move = MOVE_SET_COMBAT_DATA.moves.find((candidate) => candidate.id === id);
+  const move = FIGHTER.moves.find((candidate) => candidate.id === id);
   if (!move) throw new Error(`no move ${id}`);
   return move;
 };
@@ -309,7 +336,7 @@ describe('the guard cancel, out of blockstun for 25 meter', () => {
 describe('a session with after and limit', () => {
   const restricted =
     (id: string, stun: 'hitstun' | 'blockstun', entry: object) =>
-    (move: (typeof MOVE_SET_COMBAT_DATA.moves)[number]) =>
+    (move: (typeof FIGHTER.moves)[number]) =>
       move.id === id ? { ...move, fromStun: { [stun]: entry } } : move;
   /**
    * The move set with restrictions: the burst no earlier than the stun's third unfrozen tick and
@@ -317,8 +344,8 @@ describe('a session with after and limit', () => {
    * meter.
    */
   const RESTRICTED = {
-    ...MOVE_SET_COMBAT_DATA,
-    moves: MOVE_SET_COMBAT_DATA.moves
+    ...FIGHTER,
+    moves: FIGHTER.moves
       .map(
         restricted('burst', 'hitstun', {
           cost: { resource: 'focus', amount: 1 },
@@ -340,8 +367,8 @@ describe('a session with after and limit', () => {
   };
   const SESSION_OPTIONS = {
     seed: 339,
-    commands: MOVE_SET_COMMANDS,
-    combat: [MOVE_SET_COMBAT_DATA, RESTRICTED],
+    commands: COMMANDS,
+    combat: [FIGHTER, RESTRICTED],
   } satisfies InitialStateOptions;
   /**
    * Player 1 walks back to the wall (0..24) and player 0 walks in (0..126). Its light (A1 on 130)

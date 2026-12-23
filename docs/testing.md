@@ -36,12 +36,8 @@ Every simulation-layer subsystem must show:
   `@mortal-doctrine/<pkg>/testing`. Production code never imports `testing`. One exception:
   `apps/game/src/match.ts` imports `@mortal-doctrine/match-view/testing` (the placeholder
   camera, effects, audio and seed); its arena is `@mortal-doctrine/arena-training-hall` and its
-  fighters `@mortal-doctrine/character-mannequin` (M3.06). A second, mannequin-only exception:
-  `@mortal-doctrine/character-mannequin` builds its definition on `MANNEQUIN_CHARACTER` from
-  `@mortal-doctrine/match-view/testing` (extended by one conditional move, M3.07), so the data
-  has one copy while the engine tests still build on it (M3.05; moving the data into the package
-  is a follow-up). Other
-  character packages must not import `testing`.
+  fighters `@mortal-doctrine/character-mannequin` (M3.06). Character packages' `src/` must not
+  import `testing`: a character owns its data.
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and
@@ -65,11 +61,21 @@ Every simulation-layer subsystem must show:
   that start every move, for long runs) and `mirrorBoxes` for symmetry tests. A separate chain
   data set for buffering and cancels: `CHAIN_COMMANDS` (with the `SPECIAL` motion),
   `CHAIN_COMBAT_DATA` (`CHAIN_LIGHT`, `CHAIN_HEAVY`, `CHAIN_SPECIAL`, a 5-frame buffer),
-  `combatChainScript` and `CHAIN_SCENARIO`. Frame tables and
+  `combatChainScript` and `CHAIN_SCENARIO`. Move-set pieces, one move per engine feature
+  (`CHAIN_LIGHT`, `MOVE_SET_*` and their commands): no export holds them all; a test builds its
+  own fighter with `moveSetFighter(...moves)` from the moves its inputs reach, their cancel
+  targets and the moves that compete for the same input, and takes its commands from
+  `moveSetCommands(fighter)`. They are independent of the mannequin's data
+  (`characters/mannequin/src`), which is authoritative for the character. Frame tables and
   box rectangles in the combat tests are literals worked out by hand from the fixture data.
 - Camera fixtures (`@mortal-doctrine/camera/testing`): `FIXTURE_CAMERA_CONFIG`, a placeholder
   960×540 framing whose visual bounds reach 4000 sub-units beyond each wall of the default arena,
   with `land` and `wall-contact` shakes.
+- Match fixtures (`@mortal-doctrine/match-view/testing`): `SESSION_OPTIONS`, `CLIPS`,
+  `fighterClip`, `fighterPose`, `PRESENTATION` and `STAGE` over `PLACEHOLDER_CHARACTER`, a small
+  placeholder fighter (the simulation fixture `GAMEPLAY_CHARACTER`, nine move-set pieces) on the
+  rig fixture with generated move clips; it has no assets, so anything drawn passes its own
+  `characters`. Tests of the mannequin itself are in `characters/mannequin/tests`.
 - Arena fixtures (`@mortal-doctrine/arena/testing`): `PLACEHOLDER_ARENA`, four flat-colour layers
   (parallax 0, 0.25, 0.5, 1) with a non-zero ground line over the camera fixture's visual bounds;
   its textures and manifest are the Studio fixture `apps/studio/public/fixtures/arena/`.

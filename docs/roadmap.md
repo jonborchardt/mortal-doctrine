@@ -115,11 +115,15 @@ Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 
 02 → 03 must land before 07.
 
 M3.05 as built ([character-mannequin README](../characters/mannequin/README.md)):
-`characters/mannequin` exports `MANNEQUIN`, which is the match-view fixture `MANNEQUIN_CHARACTER`
+`characters/mannequin` exports `MANNEQUIN`, at first the match-view fixture `MANNEQUIN_CHARACTER`
 re-exported (one copy of the data; engine fixtures unchanged), and `assets/` with a manifest of
 one texture per rig attachment (15), written by `scripts/mannequin-art.ts` alongside the Studio
 skeleton fixture. Its tests load the definition, find no clip gap, check the manifest against
-the rig and start all 17 moves in a scripted run.
+the rig and start all 17 moves in a scripted run. Since ticket 0558 the package owns the data:
+its commands, moves, rig and clips are plain data files in `characters/mannequin/src`, the
+fixture `MANNEQUIN_CHARACTER` is gone, the engine `./testing` entries hold small fixtures (a
+placeholder fighter of nine move-set pieces; each test builds the fighter it needs), and the art
+script writes only the package's PNGs.
 
 M3.06 as built ([match-view README](../packages/match-view/README.md), Stage and Character
 definition): `mountMatchStage` takes `characters: [LoadedCharacter, LoadedCharacter]` instead of
@@ -136,7 +140,7 @@ M3.07 as built ([development.md](development.md#diagnostics-and-performance), Ch
 `/labs/character` (Content) loads a character package's definition through `loadCharacter` and
 shows its validation, move list, cancel graph, key poses and a frame-steppable pose with boxes
 on one canvas, and move availability (`moveAvailability`) at rest for a chosen named state and
-resources. `MANNEQUIN` is now `MANNEQUIN_CHARACTER` extended by one conditional move, the
+resources. `MANNEQUIN` was then the fixture `MANNEQUIN_CHARACTER` extended by one conditional move, the
 `fury-jab` (A1 in the `fury` stance, directly before the light, with the light's frames, hitbox
 and clip), whose cancel into the heavy requires the `marked` flag; the match-view fixture and
 every engine fixture are unchanged. The game's and the labs' fighters therefore start a
@@ -155,8 +159,10 @@ Animation Lab lists each character package as a "Rig" entry (`character-mannequi
 every clip of its clip table under the table key, its own textures. "Adding a character" is the
 numbered workflow. Not covered: texture and manifest changes need a page reload; the game, the
 Combat Sandbox and the Integration Lab still load the character when their module is imported.
-The mannequin's data is still mostly engine fixtures (#560), so its import-time errors carry the
-fixture loader's text, not a definition path.
+When built, the mannequin's data was mostly engine fixtures, so its import-time errors carried
+the fixture loader's text, not a definition path. With the data in the package (ticket 0558) an
+invalid move, command or rig is reported by `loadCharacter` with its definition path; the
+package still checks its clips as it is imported, so an invalid clip is listed as before.
 
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
@@ -297,13 +303,13 @@ game and the labs load.
 | Named state                             | done   | Flags, counters and timed modes (#542); `state-change` in the soak (477 events), the mirror and the replay test                                                                                                                                                           |
 | Conditions and availability             | done   | `requires`, `moveAvailability` (#543); the mannequin's conditional `fury-jab` starts in the soak, the mirror and the replay test                                                                                                                                          |
 | Content serving                         | done   | `/content/<package>/` in the Studio and the game (#544); texture and manifest edits need a page reload (M3.08)                                                                                                                                                            |
-| Mannequin package                       | gap    | `characters/mannequin` exports `MANNEQUIN` (#545), but its data is still the engine fixture `MANNEQUIN_CHARACTER` (`MANNEQUIN_RIG`, the `/content/character-mannequin/` URL in match-view tests): #560, #558; what a new character starts from: #564                      |
+| Mannequin package                       | done   | `characters/mannequin` exports `MANNEQUIN` (#545) and owns its data (#558): commands, moves, rig and clips in `characters/mannequin/src`, no `./testing` import; `MANNEQUIN_RIG` stays the engine's reference test rig; what a new character starts from: #564            |
 | Game and labs loading from a definition | done   | `apps/game/src/match.ts`, `apps/studio/src/labs/fighters.ts` load `MANNEQUIN` (#546); `e2e/game.spec.ts`, `e2e/studio-sandbox.spec.ts`                                                                                                                                    |
 | Mixed match of two different characters | done   | `sessionOptions` merges the two command lists by id (#557); `packages/match-view/tests/mixed-match.test.ts`: the mannequin against the second character, each starts its own moves, restored mid-run equal                                                                |
 | Character Lab (axe)                     | done   | #547; `e2e/studio-character-axe.spec.ts`, `e2e/studio-character.spec.ts` (screenshots); polish #563                                                                                                                                                                       |
 | Authoring workflow                      | done   | Edits of a package's definition show live in the Character and Animation Labs, selection in the URL (#548); [Adding a character](development.md#adding-a-character)                                                                                                       |
 | Second-character dry run                | done   | `second-character.test.ts`: a non-mannequin definition (12 bones vs the mannequin's 14, a tail chain, its own commands and three moves) loads, starts every move, hits, replays and restores mid-move equal, and is posed over every bone. Headless only: drawing it #565 |
-| Engine free of the mannequin package    | done   | `pnpm check:boundaries`: `Dependency boundaries OK (21 workspace packages).`; `git grep -n "character-mannequin" -- "packages/*/src/**"` prints only two comments: `packages/match-view/src/testing.ts:3` and `packages/match-view/src/testing.ts:242`                    |
+| Engine free of the mannequin package    | done   | `pnpm check:boundaries`: `Dependency boundaries OK (21 workspace packages).`; `git grep -n "character-mannequin" -- "packages/*/src/**"` prints only comments in `packages/match-view/src/testing.ts` and `packages/simulation/src/testing.ts`                            |
 | Determinism through the definition      | done   | `integration-soak.test.ts` (36,037 frames, 24 seeded restores plus one in a timed mode, replay to the same hash), `integration-mirror.test.ts`, `integration-replay.test.ts`, all run from `SESSION`                                                                      |
 | Frame budget                            | done   | [development.md](development.md#m3-integration-2026-12-22-combat-sandbox): 60 FPS, frame CPU median 1.35 ms; the bench fight row doubled since M2, not investigated: #561                                                                                                 |
 
@@ -315,8 +321,8 @@ an M4 fighter needs one, as a typed, bounded field (see
 
 Gaps, as orch tickets (`orch ticket show <id>`):
 
-- **#560**, **#558** Move the mannequin's data out of the engine fixtures into
-  `characters/mannequin`; **#564** what a new character starts from.
+- **#564** What a new character starts from. (The mannequin's data moved out of the engine
+  fixtures into `characters/mannequin` with #558, which covers #560.)
 - **#565** Draw a non-mannequin character with `mountMatchStage` in a browser test (the dry run
   is headless).
 - **#561** Re-baseline (or explain) the `pnpm bench` move-set fight row.

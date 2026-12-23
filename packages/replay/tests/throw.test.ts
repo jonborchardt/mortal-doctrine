@@ -2,7 +2,12 @@
 // whiff, a back throw and a throw tech gives the same state hash on every frame when it runs
 // live, when it is restored from serialized state on every tick and when its recording is played
 // back.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_THROW,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createSimulationRunner,
@@ -23,13 +28,18 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_BACK_THROW, MOVE_SET_THROW);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, LEFT, A5 } = InputBit;
 
 const OPTIONS = {
   seed: 323,
   arena: { width: 20_000 },
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 /**

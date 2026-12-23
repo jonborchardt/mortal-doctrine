@@ -2,7 +2,11 @@
 // stop, the frames the box projects on, up-back / down-back / forward / no input, the block that
 // follows a guard, and the state round trip. The pure rule and the schema:
 // packages/combat/tests/proximity.test.ts.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_OVERHEAD,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { DEFAULT_MOVEMENT_PARAMETERS, type FighterState } from '@mortal-doctrine/movement';
 import { mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
@@ -19,6 +23,11 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_OVERHEAD);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { LEFT, RIGHT, UP, DOWN, A2 } = InputBit;
 const WIDTH = 96_000;
 /** Player 0, the attacker, faces right from here; player 1's back is RIGHT. */
@@ -33,8 +42,8 @@ const REACH = 18_000;
 const LAST_PROJECTING = 14;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -270,7 +279,7 @@ describe('a guard that is then hit', () => {
     ]);
     expect(hit.state.combat[1]).toMatchObject({
       action: { kind: 'stun', stun: 'blockstun', frames: 10, velocity: { vx: 800, vy: 0 } },
-      health: MOVE_SET_COMBAT_DATA.maxHealth - 6,
+      health: FIGHTER.maxHealth - 6,
     });
     // The stun replaces the flag, and hitstop leaves it off.
     expect(hit.state.combat[1]).not.toHaveProperty('guarding');

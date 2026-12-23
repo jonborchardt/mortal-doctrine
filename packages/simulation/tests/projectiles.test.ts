@@ -5,9 +5,17 @@
 // The pure rules and the schema: packages/combat/tests/projectiles.test.ts.
 import type { FighterCombatData, Move, Projectile } from '@mortal-doctrine/combat';
 import {
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  CHAIN_LIGHT,
+  MOVE_SET_BURST,
   MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_LUNGE,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_THROW,
+  moveSetCommands,
+  moveSetFighter,
   TWO_HIT_FIREBALL,
 } from '@mortal-doctrine/combat/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
@@ -24,6 +32,21 @@ import {
   type SimulationState,
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_THROW,
+  MOVE_SET_BURST,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
 
 const { LEFT, RIGHT, UP, DOWN, A1, A3, A4, A5, A6 } = InputBit;
 const FIREBALL = MOVE_SET_FIREBALL.projectile!;
@@ -46,9 +69,9 @@ function trace(state: SimulationState, script: InputProvider, count: number): Ti
 
 /** The move set with its fireball move swapped for `fireball` and the rest of `patch` applied. */
 const withData = (fireball: Move = MOVE_SET_FIREBALL, patch: Partial<FighterCombatData> = {}) => ({
-  ...MOVE_SET_COMBAT_DATA,
+  ...FIGHTER,
   ...patch,
-  moves: MOVE_SET_COMBAT_DATA.moves.map((move) => (move.id === 'fireball' ? fireball : move)),
+  moves: FIGHTER.moves.map((move) => (move.id === 'fireball' ? fireball : move)),
 });
 /** `MOVE_SET_FIREBALL` with its projectile data patched. */
 const fireballWith = (patch: Partial<typeof FIREBALL>): Move => ({
@@ -63,7 +86,7 @@ function at(
   data: readonly [FighterCombatData, FighterCombatData] = [withData(), withData()],
 ): SimulationState {
   const initial = createInitialState({
-    commands: MOVE_SET_COMMANDS,
+    commands: COMMANDS,
     combat: data,
   } satisfies InitialStateOptions);
   const [p0, p1] = initial.fighters;
@@ -454,7 +477,7 @@ describe('the projectile hitstop', () => {
 
   it('leaves the stun elapsed unchanged on the held ticks', () => {
     // A test-local burst that waits 3 unfrozen ticks of hitstun.
-    const burst = MOVE_SET_COMBAT_DATA.moves.find(({ id }) => id === 'burst')!;
+    const burst = FIGHTER.moves.find(({ id }) => id === 'burst')!;
     const waiting = {
       ...withData(),
       moves: withData().moves.map((move) =>

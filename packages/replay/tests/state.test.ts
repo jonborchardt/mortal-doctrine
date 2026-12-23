@@ -4,7 +4,14 @@
 // players, gives the same state hash on every frame live, restored from serialized state on every
 // tick and mid-timer, and played back from its recording. A recording made at schema version 8
 // reports a desync (ADR 0009).
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_LOW,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SWEEP,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -27,12 +34,17 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_LUNGE, MOVE_SET_LOW, MOVE_SET_OVERHEAD, MOVE_SET_SWEEP);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, DOWN, A1, A2, A3, A4 } = InputBit;
 
 const OPTIONS = {
   seed: 542,
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 const press = (button: InputFrame, at: number, frame: number): InputFrame =>

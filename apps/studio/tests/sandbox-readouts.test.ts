@@ -1,7 +1,6 @@
 // The Combat Sandbox's frame-data readouts (`readouts.ts`), folded over scripted `step` runs.
 import { combatSliceSchema, setResource, type FighterCombatData } from '@mortal-doctrine/combat';
 import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
-import { PLAYGROUND_SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -10,6 +9,7 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
+import { PLAYGROUND_SESSION } from '../src/labs/fighters';
 import { createReadouts, foldReadouts, readoutTexts } from '../src/labs/sandbox/readouts';
 
 const { RIGHT, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
@@ -77,7 +77,7 @@ describe('frame advantage and startup over the combat fixtures', () => {
 });
 
 describe('over the sandbox move set', () => {
-  const start = () => at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]);
+  const start = () => at(PLAYGROUND_SESSION, [...CORNER]);
 
   it.each([
     // [move, button, on hit, on block]: hit on the first active frame (combat README).
@@ -251,7 +251,7 @@ describe('over the sandbox move set', () => {
 describe('knockdown over the sandbox move set', () => {
   /** Every tick's texts and events of `count` ticks of `script` from the corner. */
   const ticks = (script: (frame: number) => FrameInputs, count: number) => {
-    let state = at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]);
+    let state = at(PLAYGROUND_SESSION, [...CORNER]);
     const readouts = createReadouts();
     return Array.from({ length: count }, () => {
       const result = step(state, script(state.frame));
@@ -352,7 +352,7 @@ describe('proximity guard and projectiles over the sandbox move set', () => {
 
   it('reads guarding while P2 holds back inside the overhead proximity box, until it blocks', () => {
     // From the corner (6000 apart): the overhead on 0 (12 frames of startup, blocked on 12).
-    const run = texts(at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]), attack(A2, STAND_GUARD), 20);
+    const run = texts(at(PLAYGROUND_SESSION, [...CORNER]), attack(A2, STAND_GUARD), 20);
     expect(run.slice(0, 12).map((tick) => tick['p2-guard'])).toEqual(
       Array.from({ length: 12 }, () => 'guarding'),
     );
@@ -360,7 +360,7 @@ describe('proximity guard and projectiles over the sandbox move set', () => {
     expect(run[5]).toMatchObject({ 'p2-action': 'neutral', 'p1-guard': '-' });
     expect(run[12]).toMatchObject({ 'p2-guard': '-', 'p2-action': 'stun blockstun 10' });
     // Holding nothing, no guard.
-    const open = texts(at(PLAYGROUND_SESSION_OPTIONS, [...CORNER]), attack(A2, 0), 12);
+    const open = texts(at(PLAYGROUND_SESSION, [...CORNER]), attack(A2, 0), 12);
     expect(open.every((tick) => tick['p2-guard'] === '-')).toBe(true);
   });
 
@@ -369,7 +369,7 @@ describe('proximity guard and projectiles over the sandbox move set', () => {
     // forward on the motion's forward frames) and flies 600 a tick.
     const motion = [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3];
     const run = texts(
-      createInitialState(PLAYGROUND_SESSION_OPTIONS),
+      createInitialState(PLAYGROUND_SESSION),
       (frame) => [motion[frame] ?? 0, 0] as const,
       60,
     );

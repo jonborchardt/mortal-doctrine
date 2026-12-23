@@ -4,7 +4,18 @@
 // overhead starts). Frame tables for each effect point, the timer and the hitstop rule, the event
 // order, what does not reset the state, mirror symmetry, determinism and restore, and the version.
 // On the combat slice alone: packages/combat/tests/state.test.ts.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LOW,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_SWEEP,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
@@ -21,15 +32,29 @@ import {
 import type { InputProvider } from '../src/runner';
 import { sorted } from './sorted-events';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LUNGE,
+  MOVE_SET_LOW,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SWEEP,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, DOWN, A1, A2, A3, A4 } = InputBit;
 const WIDTH = 96_000;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
-const moveOf = (id: string) => MOVE_SET_COMBAT_DATA.moves.find((move) => move.id === id)!;
+const moveOf = (id: string) => FIGHTER.moves.find((move) => move.id === id)!;
 const OVERHEAD = moveOf('overhead');
 /** The timed mode's length: 90 ticks. */
 const FURY = 90;
@@ -135,15 +160,16 @@ describe('the state', () => {
     const data = (patch: object) => () =>
       createInitialState({
         ...OPTIONS,
-        combat: [{ ...MOVE_SET_COMBAT_DATA, ...patch }, MOVE_SET_COMBAT_DATA],
+        combat: [{ ...FIGHTER, ...patch }, FIGHTER],
       });
-    const [marked, streak, stance] = MOVE_SET_COMBAT_DATA.state!;
+    const [marked, streak, stance] = FIGHTER.state!;
     expect(data({ state: [marked, { ...marked }, streak, stance] })).toThrow(
       'state.combat.0.data.state.1.id: duplicate id "marked"',
     );
-    // The low is move 6 of the set; without `marked` its effect names nothing.
+    // Without `marked` the low's effect names nothing.
+    const low = FIGHTER.moves.findIndex(({ id }) => id === 'low');
     expect(data({ state: [streak, stance] })).toThrow(
-      'state.combat.0.data.moves.6.onStart.0.state: undeclared state "marked"',
+      `state.combat.0.data.moves.${low}.onStart.0.state: undeclared state "marked"`,
     );
     const state = trace(apart(), solo(press(A2)), 1)[0]!.state;
     const [c0, c1] = state.combat;

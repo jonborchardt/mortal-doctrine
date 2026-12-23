@@ -2,38 +2,38 @@
 // state, and the hold during hitstop. Replay and restore equivalence of the poses is in
 // `apps/studio/tests/integration-poses.test.ts`.
 import { loadClip, sample, type AnimatedPose } from '@mortal-doctrine/animation';
-import { MOVE_CLIPS, THROW_CLIPS } from '@mortal-doctrine/animation/testing';
 import { fighterCombatDataSchema, moveFrames, type CombatAction } from '@mortal-doctrine/combat';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
 import { evaluate } from '@mortal-doctrine/rig';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { clipCoverage } from '../src/index';
-import { CLIPS, fighterClip, fighterPose, SESSION_OPTIONS, STAGE } from '../src/testing';
+import {
+  CLIPS,
+  fighterClip,
+  fighterPose,
+  PLACEHOLDER_CHARACTER,
+  SESSION_OPTIONS,
+  STAGE,
+} from '../src/testing';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2 } = InputBit;
 const INITIAL = createInitialState(SESSION_OPTIONS);
+/** The placeholder fighter's combat data, and its move and throw clips as authored. */
+const FIGHTER = SESSION_OPTIONS.combat[0];
+const { moves: MOVE_CLIP_DATA, throws: THROW_CLIP_DATA } = PLACEHOLDER_CHARACTER.presentation.clips;
 const REST = fighterPose(INITIAL, 0);
 const MOVE_IDS = [
   'back-throw',
-  'burst',
   'fireball',
-  'ground-bounce',
-  'guard-cancel',
   'heavy',
   'jump-attack',
-  'launcher',
   'light',
-  'low',
-  'lunge',
   'overhead',
   'special',
   'super',
-  'sweep',
   'throw',
-  'wall-bounce',
 ];
 
 const STANCES = {
@@ -55,8 +55,8 @@ function posed(action: CombatAction, stance: Stance, patch: object = {}): Simula
 }
 
 describe('placeholder match fixture', () => {
-  it('carries a valid move set of exactly the seventeen moves', () => {
-    const data = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA);
+  it('carries a valid move set of exactly its nine moves', () => {
+    const data = fighterCombatDataSchema.parse(FIGHTER);
     expect(data.moves.map((move) => move.id).sort()).toEqual(MOVE_IDS);
     expect(INITIAL.combat.map((fighter) => fighter.data)).toEqual([data, data]);
   });
@@ -65,8 +65,7 @@ describe('placeholder match fixture', () => {
     const ids = SESSION_OPTIONS.commands.map((command) => command.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const { id } of GENERIC_COMMANDS) expect(ids).toContain(id);
-    for (const { id } of MOVE_SET_COMMANDS) expect(ids).toContain(id);
-    for (const { command } of MOVE_SET_COMBAT_DATA.moves) expect(ids).toContain(command);
+    for (const { command } of FIGHTER.moves) expect(ids).toContain(command);
     expect(INITIAL.commands.definitions.map((definition) => definition.id)).toEqual(ids);
   });
 });
@@ -74,12 +73,10 @@ describe('placeholder match fixture', () => {
 describe('fighterPose', () => {
   it('has a clip as long as the move for every move, and no other move clip', () => {
     // A move added to the set without a clip fails here (and `fighterClip` throws for it).
-    expect(clipCoverage(MOVE_SET_COMBAT_DATA.moves, CLIPS)).toEqual([]);
-    expect(Object.keys(MOVE_CLIPS).sort()).toEqual(
-      MOVE_SET_COMBAT_DATA.moves.map((move) => move.id).sort(),
-    );
-    for (const move of MOVE_SET_COMBAT_DATA.moves) {
-      const data = MOVE_CLIPS[move.id];
+    expect(clipCoverage(FIGHTER.moves, CLIPS)).toEqual([]);
+    expect(Object.keys(MOVE_CLIP_DATA).sort()).toEqual(FIGHTER.moves.map((move) => move.id).sort());
+    for (const move of FIGHTER.moves) {
+      const data = MOVE_CLIP_DATA[move.id];
       expect(data?.id, move.id).toBe(move.id);
       expect(data?.duration, move.id).toBe(moveFrames(move));
     }
@@ -88,8 +85,8 @@ describe('fighterPose', () => {
   });
 
   it('samples a move clip on every frame of the move, by the action frame alone', () => {
-    for (const move of MOVE_SET_COMBAT_DATA.moves) {
-      const clip = loadClip(MOVE_CLIPS[move.id]);
+    for (const move of FIGHTER.moves) {
+      const clip = loadClip(MOVE_CLIP_DATA[move.id]);
       const poses = Array.from({ length: moveFrames(move) }, (_, frame) => {
         const action: CombatAction = {
           kind: 'move',
@@ -171,10 +168,10 @@ describe('fighterPose', () => {
   });
 
   it('maps a connected throw to its sequence clip on every sequence frame, and thrown to a held pose', () => {
-    const throwMoves = MOVE_SET_COMBAT_DATA.moves.filter((move) => move.throw);
-    expect(Object.keys(THROW_CLIPS).sort()).toEqual(throwMoves.map((move) => move.id).sort());
+    const throwMoves = FIGHTER.moves.filter((move) => move.throw);
+    expect(Object.keys(THROW_CLIP_DATA).sort()).toEqual(throwMoves.map((move) => move.id).sort());
     const sequences = throwMoves.map((move) => {
-      const clip = loadClip(THROW_CLIPS[move.id]);
+      const clip = loadClip(THROW_CLIP_DATA[move.id]);
       expect(clip.duration, move.id).toBe(move.throw?.frames);
       const poses = Array.from({ length: clip.duration }, (_, frame) => {
         const state = posed({ kind: 'throw', move: move.id, frame }, 'standing');

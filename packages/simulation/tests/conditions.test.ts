@@ -7,7 +7,7 @@ import { moveAvailability } from '@mortal-doctrine/combat';
 import {
   CONDITION_COMBAT_DATA,
   conditionScript,
-  MOVE_SET_COMMANDS,
+  CONDITION_COMMANDS,
 } from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
@@ -29,7 +29,7 @@ const WIDTH = 96_000;
 const DATA = CONDITION_COMBAT_DATA;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
+  commands: CONDITION_COMMANDS,
   combat: [DATA, DATA],
 } satisfies InitialStateOptions;
 

@@ -7,7 +7,14 @@ import {
   type CombatAction,
   type FighterCombatData,
 } from '@mortal-doctrine/combat';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import type { FighterState } from '@mortal-doctrine/movement';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
@@ -21,11 +28,16 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_SUPER, MOVE_SET_SPECIAL, MOVE_SET_HEAVY, MOVE_SET_OVERHEAD);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, A2, A3 } = InputBit;
 const WIDTH = 96_000;
 /** Player 0, the attacker, faces right from here; player 1's back is RIGHT. */
 const X0 = 40_000;
-const AIR_BLOCK: FighterCombatData = { ...MOVE_SET_COMBAT_DATA, airBlock: true };
+const AIR_BLOCK: FighterCombatData = { ...FIGHTER, airBlock: true };
 
 interface Tick {
   readonly state: SimulationState;
@@ -56,8 +68,8 @@ function falling(
   }: { x0?: number; distance?: number; action?: CombatAction } = {},
 ): SimulationState {
   const initial = createInitialState({
-    commands: MOVE_SET_COMMANDS,
-    combat: [MOVE_SET_COMBAT_DATA, data],
+    commands: COMMANDS,
+    combat: [FIGHTER, data],
   });
   const [a, b] = initial.fighters;
   const airborne: FighterState = { ...b, x: x0 + distance, y, grounded: false };
@@ -111,7 +123,7 @@ const table = (ticks: readonly Tick[]) =>
 
 describe('the rule switch', () => {
   it('off: an airborne defender holding back is hit as before', () => {
-    const ticks = trace(falling(8000, MOVE_SET_COMBAT_DATA), attack(A3, RIGHT), 5);
+    const ticks = trace(falling(8000, FIGHTER), attack(A3, RIGHT), 5);
     const hit = tickAt(ticks, 4);
     expect(names(hit.events)).toEqual(['hit 70', 'stun-start P2 air', 'combo']);
     expect(hit.state.combat[1]).toMatchObject({
