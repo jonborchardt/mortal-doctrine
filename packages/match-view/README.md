@@ -42,9 +42,9 @@ its clips remain the caller's, content); round timer, names and portraits in the
 | `clipFor(table, state, player)`, `poseFor(table, state, player)`             | The pose mapping over a clip table: `clipFor` is `{ clip, frame }` for a fighter in a snapshot, `poseFor` that clip sampled there (see "Pose mapping"). Pure. Give `(state, player) => poseFor(table, state, player)` to `createPresenter` as `pose`.                                                                                                                         |
 | `clipCoverage(moves, table)`                                                 | The problems (strings naming the move) that keep a clip table from covering a move set, empty when covered: a move with no clip, a move clip whose duration is not `moveFrames(move)`, and the same for a throw move's `throws` clip against its `throw.frames`. Stun and neutral coverage is the `ClipTable` type's; a clip for a move outside the set is not a problem.     |
 | `fullCharacterDefinitionSchema`, `FullCharacterDefinitionData`               | The full character definition (see "Character definition"): the simulation base schema with `presentation: { rig, clips }` required, strict; its input type.                                                                                                                                                                                                                  |
-| `loadCharacter(data)`, `LoadedCharacter`                                     | Validates and loads a definition: `{ gameplay, rig, clips, manifestUrl }`, the parsed gameplay part, the runtime `Rig`, the `ClipTable` and `/content/character-<id>/manifest.json`. Throws naming the path of every problem. Pure.                                                                                                                                           |
+| `loadCharacter(data)`, `LoadedCharacter`                                     | Validates and loads a definition: `{ id, gameplay, rig, clips, manifestUrl }`, the definition's `id`, the parsed gameplay part, the runtime `Rig`, the `ClipTable` and `/content/character-<id>/manifest.json`. Throws naming the path of every problem. Pure.                                                                                                                |
 | `checkCharacterTextures(character, textures)`                                | Checks a loaded character against its parsed asset manifest (the record `parseTextureManifest` returns): throws naming each rig attachment that has no texture of its id.                                                                                                                                                                                                     |
-| `sessionOptions(characters)`                                                 | `{ commands, movement, combat }` for `createInitialState` from player 0's and player 1's `LoadedCharacter`: each player's movement and combat data, and the one command list. Throws when the two command lists differ (one match has one list; merging two is M4). Add `seed`, `arena` and any training flags. Pure.                                                         |
+| `sessionOptions(characters)`                                                 | `{ commands, movement, combat }` for `createInitialState` from player 0's and player 1's `LoadedCharacter`: each player's movement and combat data, and the one command list, merged by id (see "Character definition"). Throws when both characters define one command id differently. Add `seed`, `arena` and any training flags. Pure.                                     |
 | `SEED`, `SESSION_OPTIONS`, `ARENA`, `CAMERA_CONFIG` (`./testing`)            | The placeholder match: seeded initial-state options with the generic commands plus the fixture move set and its commands for both players, the parsed placeholder arena, the camera config.                                                                                                                                                                                   |
 | `PLAYGROUND_SESSION_OPTIONS` (`./testing`)                                   | `SESSION_OPTIONS` with `refillOnComboEnd` and `airBlock` on both fighters' combat data: free play, health refills when a combo against a fighter ends, and air blocking is on. The fixture for tests of the playground rules (the Studio tests). The game and the labs take their options from `sessionOptions` over their loaded characters.                                 |
 | `fighterActivity` (`./testing`)                                              | Placeholder movement-state names (`idle`, `walk`, `crouch`, `air`).                                                                                                                                                                                                                                                                                                           |
@@ -251,13 +251,23 @@ const stageOptions = { ...rest, characters: [character, character] };
 ```
 
 `sessionOptions([one, two])` builds those `createInitialState` options for two characters:
-`movement` and `combat` per player, and the command list, which must be the same for both (the
-simulation keeps one list per match; two characters with different lists throw). The game, the
-Combat Sandbox and the Integration Lab load `@mortal-doctrine/character-mannequin` this way for
-both players (M3.06).
+`movement` and `combat` per player, and the command list. The simulation keeps one list per
+match, so the two characters' lists are merged by id: player 0's commands in their own order, then
+player 1's commands whose id player 0 does not have, in player 1's order. A mirror match, or two
+equal lists, gives exactly player 0's list. The order depends on which character is player 0. An
+id both characters define must have the same definition in both (compared as parsed, so authored
+key order does not matter); otherwise `sessionOptions` throws
+`sessionOptions: characters "a" and "b" define command "x" differently`. Every merged command
+fires for both players: a command no move of a fighter uses starts nothing for that fighter, but
+presentation that lists command events (the command and input overlays) can show the other
+character's commands. The game, the Combat Sandbox and the Integration Lab load
+`@mortal-doctrine/character-mannequin` this way for both players (M3.06).
 
 **Public API change (M3.06).** `MatchStageOptions.rig` and `.skeletonManifest` are replaced by
 `characters: readonly [LoadedCharacter, LoadedCharacter]`; `sessionOptions` is new.
+
+**Public API change (#557).** `LoadedCharacter` has a new `id` field, the definition's `id`, and
+`sessionOptions` merges two different command lists instead of throwing.
 
 ## Usage
 
@@ -308,8 +318,13 @@ mount.dispose();
   rejection with its path (unknown command, move without a clip, wrong clip length, missing
   throw clip, unknown bone, a rig or clip its own loader rejects, unknown version, invalid id,
   unknown keys including `manifest`); `sessionOptions`: the mannequin twice starts where
-  `SESSION_OPTIONS` does, two characters' movement and combat land on their own players, and
-  unequal command lists throw; and the texture check, passing and naming two attachments.
+  `SESSION_OPTIONS` does, two characters' movement and combat land on their own players, two
+  different lists merge in the documented order (both player orders, authored key order
+  ignored), and one id defined differently throws naming both characters and the command;
+  `LoadedCharacter.id`; and the texture check, passing and naming two attachments.
+- `tests/mixed-match.test.ts` is a mixed match: the mannequin against the second character on the
+  merged list. Each player starts only its own character's moves, and a run restored mid-way
+  through its state JSON gives the same events and states.
 - `tests/second-character.test.ts` is the M3 dry run with a character that is not the mannequin
   (`tests/second-character.ts`, test data only: 12 bones with a tail, two commands and three
   moves of its own): it loads, also from JSON text, starts every move and hits in a scripted
