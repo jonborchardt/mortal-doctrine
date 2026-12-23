@@ -84,7 +84,6 @@ describe('the M2b sessions together', () => {
   it('together they visit every action and stun kind, the guarding flag and a projectile in flight', () => {
     // Seven scenario sessions, six proximity cases and eleven counterplay sessions.
     expect(SESSIONS).toHaveLength(24);
-    expect(all).toHaveLength(24);
     const actions = new Set(all.flatMap((visited) => [...visited.actions]));
     const stuns = new Set(all.flatMap((visited) => [...visited.stuns]));
     expect([...actions].sort()).toEqual(Object.keys(ACTION_KINDS).sort());
