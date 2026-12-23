@@ -1,0 +1,181 @@
+// The Character Lab's derived tables (ticket 0547) against the mannequin definition and the
+// production functions they show: validation, move list, cancel graph, availability at rest and
+// the preview snapshot.
+import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
+import { moveAvailability, movePhase } from '@mortal-doctrine/combat';
+import { simulationStateSchema } from '@mortal-doctrine/simulation';
+import { describe, expect, it } from 'vitest';
+import {
+  availabilityRows,
+  cancelRows,
+  keyPoses,
+  moveRows,
+  reasonText,
+  snapshot,
+  startValues,
+  validate,
+  type MoveRow,
+} from '../src/labs/character/review';
+
+const loaded = validate(MANNEQUIN).character;
+if (!loaded) throw new Error('the mannequin does not load');
+const character = loaded;
+const { moves } = character.gameplay.combat;
+const REST = startValues(character);
+const moveAt = (index: number) => {
+  const move = moves[index];
+  if (!move) throw new Error(`no move ${index}`);
+  return move;
+};
+
+describe('validation', () => {
+  it('finds no problem in the mannequin', () => {
+    expect(validate(MANNEQUIN).problems).toEqual([]);
+  });
+
+  it('reports each problem of an invalid definition with its path', () => {
+    const broken = structuredClone(MANNEQUIN) as unknown as {
+      gameplay: { combat: { moves: { command: string }[] } };
+    };
+    const [first, , third] = broken.gameplay.combat.moves;
+    if (!first || !third) throw new Error('the mannequin has fewer than three moves');
+    first.command = 'nope';
+    third.command = 'neither';
+    const result = validate(broken);
+    expect(result.character).toBeUndefined();
+    expect(result.problems).toEqual([
+      { path: 'character.gameplay.combat.moves.0.command', message: 'unknown command "nope"' },
+      { path: 'character.gameplay.combat.moves.2.command', message: 'unknown command "neither"' },
+    ]);
+  });
+
+  it('reports a problem without a path at the definition', () => {
+    const { problems } = validate({ schemaVersion: 99 });
+    expect(problems.map(({ path }) => path)).toEqual(['character']);
+    expect(problems[0]?.message).toContain('schemaVersion 99');
+  });
+});
+
+it('lists every move with its frame data', () => {
+  const frameData = ({
+    id,
+    startup,
+    active,
+    recovery,
+  }: Pick<MoveRow, 'id' | 'startup' | 'active' | 'recovery'>) => ({
+    id,
+    startup,
+    active,
+    recovery,
+  });
+  const rows = moveRows(character);
+  expect(rows.map(frameData)).toEqual(moves.map(frameData));
+  expect(rows.map(({ total }) => total)).toEqual(
+    moves.map(({ startup, active, recovery }) => startup + active + recovery),
+  );
+  expect(rows.find(({ id }) => id === 'super')).toMatchObject({ cost: '50 meter' });
+  expect(rows.find(({ id }) => id === 'fury-jab')).toMatchObject({ requires: 'stance = fury' });
+});
+
+it('lists every cancel entry of every move, one row each', () => {
+  const row = (
+    source: string,
+    into: string,
+    window: string,
+    on: string,
+    requires = '',
+    cost = '',
+  ) => ({ source, into, window, on, requires, cost });
+  expect(cancelRows(character)).toEqual([
+    row('special', 'super', '7..14', 'either'),
+    row('heavy', 'special', '5..9', 'either'),
+    row('heavy', 'special', '10..16', 'either', '', '30 meter'),
+    row('fury-jab', 'heavy', '4..7', 'always', 'marked = 1'),
+    row('light', 'heavy', '4..7', 'hit'),
+    row('light', 'special', '4..7', 'hit'),
+  ]);
+});
+
+describe('availability at rest', () => {
+  it('is moveAvailability in move-list order, each reason as text', () => {
+    const state = snapshot(character, REST);
+    const { moves: entries } = moveAvailability(state.combat, state.fighters, 0);
+    const rows = availabilityRows(character, REST);
+    expect(rows.map(({ move }) => move)).toEqual(moves.map(({ id }) => id));
+    expect(rows).toEqual(
+      entries.map(({ move, reasons }, index) => ({
+        move,
+        available: reasons.length === 0,
+        reasons: reasons.map((reason) => reasonText(reason, moveAt(index))),
+      })),
+    );
+    const byMove = Object.fromEntries(rows.map((row) => [row.move, row]));
+    expect(byMove.super).toEqual({
+      move: 'super',
+      available: false,
+      reasons: ['cost: not enough meter'],
+    });
+    expect(byMove['fury-jab']).toEqual({
+      move: 'fury-jab',
+      available: false,
+      reasons: ['requires stance = fury'],
+    });
+    expect(byMove.light).toEqual({ move: 'light', available: true, reasons: [] });
+  });
+
+  it('follows the chosen resources and named state', () => {
+    const rows = availabilityRows(character, {
+      state: { ...REST.state, stance: 1 },
+      resources: { ...REST.resources, meter: 50 },
+    });
+    const byMove = Object.fromEntries(rows.map((row) => [row.move, row]));
+    expect(byMove.super?.available).toBe(true);
+    expect(byMove['fury-jab']).toEqual({ move: 'fury-jab', available: true, reasons: [] });
+  });
+});
+
+describe('preview snapshot', () => {
+  it('is a valid state with player 0 in the move on the frame and the chosen values', () => {
+    const state = snapshot(
+      character,
+      {
+        state: { ...REST.state, stance: 1, marked: 1 },
+        resources: { ...REST.resources, meter: 70 },
+      },
+      { move: 'low', frame: 5 },
+    );
+    expect(simulationStateSchema.parse(state)).toEqual(state);
+    expect(state.combat[0].action).toEqual({
+      kind: 'move',
+      move: 'low',
+      frame: 5,
+      connected: [],
+      blocked: [],
+    });
+    expect(state.combat[0].resources).toEqual({ meter: 70, focus: 1 });
+    expect(state.combat[0].state).toEqual({ marked: 1, streak: 0, stance: 1 });
+    expect(state.combat[0].stateTimers).toEqual({ stance: 90 });
+    expect(state.fighters[0].crouching).toBe(true);
+    expect(state.frame).toBe(0);
+  });
+
+  it('rejects a frame outside the move', () => {
+    expect(() => snapshot(character, REST, { move: 'light', frame: 99 })).toThrow();
+  });
+});
+
+it('takes the key poses on the first frame of each phase', () => {
+  for (const move of moves) {
+    const [startup, active, recovery] = keyPoses(move);
+    if (startup.frame !== null) expect(movePhase(move, startup.frame)).toBe('startup');
+    expect(movePhase(move, active.frame ?? -1)).toBe('active');
+    if (recovery.frame !== null) expect(movePhase(move, recovery.frame)).toBe('recovery');
+  }
+  const [first] = moves;
+  if (!first) throw new Error('no move');
+  expect(keyPoses({ ...first, startup: 0, recovery: 0 })).toEqual([
+    { phase: 'startup', frame: null },
+    { phase: 'active', frame: 0 },
+    { phase: 'recovery', frame: null },
+  ]);
+});

@@ -31,8 +31,34 @@ describe('mannequin definition', () => {
     expect(loadCharacter(JSON.parse(JSON.stringify(MANNEQUIN)))).toEqual(LOADED);
   });
 
-  it('is the match-view fixture itself, not a copy', () => {
-    expect(MANNEQUIN).toBe(MANNEQUIN_CHARACTER);
+  it('is the match-view fixture extended by the fury-jab only, the fixture untouched', () => {
+    const fixtureMoves = MANNEQUIN_CHARACTER.gameplay.combat.moves;
+    expect(fixtureMoves.map(({ id }) => id)).not.toContain('fury-jab');
+    expect(fixtureMoves).toHaveLength(17);
+    const moves = MANNEQUIN.gameplay.combat.moves;
+    expect(
+      moves.map(({ id }) => id).filter((id) => !fixtureMoves.some((m) => m.id === id)),
+    ).toEqual(['fury-jab']);
+    // Directly before the light, whose command it shares.
+    const at = moves.findIndex(({ id }) => id === 'fury-jab');
+    expect(moves[at + 1]?.id).toBe('light');
+    expect(moves.filter((move) => fixtureMoves.includes(move))).toEqual(fixtureMoves);
+    const { gameplay, presentation, ...rest } = MANNEQUIN;
+    const {
+      gameplay: fixtureGameplay,
+      presentation: fixturePresentation,
+      ...fixtureRest
+    } = MANNEQUIN_CHARACTER;
+    expect(rest).toEqual(fixtureRest);
+    expect({ ...gameplay, combat: { ...gameplay.combat, moves: [] } }).toEqual({
+      ...fixtureGameplay,
+      combat: { ...fixtureGameplay.combat, moves: [] },
+    });
+    const { 'fury-jab': furyClip, ...clips } = presentation.clips.moves;
+    expect(furyClip).toBe(fixturePresentation.clips.moves.light);
+    expect({ ...presentation, clips: { ...presentation.clips, moves: clips } }).toEqual(
+      fixturePresentation,
+    );
   });
 
   it('has a clip for every move and throw', () => {
@@ -63,6 +89,10 @@ describe('mannequin assets', () => {
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 const { gameplay } = parseCharacterDefinition(MANNEQUIN);
+/** The `stance` mode's declared duration, in frames. */
+const STANCE_FRAMES = gameplay.combat.state?.flatMap((entry) =>
+  entry.kind === 'mode' && entry.id === 'stance' ? [entry.frames] : [],
+)[0];
 
 function session(): SimulationState {
   return createInitialState({
@@ -82,6 +112,23 @@ function holding(
   const combat: [SimulationState['combat'][0], SimulationState['combat'][1]] = [...state.combat];
   const fighter = combat[player];
   combat[player] = { ...fighter, resources: { ...fighter.resources, [resource]: amount } };
+  return { ...state, combat };
+}
+
+/** `state` with `player`'s named state set (mode values by index) and the timed `stance` timer. */
+function named(
+  state: SimulationState,
+  player: 0 | 1,
+  values: Readonly<Record<string, number>>,
+): SimulationState {
+  const combat: [SimulationState['combat'][0], SimulationState['combat'][1]] = [...state.combat];
+  const fighter = combat[player];
+  const next = { ...fighter.state, ...values };
+  combat[player] = {
+    ...fighter,
+    state: next,
+    ...(next.stance && STANCE_FRAMES ? { stateTimers: { stance: STANCE_FRAMES } } : {}),
+  };
   return { ...state, combat };
 }
 
@@ -111,8 +158,8 @@ const qcf = (button: InputFrame) => ({ 0: DOWN, 1: DOWN | RIGHT, 2: RIGHT, 3: RI
  * One scripted run per move: who performs it, the state it starts from and the inputs. Player 0
  * faces right. The two stun moves are player 1's answer to player 0's light (the burst, out of
  * hitstun for 1 focus) and heavy (the guard cancel, out of blockstun for 25 meter); the super
- * costs 50 meter. The input patterns are those of the simulation's move-set, stun-actions and
- * projectiles tests.
+ * costs 50 meter; the fury-jab needs the `fury` stance. The input patterns are those of the
+ * simulation's move-set, stun-actions and projectiles tests.
  */
 const SCRIPTS: readonly {
   id: string;
@@ -148,6 +195,12 @@ const SCRIPTS: readonly {
     state: session,
     inputs: at({ ...held(0, 39, DOWN), 1: DOWN | A6 }),
   },
+  {
+    id: 'fury-jab',
+    player: 0,
+    state: () => named(session(), 0, { stance: 1 }),
+    inputs: at({ 0: A1 }),
+  },
   { id: 'throw', player: 0, state: session, inputs: at({ 0: A5 }) },
   { id: 'back-throw', player: 0, state: session, inputs: at({ 0: LEFT | A5 }) },
   { id: 'burst', player: 1, state: close, inputs: at({ 0: A1 }, { 5: A4 | A6 }) },
@@ -164,7 +217,7 @@ describe('mannequin moves', () => {
     expect(SCRIPTS.map(({ id }) => id).sort()).toEqual(
       MANNEQUIN.gameplay.combat.moves.map(({ id }) => id).sort(),
     );
-    expect(SCRIPTS).toHaveLength(17);
+    expect(SCRIPTS).toHaveLength(18);
   });
 
   it.each(SCRIPTS)('$id starts from its scripted inputs', ({ id, player, state, inputs }) => {
@@ -178,5 +231,32 @@ describe('mannequin moves', () => {
     expect(events.filter((event) => event.type === 'move-start')).toContainEqual(
       expect.objectContaining({ player, move: id }),
     );
+  });
+});
+
+describe('the fury-jab', () => {
+  /** Move starts of player 0 over 10 ticks (the fury-jab is 11 frames): A1 on 0, A3 on 5. */
+  function starts(state: SimulationState): string[] {
+    const inputs = at({ 0: A1, 5: A3 });
+    let current = state;
+    const started: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const result = step(current, inputs(current.frame));
+      current = result.state;
+      for (const event of result.events) {
+        if (event.type === 'move-start' && event.player === 0) started.push(event.move);
+      }
+    }
+    return started;
+  }
+
+  it('starts in the fury stance only; otherwise the light does', () => {
+    expect(starts(session())).toEqual(['light']);
+    expect(starts(named(session(), 0, { stance: 1 }))[0]).toBe('fury-jab');
+  });
+
+  it('cancels into the heavy only while marked is set', () => {
+    expect(starts(named(session(), 0, { stance: 1 }))).toEqual(['fury-jab']);
+    expect(starts(named(session(), 0, { stance: 1, marked: 1 }))).toEqual(['fury-jab', 'heavy']);
   });
 });

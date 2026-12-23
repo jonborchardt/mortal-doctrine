@@ -144,7 +144,8 @@ and its loaders are implemented:
 - To put a character in the game or the labs: add its package as a dependency of the app, serve
   its `assets/` with `contentAssets`, `loadCharacter` it, and pass the loaded value per player
   to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor` (`apps/game/src/match.ts`,
-  `apps/studio/src/labs/fighters.ts`).
+  `apps/studio/src/labs/fighters.ts`). To review it in the Character Lab, add it to
+  `CHARACTER_PACKAGES` in `apps/studio/src/labs/character/review.ts`.
 - The fixtures to copy from are `GAMEPLAY_CHARACTER` (`@mortal-doctrine/simulation/testing`) and
   `MANNEQUIN_CHARACTER` (`@mortal-doctrine/match-view/testing`).
 - Adding a character must not require engine changes for ordinary behavior. If it does, the
@@ -246,6 +247,21 @@ and its loaders are implemented:
   fighter's action (move and frame, or stun and frames left), its proximity guard (`guarding`
   while it holds back inside an attack's proximity box, when its action still reads neutral)
   and its projectiles in flight (move, x and y).
+- The Character Lab (`/labs/character`) is the place to review a character's routes and
+  readability. It loads a character package's definition (the mannequin) through `loadCharacter`,
+  the game's path, and shows its validation result (each problem with its definition path), the
+  move list with frame data, requirements and costs, and the cancel graph as a table (one row per
+  `cancels` entry: from, into, frames, on, requires, cost). One canvas, the production renderer
+  with one skeletal renderable per pose and the box overlay, shows the selected move's key poses
+  (the first frame of startup, active and recovery) side by side and its frame-steppable pose
+  with all five box kinds (Step back, Step, First active frame). Number inputs and selects set
+  player 1's named state (counters, modes) and resources; the availability table is
+  `moveAvailability` at rest (neutral, standing, start position) with those values, each
+  unavailable move with its failing condition or cost. The pose and boxes come from a
+  hypothetical snapshot (`createInitialState` over `sessionOptions`, `setResource`, the state
+  values and the move frame as plain data, validated by `simulationStateSchema`) that is never
+  stepped. Reset returns to the declared start values and the first move. Its tables are
+  headless (`apps/studio/src/labs/character/review.ts`; `apps/studio/tests/character-lab.test.ts`).
 - Diagnostics are measured by the host app around simulation calls; the simulation itself never
   reads clocks.
 - `pnpm bench` runs headless Vitest benchmarks (`tests/*.bench.ts`). Compare results only on the
