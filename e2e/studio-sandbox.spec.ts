@@ -152,7 +152,9 @@ const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
 
 // The original single scenario overran the 30 s timeout under full-suite load, so it is split
 // into three independent tests (0320, docs/testing.md).
+// It is also slow: its two page loads can still overrun 30 s under full-suite load (0550).
 test('combat sandbox is listed, runs, pauses, steps and resets', async ({ page }, testInfo) => {
+  test.slow();
   const errors = collectErrors(page);
 
   await page.goto('/');
