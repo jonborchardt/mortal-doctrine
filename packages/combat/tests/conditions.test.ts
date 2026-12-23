@@ -16,7 +16,12 @@ import {
   type FighterCombatData,
   type Move,
 } from '../src/index';
-import { CONDITION_COMBAT_DATA, MOVE_SET_COMBAT_DATA } from '../src/testing';
+import {
+  CONDITION_COMBAT_DATA,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetFighter,
+} from '../src/testing';
 
 const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
   result.error?.issues.map((issue) => issue.path.join('.'));
@@ -112,7 +117,7 @@ describe('the requires schema', () => {
       expect(paths({ ...resource, compare: 'gte', value: 0 })).toBeUndefined();
     }
     // Data without `requires` parses to data without it.
-    const parsed = fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA);
+    const parsed = fighterCombatDataSchema.parse(moveSetFighter(MOVE_SET_SUPER, MOVE_SET_SPECIAL));
     expect(parsed.moves.some((move) => 'requires' in move)).toBe(false);
     expect(parsed.moves.some((move) => move.cancels.some((c) => 'requires' in c))).toBe(false);
   });
@@ -345,7 +350,7 @@ const DATA: FighterCombatData = fighterCombatDataSchema.parse({
     local('dear', 'price', { cost: { resource: 'charge', amount: 3 } }),
     local('cheap', 'price'),
   ],
-  hurtboxes: MOVE_SET_COMBAT_DATA.hurtboxes,
+  hurtboxes: moveSetFighter().hurtboxes,
   resources: [{ id: 'charge', max: 5, start: 2 }],
   state: [
     { kind: 'counter', id: 'armed', min: 0, max: 1, start: 0 },

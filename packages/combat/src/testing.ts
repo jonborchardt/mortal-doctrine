@@ -1161,75 +1161,57 @@ export const MOVE_SET_GUARD_CANCEL: Move = {
 };
 
 /**
- * The move set's commands: A1 `punch`, A2 `kick`, A3 `heavy`, the `special` motion
- * (quarter-circle forward + A2, which also fires `kick`), the `super` motion (quarter-circle
- * forward + A1, which also fires `punch`), the `fireball` motion (quarter-circle forward + A3,
- * which also fires `heavy`), A4 `lunge`, A6 `launcher`, A5 `throw`, back + A5
- * `back-throw` (which also fires `throw`), and the chords A3 + A4 `guard-cancel` and A4 + A6
- * `burst` (each also fires its buttons' own commands).
+ * A fixture fighter with `moves` only, in that order (the first move that can start wins): 1000
+ * health, a 5-frame buffer, 6 frames of throw protection, hurtboxes for `MANNEQUIN_RIG` (175
+ * world units tall; 105 crouching), the two `MOVE_SET_RESOURCES` and the three `MOVE_SET_STATE`;
+ * being hit gains it 5 `meter`. A test passes the `MOVE_SET_*` (and `CHAIN_LIGHT`) moves it
+ * exercises, with the moves their cancels name (the schema rejects a cancel into an unknown
+ * move) and every move that competes for the same input: a motion's move before the move
+ * of the button it also fires (`MOVE_SET_SUPER` before `CHAIN_LIGHT`, `MOVE_SET_SPECIAL` before
+ * `MOVE_SET_OVERHEAD`, `MOVE_SET_FIREBALL` before `MOVE_SET_HEAVY`), `MOVE_SET_BACK_THROW` before
+ * `MOVE_SET_THROW`, and `MOVE_SET_GUARD_CANCEL` and `MOVE_SET_BURST` after the standing moves of
+ * their buttons. The session's commands are `moveSetCommands` of it.
  */
-export const MOVE_SET_COMMANDS: readonly CommandDefinition[] = [
-  ...FIXTURE_COMMANDS,
-  SPECIAL,
-  SUPER,
-  FIREBALL,
-  LUNGE,
-  LAUNCHER,
-  THROW,
-  BACK_THROW,
-  GUARD_CANCEL,
-  BURST,
-];
+export function moveSetFighter(...moves: readonly Move[]): FighterCombatData {
+  return {
+    maxHealth: 1000,
+    buffer: 5,
+    moves,
+    throwProtection: 6,
+    resources: MOVE_SET_RESOURCES,
+    gainOnBeingHit: [{ resource: 'meter', amount: 5 }],
+    state: MOVE_SET_STATE,
+    hurtboxes: {
+      standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],
+      crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
+      airborne: [{ x: -1200, y: 2000, width: 2400, height: 15_500 }],
+    },
+  };
+}
 
 /**
- * The placeholder fighters' move set (with `MOVE_SET_COMMANDS`): seventeen moves, a 5-frame buffer,
- * 6 frames of throw protection, hurtboxes for `MANNEQUIN_RIG` (175 world units tall; 105
- * crouching), the two `MOVE_SET_RESOURCES` and the three `MOVE_SET_STATE`. `light` is the chain
- * fixture's move and `heavy` and `special` are the chain fixture's with one more cancel each, so
- * light → heavy → special cancels, the heavy cancels into the special out of its recovery for 30
- * `meter`, and the special into the `super` (50 `meter`). Being hit gains a fighter 5 `meter`.
- * `super` comes before `light`, `special` before `overhead` and `fireball` (a projectile) before
- * `heavy`, so a motion wins over the button it also fires.
- * `sweep` knocks down and `launcher` launches a grounded defender. `back-throw` comes
- * before `throw`, so back + A5 (which fires both commands) throws backwards. `wall-bounce` and
- * `ground-bounce` are the crouching moves of the `lunge` and `launcher` commands (no other move
- * has those command and stance pairs, so their place in the list decides nothing).
- * `guard-cancel` and `burst` come last: they start out of `blockstun` (25 `meter`) and `hitstun`
- * (1 `focus`), where no other move can, and never from neutral, where the standing move of one
- * of their buttons (heavy, lunge) always comes first.
+ * The commands the moves of `fighters` name, of the move-set pieces' commands in their priority
+ * order: A1 `punch`, A2 `kick`, A3 `heavy`, the motions `special`, `super` and `fireball`
+ * (quarter-circle forward + A2, A1, A3; each also fires its button's command), A4 `lunge`, A6
+ * `launcher`, A5 `throw`, back + A5 `back-throw` (also fires `throw`), the chords A3 + A4
+ * `guard-cancel` and A4 + A6 `burst` (each also fires its buttons' own commands), then `hop`.
  */
-export const MOVE_SET_COMBAT_DATA: FighterCombatData = {
-  maxHealth: 1000,
-  buffer: 5,
-  moves: [
-    MOVE_SET_SUPER,
-    MOVE_SET_SPECIAL,
-    MOVE_SET_FIREBALL,
-    MOVE_SET_HEAVY,
-    CHAIN_LIGHT,
-    MOVE_SET_LUNGE,
-    MOVE_SET_LOW,
-    MOVE_SET_JUMP_ATTACK,
-    MOVE_SET_OVERHEAD,
-    MOVE_SET_SWEEP,
-    MOVE_SET_LAUNCHER,
-    MOVE_SET_BACK_THROW,
-    MOVE_SET_THROW,
-    MOVE_SET_WALL_BOUNCE,
-    MOVE_SET_GROUND_BOUNCE,
-    MOVE_SET_GUARD_CANCEL,
-    MOVE_SET_BURST,
-  ],
-  throwProtection: 6,
-  resources: MOVE_SET_RESOURCES,
-  gainOnBeingHit: [{ resource: 'meter', amount: 5 }],
-  state: MOVE_SET_STATE,
-  hurtboxes: {
-    standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],
-    crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
-    airborne: [{ x: -1200, y: 2000, width: 2400, height: 15_500 }],
-  },
-};
+export function moveSetCommands(...fighters: readonly FighterCombatData[]): CommandDefinition[] {
+  const named = new Set(fighters.flatMap(({ moves }) => moves.map((move) => move.command)));
+  return [
+    ...FIXTURE_COMMANDS,
+    SPECIAL,
+    SUPER,
+    FIREBALL,
+    LUNGE,
+    LAUNCHER,
+    THROW,
+    BACK_THROW,
+    GUARD_CANCEL,
+    BURST,
+    HOP,
+  ].filter(({ id }) => named.has(id));
+}
 
 /** A5 press: the motion fixture's `hop`. */
 export const HOP = press('hop', 'A5');
@@ -1252,21 +1234,39 @@ export const MOTION_HOP: Move = {
   motion: [{ from: 0, to: 0, vx: 300, vy: 1500 }],
 };
 
-/** `MOVE_SET_COMMANDS` plus `HOP`. */
-export const MOTION_COMMANDS: readonly CommandDefinition[] = [...MOVE_SET_COMMANDS, HOP];
-
 /**
- * `MOVE_SET_COMBAT_DATA` plus `MOTION_HOP`: vertical motion for tests. The hop comes first, so A5
- * hops here (it also fires `throw`).
+ * The motion fixture (with `MOTION_COMMANDS`), for tests of vertical and horizontal move motion:
+ * `MOTION_HOP`, the light (with its cancel targets: the heavy, the special and the super), the
+ * lunge, the jump attack and the throw. The hop comes first, so A5 hops here (it also fires
+ * `throw`).
  */
-export const MOTION_COMBAT_DATA: FighterCombatData = {
-  ...MOVE_SET_COMBAT_DATA,
-  moves: [MOTION_HOP, ...MOVE_SET_COMBAT_DATA.moves],
-};
+export const MOTION_COMBAT_DATA: FighterCombatData = moveSetFighter(
+  MOTION_HOP,
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_THROW,
+);
+
+/** The motion fixture's commands: every command a move of `MOTION_COMBAT_DATA` names. */
+export const MOTION_COMMANDS: readonly CommandDefinition[] = moveSetCommands(MOTION_COMBAT_DATA);
 
 /**
- * The Combat Lab's fireball scenario (`MOVE_SET_COMMANDS`, `MOVE_SET_COMBAT_DATA`,
- * `COMBAT_LAB_ARENA`): player 1 rolls quarter-circle forward on frames 0..3 and throws the
+ * The fireball scenario's fighter: the fireball, the heavy, which the fireball's input also fires
+ * and which it comes before, and the heavy's cancel targets (the special and the super).
+ */
+const FIREBALL_FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+);
+
+/**
+ * The Combat Lab's fireball scenario (`COMBAT_LAB_ARENA`, `FIREBALL_FIGHTER`): player 1 rolls quarter-circle forward on frames 0..3 and throws the
  * fireball (it starts on 3 and spawns its projectile on 15); the projectile crosses the arena and
  * reaches player 2, who stands still (or guards, with the lab's guard).
  */
@@ -1276,13 +1276,15 @@ export const FIREBALL_SCENARIO: CombatScenario = {
   move: MOVE_SET_FIREBALL,
   start: 3,
   inputs: (frame) => [[DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3][frame] ?? 0, 0],
-  commands: MOVE_SET_COMMANDS,
-  data: MOVE_SET_COMBAT_DATA,
+  commands: moveSetCommands(FIREBALL_FIGHTER),
+  data: FIREBALL_FIGHTER,
 };
 
+/** The throw scenario's fighter: the back throw, which comes first, and the throw. */
+const THROW_FIGHTER = moveSetFighter(MOVE_SET_BACK_THROW, MOVE_SET_THROW);
+
 /**
- * The Combat Lab's throw scenario (`MOVE_SET_COMMANDS`, `MOVE_SET_COMBAT_DATA`,
- * `COMBAT_LAB_ARENA`): player 1 presses A5 alone on frame 2 from the starting positions, 20000
+ * The Combat Lab's throw scenario (`COMBAT_LAB_ARENA`, `THROW_FIGHTER`): player 1 presses A5 alone on frame 2 from the starting positions, 20000
  * apart, so `MOVE_SET_THROW` whiffs and its throw box shows on move frames 3 and 4. Player 2
  * stands still.
  */
@@ -1292,8 +1294,8 @@ export const THROW_SCENARIO: CombatScenario = {
   move: MOVE_SET_THROW,
   start: 2,
   inputs: (frame) => [frame === 2 ? A5 : 0, 0],
-  commands: MOVE_SET_COMMANDS,
-  data: MOVE_SET_COMBAT_DATA,
+  commands: moveSetCommands(THROW_FIGHTER),
+  data: THROW_FIGHTER,
 };
 
 /** A fixture move with no hitbox: 3 / 2 / 7 (12 frames). */
@@ -1356,21 +1358,36 @@ export const CONDITION_FOCUS_JAB: Move = {
 };
 
 /**
- * `MOVE_SET_COMBAT_DATA` (with `MOVE_SET_COMMANDS`) plus the four conditional moves (#543), for
- * tests: the two crouching kicks and the `release` first, the `focus-jab` directly before the
- * `light`, so the `super` motion still wins over its button.
+ * The condition fixture (with `CONDITION_COMMANDS`), for tests: the four conditional moves (#543)
+ * and the moves the condition tests' inputs reach, with their cancel targets. The two crouching kicks and the `release` come
+ * first, the `focus-jab` directly before the `light`, and the `super` before both, so its motion
+ * still wins over its button.
  */
-export const CONDITION_COMBAT_DATA: FighterCombatData = {
-  ...MOVE_SET_COMBAT_DATA,
-  moves: [
-    CONDITION_FURY_KICK,
-    CONDITION_CALM_KICK,
-    CONDITION_RELEASE,
-    ...MOVE_SET_COMBAT_DATA.moves.flatMap((move) =>
-      move === CHAIN_LIGHT ? [CONDITION_FOCUS_JAB, move] : [move],
-    ),
-  ],
-};
+export const CONDITION_COMBAT_DATA: FighterCombatData = moveSetFighter(
+  CONDITION_FURY_KICK,
+  CONDITION_CALM_KICK,
+  CONDITION_RELEASE,
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CONDITION_FOCUS_JAB,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_LOW,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SWEEP,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_THROW,
+  MOVE_SET_WALL_BOUNCE,
+  MOVE_SET_GROUND_BOUNCE,
+  MOVE_SET_GUARD_CANCEL,
+  MOVE_SET_BURST,
+);
+
+/** The condition fixture's commands: every command a move of `CONDITION_COMBAT_DATA` names. */
+export const CONDITION_COMMANDS: readonly CommandDefinition[] =
+  moveSetCommands(CONDITION_COMBAT_DATA);
 
 /**
  * A session for `CONDITION_COMBAT_DATA` from the default start positions (player 1 on the left):

@@ -1801,38 +1801,39 @@ with player 2 holding a crouching guard, then a standing guard, then brawling, i
 loop: blocks, chip and hits); `mirrorBoxes(boxes, width)`. Every one of these moves has
 `cancels: []` and `FIXTURE_COMBAT_DATA` has `buffer: 0`.
 
-Motion fixtures: `LUNGE` (the A4 `lunge` command) and `MOVE_SET_LUNGE` (in the move set, below);
+Motion fixtures: `LUNGE` (the A4 `lunge` command) and `MOVE_SET_LUNGE` (a move-set piece, below);
 `HOP` (the A5 `hop` command) and `MOTION_HOP` (standing, 0 / 1 / 39, no hitbox; move frame 0
 moves 300 forward and 1500 up, so it leaves the ground and lands 30 ticks later, inside the
-move), which is not in the move set; `MOTION_COMMANDS` (`MOVE_SET_COMMANDS` plus `HOP`) and
-`MOTION_COMBAT_DATA` (`MOVE_SET_COMBAT_DATA` with `MOTION_HOP` first, so A5, which also fires
-`throw`, hops there).
+move), which is not a move-set piece; `MOTION_COMBAT_DATA` (`moveSetFighter` with `MOTION_HOP`
+first, so A5, which also fires `throw`, hops there, then the light with its cancel targets (the
+heavy, the special and the super), the lunge, the jump attack and the throw: the moves the
+motion tests reach) and `MOTION_COMMANDS` (the commands those moves name).
 
 Proximity guard and air blocking fixtures (#325): `MOVE_SET_OVERHEAD` carries the one
 `proximity` box (`{ x: 0, y: 0, width: 16000, height: 17500 }`) and is the one `airUnblockable`
-move. No fixture data has `airBlock`; tests add it (`{ ...MOVE_SET_COMBAT_DATA, airBlock: true }`)
-and the playground data of `@mortal-doctrine/match-view/testing` turns it on.
+move. No fixture data has `airBlock`; tests add it (`{ ...moveSetFighter(...), airBlock: true }`).
 
 Knockdown fixtures (#322): `MOVE_SET_SWEEP` (crouching `heavy`, A3, a `low` with `knockdown: { on:
 'hit', frames: 30 }`), `LAUNCHER` (the A6 `launcher` command) and `MOVE_SET_LAUNCHER` (standing
-`launcher`, `launchGrounded` with `knockdown: { on: 'landing', frames: 12 }`), both in the move
-set. The older `SWEEP` fixture (crouching punch) has no knockdown and stays as it was.
+`launcher`, `launchGrounded` with `knockdown: { on: 'landing', frames: 12 }`), both move-set
+pieces. The older `SWEEP` fixture (crouching punch) has no knockdown and stays as it was.
 
 Counter-hit and bounce fixtures (#324): `MOVE_SET_WALL_BOUNCE` (`wall-bounce`, crouching
 `lunge`, down + A4: `launchGrounded`, `knockdown: { on: 'landing', frames: 20 }`, a wall `bounce`
 and the one `counter` bonus, `{ damage: 80, hitstop: 10 }`) and `MOVE_SET_GROUND_BOUNCE`
 (`ground-bounce`, crouching `launcher`, down + A6: `launchGrounded`, `knockdown: { on: 'landing',
-frames: 16 }`, a ground `bounce`), both in the move set. No new commands or input bits.
+frames: 16 }`, a ground `bounce`), both move-set pieces. No new commands or input bits.
 
 Named state fixtures (#542): `MOVE_SET_STATE` (the flag `marked`, the counter `streak` 0..3 and
-the timed mode `stance`, `neutral` or `fury` for 90 frames) in `MOVE_SET_COMBAT_DATA`;
+the timed mode `stance`, `neutral` or `fury` for 90 frames) on every `moveSetFighter`;
 `MOVE_SET_LOW` sets `marked` and `MOVE_SET_SWEEP` clears it (`onStart`), the lunge's hitbox adds
 1 to `streak` on hit and takes 1 on block (`onHit`, `onBlock`), and `MOVE_SET_OVERHEAD` enters
 `fury` (`onStart`): every op and every point once. No new moves, commands or input bits.
 
-Condition fixtures (#543): `CONDITION_COMBAT_DATA`, a fixture fighter for tests built on the
-move set (as `MOTION_COMBAT_DATA` is; `MOVE_SET_COMBAT_DATA` itself is unchanged), with
-`MOVE_SET_COMMANDS`, `MOVE_SET_STATE` and `MOVE_SET_RESOURCES`, and four more moves, none with a
+Condition fixtures (#543): `CONDITION_COMBAT_DATA`, a fixture fighter for tests built with
+`moveSetFighter` (as `MOTION_COMBAT_DATA` is) from the move-set pieces the condition tests'
+inputs reach (every piece but the fireball and the back throw), with `CONDITION_COMMANDS` (the
+commands its moves name), and four more moves, none with a
 hitbox (3 / 2 / 7, 12 frames). (a) `CONDITION_FURY_KICK` and `CONDITION_CALM_KICK`, both the
 crouching `kick` (down + A2): the first requires the `stance` mode at `fury`, the second at
 `neutral`, so one command starts a different move per mode value; the calm kick adds 1 to
@@ -1847,7 +1848,7 @@ positions in which both players start and are refused each of (a) to (d), then w
 a hit, a block and a counter-hit. No new commands or input bits.
 
 Resource fixtures (#326): `MOVE_SET_RESOURCES` (`meter`, max 100, start 0; `focus`, max 3,
-start 1) and `gainOnBeingHit` 5 meter in `MOVE_SET_COMBAT_DATA`; the lunge's hitbox gains 20
+start 1) and `gainOnBeingHit` 5 meter on every `moveSetFighter`; the lunge's hitbox gains 20
 meter on hit and 10 on block, and the overhead 1 focus on whiff; `SUPER` (the `super` command:
 quarter-circle forward + A1) and `MOVE_SET_SUPER` (standing `super`, 8 / 4 / 24, 200 damage,
 costs 50 meter); `MOVE_SET_SPECIAL` (`CHAIN_SPECIAL` that cancels into the super on hit or block
@@ -1855,29 +1856,31 @@ on move frames 7..14) and `MOVE_SET_HEAVY` (`CHAIN_HEAVY` with a costed entry in
 on hit or block on move frames 10..16 for 30 meter).
 
 Out-of-stun fixtures (#339): the chord commands `BURST` (`burst`: A4 + A6 within 3 frames) and
-`GUARD_CANCEL` (`guard-cancel`: A3 + A4 within 3 frames), both in `MOVE_SET_COMMANDS`;
+`GUARD_CANCEL` (`guard-cancel`: A3 + A4 within 3 frames);
 `MOVE_SET_BURST` (standing `burst`, 3 / 3 / 24, a box all around the fighter, knockdown on hit,
 `fromStun: { hitstun: { cost: 1 focus } }`) and `MOVE_SET_GUARD_CANCEL` (standing
-`guard-cancel`, 4 / 3 / 20, `fromStun: { blockstun: { cost: 25 meter } }`), the last two moves
-of the move set. Neither has `after` or `limit`, so move-set states have no `elapsed` and no
+`guard-cancel`, 4 / 3 / 20, `fromStun: { blockstun: { cost: 25 meter } }`), listed last in a
+fixture fighter. Neither has `after` or `limit`, so move-set states have no `elapsed` and no
 `stunUses`; tests add them to copies of the data.
 
 Projectile fixtures (#327): `FIREBALL` (the `fireball` command: quarter-circle forward + A3,
-which also fires `heavy`) in `MOVE_SET_COMMANDS`; `MOVE_SET_FIREBALL` (standing `fireball`,
+which also fires `heavy`); `MOVE_SET_FIREBALL` (standing `fireball`,
 12 / 2 / 28, no hitbox of its own; on move frame 12 a projectile from 6000 in front and 10000 up,
 600 a tick forward, a 3000 × 3000 `mid` around it, 60 damage, `lifetime` 160, 1 hit, 1 on
-screen), in the move set ahead of `heavy`; `TWO_HIT_FIREBALL` (the same with `hits: 2`, not in
-the move set, for tests); and `FIREBALL_SCENARIO`, the Combat Lab scenario in which player 1
-throws it across `COMBAT_LAB_ARENA` at a standing player 2.
+screen), listed ahead of `heavy`; `TWO_HIT_FIREBALL` (the same with `hits: 2`, for tests); and
+`FIREBALL_SCENARIO`, the Combat Lab scenario in which player 1 throws it across
+`COMBAT_LAB_ARENA` at a standing player 2. The scenario's fighter has the fireball, the heavy its
+input also fires, and the heavy's cancel targets (the special and the super).
 
 Throw fixtures (#323): `THROW` (the A5 `throw` command) and `BACK_THROW` (`back-throw`: back on
-the A5 press frame, `maxFrames: 1`), both in `MOVE_SET_COMMANDS`; `MOVE_SET_THROW` and
+the A5 press frame, `maxFrames: 1`); `MOVE_SET_THROW` and
 `MOVE_SET_BACK_THROW` (standing, 3 / 2 / 20, the throw box `{ x: 1000, y: 5000, width: 5000,
 height: 6000 }`, `x` 8000 and −8000; `MOVE_SET_THROW_DATA` is the forward throw's `throw` data),
-in the move set with the back throw first, and
-`throwProtection: 6` in `MOVE_SET_COMBAT_DATA` (see Throws); and `THROW_SCENARIO` (id `throw`),
+listed with the back throw first, and
+`throwProtection: 6` on every `moveSetFighter` (see Throws); and `THROW_SCENARIO` (id `throw`),
 the Combat Lab scenario in which player 1 presses A5 on frame 2 from the starting positions and
-the throw whiffs, so its throw box shows on move frames 3 and 4.
+the throw whiffs, so its throw box shows on move frames 3 and 4. The scenario's fighter has the
+two throws.
 
 The chain fixture is a separate data set: the motion command `SPECIAL` (quarter-circle forward +
 A2) and `CHAIN_COMMANDS` (`PUNCH`, `HEAVY`, `SPECIAL`); the moves `CHAIN_LIGHT` (`light`,
@@ -1917,18 +1920,32 @@ Reaction data of the fixture hitboxes:
 | burst             | 6         | 20        | 1200       | 500, 900              | mid     | 8           | 300             | 0      |
 | fireball          | 10        | 18        | 900        | 400, 1000             | mid     | 14          | 700             | 6      |
 
-### The move set
+### The move-set pieces
 
-`MOVE_SET_COMBAT_DATA` with `MOVE_SET_COMMANDS` (`FIXTURE_COMMANDS` plus `SPECIAL`, `SUPER`,
-`FIREBALL`, `LUNGE`, `LAUNCHER`, `THROW`, `BACK_THROW`, `GUARD_CANCEL` and `BURST`) is the small, complete
-move set the placeholder match is played with (`@mortal-doctrine/match-view/testing`, the
-Integration Lab): seventeen moves, `buffer: 5`, `maxHealth` 1000, `throwProtection` 6, the two resources (see Resource
-fixtures above) and the three named states (`MOVE_SET_STATE`, #542; see Named state
-fixtures above; no move of the move set reads them, so they change no gameplay there:
-`CONDITION_COMBAT_DATA` does, #543).
+Seventeen placeholder moves (`CHAIN_LIGHT` and the `MOVE_SET_*` moves) and their commands, one
+per engine feature, are exported one by one. No export holds them all: a test or a scenario
+builds the fighter it needs with `moveSetFighter(...moves)` and takes its commands from
+`moveSetCommands(fighter)`:
+
+- `moveSetFighter(...moves)`: a fighter with only those moves, in that order, and the shared
+  parameters: `buffer: 5`, `maxHealth` 1000, `throwProtection` 6, the two resources (see Resource
+  fixtures above), `gainOnBeingHit` 5 meter, the three named states (`MOVE_SET_STATE`, #542; see
+  Named state fixtures above) and the hurtboxes below.
+- `moveSetCommands(...fighters)`: the commands the fighters' moves name, of `FIXTURE_COMMANDS`,
+  `SPECIAL`, `SUPER`, `FIREBALL`, `LUNGE`, `LAUNCHER`, `THROW`, `BACK_THROW`, `GUARD_CANCEL`,
+  `BURST` and `HOP`, in that order.
+
+A fixture fighter holds the moves its test's inputs reach, plus the moves their cancels name
+(the schema rejects a cancel into an unknown move: the light brings the heavy and the special,
+the heavy the special, the special the super) and every move that competes for the same input,
+in the order given below. The pieces are engine test data. They began as the placeholder
+fighter's move set, which is now the mannequin's own data
+(`characters/mannequin/src/moves.ts`, authoritative for the character); the two are independent
+and may diverge, and no test compares them.
+
 `light` is `CHAIN_LIGHT` unchanged and `heavy` and `special` are
 `MOVE_SET_HEAVY` and `MOVE_SET_SPECIAL`, the chain fixture's with one more cancel each, so the
-chain is the cancel route light → heavy → special and not a seventh move; `MOVE_SET_SUPER` is the
+chain is the cancel route light → heavy → special; `MOVE_SET_SUPER` is the
 one move with a `cost` and the heavy's entry into the special out of its recovery the one costed
 cancel (#326); `MOVE_SET_LOW`, `MOVE_SET_JUMP_ATTACK` and
 `MOVE_SET_OVERHEAD` are new, `MOVE_SET_LUNGE` (#321) is the one move with `motion`, and the overhead
@@ -1937,7 +1954,7 @@ is the one move with a `proximity` box and the one flagged `airUnblockable` (#32
 `MOVE_SET_BACK_THROW` and `MOVE_SET_THROW` the two throws (#323), and `MOVE_SET_WALL_BOUNCE`
 and `MOVE_SET_GROUND_BOUNCE` the two moves with a `bounce` (#324), and `MOVE_SET_GUARD_CANCEL`
 and `MOVE_SET_BURST` the two moves with `fromStun` (#339), and `MOVE_SET_FIREBALL` the one
-move with a `projectile` (#327). Move-list order is super,
+move with a `projectile` (#327). The order to list them in is super,
 special, fireball, heavy, light, lunge, low, jump-attack, overhead, sweep, launcher, back-throw, throw,
 wall-bounce, ground-bounce, guard-cancel, burst: the super's command also fires `punch`, the special's `kick`, the
 fireball's `heavy`, back +
@@ -1946,7 +1963,7 @@ light starts); the two bounce moves are the only crouching moves of the `lunge` 
 `launcher` commands, so their place decides nothing. The guard cancel's chord (A3 + A4) also
 fires `heavy` and `lunge`, and the burst's (A4 + A6) `lunge` and `launcher`: a neutral standing
 fighter always starts the heavy or the lunge with them (a crouching one the sweep or the wall
-bounce), which come first and are free, so in the move set the two `fromStun` moves start only
+bounce), which come first and are free, so listed after them the two `fromStun` moves start only
 out of their stun, where no other move can. The sweep is on
 crouching `heavy` and the launcher on its own A6 command on purpose: a crouching `kick` move would
 take the special's quarter-circle input (see Motion finished on its last direction's tick). All
@@ -1981,8 +1998,9 @@ attack's depends on when it lands, the launcher's on hit on when the defender la
 against a standing defender at the wall, see Knockdown and launchers), and the bounce moves' on
 when the defender lands after its rebound (see Counter-hits and bounces). Boxes are in
 sub-units from the fighter origin, facing right; each one lies over the staff in the move's
-clip on its first active frame (`MOVE_CLIPS` in `@mortal-doctrine/animation/testing`, checked by
-eye with the combat boxes overlay of the Integration Lab). The hurtboxes are the mannequin's:
+clip on its first active frame (the mannequin's clips, `characters/mannequin/src/clips.ts`,
+checked by eye with the combat boxes overlay of the Integration Lab). The hurtboxes fit
+`MANNEQUIN_RIG`:
 standing 4000 × 17500, crouching 4000 × 10500, both centred on the origin, airborne 2400 ×
 15500 from 2000 up.
 

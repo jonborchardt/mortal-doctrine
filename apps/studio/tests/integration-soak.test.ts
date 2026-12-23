@@ -1,4 +1,4 @@
-import { SEED, SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
+import { SEED } from '@mortal-doctrine/match-view/testing';
 import {
   createReplayPlayer,
   deserializeReplay,
@@ -94,7 +94,9 @@ it(
     const started = new Set(
       events.flat().flatMap((event) => (event.type === 'move-start' ? [event.move] : [])),
     );
-    const expected = [...SESSION_OPTIONS.combat[0].moves.map(({ id }) => id), 'fury-jab'];
+    const expected = SESSION.combat[0].moves.map(({ id }) => id);
+    expect(expected).toHaveLength(18);
+    expect(expected).toContain('fury-jab');
     expect([...started].sort()).toEqual(expected.sort());
 
     // The same run again, serialized and restored at seeded random frames and, since ticket 0549,

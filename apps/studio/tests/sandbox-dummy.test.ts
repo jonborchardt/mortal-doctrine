@@ -1,6 +1,5 @@
 // The Combat Sandbox's training dummy (`dummy.ts`) as player 2 against a scripted player 1,
 // through `step` with the playground options, and the corner walk-in.
-import { PLAYGROUND_SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
 import { pushboxOf } from '@mortal-doctrine/movement';
 import { createReplayPlayer, createReplayRecorder, hashState } from '@mortal-doctrine/replay';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
@@ -20,6 +19,7 @@ import {
   walkToCorner,
   type DummyBehaviour,
 } from '../src/labs/sandbox/dummy';
+import { PLAYGROUND_SESSION } from '../src/labs/fighters';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3 } = InputBit;
 type Script = (frame: number) => InputFrame;
@@ -52,7 +52,7 @@ function run(
   recording?: readonly InputFrame[],
 ): Run {
   const dummy = createDummy();
-  let state = createInitialState(PLAYGROUND_SESSION_OPTIONS);
+  let state = createInitialState(PLAYGROUND_SESSION);
   const states: SimulationState[] = [];
   const inputs: FrameInputs[] = [];
   const events: SimulationEvent[] = [];
@@ -118,7 +118,7 @@ describe('block', () => {
 
   it('holds back away from player 1 on either side, and nothing while player 1 is neutral', () => {
     const dummy = createDummy();
-    const initial = createInitialState(PLAYGROUND_SESSION_OPTIONS);
+    const initial = createInitialState(PLAYGROUND_SESSION);
     expect(dummy.input('block', initial)).toBe(0);
     const attacking = step(initial, [A1, 0]).state;
     expect(dummy.input('block', attacking)).toBe(RIGHT);
@@ -181,7 +181,7 @@ describe('block-after-first-hit', () => {
 
   it('forgets the first hit on reset', () => {
     const dummy = createDummy();
-    let state = createInitialState(PLAYGROUND_SESSION_OPTIONS);
+    let state = createInitialState(PLAYGROUND_SESSION);
     const script = p1({ [WALK_IN]: A1 });
     for (let tick = 0; tick < WALK_IN + 25; tick++) {
       ({ state } = step(state, [script(state.frame), dummy.input('block-after-first-hit', state)]));
@@ -228,9 +228,9 @@ const RECORDING: readonly InputFrame[] = [
  * corner walk-in, then `FIGHT` against `behaviour`. Returns the replay and the final state.
  */
 function record(behaviour: DummyBehaviour, corner?: 'left' | 'right') {
-  const runner = createSimulationRunner(PLAYGROUND_SESSION_OPTIONS);
+  const runner = createSimulationRunner(PLAYGROUND_SESSION);
   const recorder = createReplayRecorder({
-    options: PLAYGROUND_SESSION_OPTIONS,
+    options: PLAYGROUND_SESSION,
     getState: () => runner.state,
   });
   const dummy = createDummy();
@@ -262,7 +262,7 @@ describe('playback', () => {
 
   it('restarts the loop on reset, and is neutral without a recording', () => {
     const dummy = createDummy();
-    const state = createInitialState(PLAYGROUND_SESSION_OPTIONS);
+    const state = createInitialState(PLAYGROUND_SESSION);
     const take = (count: number) =>
       Array.from({ length: count }, () => dummy.input('playback', state, RECORDING));
     expect(take(3)).toEqual(RECORDING.slice(0, 3));
@@ -274,7 +274,7 @@ describe('playback', () => {
 
 describe('corner reset', () => {
   it.each(['left', 'right'] as const)('%s: both fighters at rest at that wall', (side) => {
-    let state = createInitialState(PLAYGROUND_SESSION_OPTIONS);
+    let state = createInitialState(PLAYGROUND_SESSION);
     const end = walkToCorner(side, state, (inputs) => ({ state } = step(state, inputs)).state);
     expect(end).toBe(state);
     const [p1End, p2End] = end.fighters;

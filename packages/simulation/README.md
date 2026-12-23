@@ -148,8 +148,9 @@ state.
 (ORs `InputBit`s into a frame), `IDLE`, `P1_RIGHT`, `P1_LEFT`, `SEEDED_OPTIONS` (non-default
 seed and capacity 8), `walkCycleScript` (an `InputProvider`, left/right only, that produces wall
 contacts and opposing directions), `runFrames(state, script, count) → { state, events }` and
-`GAMEPLAY_CHARACTER` (a gameplay-only character definition: the combat fixture move set, its
-commands after the generic ones, and the default movement parameters).
+`GAMEPLAY_CHARACTER` (a gameplay-only character definition, `id` `placeholder`: nine of the
+combat fixtures' move-set pieces on `moveSetFighter`, their commands after the generic ones, and
+the default movement parameters; engine test data, not a character package's).
 
 ## Character definition
 
@@ -267,7 +268,8 @@ the version-7 rejection and restore on every tick). `tests/conditions.test.ts` c
 conditions through `step` (the fixture fighter's frame tables, `moveAvailability` against every
 tick of a long run, mirror symmetry, restore on every tick). `tests/buffer-cancels.test.ts`,
 `tests/combo.test.ts` and `tests/move-set.test.ts` cover buffering and cancels, combos and the
-fixture move set the same way (combat README, Tests). The whole system with the move set (soak,
+move-set pieces the same way (combat README, Tests). Each test file builds its own fighter from
+the pieces its inputs reach (`moveSetFighter`, `moveSetCommands`). The whole system with the move set (soak,
 player-swapped mirror of a whole fight, replay with the HUD) is tested in
 `apps/studio/tests/integration-*`. `tests/step.bench.ts` (`pnpm bench`) times 3,600 frames of the
 walk cycle and 3,600 frames of a move-set fight (`combatBlockScript`: hits, blocks, combos); figures

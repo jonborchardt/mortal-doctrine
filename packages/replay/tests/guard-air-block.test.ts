@@ -3,7 +3,14 @@
 // on every frame when it runs live, when it is restored from serialized state mid-run and when
 // its recording is played back.
 import type { FighterCombatData } from '@mortal-doctrine/combat';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { DEFAULT_MOVEMENT_PARAMETERS } from '@mortal-doctrine/movement';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
@@ -25,13 +32,18 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_SUPER, MOVE_SET_SPECIAL, MOVE_SET_HEAVY, MOVE_SET_OVERHEAD);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { LEFT, RIGHT, UP, A2, A3 } = InputBit;
 
-const AIR_BLOCK: FighterCombatData = { ...MOVE_SET_COMBAT_DATA, airBlock: true };
+const AIR_BLOCK: FighterCombatData = { ...FIGHTER, airBlock: true };
 /** A 20000-wide arena starts the fighters 10000 apart: inside the overhead's proximity box. */
 const OPTIONS = {
   seed: 325,
-  commands: MOVE_SET_COMMANDS,
+  commands: COMMANDS,
   // Friction below the walk speed, so a guard started while walking slides.
   movement: [DEFAULT_MOVEMENT_PARAMETERS, { ...DEFAULT_MOVEMENT_PARAMETERS, groundFriction: 150 }],
   arena: { width: 20_000 },

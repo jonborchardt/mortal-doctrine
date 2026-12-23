@@ -3,10 +3,24 @@
 // connect (their sequences are in throw.test.ts).
 import { combatBoxes, moveFrames, setResource, unknownMoveCommands } from '@mortal-doctrine/combat';
 import {
+  CHAIN_LIGHT,
   COMBAT_LAB_ARENA,
   combatChainScript,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_GROUND_BOUNCE,
+  MOVE_SET_HEAVY,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_LOW,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_SWEEP,
+  MOVE_SET_THROW,
+  MOVE_SET_WALL_BOUNCE,
+  moveSetCommands,
+  moveSetFighter,
 } from '@mortal-doctrine/combat/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
@@ -21,14 +35,34 @@ import {
 } from '../src/index';
 import type { InputProvider } from '../src/runner';
 
+// This file's fixture fighter: the fourteen move-set pieces that start from neutral and strike
+// or throw, in priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_LOW,
+  MOVE_SET_JUMP_ATTACK,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SWEEP,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_THROW,
+  MOVE_SET_WALL_BOUNCE,
+  MOVE_SET_GROUND_BOUNCE,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 /** Player 1 stands on the right: back is RIGHT, and at the right wall holding it moves nothing. */
 const STAND_GUARD = RIGHT;
 const CROUCH_GUARD = RIGHT | DOWN;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -91,7 +125,7 @@ const THROWS: readonly { id: string; inputs: (frame: number) => InputFrame }[] =
 ];
 
 const moveOf = (id: string) => {
-  const move = MOVE_SET_COMBAT_DATA.moves.find((candidate) => candidate.id === id);
+  const move = FIGHTER.moves.find((candidate) => candidate.id === id);
   if (!move) throw new Error(`No move ${id}`);
   return move;
 };
@@ -105,36 +139,33 @@ const typed = (events: readonly SimulationEvent[], ...types: string[]) =>
 
 describe('fixture move set', () => {
   it('has a script for exactly the fourteen moves that start from neutral and strike', () => {
-    // Two start only out of a stun (#339): their scripts are in stun-actions.test.ts. The fireball
-    // has no hitbox of its own (#327): its script is in projectiles.test.ts.
+    // Not in this fighter: the two moves that start only out of a stun (#339; their scripts are
+    // in stun-actions.test.ts) and the fireball, which has no hitbox of its own (#327; its script
+    // is in projectiles.test.ts).
     expect([...MOVES, ...THROWS].map(({ id }) => id).sort()).toEqual(
-      MOVE_SET_COMBAT_DATA.moves
-        .flatMap(({ id, fromStun, projectile }) => (fromStun || projectile ? [] : [id]))
-        .sort(),
+      FIGHTER.moves.map(({ id }) => id).sort(),
     );
-    expect(MOVE_SET_COMBAT_DATA.moves).toHaveLength(17);
+    expect(FIGHTER.moves.some(({ fromStun, projectile }) => fromStun || projectile)).toBe(false);
+    expect(FIGHTER.moves).toHaveLength(14);
     expect(MOVES).toHaveLength(12);
     expect(THROWS).toHaveLength(2);
   });
 
   it('gives the bounce moves no command of their own: the crouching lunge and launcher', () => {
-    expect(MOVE_SET_COMMANDS.map(({ id }) => id)).toEqual([
+    expect(COMMANDS.map(({ id }) => id)).toEqual([
       'punch',
       'kick',
       'heavy',
       'special',
       'super',
-      'fireball',
       'lunge',
       'launcher',
       'throw',
       'back-throw',
-      'guard-cancel',
-      'burst',
     ]);
-    const ids = MOVE_SET_COMMANDS.map(({ id }) => id);
-    expect(unknownMoveCommands([MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA], ids)).toEqual([]);
-    const pairs = MOVE_SET_COMBAT_DATA.moves.map(({ command, stance }) => `${command} ${stance}`);
+    const ids = COMMANDS.map(({ id }) => id);
+    expect(unknownMoveCommands([FIGHTER, FIGHTER], ids)).toEqual([]);
+    const pairs = FIGHTER.moves.map(({ command, stance }) => `${command} ${stance}`);
     expect(new Set(pairs).size).toBe(pairs.length);
     expect(moveOf('wall-bounce')).toMatchObject({ command: 'lunge', stance: 'crouching' });
     expect(moveOf('ground-bounce')).toMatchObject({ command: 'launcher', stance: 'crouching' });
@@ -228,7 +259,7 @@ describe('fixture move set', () => {
           ? { stun: 'down', frames: box.knockdown.frames }
           : { stun: 'hitstun', frames: box.hitstun };
       expect(defender.action).toMatchObject({ kind: 'stun', ...reaction });
-      expect(defender.health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - box.damage);
+      expect(defender.health).toBe(FIGHTER.maxHealth - box.damage);
       expect(defender.hitstop).toBe(box.hitstop);
     });
 
@@ -244,7 +275,7 @@ describe('fixture move set', () => {
         stun: 'blockstun',
         frames: box.blockstun,
       });
-      expect(defender.health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - box.chip);
+      expect(defender.health).toBe(FIGHTER.maxHealth - box.chip);
     });
   });
 
@@ -277,7 +308,7 @@ describe('fixture move set', () => {
     }
     expect(ticks.slice(33, 55).flatMap(({ events }) => typed(events, 'stun-end'))).toEqual([]);
     const damage = ['light', 'heavy', 'special'].reduce((sum, id) => sum + boxOf(id).damage, 0);
-    expect(ticks[54]!.state.combat[1].health).toBe(MOVE_SET_COMBAT_DATA.maxHealth - damage);
+    expect(ticks[54]!.state.combat[1].health).toBe(FIGHTER.maxHealth - damage);
   });
 
   describe('special from neutral', () => {

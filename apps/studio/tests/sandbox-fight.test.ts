@@ -3,11 +3,7 @@
 import { createAudioPlayer } from '@mortal-doctrine/audio';
 import { createFakeAudioContext, FakeGestureTarget } from '@mortal-doctrine/audio/testing';
 import { createPresenter, createTickSource, type Tick } from '@mortal-doctrine/match-view';
-import {
-  PLAYGROUND_SESSION_OPTIONS,
-  PRESENTATION,
-  toneAudio,
-} from '@mortal-doctrine/match-view/testing';
+import { CAMERA_CONFIG, toneAudio } from '@mortal-doctrine/match-view/testing';
 import { hashState } from '@mortal-doctrine/replay';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import {
@@ -17,6 +13,7 @@ import {
   step,
 } from '@mortal-doctrine/simulation';
 import { expect, it } from 'vitest';
+import { characterPose, PLAYGROUND_SESSION } from '../src/labs/fighters';
 
 const { RIGHT, DOWN, A1, A2, A3 } = InputBit;
 const FRAMES = 400;
@@ -42,7 +39,7 @@ function fight(frame: number): FrameInputs {
 
 /** Runs the fight one tick per display frame, presenting each; returns every tick. */
 function run(): Tick[] {
-  const runner = createSimulationRunner(PLAYGROUND_SESSION_OPTIONS);
+  const runner = createSimulationRunner(PLAYGROUND_SESSION);
   runner.pause();
   const source = createTickSource(() => runner.state, fight);
   const gestures = new FakeGestureTarget();
@@ -52,8 +49,9 @@ function run(): Tick[] {
   });
   const drawn: number[] = [];
   const presenter = createPresenter({
-    ...PRESENTATION,
-    initial: createInitialState(PLAYGROUND_SESSION_OPTIONS),
+    camera: CAMERA_CONFIG,
+    pose: characterPose,
+    initial: createInitialState(PLAYGROUND_SESSION),
     audio,
     draw: ({ state }) => drawn.push(state.frame),
   });

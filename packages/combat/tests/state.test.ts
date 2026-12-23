@@ -18,11 +18,18 @@ import {
 } from '../src/index';
 import {
   FIXTURE_COMBAT_DATA,
-  MOVE_SET_COMBAT_DATA,
   MOVE_SET_FIREBALL,
+  MOVE_SET_LOW,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
   MOVE_SET_STATE,
+  MOVE_SET_SWEEP,
   MOVE_SET_THROW_DATA,
+  moveSetFighter,
 } from '../src/testing';
+
+// The move-set fixture fighter with the four moves that carry state effects.
+const FIGHTER = moveSetFighter(MOVE_SET_LUNGE, MOVE_SET_LOW, MOVE_SET_OVERHEAD, MOVE_SET_SWEEP);
 
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
 type Effects = NonNullable<Move['onStart']>;
@@ -107,7 +114,7 @@ const DATA: FighterCombatData = fighterCombatDataSchema.parse({
     }),
     POKE,
   ],
-  hurtboxes: MOVE_SET_COMBAT_DATA.hurtboxes,
+  hurtboxes: FIGHTER.hurtboxes,
   throwProtection: 3,
   state: [
     { kind: 'counter', id: 'armed', min: 0, max: 1, start: 0 },
@@ -165,10 +172,10 @@ describe('the data schema', () => {
 
   it('accepts counters, modes and effects at the three points, and keeps them through a parse', () => {
     expect(fighterCombatDataSchema.parse(DATA)).toEqual(DATA);
-    expect(fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toEqual(MOVE_SET_COMBAT_DATA);
-    expect(MOVE_SET_COMBAT_DATA.state).toBe(MOVE_SET_STATE);
+    expect(fighterCombatDataSchema.parse(FIGHTER)).toEqual(FIGHTER);
+    expect(FIGHTER.state).toBe(MOVE_SET_STATE);
     // The fixture uses every op and every point.
-    const moves = MOVE_SET_COMBAT_DATA.moves;
+    const moves = FIGHTER.moves;
     const boxes = moves.flatMap((entry) => entry.hitboxes.flatMap((range) => range.boxes));
     const ops = [
       ...moves.flatMap((entry) => entry.onStart ?? []),
@@ -310,7 +317,7 @@ describe('the data schema', () => {
 
 describe('the slice', () => {
   it('starts counters at start and modes at their default, with no timers', () => {
-    const [a, b] = initialCombat([MOVE_SET_COMBAT_DATA, DATA]);
+    const [a, b] = initialCombat([FIGHTER, DATA]);
     expect(a.state).toEqual({ marked: 0, streak: 0, stance: 0 });
     expect(Object.keys(a.state ?? {})).toEqual(['marked', 'streak', 'stance']);
     expect(b.state).toEqual({ armed: 0, count: 1, form: 0, style: 0 });

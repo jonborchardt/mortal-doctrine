@@ -5,8 +5,14 @@ import { combatBoxes } from '@mortal-doctrine/combat';
 import {
   FIXTURE_COMBAT_DATA,
   FIXTURE_COMMANDS,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_THROW,
+  moveSetCommands,
+  moveSetFighter,
 } from '@mortal-doctrine/combat/testing';
 import { pushboxOf } from '@mortal-doctrine/movement';
 import { worldToScreen, type RenderFrame, type View } from '@mortal-doctrine/renderer';
@@ -14,6 +20,18 @@ import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { BOX_COLOURS, createBoxOverlay, screenBoxes, type ScreenBox } from '../src/index';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_THROW,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
 
 const { UP, DOWN, RIGHT, LEFT, A2, A3, A5 } = InputBit;
 
@@ -125,8 +143,8 @@ describe('screenBoxes', () => {
   it('draws the proximity box of a move while it projects, under the hurtboxes', () => {
     // Both players start the move set's overhead (12 startup + 3 active) on frame 0.
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     const kinds = () => screenBoxes(state, VIEW).map(({ kind, player }) => `${kind} ${player}`);
     expect(kinds()).toEqual(['pushbox 0', 'hurtbox 0', 'pushbox 1', 'hurtbox 1']);
@@ -147,8 +165,8 @@ describe('screenBoxes', () => {
     expect(proximity()).toEqual([]);
     // A move without a proximity box never has one.
     state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     state = step(state, [A3, A3]).state;
     expect(state.combat[0].action).toMatchObject({ move: 'heavy', frame: 0 });
@@ -158,8 +176,8 @@ describe('screenBoxes', () => {
   it('draws the throw box of a throw on its active frames, on top, in its own colour', () => {
     // Both players start the move set's throw (3 startup + 2 active) on frame 0, far apart.
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     const throwBoxes = () => screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw');
     for (let frame = 0; frame <= 5; frame++) {
@@ -192,8 +210,8 @@ describe('screenBoxes', () => {
     // Player 0 throws the fireball from frame 0 (it spawns on 15), player 1 from frame 5 (on 20).
     const motion = (forward: number) => [DOWN, DOWN | forward, forward, forward | A3];
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     for (let frame = 0; frame < 24; frame++) {
       state = step(state, [motion(RIGHT)[frame] ?? 0, motion(LEFT)[frame - 5] ?? 0]).state;
@@ -293,8 +311,8 @@ describe('createBoxOverlay', () => {
   it('draws each throw box as a dark casing stroke under its pink stroke; other kinds once', () => {
     // Both players on the move set's throw, move frame 3 (its first active frame).
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     for (let tick = 0; tick <= 3; tick++) state = step(state, tick === 0 ? [A5, A5] : [0, 0]).state;
     expect(state.combat[0].action).toMatchObject({ move: 'throw', frame: 3 });

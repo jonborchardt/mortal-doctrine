@@ -1,7 +1,14 @@
 // The placeholder projectile renderable: one disc per projectile in the snapshot, at its hitbox
 // through the view, none after removal, the snapshot untouched, and its release on destroy.
 import type { Graphics } from 'pixi.js';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { worldToScreen, type RenderFrame, type View } from '@mortal-doctrine/renderer';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
@@ -13,6 +20,11 @@ import {
 import { describe, expect, it } from 'vitest';
 import { createProjectileRenderable } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_SUPER, MOVE_SET_SPECIAL, MOVE_SET_FIREBALL, MOVE_SET_HEAVY);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, LEFT, DOWN, A3 } = InputBit;
 const VIEW: View = { scale: 2, originX: 100, originY: 500 };
 
@@ -20,8 +32,8 @@ const VIEW: View = { scale: 2, originX: 100, originY: 500 };
 function run(ticks: number): SimulationState[] {
   const motion = (forward: number) => [DOWN, DOWN | forward, forward, forward | A3];
   let state = createInitialState({
-    commands: MOVE_SET_COMMANDS,
-    combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+    commands: COMMANDS,
+    combat: [FIGHTER, FIGHTER],
   });
   const states: SimulationState[] = [];
   for (let frame = 0; frame < ticks; frame++) {

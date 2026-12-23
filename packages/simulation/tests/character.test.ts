@@ -1,12 +1,7 @@
 // The character definition's gameplay part (ticket 0541): the base schema, the parse with its
 // version and command checks, and a session built from a definition. Simulation-layer imports
 // only: no rig, clip or presentation code.
-import {
-  combatBrawlScript,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
-} from '@mortal-doctrine/combat/testing';
-import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
+import { combatBrawlScript } from '@mortal-doctrine/combat/testing';
 import { DEFAULT_MOVEMENT_PARAMETERS } from '@mortal-doctrine/movement';
 import { describe, expect, it } from 'vitest';
 import {
@@ -48,9 +43,9 @@ describe('character definition, gameplay part', () => {
     });
     const reference = createInitialState({
       seed: SEED,
-      commands: [...GENERIC_COMMANDS, ...MOVE_SET_COMMANDS],
+      commands: GAMEPLAY_CHARACTER.gameplay.commands,
       movement: [DEFAULT_MOVEMENT_PARAMETERS, DEFAULT_MOVEMENT_PARAMETERS],
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      combat: [GAMEPLAY_CHARACTER.gameplay.combat, GAMEPLAY_CHARACTER.gameplay.combat],
     } satisfies InitialStateOptions);
     expect(fromDefinition).toEqual(reference);
 

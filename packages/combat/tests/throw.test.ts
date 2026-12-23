@@ -19,12 +19,28 @@ import {
   type Move,
 } from '../src/index';
 import {
+  CHAIN_LIGHT,
   MOVE_SET_BACK_THROW,
-  MOVE_SET_COMBAT_DATA,
+  MOVE_SET_HEAVY,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
   MOVE_SET_SWEEP,
   MOVE_SET_THROW,
   MOVE_SET_THROW_DATA,
+  moveSetFighter,
 } from '../src/testing';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_SWEEP,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_THROW,
+);
 
 const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
   result.error?.issues.map((issue) => issue.path.join('.'));
@@ -44,7 +60,7 @@ const inMove = (move: string, frame: number): CombatAction => ({
 
 /** Player 0 in `p0`, player 1 in `p1`, both with the move set (and `extra` on player 1). */
 function slice(p0: CombatAction, p1: CombatAction, extra: object = {}): CombatSlice {
-  const [a, b] = initialCombat([MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA]);
+  const [a, b] = initialCombat([FIGHTER, FIGHTER]);
   return combatSliceSchema.parse([
     { ...a, action: p0 },
     { ...b, action: p1, ...extra },
@@ -59,14 +75,14 @@ describe('schema', () => {
   it('round-trips valid throw data, throw protection and the throw states', () => {
     expect(moveSchema.parse(MOVE_SET_THROW)).toEqual(MOVE_SET_THROW);
     expect(moveSchema.parse(MOVE_SET_BACK_THROW)).toEqual(MOVE_SET_BACK_THROW);
-    expect(fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toEqual(MOVE_SET_COMBAT_DATA);
-    expect(MOVE_SET_COMBAT_DATA.throwProtection).toBe(6);
+    expect(fighterCombatDataSchema.parse(FIGHTER)).toEqual(FIGHTER);
+    expect(FIGHTER.throwProtection).toBe(6);
     const value = slice(sequence(39), THROWN, { throwProtected: 6 });
     expect(JSON.parse(JSON.stringify(value))).toEqual(value);
     expect(combatSliceSchema.parse(JSON.parse(JSON.stringify(value)))).toEqual(value);
     // A strike move has no `throw`, data without `throwProtection` none either.
     expect(moveSchema.parse(MOVE_SET_SWEEP)).not.toHaveProperty('throw');
-    const rest: Record<string, unknown> = { ...MOVE_SET_COMBAT_DATA };
+    const rest: Record<string, unknown> = { ...FIGHTER };
     delete rest.throwProtection;
     expect(fighterCombatDataSchema.parse(rest)).not.toHaveProperty('throwProtection');
   });
@@ -93,14 +109,14 @@ describe('schema', () => {
     expect(paths(throwWith({ box: { x: 0, y: 0, width: 0, height: 1 } }))).toEqual([
       'throw.box.width',
     ]);
-    expect(
-      pathsOf(fighterCombatDataSchema.safeParse({ ...MOVE_SET_COMBAT_DATA, throwProtection: -1 })),
-    ).toEqual(['throwProtection']);
+    expect(pathsOf(fighterCombatDataSchema.safeParse({ ...FIGHTER, throwProtection: -1 }))).toEqual(
+      ['throwProtection'],
+    );
   });
 
   it('rejects a thrown stun without an opponent in a throw, and the reverse', () => {
     const paths = (p0: CombatAction, p1: CombatAction, extra: object = {}) => {
-      const [a, b] = initialCombat([MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA]);
+      const [a, b] = initialCombat([FIGHTER, FIGHTER]);
       return pathsOf(
         combatSliceSchema.safeParse([
           { ...a, action: p0 },
@@ -210,7 +226,7 @@ describe('phase rules', () => {
   });
 
   it('without `throwProtection` (0) a fighter is thrown on its stun-end tick', () => {
-    const data: Record<string, unknown> = { ...MOVE_SET_COMBAT_DATA };
+    const data: Record<string, unknown> = { ...FIGHTER };
     delete data.throwProtection;
     const unprotected = fighterCombatDataSchema.parse(data);
     const [a, b] = initialCombat([unprotected, unprotected]);

@@ -8,10 +8,10 @@ export async function openLab(page: Page, path: string, heading: string) {
   await expect(page.getByRole('heading', { name: heading })).toBeVisible({ timeout: 30_000 });
 }
 
-/** The mannequin package's definition and the engine fixture its clips come from, as served. */
-export const MANNEQUIN_SOURCE = /\/characters\/mannequin\/src\/index\.ts(\?|$)/;
-export const CLIP_FIXTURES_SOURCE = /\/packages\/animation\/src\/testing\.ts(\?|$)/;
-/** The fury-jab's cancel, into a move that does not exist. */
+/** The mannequin package's moves and clips (both its own data since ticket 0558), as served. */
+export const MANNEQUIN_SOURCE = /\/characters\/mannequin\/src\/moves\.ts(\?|$)/;
+export const CLIP_FIXTURES_SOURCE = /\/characters\/mannequin\/src\/clips\.ts(\?|$)/;
+/** The first cancel into the heavy (the light's), into a move that does not exist. */
 export const UNKNOWN_CANCEL = [/into:\s*["']heavy["']/, 'into: "no-such-move"'] as const;
 /** The `light` clip one frame shorter than its last key: `loadClip` rejects it, naming the clip. */
 export const SHORT_LIGHT_CLIP = [

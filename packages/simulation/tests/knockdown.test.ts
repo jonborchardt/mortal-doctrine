@@ -10,11 +10,16 @@ import {
   type Move,
 } from '@mortal-doctrine/combat';
 import {
-  MOTION_COMMANDS,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  CHAIN_LIGHT,
+  HOP,
+  MOVE_SET_HEAVY,
   MOVE_SET_LAUNCHER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
   MOVE_SET_SWEEP,
+  MOVE_SET_THROW,
+  moveSetCommands,
+  moveSetFighter,
 } from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
@@ -31,13 +36,26 @@ import {
 import type { InputProvider } from '../src/runner';
 import { sorted } from './sorted-events';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_SWEEP,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_THROW,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, UP, DOWN, A1, A5, A6 } = InputBit;
 const WIDTH = 96_000;
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -101,8 +119,8 @@ function launcherWith(patch: Partial<HitboxData>): FighterCombatData {
   }
   const launcher: Move = { ...MOVE_SET_LAUNCHER, hitboxes: [{ from: 6, to: 8, boxes: [box] }] };
   return {
-    ...MOVE_SET_COMBAT_DATA,
-    moves: MOVE_SET_COMBAT_DATA.moves.map((move) => (move.id === 'launcher' ? launcher : move)),
+    ...FIGHTER,
+    moves: FIGHTER.moves.map((move) => (move.id === 'launcher' ? launcher : move)),
   };
 }
 const withData = (data: FighterCombatData): InitialStateOptions => ({
@@ -274,13 +292,13 @@ describe('invulnerability while down', () => {
     cancels: [],
   };
   const data: FighterCombatData = {
-    ...MOVE_SET_COMBAT_DATA,
+    ...FIGHTER,
     // First: A5 also fires the move set's `throw` (ticket 0323).
-    moves: [JSON.parse(JSON.stringify(STAKE)) as Move, ...MOVE_SET_COMBAT_DATA.moves],
+    moves: [JSON.parse(JSON.stringify(STAKE)) as Move, ...FIGHTER.moves],
   };
   /** Player 1 down for 10 frames, player 0 starting the stake on frame 0. */
   const downed = (): SimulationState => {
-    const base = at(86_000, 93_000, { commands: MOTION_COMMANDS, combat: [data, data] });
+    const base = at(86_000, 93_000, { commands: [...COMMANDS, HOP], combat: [data, data] });
     const [c0, c1] = base.combat;
     const action = { kind: 'stun', stun: 'down', frames: 10, velocity: null } as const;
     return deserializeState(serializeState({ ...base, combat: [c0, { ...c1, action }] }));
@@ -320,8 +338,8 @@ describe('reversal on wake-up', () => {
   // The sweep from `at()` gives player 1 control on A = 54.
   const A = 54;
   const startOf = (command: number, buffer = 5) => {
-    const p1Data = { ...MOVE_SET_COMBAT_DATA, buffer };
-    const options = { ...OPTIONS, combat: [MOVE_SET_COMBAT_DATA, p1Data] } as const;
+    const p1Data = { ...FIGHTER, buffer };
+    const options = { ...OPTIONS, combat: [FIGHTER, p1Data] } as const;
     const ticks = trace(
       at(86_000, 93_000, options),
       script(
@@ -355,14 +373,14 @@ describe('reversal on wake-up', () => {
 
 describe('combos', () => {
   const COMBO_DATA: FighterCombatData = {
-    ...MOVE_SET_COMBAT_DATA,
+    ...FIGHTER,
     scaling: [100, 50, 25],
     maxAirHits: 2,
   };
   /** Launcher on 0, re-launched in the air on 37 and 78, and a fourth launcher on 121. */
   const JUGGLE = script({ 0: A6, 37: A6, 78: A6, 121: A6 });
   const juggle = (data: FighterCombatData) =>
-    trace(at(86_000, 93_000, { ...OPTIONS, combat: [data, MOVE_SET_COMBAT_DATA] }), JUGGLE, 150);
+    trace(at(86_000, 93_000, { ...OPTIONS, combat: [data, FIGHTER] }), JUGGLE, 150);
 
   it('a launcher juggle: scaled damage, the juggle limit and one `combo-end` at the knockdown', () => {
     const ticks = juggle(COMBO_DATA);
@@ -405,12 +423,8 @@ describe('combos', () => {
     expect(ticks[7]!.state.combat[0].combo).toBeNull();
     expect(ticks.slice(8).flatMap((t) => labels(t.events))).not.toContain('combo-end');
     // A training dummy is back at full health on the knockdown tick.
-    const refill = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true };
-    const dummy = trace(
-      at(86_000, 93_000, { ...OPTIONS, combat: [MOVE_SET_COMBAT_DATA, refill] }),
-      SWEEP,
-      8,
-    );
+    const refill = { ...FIGHTER, refillOnComboEnd: true };
+    const dummy = trace(at(86_000, 93_000, { ...OPTIONS, combat: [FIGHTER, refill] }), SWEEP, 8);
     expect(dummy[7]!.state.combat[1].health).toBe(1000);
   });
 });

@@ -21,7 +21,25 @@ import {
   type CombatSlice,
   type Projectile,
 } from '../src/index';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_FIREBALL, TWO_HIT_FIREBALL } from '../src/testing';
+import {
+  MOVE_SET_BURST,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetFighter,
+  TWO_HIT_FIREBALL,
+} from '../src/testing';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_BURST,
+);
 
 const pathsOf = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
   result.error?.issues.map((issue) => issue.path.join('.'));
@@ -51,7 +69,7 @@ function slice(
   projectiles: readonly [readonly Projectile[], readonly Projectile[]] = [[], []],
   actions: readonly (CombatAction | undefined)[] = [],
 ): CombatSlice {
-  const [c0, c1] = initialCombat([MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA]);
+  const [c0, c1] = initialCombat([FIGHTER, FIGHTER]);
   const entry = (fighter: typeof c0, player: 0 | 1) => ({
     ...fighter,
     ...(actions[player] && { action: actions[player] }),
@@ -71,7 +89,7 @@ describe('schema', () => {
       hits: 1,
       limit: 1,
     });
-    expect(fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toEqual(MOVE_SET_COMBAT_DATA);
+    expect(fighterCombatDataSchema.parse(FIGHTER)).toEqual(FIGHTER);
   });
 
   it('rejects malformed projectile data with its path', () => {
@@ -90,7 +108,7 @@ describe('schema', () => {
     ]);
     // A projectile gain names a declared resource.
     const gaining = {
-      ...MOVE_SET_COMBAT_DATA,
+      ...FIGHTER,
       moves: [
         {
           ...MOVE_SET_FIREBALL,
@@ -214,7 +232,7 @@ describe('the projectile step', () => {
     // Touching edges only (41_000 and 44_000) do not clash.
     expect(fly(slice([[ball(40_400, 1)], [ball(44_600, -1)]])).events).toEqual([]);
     // Two hits against one: one hit left.
-    const data = { ...MOVE_SET_COMBAT_DATA, moves: [TWO_HIT_FIREBALL] };
+    const data = { ...FIGHTER, moves: [TWO_HIT_FIREBALL] };
     const [c0, c1] = slice([[ball(40_400, 1, { hits: 2 })], [ball(44_000, -1)]]);
     const two = fly([{ ...c0, data }, c1]);
     expect(two.events).toEqual([
@@ -271,7 +289,7 @@ describe('the hold', () => {
     });
     expect(events).toEqual([]);
     expect(next[1].action).toEqual(stunned);
-    expect(next[1].buffered).toEqual([{ command: 'burst', frames: MOVE_SET_COMBAT_DATA.buffer }]);
+    expect(next[1].buffered).toEqual([{ command: 'burst', frames: FIGHTER.buffer }]);
     expect(heldFighters(held)).toEqual([false, true]);
     expect(reactionMovement(held, FIGHTERS)).toEqual({
       frozen: false,
@@ -306,7 +324,7 @@ describe('the hold', () => {
 
   it('phase 6: a hit holds the defender and the surviving projectile, not the shared hitstop', () => {
     // A two-hit fireball overlapping player 1's standing hurtbox (68_000..72_000).
-    const data = { ...MOVE_SET_COMBAT_DATA, moves: [TWO_HIT_FIREBALL] };
+    const data = { ...FIGHTER, moves: [TWO_HIT_FIREBALL] };
     const [c0, c1] = slice([[ball(68_000, 1, { hits: 2 })], []]);
     const { slice: next, events } = updateCombatHits([{ ...c0, data }, c1], {
       frame: 9,
