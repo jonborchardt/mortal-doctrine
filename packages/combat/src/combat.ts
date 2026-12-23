@@ -2514,13 +2514,15 @@ export function combatBoxes(
       move?.proximity && action.kind === 'move' && action.frame < move.startup + move.active
         ? { proximity: toWorld(move.proximity) }
         : {};
-    const held = throwOf(slice[player]);
-    const throwBox =
+    /** The throw box that is active, or that connected on this tick (sequence frame 0). */
+    const activeThrow =
       move?.throw && action.kind === 'move' && movePhase(move, action.frame) === 'active'
-        ? { throw: toWorld(move.throw.box) }
-        : held && action.kind === 'throw' && action.frame === 0
-          ? { throw: toWorld(held.box) }
-          : {};
+        ? move.throw
+        : undefined;
+    const connecting =
+      action.kind === 'throw' && action.frame === 0 ? throwOf(slice[player]) : undefined;
+    const throwData = activeThrow ?? connecting;
+    const throwBox = throwData ? { throw: toWorld(throwData.box) } : {};
     return {
       hurtboxes: hurtboxes.map(toWorld),
       hitboxes: hitboxes.map(toWorld),

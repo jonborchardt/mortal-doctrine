@@ -143,7 +143,7 @@ describe('schema', () => {
 });
 
 describe('the throw box and the placement', () => {
-  it('exposes the throw box on the active frames only, mirrored by facing', () => {
+  it('exposes the throw box on the active frames and the connect tick only, mirrored by facing', () => {
     const boxesOn = (frame: number) =>
       combatBoxes(slice(inMove('throw', frame), inMove('throw', frame)), [P0, P1]);
     for (const frame of [0, 2, 5, 24]) {

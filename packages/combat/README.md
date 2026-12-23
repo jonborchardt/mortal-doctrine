@@ -2073,8 +2073,9 @@ neutral and no hurtboxes in `down` and `wakeup`; `tests/throw.test.ts`: the `thr
 `throwProtection` data round trip and each rejection with its path (air throw, throw with
 hitboxes, tech window, damage frame, negative protection, `thrown` without a `throw` and the
 reverse, a sequence frame at or above `frames`, the protection counter's range), the throw box
-on active frames and the connect tick only, `throwPlacement`, a buffered command that does not tech, the protection
-countdown across hitstop, and a protected or stunned defender that is not thrown;
+on active frames and the connect tick only, `throwPlacement`, a buffered command that does not
+tech, the protection countdown across hitstop, and a protected or stunned defender that is not
+thrown;
 `tests/counter-hit.test.ts`: which hits are counter-hits (startup and active, also a throw's, not
 recovery, neutral, stunned, or a throw's damage `hit`), the same state but the flag without a
 bonus, the bonus overrides (damage scaled in health, event and combo; hitstun; a grounded
