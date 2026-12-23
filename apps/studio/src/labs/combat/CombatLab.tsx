@@ -446,18 +446,18 @@ export function CombatLab() {
         scenario uses its own data set, with a 5-frame input buffer and cancels. P1 sequence lists
         the moves P1 started since the last load with how each ended, and P1 buffer the buffered
         commands with the unfrozen ticks each has left. Boxes come from <code>combatBoxes</code>{' '}
-        (hurt, hit, and grab: the throw box, shown on the throw&apos;s active frames only; the throw
-        scenario uses the move set and whiffs), <code>projectileBoxes</code> (a fireball&apos;s
-        projectile, as its owner&apos;s hit; the fireball scenario uses the move set) and{' '}
-        <code>pushboxOf</code> (push), drawn in world units ({SUBUNITS_PER_UNIT} sub-units; y up,
-        ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit arena. Player 2 stands still; with P2 guard{' '}
-        <code>stand</code> it holds back (right) and with <code>crouch</code> down-back on every
-        tick. When a hit registers, its contact point is marked with a cross labelled HIT and the
-        Last hit readout names its frame; a blocked hit is labelled BLOCK with its chip damage and
-        named by Last block. Both stay until the next hit or block. P2 stun shows the stun state and
-        the frames it has left, Hitstop left the frozen ticks still to come, and Frame advantage the
-        measured result of the latest hit or block: the frame the defender could act again minus the
-        frame the attacker could (shown once both have happened).
+        (hurt, hit, and grab: the throw box, shown on the throw&apos;s active frames and on the tick
+        it connects; the throw scenario uses the move set and whiffs), <code>projectileBoxes</code>{' '}
+        (a fireball&apos;s projectile, as its owner&apos;s hit; the fireball scenario uses the move
+        set) and <code>pushboxOf</code> (push), drawn in world units ({SUBUNITS_PER_UNIT} sub-units;
+        y up, ground 0) in a {COMBAT_LAB_ARENA.width} sub-unit arena. Player 2 stands still; with P2
+        guard <code>stand</code> it holds back (right) and with <code>crouch</code> down-back on
+        every tick. When a hit registers, its contact point is marked with a cross labelled HIT and
+        the Last hit readout names its frame; a blocked hit is labelled BLOCK with its chip damage
+        and named by Last block. Both stay until the next hit or block. P2 stun shows the stun state
+        and the frames it has left, Hitstop left the frozen ticks still to come, and Frame advantage
+        the measured result of the latest hit or block: the frame the defender could act again minus
+        the frame the attacker could (shown once both have happened).
       </p>
     </section>
   );
