@@ -1,0 +1,68 @@
+// A lab's selection in the URL query (ticket 0548): what the Character Lab and the Animation Lab
+// read on mount and keep current, so a selection survives a hot update, an invalid edit and a
+// reload. `resolveSelection` and `clipEntries` are pure (the Node tests run them); the two query
+// functions touch `window`.
+import type { Clip } from '@mortal-doctrine/animation';
+import type { ClipTable } from '@mortal-doctrine/match-view';
+
+/** Something selectable by id (a move, a clip) with its last frame. */
+export interface SelectionEntry {
+  readonly id: string;
+  readonly last: number;
+}
+
+/** `frame` within `0..last`; 0 for a non-number. */
+export const clampFrame = (frame: number, last: number): number =>
+  Number.isNaN(frame) ? 0 : Math.min(Math.max(frame, 0), last);
+
+/**
+ * A wanted `id` and `frame` against what a definition has now: the entry with that id, or the
+ * first entry when it is gone; the frame clamped to `0..last` of that entry (0 for a non-number).
+ * `undefined` when there is nothing to select.
+ */
+export function resolveSelection<T extends SelectionEntry>(
+  entries: readonly T[],
+  id: string | null,
+  frame: number,
+): { readonly entry: T; readonly frame: number } | undefined {
+  const entry = entries.find((candidate) => candidate.id === id) ?? entries[0];
+  if (!entry) return undefined;
+  return { entry, frame: clampFrame(frame, entry.last) };
+}
+
+/** A clip of a `ClipTable` under its table key (`moves.light`, `hitstun.standing`, `idle`). */
+export interface ClipEntry extends SelectionEntry {
+  readonly clip: Clip;
+}
+
+/**
+ * Every clip of `table`, one entry per table key. Keys, not clip ids: several keys may share one
+ * clip. `last` is the clip's duration (the playhead's last position).
+ */
+export function clipEntries(table: ClipTable): ClipEntry[] {
+  const { moves, hitstun, blockstun, throws, ...single } = table;
+  const entry = (id: string, clip: Clip): ClipEntry => ({ id, clip, last: clip.duration });
+  const group = (name: string, clips: Iterable<readonly [string, Clip]>) =>
+    [...clips].map(([id, clip]) => entry(`${name}.${id}`, clip));
+  return [
+    ...group('moves', moves),
+    ...group('hitstun', Object.entries(hitstun)),
+    ...group('blockstun', Object.entries(blockstun)),
+    ...group('throws', throws),
+    ...Object.entries(single).map(([id, clip]) => entry(id, clip)),
+  ];
+}
+
+/** The value of `key` in the page's query, or `null`. */
+export const queryValue = (key: string): string | null =>
+  new URLSearchParams(window.location.search).get(key);
+
+/** `queryValue` as a whole number; `NaN` when missing or not a number. */
+export const queryFrame = (): number => Number.parseInt(queryValue('frame') ?? '', 10);
+
+/** Sets `values` in the page's query in place: no navigation, no history entry. */
+export function replaceQuery(values: Readonly<Record<string, string | number>>): void {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(values)) url.searchParams.set(key, String(value));
+  if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
+}

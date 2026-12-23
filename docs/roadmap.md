@@ -108,7 +108,7 @@ M3.09 depend on.
 | M3.05 | #545 | Mannequin as the first character package                                                                | P1       | 01                 | content                   |
 | M3.06 | #546 | Game and Combat Sandbox load fighters from a character definition (built)                               | P1       | 04, 05             | presentation, application |
 | M3.07 | #547 | Character Lab (built)                                                                                   | P1       | 02, 03, 04, 05, 06 | application               |
-| M3.08 | #548 | Authoring workflow: edit data files, see them live in the labs                                          | P2       | 07, #219           | application               |
+| M3.08 | #548 | Authoring workflow: edit data files, see them live in the labs (built)                                  | P2       | 07, #219           | application               |
 | M3.09 | #549 | M3 integration and acceptance                                                                           | P1       | 01–08, #219        | application               |
 
 Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 → 05 → 06 → 07 → 08 → 09;
@@ -143,6 +143,20 @@ every engine fixture are unchanged. The game's and the labs' fighters therefore 
 fury-jab instead of a light while in fury: the Studio soak now starts all 18 moves (its
 determinism checks are unchanged), and the labs' sessions start from the placeholder fixture
 with that move list.
+
+M3.08 as built ([development.md](development.md#adding-a-character)): no watcher, plugin or
+engine change. The Character Lab and the Animation Lab keep their selection in the URL query
+(`?character=&move=&frame=`, `?rig=&clip=&frame=`) and import a character package when they
+mount and again after each hot update, inside a catch, so an edit of the definition or of a file
+it imports shows without a reload, an invalid edit shows its problems in the lab (a
+`loadCharacter` problem with its definition path; an error thrown while the modules are imported
+at the path `character`), and the next valid save restores the view on the same selection. The
+Animation Lab lists each character package as a "Rig" entry (`character-mannequin`): its rig,
+every clip of its clip table under the table key, its own textures. "Adding a character" is the
+numbered workflow. Not covered: texture and manifest changes need a page reload; the game, the
+Combat Sandbox and the Integration Lab still load the character when their module is imported.
+The mannequin's data is still mostly engine fixtures (#560), so its import-time errors carry the
+fixture loader's text, not a definition path.
 
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32

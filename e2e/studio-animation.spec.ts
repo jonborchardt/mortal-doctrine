@@ -7,7 +7,14 @@ import {
   type Point,
   type Rgb,
 } from './canvas';
-import { openLab } from './lab';
+import {
+  CLIP_FIXTURES_SOURCE,
+  MANNEQUIN_SOURCE,
+  openLab,
+  rewriteModule,
+  SHORT_LIGHT_CLIP,
+  UNKNOWN_CANCEL,
+} from './lab';
 
 const ANIMATION_LAB = '/labs/animation';
 
@@ -318,3 +325,132 @@ test('the canvas follows the rig picker, also when switched back without waiting
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   expect(pageErrors).toEqual([]);
 });
+
+// Ticket 0548: a character package as a "Rig" entry, its clips under their clip table keys.
+const CHARACTER_RIG = 'character-mannequin';
+// The mannequin's clip table, flattened: 18 move keys (the fixture's 17 clips and the fury-jab,
+// which reuses the light's), 2 hitstun, 2 blockstun, 2 throws and 10 single clips.
+const CHARACTER_CLIPS = 34;
+
+test('a character package rig lists its clip table keys and plays them with its own textures', async ({
+  page,
+}, testInfo) => {
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  const clip = page.getByLabel('Clip', { exact: true });
+  const frame = page.getByTestId('animation-frame');
+  const mode = page.getByTestId('animation-mode');
+  await page.getByLabel('Rig', { exact: true }).selectOption(CHARACTER_RIG);
+
+  await expect(clip.locator('option')).toHaveCount(CHARACTER_CLIPS);
+  // Two keys of one clip (`light`) are two options, by key.
+  await expect(clip.locator('option[value="moves.light"]')).toHaveText('moves.light');
+  await expect(clip.locator('option[value="moves.fury-jab"]')).toHaveText('moves.fury-jab');
+  await expect(page.getByLabel('Second clip').locator('option')).toHaveCount(CHARACTER_CLIPS + 1);
+
+  // The package's own textures, on the one canvas.
+  await expectColours(page, MANNEQUIN_DRAWN);
+  expect(requests).toContain('/content/character-mannequin/manifest.json');
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+
+  // The light's clip is 11 frames and does not loop: Play stops on its last frame.
+  await clip.selectOption('moves.fury-jab');
+  await expect(clip).toHaveValue('moves.fury-jab');
+  await button(page, 'Play').click();
+  await expect(frame).toHaveText('11.00');
+  await expect(mode).toHaveText('paused');
+  await page.screenshot({
+    path: testInfo.outputPath('animation-lab-character-fury-jab-11.png'),
+    fullPage: true,
+  });
+
+  // The walk cycle loops: it keeps playing until paused.
+  await clip.selectOption('walk');
+  await expect(frame).toHaveText('0.00');
+  await button(page, 'Play').click();
+  await expect(mode).toHaveText('playing');
+  await expect(frame).not.toHaveText('0.00');
+  await button(page, 'Pause').click();
+  await expect(mode).toHaveText('paused');
+  await expectColours(page, MANNEQUIN_DRAWN);
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+});
+
+test('the URL query selects the rig, clip and frame, and the controls keep it current', async ({
+  page,
+}) => {
+  const rig = page.getByLabel('Rig', { exact: true });
+  const clip = page.getByLabel('Clip', { exact: true });
+  await openLab(
+    page,
+    `${ANIMATION_LAB}?rig=${CHARACTER_RIG}&clip=moves.fury-jab&frame=4`,
+    'Animation Lab',
+  );
+  await expect(rig).toHaveValue(CHARACTER_RIG);
+  // The key the URL names, not the other key of the same clip.
+  await expect(clip).toHaveValue('moves.fury-jab');
+  await expect(page.getByTestId('animation-frame')).toHaveText('4.00');
+  await expect(page.getByTestId('animation-mode')).toHaveText('paused');
+  await expect(page.getByLabel('Frame', { exact: true })).toHaveValue('4');
+
+  await button(page, 'Step forward').click();
+  await expect(page).toHaveURL(/\?rig=character-mannequin&clip=moves\.fury-jab&frame=5$/);
+  await clip.selectOption('moves.heavy');
+  await expect(page).toHaveURL(/\?rig=character-mannequin&clip=moves\.heavy&frame=0$/);
+  await rig.selectOption({ label: 'Mannequin' });
+  await expect(page).toHaveURL(/\?rig=mannequin&clip=walk-cycle&frame=0$/);
+
+  // A clip key the rig does not have is its first clip; a frame past the end is the last.
+  await openLab(
+    page,
+    `${ANIMATION_LAB}?rig=mannequin&clip=no-such-clip&frame=999`,
+    'Animation Lab',
+  );
+  await expect(clip).toHaveValue('walk-cycle');
+  await expect(page.getByTestId('animation-frame')).toHaveText('32.00');
+});
+
+// Ticket 0548: an invalid edit, served as the dev server would serve the edited file.
+for (const { name, file, edit, problem } of [
+  {
+    name: 'a cancel into an unknown move',
+    file: MANNEQUIN_SOURCE,
+    edit: UNKNOWN_CANCEL,
+    problem: /^character\.gameplay\..+: .*no-such-move/,
+  },
+  {
+    name: 'a clip that fails while the package is imported',
+    file: CLIP_FIXTURES_SOURCE,
+    edit: SHORT_LIGHT_CLIP,
+    problem: /^character: Invalid clip "light": .+ is beyond duration 10/,
+  },
+]) {
+  test(`${name} is listed in place of the character rig's view`, async ({ page }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error));
+    const expectRewritten = await rewriteModule(page, file, edit);
+    await openLab(
+      page,
+      `${ANIMATION_LAB}?rig=${CHARACTER_RIG}&clip=moves.light&frame=4`,
+      'Animation Lab',
+    );
+    await expect(page.getByTestId('animation-problems').getByRole('listitem').first()).toHaveText(
+      problem,
+    );
+    expectRewritten();
+    // The lab, its rig picker and the Studio shell are still there; the view is not.
+    await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();
+    await expect(page.getByLabel('Rig', { exact: true })).toHaveValue(CHARACTER_RIG);
+    await expect(page.getByRole('main').locator('canvas')).toHaveCount(0);
+    // The selection stays in the URL for when the definition is valid again.
+    await expect(page).toHaveURL(/clip=moves\.light&frame=4/);
+    // Another rig plays, and the picker keeps the keyboard focus across the switch.
+    const rig = page.getByLabel('Rig', { exact: true });
+    await rig.focus();
+    await rig.selectOption({ label: 'Mannequin' });
+    await expect(page.getByLabel('Clip', { exact: true })).toHaveValue('walk-cycle');
+    await expect(rig).toBeFocused();
+    expect(pageErrors).toEqual([]);
+  });
+}
