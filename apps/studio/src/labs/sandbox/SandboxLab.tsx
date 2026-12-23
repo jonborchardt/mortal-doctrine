@@ -301,7 +301,7 @@ export function SandboxLab() {
 
   return (
     <section ref={rootRef} className="space-y-4">
-      <header className="flex items-baseline gap-4">
+      <header className="flex flex-wrap items-baseline gap-x-4">
         <h1 className="text-xl font-semibold">Combat Sandbox</h1>
         <span className="font-mono text-sm text-neutral-400">
           Frame <span data-testid="sandbox-frame" data-readout="frame" />
@@ -521,7 +521,7 @@ export function SandboxLab() {
       </h2>
       {/* The group names the list; a role on the dl itself would hide its items from it. */}
       <div role="group" aria-labelledby="sandbox-diagnostics">
-        <dl className="grid w-fit grid-cols-[auto_auto_auto_auto] gap-x-4 font-mono text-xs text-neutral-400">
+        <dl className="grid w-fit grid-cols-1 gap-x-4 font-mono text-xs wrap-anywhere text-neutral-400 sm:grid-cols-[auto_auto] lg:grid-cols-[auto_auto_auto_auto]">
           {readout('P1 x', 'p1-x')}
           {readout('P2 x', 'p2-x')}
           {readout('P1 y', 'p1-y')}

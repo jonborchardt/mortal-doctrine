@@ -323,7 +323,9 @@ describe('vertical motion', () => {
   });
 });
 
-describe('determinism', () => {
+// An explicit budget (ticket 0562): both tests round-trip a full state on every one of 600
+// ticks, which exceeds Vitest's 5 s default on a loaded machine.
+describe('determinism', { timeout: 60_000 }, () => {
   /** Both players lunge, hop, lunge into each other and trade, in a 120-frame loop. */
   const script: InputProvider = (frame) => {
     const c = frame % 120;

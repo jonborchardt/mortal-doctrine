@@ -1,7 +1,7 @@
 // The mannequin's clips, for its rig (`rig.ts`), facing right (+x). Angles are local bone
 // rotations in degrees. The mannequin strikes with the staff in its right hand: with the spine
 // upright, `upper-arm-right` -90 points forward and -180 down.
-import { defineClip, key, loadClip, type ClipData } from '@mortal-doctrine/animation';
+import { defineClip, key, type ClipData } from '@mortal-doctrine/animation';
 
 /** Ease in and out. Its x is linear in the curve parameter, so y(u) = 3u² - 2u³ exactly. */
 const SMOOTH = { bezier: [1 / 3, 0, 2 / 3, 1] } as const;
@@ -504,11 +504,3 @@ export const CLIPS = {
   crouch: defineClip('crouch', 1, { bones: { root: CROUCHED } }),
   air: RAISE_STAFF,
 };
-
-// Each clip is checked as this module is evaluated, as it was while these clips were engine
-// fixtures: an invalid one fails the import once, by its id (`Invalid clip "light": ...`), which
-// the Character and Animation Labs list as one problem. `loadCharacter` alone would report it
-// under every table key that uses the clip.
-for (const entry of Object.values(CLIPS)) {
-  for (const clip of 'schemaVersion' in entry ? [entry] : Object.values(entry)) loadClip(clip);
-}

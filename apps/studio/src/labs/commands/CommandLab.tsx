@@ -3,6 +3,7 @@ import { COMMAND_SCRIPTS, GENERIC_COMMANDS } from '@mortal-doctrine/commands/tes
 import {
   createInputCapture,
   DEFAULT_PLAYER_BINDINGS,
+  GAMEPLAY_KEYS,
   type InputCapture,
 } from '@mortal-doctrine/input';
 import {
@@ -23,9 +24,6 @@ const FRAMES_SHOWN = 40;
 const LOG_KEPT = 50;
 const PLAYERS = [0, 1] as const;
 const IDLE: FrameInputs = [0, 0];
-const GAMEPLAY_KEYS = new Set(
-  DEFAULT_PLAYER_BINDINGS.flatMap(({ keyboard }) => Object.values(keyboard ?? {}).flat()),
-);
 
 interface Session {
   readonly runner: SimulationRunner;

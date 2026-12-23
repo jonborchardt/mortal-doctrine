@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { arenaCanvas, countPixels, expectColours, type Rgb } from './canvas';
-import { expectArrowKeysDoNotScroll, expectBindings, restingPushboxes } from './playground';
+import {
+  expectArrowKeysDoNotScroll,
+  expectBindings,
+  expectFitsAcross,
+  restingPushboxes,
+} from './playground';
 
 const SANDBOX = '/labs/sandbox';
 // Both fighters standing at their start positions at full health. The lab starts running, so
@@ -1381,4 +1386,21 @@ test('player two bursts out of hitstun for 1 focus and guard cancels out of bloc
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-guard-cancel.png') });
   await page.screenshot({ path: testInfo.outputPath('sandbox-out-of-stun.png'), fullPage: true });
   expect(errors).toEqual([]);
+});
+
+test('the header and diagnostics readouts fit the lab column at a 375px viewport', async ({
+  page,
+}, testInfo) => {
+  await openLab(page);
+  await expect(readout(page, 'p1-resources')).toHaveText(/\S/);
+  const heading = page.getByRole('heading', { name: 'Combat Sandbox' });
+  const header = page.locator('header', { has: heading });
+  const list = page.getByRole('group', { name: /^Diagnostics/ }).locator('dl');
+  // At the desktop width the list keeps its four columns: label, value, label, value.
+  await expect(list).toHaveCSS('grid-template-columns', /^\S+ \S+ \S+ \S+$/);
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  const lab = page.locator('section', { has: heading });
+  for (const row of [header, list]) await expectFitsAcross(row, () => lab.boundingBox());
+  await page.screenshot({ path: testInfo.outputPath('sandbox-375.png'), fullPage: true });
 });

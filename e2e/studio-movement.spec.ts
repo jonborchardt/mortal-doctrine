@@ -275,6 +275,15 @@ test('live input: an opened select is changed with the arrows and Enter, as the 
   const scenario = page.getByRole('combobox', { name: 'Scenario' });
   const set = page.getByRole('combobox', { name: 'Parameter set' });
   await expect(page.getByText('open it with Alt+↓ or Space')).toBeVisible();
+  // The help is each select's accessible description, so it is heard at the control it explains.
+  const help =
+    /While live, those keys do not change a focused Scenario or Parameters list: open it with Alt\+↓ or Space, then choose with the arrows and Enter\./;
+  await expect(page.locator('p#movement-help')).toHaveCount(1);
+  await expect(page.locator('[id="movement-help"]')).toHaveCount(1);
+  for (const select of [scenario, set]) {
+    await expect(select).toHaveAttribute('aria-describedby', 'movement-help');
+    await expect(select).toHaveAccessibleDescription(help);
+  }
 
   // `live` is the last option: ArrowUp in the open list moves to the last scripted scenario.
   await scenario.focus();

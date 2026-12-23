@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   createInputCapture,
   DEFAULT_PLAYER_BINDINGS,
+  GAMEPLAY_KEYS,
   type InputCapture,
 } from '@mortal-doctrine/input';
 import { DEFAULT_ARENA_RULES, pushboxOf, type FighterState } from '@mortal-doctrine/movement';
@@ -20,9 +21,6 @@ import {
 
 const LIVE = 'live';
 const PLAYERS = [0, 1] as const;
-const GAMEPLAY_KEYS = new Set(
-  DEFAULT_PLAYER_BINDINGS.flatMap(({ keyboard }) => Object.values(keyboard ?? {}).flat()),
-);
 // Both measure at least 4.5:1 against the view background (#171717): 4.67:1 and 5.09:1.
 const COLORS = ['#e0533d', '#3d8be0'] as const;
 // Player 2 is also dashed, and each box carries a "P1"/"P2" label, so identity is not colour only.
@@ -211,6 +209,7 @@ export function MovementLab() {
             value={scenarioId}
             onChange={(event) => chooseScenario(event.target.value)}
             onKeyDown={keepGameplayKeys}
+            aria-describedby="movement-help"
           >
             {MOVEMENT_SCENARIOS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -228,6 +227,7 @@ export function MovementLab() {
             value={setId}
             onChange={(event) => chooseSet(event.target.value)}
             onKeyDown={keepGameplayKeys}
+            aria-describedby="movement-help"
           >
             {PARAMETER_SETS.map((s) => (
               <option key={s.id} value={s.id}>
@@ -325,7 +325,7 @@ export function MovementLab() {
         <h2 className="mb-1 text-sm text-neutral-400">Events (oldest first, last {LOG_KEPT})</h2>
         <ol ref={logRef} data-testid="movement-events" className="space-y-0.5" />
       </section>
-      <p className="text-sm text-neutral-400">
+      <p id="movement-help" className="text-sm text-neutral-400">
         Positions in sub-units (100 per world unit; y up, ground 0). Scenarios play player 1&apos;s
         scripted input through production <code>step</code>; boxes are the current pushboxes, lines
         the path of each fighter&apos;s origin (bottom centre). Live input: player 1 ← → ↑ ↓ or W A
