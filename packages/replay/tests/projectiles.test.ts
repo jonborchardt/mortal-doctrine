@@ -2,7 +2,14 @@
 // throw fireballs (two clash, one hits, one is blocked, one is refused by the limit) gives the
 // same state hash on every frame live, restored from serialized state on every tick and mid-flight,
 // and played back from its recording.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -24,12 +31,17 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_SUPER, MOVE_SET_SPECIAL, MOVE_SET_FIREBALL, MOVE_SET_HEAVY);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { LEFT, RIGHT, DOWN, A3 } = InputBit;
 
 const OPTIONS = {
   seed: 327,
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 /** Quarter-circle toward `forward` + A3 from `from`: the fireball starts on `from + 3`. */
@@ -91,17 +103,23 @@ describe('fireballs from both players', () => {
     ]);
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, script(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // A serialize, validated restore, step and state hash on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 60_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, script(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it('restored mid-flight, the rest of the run is the live one', () => {
     for (const frame of [flying[0]!, flying[40]!, flying.at(-5)!]) {

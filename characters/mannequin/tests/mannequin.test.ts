@@ -4,7 +4,6 @@
 // manifest covers the rig. Node only here, to read the package's own assets.
 import { existsSync, readFileSync } from 'node:fs';
 import { checkCharacterTextures, clipCoverage, loadCharacter } from '@mortal-doctrine/match-view';
-import { MANNEQUIN_CHARACTER } from '@mortal-doctrine/match-view/testing';
 import { parseTextureManifest } from '@mortal-doctrine/renderer';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import {
@@ -31,34 +30,55 @@ describe('mannequin definition', () => {
     expect(loadCharacter(JSON.parse(JSON.stringify(MANNEQUIN)))).toEqual(LOADED);
   });
 
-  it('is the match-view fixture extended by the fury-jab only, the fixture untouched', () => {
-    const fixtureMoves = MANNEQUIN_CHARACTER.gameplay.combat.moves;
-    expect(fixtureMoves.map(({ id }) => id)).not.toContain('fury-jab');
-    expect(fixtureMoves).toHaveLength(17);
-    const moves = MANNEQUIN.gameplay.combat.moves;
-    expect(
-      moves.map(({ id }) => id).filter((id) => !fixtureMoves.some((m) => m.id === id)),
-    ).toEqual(['fury-jab']);
-    // Directly before the light, whose command it shares.
-    const at = moves.findIndex(({ id }) => id === 'fury-jab');
-    expect(moves[at + 1]?.id).toBe('light');
-    expect(moves.filter((move) => fixtureMoves.includes(move))).toEqual(fixtureMoves);
-    const { gameplay, presentation, ...rest } = MANNEQUIN;
-    const {
-      gameplay: fixtureGameplay,
-      presentation: fixturePresentation,
-      ...fixtureRest
-    } = MANNEQUIN_CHARACTER;
-    expect(rest).toEqual(fixtureRest);
-    expect({ ...gameplay, combat: { ...gameplay.combat, moves: [] } }).toEqual({
-      ...fixtureGameplay,
-      combat: { ...fixtureGameplay.combat, moves: [] },
-    });
-    const { 'fury-jab': furyClip, ...clips } = presentation.clips.moves;
-    expect(furyClip).toBe(fixturePresentation.clips.moves.light);
-    expect({ ...presentation, clips: { ...presentation.clips, moves: clips } }).toEqual(
-      fixturePresentation,
-    );
+  it('holds its eighteen moves in priority order, the fury-jab directly before the light', () => {
+    // The first move that can start wins: a motion's move comes before the move of the button
+    // it also fires, the back throw before the throw, and the two stun-only moves last.
+    expect(MANNEQUIN.gameplay.combat.moves.map(({ id }) => id)).toEqual([
+      'super',
+      'special',
+      'fireball',
+      'heavy',
+      'fury-jab',
+      'light',
+      'lunge',
+      'low',
+      'jump-attack',
+      'overhead',
+      'sweep',
+      'launcher',
+      'back-throw',
+      'throw',
+      'wall-bounce',
+      'ground-bounce',
+      'guard-cancel',
+      'burst',
+    ]);
+    const { moves: clips } = MANNEQUIN.presentation.clips;
+    expect(clips['fury-jab']).toBe(clips.light);
+  });
+
+  it("defines the generic commands, then its moves' commands, each once", () => {
+    expect(MANNEQUIN.gameplay.commands.map(({ id }) => id)).toEqual([
+      'quarter-circle',
+      'dragon-punch',
+      'half-circle',
+      'spin',
+      'charge',
+      'chord',
+      'release',
+      'punch',
+      'kick',
+      'heavy',
+      'special',
+      'super',
+      'fireball',
+      'lunge',
+      'launcher',
+      'throw',
+      'back-throw',
+      'guard-cancel',
+      'burst',
+    ]);
   });
 
   it('has a clip for every move and throw', () => {

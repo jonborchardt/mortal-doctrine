@@ -2,7 +2,7 @@ import { globSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
-import { contentAssets } from '../../scripts/content-assets';
+import { contentAssets } from '../../scripts/content-assets.ts';
 
 const LAB_COMPONENTS = './src/labs/*/*Lab.tsx';
 // Every test loads the shell first; only index.html imports it, so lab warmup never reaches it.

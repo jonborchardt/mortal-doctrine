@@ -226,6 +226,10 @@ export function keyEvents(played: Played): string[] {
 export const stateAt = (played: Played, frame: number): SimulationState =>
   played.ticks[played.start + frame]!.state;
 
+/** `player`'s combat state after the script's `frame`. */
+export const combatAt = (played: Played, frame: number, player: 0 | 1) =>
+  stateAt(played, frame).combat[player];
+
 /**
  * The three equivalences: a second run gives the same hashes and events on every tick; the state
  * after the script's frame `restoreAt`, serialized and parsed, continues to the same hashes and

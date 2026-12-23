@@ -20,10 +20,13 @@ import {
 } from '../src/index';
 import {
   FIXTURE_COMBAT_DATA,
-  MOVE_SET_COMBAT_DATA,
   MOVE_SET_RESOURCES,
   MOVE_SET_THROW,
+  moveSetFighter,
 } from '../src/testing';
+
+// The move-set fixture fighter with the one move this file starts on it.
+const FIGHTER = moveSetFighter(MOVE_SET_THROW);
 
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
 
@@ -104,7 +107,7 @@ const DATA: FighterCombatData = fighterCombatDataSchema.parse({
   maxHealth: 1000,
   buffer: 5,
   moves: [BIG, POKE, DIVE],
-  hurtboxes: MOVE_SET_COMBAT_DATA.hurtboxes,
+  hurtboxes: FIGHTER.hurtboxes,
   resources: [
     { id: 'meter', max: 50, start: 0 },
     { id: 'focus', max: 2, start: 0 },
@@ -164,8 +167,8 @@ describe('the data schema', () => {
 
   it('accepts resources, costs and gains, and keeps them through a parse', () => {
     expect(fighterCombatDataSchema.parse(DATA)).toEqual(DATA);
-    expect(fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toEqual(MOVE_SET_COMBAT_DATA);
-    expect(MOVE_SET_COMBAT_DATA.resources).toBe(MOVE_SET_RESOURCES);
+    expect(fighterCombatDataSchema.parse(FIGHTER)).toEqual(FIGHTER);
+    expect(FIGHTER.resources).toBe(MOVE_SET_RESOURCES);
     // Data without resources, costs or gains is still valid, unchanged.
     expect(fighterCombatDataSchema.parse(FIXTURE_COMBAT_DATA)).toEqual(FIXTURE_COMBAT_DATA);
   });
@@ -265,14 +268,14 @@ describe('the data schema', () => {
 
 describe('the slice', () => {
   it('starts each declared resource at its start, keyed by id in data order', () => {
-    const [a, b] = initialCombat([MOVE_SET_COMBAT_DATA, DATA]);
+    const [a, b] = initialCombat([FIGHTER, DATA]);
     expect(a.resources).toEqual({ meter: 0, focus: 1 });
     expect(Object.keys(a.resources ?? {})).toEqual(['meter', 'focus']);
     expect(b.resources).toEqual({ meter: 0, focus: 0 });
     // No resources declared: no `resources` entry at all.
     const [plain] = initialCombat([FIXTURE_COMBAT_DATA, FIXTURE_COMBAT_DATA]);
     expect('resources' in plain).toBe(false);
-    expect(combatSliceSchema.parse(initialCombat([MOVE_SET_COMBAT_DATA, DATA]))).toEqual([a, b]);
+    expect(combatSliceSchema.parse(initialCombat([FIGHTER, DATA]))).toEqual([a, b]);
   });
 
   it('rejects a missing id, an extra id, an amount outside 0..max and a mismatched presence', () => {
@@ -402,7 +405,7 @@ describe('gains', () => {
   });
 
   it('being hit by a throw gains the defender its gainOnBeingHit on the damage tick', () => {
-    const [a, b] = initialCombat([MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA]);
+    const [a, b] = initialCombat([FIGHTER, FIGHTER]);
     const { damageFrame } = MOVE_SET_THROW.throw!;
     const held = combatSliceSchema.parse([
       { ...a, action: { kind: 'throw', move: 'throw', frame: damageFrame - 1 } },

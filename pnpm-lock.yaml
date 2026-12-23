@@ -386,10 +386,25 @@ importers:
 
   characters/mannequin:
     dependencies:
+      '@mortal-doctrine/animation':
+        specifier: workspace:*
+        version: link:../../packages/animation
+      '@mortal-doctrine/combat':
+        specifier: workspace:*
+        version: link:../../packages/combat
+      '@mortal-doctrine/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
       '@mortal-doctrine/match-view':
         specifier: workspace:*
         version: link:../../packages/match-view
+      '@mortal-doctrine/rig':
+        specifier: workspace:*
+        version: link:../../packages/rig
     devDependencies:
+      '@mortal-doctrine/camera':
+        specifier: workspace:*
+        version: link:../../packages/camera
       '@mortal-doctrine/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer

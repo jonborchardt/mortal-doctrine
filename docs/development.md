@@ -18,7 +18,7 @@ Commands are listed in the [README](../README.md#commands). This page covers wor
 
 ## Placeholder mannequin art
 
-The placeholder mannequin's part textures are rasterized from the SVG sources in
+The mannequin's part textures are rasterized from the SVG sources in
 `scripts/mannequin-art/`. After editing a source, regenerate the PNGs and commit them with it:
 
 ```sh
@@ -26,12 +26,13 @@ pnpm exec playwright install chromium   # once
 node scripts/mannequin-art.ts
 ```
 
-It writes each PNG twice, to the Studio skeleton fixture (`apps/studio/public/fixtures/skeleton`)
-and to the mannequin character package (`characters/mannequin/assets`), each at the path its
-own manifest names; `scripts/mannequin-art.test.ts` checks the two copies are identical. No
-build or CI step runs the generator: both apps serve the package copies at
-`/content/character-mannequin/` for the fighters (M3.06); the Studio fixture copies are what the
-Skeleton Lab draws. Chromium's
+It writes each PNG to the mannequin character package (`characters/mannequin/assets`), at the
+path the package's manifest names; `scripts/mannequin-art.test.ts` checks each committed PNG has
+the size its source declares. No build or CI step runs the generator: both apps serve the
+package's files at `/content/character-mannequin/` for the fighters (M3.06). The Studio skeleton
+fixture (`apps/studio/public/fixtures/skeleton`) keeps its own `body-plain`, `body-robe`,
+`face-*` and `staff` PNGs for the Skeleton Lab's rig fixtures; the generator does not write
+them, and the limb textures only the mannequin uses are in the package alone. Chromium's
 antialiasing differs between machines, so a re-run elsewhere can change bytes without changing
 the art; commit regenerated PNGs only with a source change.
 
@@ -126,19 +127,19 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    characters/<id>/
      package.json     name @mortal-doctrine/character-<id>, "mortalDoctrine": { "layer": "content" },
                       "exports": { ".": "./src/index.ts" }, scripts typecheck/test,
-                      dependency @mortal-doctrine/match-view
+                      dependencies: the engine packages src/ imports
      tsconfig.json    extends ../../tsconfig.base.json
      README.md
-     src/index.ts     the character definition
+     src/index.ts     the character definition (the mannequin splits its data into
+                      commands.ts, moves.ts, rig.ts and clips.ts beside it)
      tests/           *.test.ts
      assets/          manifest.json and textures/
    ```
 
    Then `pnpm install`. A character depends on public engine entry points only, never on another
-   character or an arena (`pnpm check:boundaries`). Copying `characters/mannequin` gives the
-   layout, but not the data: its `src/index.ts` imports the engine fixture
-   `MANNEQUIN_CHARACTER` from `@mortal-doctrine/match-view/testing`, a mannequin-only exception
-   ([testing.md](testing.md#fixtures)). A real fighter writes its own rig, clips and moves.
+   character or an arena (`pnpm check:boundaries`). `characters/mannequin` shows the
+   layout: all of its data is in its own `src/`, and `src/` imports no `./testing` entry
+   ([testing.md](testing.md#fixtures)). A fighter writes its own rig, clips and moves.
 
 2. **Write the definition** in `src/index.ts`: one exported constant of plain data,
    `satisfies FullCharacterDefinitionData` (`@mortal-doctrine/match-view`), with
@@ -147,19 +148,19 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    [content-conventions.md](content-conventions.md#character-definition); the fields and the
    loader's checks are in the [simulation](../packages/simulation/README.md) and
    [match-view](../packages/match-view/README.md) READMEs ("Character definition"). The
-   mannequin exports `MANNEQUIN`. Its data lives in these files today (moving it into the package
-   is ticket #560):
+   mannequin exports `MANNEQUIN`. Its data lives in these files:
 
-   | Data                            | Where                                                                                                                                                                                   |
-   | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Rig                             | `MANNEQUIN_RIG` in `packages/rig/src/testing.ts`; its drawn limbs `LIMBS` in `packages/match-view/src/testing.ts`                                                                       |
-   | Clips                           | `MOVE_CLIPS`, `THROW_CLIPS`, `WALK_CYCLE`, `HITSTUN_STANDING` and the others in `packages/animation/src/testing.ts`; `idle` and `crouch` inline in `packages/match-view/src/testing.ts` |
-   | Moves, commands                 | `MOVE_SET_COMBAT_DATA` and `MOVE_SET_COMMANDS` in `packages/combat/src/testing.ts`, through `GAMEPLAY_CHARACTER` in `packages/simulation/src/testing.ts`                                |
-   | Composition                     | `MANNEQUIN_CHARACTER` in `packages/match-view/src/testing.ts`                                                                                                                           |
-   | The `fury-jab` and its clip key | `characters/mannequin/src/index.ts`                                                                                                                                                     |
+   | Data                                | Where                                                |
+   | ----------------------------------- | ---------------------------------------------------- |
+   | Rig (bones, drawn limbs, anchors)   | `RIG` in `characters/mannequin/src/rig.ts`           |
+   | Clips                               | `CLIPS` in `characters/mannequin/src/clips.ts`       |
+   | Moves, resources, state, hurtboxes  | `COMBAT` in `characters/mannequin/src/moves.ts`      |
+   | Commands                            | `COMMANDS` in `characters/mannequin/src/commands.ts` |
+   | Composition and movement parameters | `MANNEQUIN` in `characters/mannequin/src/index.ts`   |
 
-   All but the last are engine fixtures: an edit there also changes the tests of those packages
-   and what the game app plays. Edit them to try the workflow, not to keep the change.
+   The package is the one home of the mannequin's data: an edit there changes what the game and
+   the labs play and the package's own tests, and no engine test. The engine's test fixtures
+   (`packages/*/src/testing.ts`) are separate data.
 
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
@@ -209,11 +210,12 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
      `character.gameplay.combat.moves.4.cancels.0.into: unknown move "no-such-move"`,
      `character.presentation.clips.moves.fury-jab: Clip for move "fury-jab" is 11 frames long; the move is 12`;
    - an error thrown while the package's modules are imported, at the path `character` with the
-     error's own text. Mannequin only, because the engine fixtures load their clips and rig when
-     they are imported:
+     error's own text. The mannequin checks each of its clips as `src/clips.ts` is evaluated
+     (`loadClip`), so an invalid clip is listed once, by its id:
      `character: Invalid clip "light": bone "upper-arm-right" rotation key frame 11 is beyond duration 10`.
      A clip that fails its schema there has no id in the text
-     (`character: Invalid clip: clip.duration: ...`).
+     (`character: Invalid clip: clip.duration: ...`). Its moves, commands and rig are not checked
+     at import: `loadCharacter` reports them in the first form.
 
    A syntax error is not a validation problem: Vite shows it in its own overlay over the page,
    which goes away with the fix. The game app, the Combat Sandbox and the Integration Lab do not
@@ -294,6 +296,11 @@ contract is missing something: raise a separate ticket.
   seed are its placeholder fixture. Its recordings name the characters; the
   lab's record / playback session (`apps/studio/src/labs/integration/session.ts`) also runs headless in the Studio's Node tests,
   including a soak of ten simulated minutes (`apps/studio/tests/integration-soak.test.ts`).
+- The Match Stage Lab (`/labs/match-stage`) draws, with the production `mountMatchStage`, the
+  M3 dry-run character that is not the mannequin (`SECOND_CHARACTER` from
+  `@mortal-doctrine/match-view/testing`, textures from the Studio fixture
+  `/content/character-tailed/`) as player 0 next to the mannequin, at frame 0 of their mixed
+  session. Static: no input, stepping or controls.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, with both fighters from
@@ -425,7 +432,7 @@ Playwright 1.65.1 Chromium 159.0.8154.6, headed dev build of the Studio with vsy
 | Combat Sandbox, live play, both fighters walking in and attacking | 60 FPS in all ten samples                       |
 | Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart    | 0.7 to 1.4 ms, median 0.9 ms                    |
 
-The fight case is 3,600 frames with the fixture move set on both fighters and
+The fight case was 3,600 frames with the then fixture move set (17 moves) on both fighters and
 `combatBlockScript` (110 moves, 59 hits, 45 blocks, 59 `combo` events; both fighters end at 0
 health and keep fighting). It costs about twice the walk cycle per tick and about 0.2% of the
 16.7 ms frame. Frame CPU is unchanged from the M2 combat sandbox figures above (median 0.9 ms,
@@ -470,8 +477,28 @@ both about four times a second (18 hits and 112 effects in the 10 s sampled).
 
 Caveats: Vitest's module runner adds per-call overhead to cross-module imports (it prints its
 warning on this run too), so both bench rows overstate the real cost; the bench runs the engine
-fixtures (`MOVE_SET_COMBAT_DATA`), not the package-loaded definition (the same move set plus the
-`fury-jab`). Other processes on the machine were not controlled; compare only rows of one run.
+fixtures, not the package-loaded definition (when measured, the 17-move fixture set, the
+mannequin's moves without the `fury-jab`; since ticket 0558 the bench fighter has the five
+move-set pieces `combatBlockScript` reaches, so later runs are not comparable with these rows:
+on one machine and run, 195.1 ms mean with 17 moves against 163.2 ms with five). Other processes on the machine were not controlled; compare only rows of one run.
 Each sandbox sample is one display frame's value read once a second, not an average; GPU time is
 not included. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
 numbers.
+
+### Bench re-baseline (2026-12-23, ticket 0561)
+
+`pnpm bench` at `83df93b` (current `main` integrated into the ticket branch). Same machine as the
+baseline: Intel Core i7-4930K, Windows 10 Pro 10.0.19045, Node v24.19.0.
+
+| Measurement                                                     | Result                                          |
+| --------------------------------------------------------------- | ----------------------------------------------- |
+| `pnpm bench`: 3600 frames, walk cycle (no combat)               | 50.8 ms mean (~14 µs/tick), ±2.84%, 64 samples  |
+| `pnpm bench`: 3600 frames, move-set fight (`combatBlockScript`) | 171.7 ms mean (~48 µs/tick), ±1.96%, 64 samples |
+
+These are the first rows since ticket 0558 gave the bench fighter its five move-set pieces, and
+they are the baseline to compare later `pnpm bench` runs against. The fight row is still about 1.5
+times M2's 112.2 ms (M3 recorded about twice); that rise is not a new regression: it predates this
+commit and is recorded in the M3 section above (cause still not investigated). An earlier run on
+the same commit measured 52.7 ms and 185.0 ms (fight 7.8% higher). Caveats as in M3:
+Vitest's module runner overhead inflates both rows; other processes on the machine were not
+controlled; compare only rows of one run.

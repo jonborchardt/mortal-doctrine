@@ -2472,7 +2472,10 @@ export interface FighterBoxes {
   readonly hitboxes: readonly WorldHitbox[];
   /** The move's proximity guard box, only on the move frames it projects on. */
   readonly proximity?: WorldBox;
-  /** The move's throw box, only on its active frames. */
+  /**
+   * The move's throw box, on its active frames and on the connect tick (sequence frame 0 of the
+   * `throw` action) only.
+   */
   readonly throw?: WorldBox;
 }
 
@@ -2482,7 +2485,8 @@ export interface FighterBoxes {
  * hitboxes, and the override hurtboxes if a range covers the frame;
  * otherwise the default hurtboxes of the fighter's stance and no hitboxes. `proximity` is the
  * move's proximity box on move frames `0..startup + active - 1`, absent otherwise, and `throw` the
- * move's throw box on its active frames, absent otherwise. Exact: coordinates
+ * move's throw box on its active frames and on sequence frame 0 of the `throw` action (the
+ * connect tick: the box that connected), absent otherwise. Exact: coordinates
  * are sums of int32 values (safe integers, possibly outside int32).
  */
 export function combatBoxes(
@@ -2510,10 +2514,15 @@ export function combatBoxes(
       move?.proximity && action.kind === 'move' && action.frame < move.startup + move.active
         ? { proximity: toWorld(move.proximity) }
         : {};
-    const throwBox =
+    /** The throw box that is active, or that connected on this tick (sequence frame 0). */
+    const activeThrow =
       move?.throw && action.kind === 'move' && movePhase(move, action.frame) === 'active'
-        ? { throw: toWorld(move.throw.box) }
-        : {};
+        ? move.throw
+        : undefined;
+    const connecting =
+      action.kind === 'throw' && action.frame === 0 ? throwOf(slice[player]) : undefined;
+    const throwData = activeThrow ?? connecting;
+    const throwBox = throwData ? { throw: toWorld(throwData.box) } : {};
     return {
       hurtboxes: hurtboxes.map(toWorld),
       hitboxes: hitboxes.map(toWorld),

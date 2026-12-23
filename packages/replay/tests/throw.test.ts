@@ -2,7 +2,12 @@
 // whiff, a back throw and a throw tech gives the same state hash on every frame when it runs
 // live, when it is restored from serialized state on every tick and when its recording is played
 // back.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_THROW,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createSimulationRunner,
@@ -23,13 +28,18 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_BACK_THROW, MOVE_SET_THROW);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, LEFT, A5 } = InputBit;
 
 const OPTIONS = {
   seed: 323,
   arena: { width: 20_000 },
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 /**
@@ -87,17 +97,23 @@ describe('throws, a whiff and a tech', () => {
     expect(hits).toEqual(['throw', 'back-throw']);
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, script(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // A serialize, validated restore, step and state hash on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 60_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, script(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it('replayed from its exported recording, every frame has the live hash', () => {
     expect(run.replay.checksums.map(({ stateHash }) => stateHash)).toEqual(hashes.slice(1));

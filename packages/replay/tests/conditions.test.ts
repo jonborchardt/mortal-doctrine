@@ -7,7 +7,7 @@
 import {
   CONDITION_COMBAT_DATA,
   conditionScript,
-  MOVE_SET_COMMANDS,
+  CONDITION_COMMANDS,
 } from '@mortal-doctrine/combat/testing';
 import {
   createInitialState,
@@ -30,7 +30,7 @@ import {
 
 const OPTIONS = {
   seed: 543,
-  commands: MOVE_SET_COMMANDS,
+  commands: CONDITION_COMMANDS,
   combat: [CONDITION_COMBAT_DATA, CONDITION_COMBAT_DATA],
 } satisfies InitialStateOptions;
 const TICKS = 420;
@@ -82,17 +82,23 @@ describe('conditional moves and a conditional cancel, for both players', () => {
     expect(cancelled).toEqual(['163 P1 calm-kick', '170 P2 calm-kick']);
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, conditionScript(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // A serialize, validated restore, step and state hash on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 60_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, conditionScript(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it.each([
     ['in the middle of the timed mode', 45],

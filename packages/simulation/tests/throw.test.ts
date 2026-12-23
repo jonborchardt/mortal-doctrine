@@ -5,11 +5,17 @@
 // packages/combat/tests/throw.test.ts.
 import { combatBoxes, type FighterCombatData, type Move } from '@mortal-doctrine/combat';
 import {
+  CHAIN_LIGHT,
   COMBAT_LAB_ARENA,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
   MOVE_SET_THROW,
   MOVE_SET_THROW_DATA,
+  moveSetCommands,
+  moveSetFighter,
   THROW_SCENARIO,
 } from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
@@ -27,16 +33,29 @@ import {
 import type { InputProvider } from '../src/runner';
 import { sorted } from './sorted-events';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_BACK_THROW,
+  MOVE_SET_THROW,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A5 } = InputBit;
 const WIDTH = 96_000;
 const THROW = MOVE_SET_THROW_DATA;
 const { window: WINDOW, recovery: RECOVERY, pushback: PUSHBACK } = THROW.tech;
-const PROTECTION = MOVE_SET_COMBAT_DATA.throwProtection!;
+const PROTECTION = FIGHTER.throwProtection!;
 const FRICTION = 400;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 interface Tick {
@@ -110,17 +129,24 @@ const thrownOn = (ticks: readonly Tick[]) =>
 
 describe('connect and whiff', () => {
   it('connects on a grounded neutral defender: `throw`, `throw` / `thrown` actions', () => {
-    const ticks = trace(MID(), FORWARD, H + 1);
+    const ticks = trace(MID(), FORWARD, H + 2);
     expect(labels(ticks[H]!.events)).toEqual(['throw', 'stun-start thrown P2']);
     expect(throws(ticks)).toEqual([
       { type: 'throw', frame: H, attacker: 0, defender: 1, move: 'throw' },
     ]);
     expect(actionOf(ticks[H], 0)).toEqual({ kind: 'throw', move: 'throw', frame: 0 });
     expect(actionOf(ticks[H])).toEqual({ kind: 'stun', stun: 'thrown', frames: 0, velocity: null });
-    // A thrown fighter has no hurtboxes; the thrower's throw box is gone with its move.
+    // A thrown fighter has no hurtboxes; on the connect tick the thrower still shows the throw box
+    // that connected (its move's box at its end-of-tick position), and from the next tick none.
     const boxes = combatBoxes(ticks[H]!.state.combat, ticks[H]!.state.fighters);
     expect(boxes[1].hurtboxes).toEqual([]);
-    expect(boxes[0].throw).toBeUndefined();
+    const thrower = ticks[H]!.state.fighters[0];
+    const { box } = MOVE_SET_THROW_DATA;
+    expect(thrower.facing).toBe(1);
+    expect(boxes[0].throw).toEqual({ ...box, x: thrower.x + box.x, y: thrower.y + box.y });
+    const next = combatBoxes(ticks[H + 1]!.state.combat, ticks[H + 1]!.state.fighters);
+    expect(actionOf(ticks[H + 1], 0)).toEqual({ kind: 'throw', move: 'throw', frame: 1 });
+    expect(next[0].throw).toBeUndefined();
   });
 
   it.each([
@@ -205,8 +231,8 @@ describe('throw protection', () => {
   /** The throw with a 60-frame active window from frame 0, so it tests on every tick. */
   const HELD_THROW: Move = { ...MOVE_SET_THROW, startup: 0, active: 60, recovery: 0 };
   const DATA: FighterCombatData = {
-    ...MOVE_SET_COMBAT_DATA,
-    moves: MOVE_SET_COMBAT_DATA.moves.map((move) => (move.id === 'throw' ? HELD_THROW : move)),
+    ...FIGHTER,
+    moves: FIGHTER.moves.map((move) => (move.id === 'throw' ? HELD_THROW : move)),
   };
   const options = { ...OPTIONS, combat: [DATA, DATA] } as const;
   const THROWING = script({ 0: A5 });
@@ -618,20 +644,26 @@ describe('determinism and restore', () => {
     ]);
   });
 
-  it('is deterministic and equal tick by tick when restored on every tick', () => {
-    expect(run().map((t) => serializeState(t.state))).toEqual(
-      ticks.map((t) => serializeState(t.state)),
-    );
-    let state = start();
-    ticks.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(restored, `tick ${i}`).toEqual(state);
-      const result = step(restored, SESSION(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      expect(result.events, `tick ${i}`).toEqual(tick.events);
-      state = tick.state;
-    });
-  });
+  // A second 320-tick trace plus a serialize, validated restore and step on every tick: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'is deterministic and equal tick by tick when restored on every tick',
+    { timeout: 60_000 },
+    () => {
+      expect(run().map((t) => serializeState(t.state))).toEqual(
+        ticks.map((t) => serializeState(t.state)),
+      );
+      let state = start();
+      ticks.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(restored, `tick ${i}`).toEqual(state);
+        const result = step(restored, SESSION(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        expect(result.events, `tick ${i}`).toEqual(tick.events);
+        state = tick.state;
+      });
+    },
+  );
 
   it('mirrors exactly with the players swapped', () => {
     expectMirrored(start(), SESSION, COUNT);

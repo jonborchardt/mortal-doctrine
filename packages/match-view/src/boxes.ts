@@ -29,8 +29,9 @@ export const BOX_COLOURS: Readonly<Record<BoxKind, string>> = {
 /**
  * Every fighter's boxes in `state` through `view`, per player: the pushbox, then the proximity
  * guard box while its move projects it, then the hurtboxes, then the active hitboxes, then the
- * throw box while its move is active, then the hitboxes of its projectiles in flight, as
- * `hitbox`es of their owner (the order they are drawn in, so hitboxes and throw boxes are on top).
+ * throw box while its move is active or on the tick its throw connects, then the hitboxes of its
+ * projectiles in flight, as `hitbox`es of their owner (the order they are drawn in, so hitboxes
+ * and throw boxes are on top).
  */
 export function screenBoxes(state: SimulationState, view: View): ScreenBox[] {
   const combat = combatBoxes(state.combat, state.fighters);

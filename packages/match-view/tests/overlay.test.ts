@@ -5,8 +5,14 @@ import { combatBoxes } from '@mortal-doctrine/combat';
 import {
   FIXTURE_COMBAT_DATA,
   FIXTURE_COMMANDS,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_THROW,
+  moveSetCommands,
+  moveSetFighter,
 } from '@mortal-doctrine/combat/testing';
 import { pushboxOf } from '@mortal-doctrine/movement';
 import { worldToScreen, type RenderFrame, type View } from '@mortal-doctrine/renderer';
@@ -14,6 +20,18 @@ import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { BOX_COLOURS, createBoxOverlay, screenBoxes, type ScreenBox } from '../src/index';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_THROW,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
 
 const { UP, DOWN, RIGHT, LEFT, A2, A3, A5 } = InputBit;
 
@@ -125,8 +143,8 @@ describe('screenBoxes', () => {
   it('draws the proximity box of a move while it projects, under the hurtboxes', () => {
     // Both players start the move set's overhead (12 startup + 3 active) on frame 0.
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     const kinds = () => screenBoxes(state, VIEW).map(({ kind, player }) => `${kind} ${player}`);
     expect(kinds()).toEqual(['pushbox 0', 'hurtbox 0', 'pushbox 1', 'hurtbox 1']);
@@ -147,8 +165,8 @@ describe('screenBoxes', () => {
     expect(proximity()).toEqual([]);
     // A move without a proximity box never has one.
     state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     state = step(state, [A3, A3]).state;
     expect(state.combat[0].action).toMatchObject({ move: 'heavy', frame: 0 });
@@ -158,8 +176,8 @@ describe('screenBoxes', () => {
   it('draws the throw box of a throw on its active frames, on top, in its own colour', () => {
     // Both players start the move set's throw (3 startup + 2 active) on frame 0, far apart.
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     const throwBoxes = () => screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw');
     for (let frame = 0; frame <= 5; frame++) {
@@ -188,12 +206,47 @@ describe('screenBoxes', () => {
     expect(others.map(([, colour]) => colour)).not.toContain(BOX_COLOURS.throw);
   });
 
+  it('draws the throw box that connected on the connect tick, and none after it', () => {
+    // Player 0 at 40000 throws player 1 at 47000 (in reach); it connects on move frame 3.
+    const initial = createInitialState({ commands: COMMANDS, combat: [FIGHTER, FIGHTER] });
+    const [p0, p1] = initial.fighters;
+    let state: SimulationState = {
+      ...initial,
+      fighters: [
+        { ...p0, x: 40_000 },
+        { ...p1, x: 47_000 },
+      ],
+    };
+    let connected = false;
+    while (!connected && state.frame < 10) {
+      const result = step(state, state.frame === 0 ? [A5, 0] : [0, 0]);
+      state = result.state;
+      connected = result.events.some((event) => event.type === 'throw');
+    }
+    expect(connected).toBe(true);
+    expect(state.combat[0].action).toMatchObject({ kind: 'throw', frame: 0 });
+    // 41000..46000 × 5000..11000 sub-units: one box, after player 0's hurtbox.
+    expect(screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw')).toEqual([
+      box('throw', 0, 920, 280, 100, 120),
+    ]);
+    // The thrown player 1 has no hurtbox.
+    expect(screenBoxes(state, VIEW).map(({ kind, player }) => `${kind} ${player}`)).toEqual([
+      'pushbox 0',
+      'hurtbox 0',
+      'throw 0',
+      'pushbox 1',
+    ]);
+    state = step(state, [0, 0]).state;
+    expect(state.combat[0].action).toMatchObject({ kind: 'throw', frame: 1 });
+    expect(screenBoxes(state, VIEW).filter(({ kind }) => kind === 'throw')).toEqual([]);
+  });
+
   it("draws each projectile's hitbox for its owner, as a hitbox, last", () => {
     // Player 0 throws the fireball from frame 0 (it spawns on 15), player 1 from frame 5 (on 20).
     const motion = (forward: number) => [DOWN, DOWN | forward, forward, forward | A3];
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     for (let frame = 0; frame < 24; frame++) {
       state = step(state, [motion(RIGHT)[frame] ?? 0, motion(LEFT)[frame - 5] ?? 0]).state;
@@ -293,8 +346,8 @@ describe('createBoxOverlay', () => {
   it('draws each throw box as a dark casing stroke under its pink stroke; other kinds once', () => {
     // Both players on the move set's throw, move frame 3 (its first active frame).
     let state = createInitialState({
-      commands: MOVE_SET_COMMANDS,
-      combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+      commands: COMMANDS,
+      combat: [FIGHTER, FIGHTER],
     });
     for (let tick = 0; tick <= 3; tick++) state = step(state, tick === 0 ? [A5, A5] : [0, 0]).state;
     expect(state.combat[0].action).toMatchObject({ move: 'throw', frame: 3 });

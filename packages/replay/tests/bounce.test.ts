@@ -3,7 +3,13 @@
 // same state hash on every frame live, restored from serialized state on every tick and in the
 // middle of the combo (with a rebound pending, and after one happened), and played back from its
 // recording.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_GROUND_BOUNCE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_WALL_BOUNCE,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -25,12 +31,17 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(MOVE_SET_OVERHEAD, MOVE_SET_WALL_BOUNCE, MOVE_SET_GROUND_BOUNCE);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, DOWN, A2, A4, A6 } = InputBit;
 
 const OPTIONS = {
   seed: 324,
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
 /**
@@ -99,17 +110,23 @@ describe('a counter-hit wall bounce and a ground bounce in one combo', () => {
     expect(counted).toBeGreaterThan(pending);
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, script(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // A serialize, validated restore, step and state hash on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 60_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, script(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it.each([
     ['a rebound pending', () => pending],

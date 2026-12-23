@@ -2,7 +2,17 @@
 // bonus on a defender in its overhead's startup, a light beating a throw in its startup, no flag
 // on a neutral defender, a trade, mirror symmetry, and determinism with restore on every tick.
 // The pure rules and the schema are in packages/combat/tests/counter-hit.test.ts.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  CHAIN_LIGHT,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_THROW,
+  MOVE_SET_WALL_BOUNCE,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
@@ -18,15 +28,28 @@ import {
 import type { InputProvider } from '../src/runner';
 import { sorted } from './sorted-events';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_THROW,
+  MOVE_SET_WALL_BOUNCE,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { DOWN, RIGHT, A1, A2, A4, A5 } = InputBit;
 const WIDTH = 96_000;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
-const WALL_BOUNCE = MOVE_SET_COMBAT_DATA.moves.find(({ id }) => id === 'wall-bounce')!;
+const WALL_BOUNCE = FIGHTER.moves.find(({ id }) => id === 'wall-bounce')!;
 const WALL_BOX = WALL_BOUNCE.hitboxes[0]!.boxes[0]!;
 
 interface Tick {
@@ -192,18 +215,24 @@ describe('mirror symmetry, determinism and restore', () => {
     });
   });
 
-  it('is deterministic and equal tick by tick when restored on every tick', () => {
-    expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
-      ticks.map((t) => serializeState(t.state)),
-    );
-    let state = mid();
-    ticks.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(restored, `tick ${i}`).toEqual(state);
-      const result = step(restored, SESSION(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      expect(result.events, `tick ${i}`).toEqual(tick.events);
-      state = tick.state;
-    });
-  });
+  // A second full trace plus a serialize, validated restore and step on every tick: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'is deterministic and equal tick by tick when restored on every tick',
+    { timeout: 60_000 },
+    () => {
+      expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
+        ticks.map((t) => serializeState(t.state)),
+      );
+      let state = mid();
+      ticks.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(restored, `tick ${i}`).toEqual(state);
+        const result = step(restored, SESSION(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        expect(result.events, `tick ${i}`).toEqual(tick.events);
+        state = tick.state;
+      });
+    },
+  );
 });

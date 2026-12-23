@@ -5,7 +5,7 @@ import { defineClip, key, type ClipData } from '@mortal-doctrine/animation';
 import type { RigData } from '@mortal-doctrine/rig';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import type { InputProvider } from '@mortal-doctrine/simulation';
-import type { FullCharacterDefinitionData } from '../src/index';
+import type { FullCharacterDefinitionData } from './character';
 
 const bone = (
   id: string,

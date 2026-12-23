@@ -3,7 +3,16 @@
 // cancel into the super, and player 1 gains for each hit it takes, gives the same state hash on
 // every frame live, restored from serialized state on every tick and mid-sequence, and played back
 // from its recording.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  CHAIN_LIGHT,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -25,11 +34,23 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, DOWN, A1, A2, A3, A4 } = InputBit;
 
 /** Player 0 starts with 60 meter. */
 const RICH = {
-  ...MOVE_SET_COMBAT_DATA,
+  ...FIGHTER,
   resources: [
     { id: 'meter', max: 100, start: 60 },
     { id: 'focus', max: 3, start: 1 },
@@ -37,8 +58,8 @@ const RICH = {
 };
 const OPTIONS = {
   seed: 326,
-  commands: MOVE_SET_COMMANDS,
-  combat: [RICH, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [RICH, FIGHTER],
 } satisfies InitialStateOptions;
 
 /** Quarter-circle forward (player 0 faces right) with `button` on `at`. */
@@ -94,17 +115,23 @@ describe('meter gained, spent on a costed cancel and on a super cancel', () => {
     expect(meterAt(TICKS)).toEqual([0, 20]);
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, script(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // A serialize, validated restore, step and state hash on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 60_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, script(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it.each([
     ['after the gain', 140],

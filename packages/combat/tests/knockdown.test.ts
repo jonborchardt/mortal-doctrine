@@ -22,7 +22,25 @@ import {
   type FighterCombatData,
   type Move,
 } from '../src/index';
-import { JAB, MOVE_SET_COMBAT_DATA, MOVE_SET_LAUNCHER, MOVE_SET_SWEEP } from '../src/testing';
+import {
+  JAB,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_SWEEP,
+  moveSetFighter,
+} from '../src/testing';
+
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_SWEEP,
+  MOVE_SET_LAUNCHER,
+);
 
 const { RIGHT } = InputBit;
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
@@ -63,8 +81,8 @@ function launcherWith(patch: Partial<HitboxData>): FighterCombatData {
   }
   const launcher: Move = { ...MOVE_SET_LAUNCHER, hitboxes: [{ from: 6, to: 8, boxes: [box] }] };
   return {
-    ...MOVE_SET_COMBAT_DATA,
-    moves: MOVE_SET_COMBAT_DATA.moves.map((move) => (move.id === 'launcher' ? launcher : move)),
+    ...FIGHTER,
+    moves: FIGHTER.moves.map((move) => (move.id === 'launcher' ? launcher : move)),
   };
 }
 
@@ -72,7 +90,7 @@ function launcherWith(patch: Partial<HitboxData>): FighterCombatData {
 function slice(
   p0: CombatAction,
   p1: CombatAction,
-  { data = MOVE_SET_COMBAT_DATA, combo = null as CombatSlice[0]['combo'] } = {},
+  { data = FIGHTER, combo = null as CombatSlice[0]['combo'] } = {},
 ): CombatSlice {
   const [a, b] = initialCombat([data, data]);
   return combatSliceSchema.parse([
@@ -98,7 +116,7 @@ describe('schema', () => {
     });
     const jab = moveSchema.parse(JAB).hitboxes[0]!.boxes[0]!;
     expect('launchGrounded' in jab || 'knockdown' in jab).toBe(false);
-    expect(fighterCombatDataSchema.parse(MOVE_SET_COMBAT_DATA)).toEqual(MOVE_SET_COMBAT_DATA);
+    expect(fighterCombatDataSchema.parse(FIGHTER)).toEqual(FIGHTER);
     // `launchGrounded: false` needs no upward launch.
     const flat = { ...LAUNCH_BOX, launchGrounded: false, launch: { vx: 0, vy: 0 } };
     expect(
@@ -110,7 +128,8 @@ describe('schema', () => {
   it('rejects malformed fields with their path', () => {
     const paths = (patch: object) =>
       pathsOf(fighterCombatDataSchema.safeParse(launcherWith(patch)));
-    const at = 'moves.10.hitboxes.0.boxes.0';
+    const index = FIGHTER.moves.findIndex(({ id }) => id === 'launcher');
+    const at = `moves.${index}.hitboxes.0.boxes.0`;
     expect(paths({ launch: { vx: 150, vy: 0 } })).toEqual([`${at}.launch.vy`]);
     expect(paths({ launch: { vx: 150, vy: -100 } })).toEqual([`${at}.launch.vy`]);
     expect(paths({ knockdown: { on: 'block', frames: 12 } })).toEqual([`${at}.knockdown.on`]);
@@ -219,7 +238,7 @@ describe('knockdown', () => {
       reactionMovement([{ ...result.slice[0], hitstop: 0 }, after], [P0, GROUNDED]).pushed,
     ).toEqual([false, false]);
     // A training dummy is refilled on that tick.
-    const refill = { ...MOVE_SET_COMBAT_DATA, refillOnComboEnd: true };
+    const refill = { ...FIGHTER, refillOnComboEnd: true };
     expect(hits(slice(SWEEP, NEUTRAL, { data: refill }), GROUNDED).slice[1].health).toBe(1000);
   });
 

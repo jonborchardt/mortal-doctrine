@@ -21,14 +21,14 @@ import {
   sessionOptions,
   type DrawFrame,
 } from '../src/index';
-import { CAMERA_CONFIG } from '../src/testing';
 import {
+  CAMERA_CONFIG,
   SECOND_CHARACTER,
   SECOND_FRAMES,
   SECOND_MOVES,
   SECOND_SCRIPT,
   TAIL_BONES,
-} from './second-character';
+} from '../src/testing';
 
 const character = loadCharacter(SECOND_CHARACTER);
 const options = sessionOptions([character, character]);

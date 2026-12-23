@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   createInputCapture,
   DEFAULT_PLAYER_BINDINGS,
+  GAMEPLAY_KEYS,
   type InputCapture,
 } from '@mortal-doctrine/input';
 import { InputBit, TICK_RATE, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
@@ -17,9 +18,6 @@ const VIEWPORTS = { '960x540': [960, 540], '640x360': [640, 360] } as const;
 type Viewport = keyof typeof VIEWPORTS;
 const FIXTURE_LAYERS = ['off', 'effects', 'background'] as const;
 type FixtureLayer = (typeof FIXTURE_LAYERS)[number];
-const GAMEPLAY_KEYS = new Set(
-  DEFAULT_PLAYER_BINDINGS.flatMap(({ keyboard }) => Object.values(keyboard ?? {}).flat()),
-);
 
 /**
  * Input is always live here, so a focused select must not turn gameplay keys (arrows, letter

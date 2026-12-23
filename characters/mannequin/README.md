@@ -1,10 +1,13 @@
 # @mortal-doctrine/character-mannequin
 
-**Layer:** `content` · **May depend on:** `match-view` (`./testing`, for `MANNEQUIN_CHARACTER`;
-see below). Tests also use `match-view` (`loadCharacter`, `clipCoverage`,
-`checkCharacterTextures`), `simulation` (`parseCharacterDefinition`, `createInitialState`,
-`step`), `renderer` (`parseTextureManifest`), `sim-core` (`InputBit`) and Node `fs` to read the
-package's own assets.
+**Layer:** `content` · **May depend on:** `match-view` (the `FullCharacterDefinitionData` type),
+`combat` and `commands` (the `Move`, `FighterCombatData` and `CommandDefinition` types), `rig`
+(the `RigData` type) and `animation` (`defineClip`, `key`, `loadClip`): public entry points only,
+no `./testing` entry. Tests also use `camera` (`visibleSpan`), `renderer`
+(`parseTextureManifest`, `worldToScreen`), `simulation` (`parseCharacterDefinition`,
+`createInitialState`, `step`), `sim-core` (`InputBit`), the fixtures `CAMERA_CONFIG`
+(`@mortal-doctrine/match-view/testing`) and `MANNEQUIN_RIG` (`@mortal-doctrine/rig/testing`), and
+Node `fs` to read the package's own assets.
 
 The Mannequin, the placeholder fighter, as the first character package (M3.05): one character
 definition in the format of [content-conventions.md](../../docs/content-conventions.md#character-definition)
@@ -18,51 +21,69 @@ and load the definition for both players (M3.06), the Studio's Character Lab
 
 ## API
 
-| Export      | Meaning                                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MANNEQUIN` | The full character definition (`id` `mannequin`): the fixture move set plus the `fury-jab` (18 moves), its commands after the generic ones, the default movement, the mannequin rig with its drawn limbs, and the clips. Plain data. |
+| Export      | Meaning                                                                                                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MANNEQUIN` | The full character definition (`id` `mannequin`): 18 moves with two resources and three named states, 19 commands (seven generic ones first), movement parameters, the rig with its drawn limbs, and the clips. |
 
 Load it with `loadCharacter(MANNEQUIN)` (`@mortal-doctrine/match-view`); the manifest URL is
 `/content/character-mannequin/manifest.json`.
 
-## One copy of the data
+## The data
 
-`MANNEQUIN` is `MANNEQUIN_CHARACTER` from `@mortal-doctrine/match-view/testing` (its parts are
-the same objects) extended by one conditional move; `src/` holds only this extension (M3.07),
-no other move, rig or clip data:
+The package is the one home of the mannequin's data (ticket 0558; until then it was built on
+engine test fixtures). `src/` holds it as plain data, one file per part:
 
-- `fury-jab`: standing `punch` (A1) that requires the `stance` mode at `fury` (the overhead
-  enters it for 90 ticks), with the light's frame data (3 / 2 / 6), hitbox and clip, directly
-  before the light. In fury A1 starts it instead of the light; otherwise nothing changes. On move
-  frames 4..7 it cancels into the `heavy`, hit or not, but only while the `marked` flag (set by
-  the low) is 1.
+| File              | Export      | Holds                                                                                                      |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `src/commands.ts` | `COMMANDS`  | The commands, in priority order: seven generic motions, charges and chords, then the twelve its moves use. |
+| `src/moves.ts`    | `COMBAT`    | The combat data: the 18 moves in priority order, the resources, the named states, the hurtboxes.           |
+| `src/rig.ts`      | `RIG`       | The rig: 15 bones, 13 slots (body, face, held staff and ten drawn limbs behind the body), 15 attachments.  |
+| `src/clips.ts`    | `CLIPS`     | The clip table as authored data: a clip per move and throw sequence, the stun clips, the neutral clips.    |
+| `src/index.ts`    | `MANNEQUIN` | The definition: the four parts and the movement parameters.                                                |
 
-The engine tests (`STAGE`, `CLIPS`, `SESSION_OPTIONS`) are built on the unextended fixtures,
-and engine packages may not import a character package. The apps and labs load this
-package (M3.06); moving the data here still needs the engine tests rewritten onto small
-fixtures (#560); copying it is not allowed. Until then this package imports `./testing`: a
-mannequin-only exception ([docs/testing.md](../../docs/testing.md#fixtures)). Real fighters do
-not.
+The move list's order decides which move an input starts (the first that can start wins); the
+comment on `COMBAT` gives the rules. The `fury-jab` (M3.07) is a standing `punch` (A1) that
+requires the `stance` mode at `fury` (the overhead enters it for 90 ticks), with the light's
+frame data (3 / 2 / 6), hitbox and clip, directly before the light: in fury A1 starts it instead
+of the light. On move frames 4..7 it cancels into the `heavy`, hit or not, but only while the
+`marked` flag (set by the low) is 1.
+
+The engine's test fixtures are separate data: `@mortal-doctrine/combat/testing` keeps move-set
+pieces that began as these moves, and `@mortal-doctrine/rig/testing` keeps `MANNEQUIN_RIG`, the
+engine's reference test skeleton (this rig without the drawn limbs). They may diverge from the
+character; no test compares them, and engine packages may not import this package.
+
+`src/clips.ts` checks each clip with `loadClip` as it is evaluated, so an invalid clip fails the
+import by its id (`Invalid clip "light": ...`), as it did when the clips were engine fixtures.
 
 ## Editing it live
 
-With `pnpm dev:studio` running, a saved edit of `src/index.ts`, or of an engine fixture it is
-built from, shows in the Character Lab (`/labs/character?character=mannequin&move=fury-jab`) and
-the Animation Lab (`/labs/animation?rig=character-mannequin&clip=moves.fury-jab`) without a
-reload, with the selection kept; an invalid edit shows its problems there. The workflow, the
-table of where each kind of mannequin data lives and the error forms are in
-[docs/development.md](../../docs/development.md#adding-a-character). The engine fixtures are
-shared with the engine tests and the game: edit them to try the workflow, not to keep the change.
+With `pnpm dev:studio` running, a saved edit of a file in `src/` shows in the Character Lab
+(`/labs/character?character=mannequin&move=fury-jab`) and the Animation Lab
+(`/labs/animation?rig=character-mannequin&clip=moves.fury-jab`) without a reload, with the
+selection kept; an invalid edit shows its problems there. The workflow, the table of where each
+kind of mannequin data lives and the error forms are in
+[docs/development.md](../../docs/development.md#adding-a-character). An edit also changes what
+the game, the Combat Sandbox and the Integration Lab play.
 
 ## Assets
 
 `assets/manifest.json` (`schemaVersion: 1`) maps each of the 15 rig attachment ids to
-`textures/<id>@2x.png`. All but `body-robe` are written by `scripts/mannequin-art.ts`
-into both this package and the Studio skeleton fixture
-([docs/development.md](../../docs/development.md#placeholder-mannequin-art)); `body-robe` is a
-byte copy of the Studio fixture's. The PNGs are committed; no build step runs the script.
+`textures/<id>@2x.png`. All but `body-robe` are written by `scripts/mannequin-art.ts` into this
+package ([docs/development.md](../../docs/development.md#placeholder-mannequin-art)); `body-robe`
+is a byte copy of the Studio skeleton fixture's. The PNGs are committed; no build step runs the
+script.
 
-The checks are in `tests/mannequin.test.ts`: the definition loads with no clip gap and extends
-the fixture by the fury-jab only, the manifest covers the rig, each of the 18 moves starts in a
-scripted run (the fury-jab from the fury stance), and the fury-jab's cancel into the heavy is
-taken only while `marked` is set.
+## Tests
+
+- `tests/mannequin.test.ts`: the definition loads with no clip gap, also from a JSON round trip;
+  its 18 moves and 19 commands are in their documented order and the fury-jab shares the light's
+  clip; the manifest covers the rig and names files that exist; each of the 18 moves starts in a
+  scripted run (the fury-jab from the fury stance), and the fury-jab's cancel into the heavy is
+  taken only while `marked` is set.
+- `tests/limbs.test.ts`: a slot on every arm and leg bone, behind the body, and in every move
+  clip the right forearm ends where the held staff begins (ticket 0304).
+- `tests/grounded.test.ts`: the drawn mannequin stands on its origin, standing and crouching,
+  and its top is still the bare skeleton's (ticket 0302).
+- `tests/headroom.test.ts`: under the placeholder camera (`CAMERA_CONFIG`) the airborne mannequin,
+  jumping attack included, stays below the viewport top.

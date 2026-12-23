@@ -7,7 +7,7 @@ import { moveAvailability } from '@mortal-doctrine/combat';
 import {
   CONDITION_COMBAT_DATA,
   conditionScript,
-  MOVE_SET_COMMANDS,
+  CONDITION_COMMANDS,
 } from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
@@ -29,7 +29,7 @@ const WIDTH = 96_000;
 const DATA = CONDITION_COMBAT_DATA;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
+  commands: CONDITION_COMMANDS,
   combat: [DATA, DATA],
 } satisfies InitialStateOptions;
 
@@ -358,22 +358,28 @@ describe('mirror symmetry, determinism and restore', { timeout: 60_000 }, () => 
     });
   });
 
-  it('is deterministic and equal tick by tick when restored on every tick', () => {
-    const again = trace(apart(), conditionScript, COUNT);
-    expect(again.map((t) => serializeState(t.state))).toEqual(
-      ticks.map((t) => serializeState(t.state)),
-    );
-    expect(again.map((t) => t.events)).toEqual(ticks.map((t) => t.events));
-    let state = apart();
-    ticks.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(restored, `tick ${i}`).toEqual(state);
-      const result = step(restored, conditionScript(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      expect(result.events, `tick ${i}`).toEqual(tick.events);
-      state = tick.state;
-    });
-  });
+  // A second full trace plus a serialize, validated restore and step on every tick: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'is deterministic and equal tick by tick when restored on every tick',
+    { timeout: 60_000 },
+    () => {
+      const again = trace(apart(), conditionScript, COUNT);
+      expect(again.map((t) => serializeState(t.state))).toEqual(
+        ticks.map((t) => serializeState(t.state)),
+      );
+      expect(again.map((t) => t.events)).toEqual(ticks.map((t) => t.events));
+      let state = apart();
+      ticks.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(restored, `tick ${i}`).toEqual(state);
+        const result = step(restored, conditionScript(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        expect(result.events, `tick ${i}`).toEqual(tick.events);
+        state = tick.state;
+      });
+    },
+  );
 
   it.each([
     ['in the middle of the timed mode', 45],

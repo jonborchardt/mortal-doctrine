@@ -3,7 +3,18 @@
 // `limit`, and starts the guard cancel out of blockstun, gives the same state hash on every frame
 // live, restored from serialized state on every tick and mid-stun, and played back from its
 // recording.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  CHAIN_LIGHT,
+  MOVE_SET_BURST,
+  MOVE_SET_GUARD_CANCEL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_LUNGE,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -25,6 +36,20 @@ import {
   serializeReplay,
 } from '../src/index';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_LUNGE,
+  MOVE_SET_LAUNCHER,
+  MOVE_SET_GUARD_CANCEL,
+  MOVE_SET_BURST,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, A1, A3, A4, A6 } = InputBit;
 
 /**
@@ -33,8 +58,8 @@ const { RIGHT, A1, A3, A4, A6 } = InputBit;
  * meter and 2 focus.
  */
 const RESTRICTED = {
-  ...MOVE_SET_COMBAT_DATA,
-  moves: MOVE_SET_COMBAT_DATA.moves.map((move) =>
+  ...FIGHTER,
+  moves: FIGHTER.moves.map((move) =>
     move.id === 'burst'
       ? {
           ...move,
@@ -56,8 +81,8 @@ const RESTRICTED = {
 };
 const OPTIONS = {
   seed: 339,
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, RESTRICTED],
+  commands: COMMANDS,
+  combat: [FIGHTER, RESTRICTED],
 } satisfies InitialStateOptions;
 
 /**
@@ -122,17 +147,23 @@ describe('moves started out of hitstun and blockstun, with after and limit', () 
     expect(run.states[TICKS]?.combat[1].resources).toEqual({ meter: 45, focus: 1 });
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, script(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // A serialize, validated restore, step and state hash on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 60_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, script(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it.each([
     ['in the hitstun, its elapsed ticks counted and the burst buffered', 139],

@@ -16,7 +16,7 @@ import {
   type FighterCombatData,
   type Move,
 } from '../src/index';
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_THROW } from '../src/testing';
+import { MOVE_SET_THROW, moveSetFighter } from '../src/testing';
 
 type HitboxData = Move['hitboxes'][number]['boxes'][number];
 
@@ -70,7 +70,7 @@ function dataWith(patch: Partial<HitboxData> = {}): FighterCombatData {
     maxHealth: 1000,
     buffer: 0,
     moves: [poke(patch), WAIT, MOVE_SET_THROW],
-    hurtboxes: MOVE_SET_COMBAT_DATA.hurtboxes,
+    hurtboxes: moveSetFighter().hurtboxes,
     scaling: [100, 50],
   });
 }

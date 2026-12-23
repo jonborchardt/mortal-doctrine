@@ -1,16 +1,32 @@
 import {
+  CHAIN_LIGHT,
   combatBlockScript,
-  MOVE_SET_COMBAT_DATA,
-  MOVE_SET_COMMANDS,
+  MOVE_SET_HEAVY,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  moveSetCommands,
+  moveSetFighter,
 } from '@mortal-doctrine/combat/testing';
 import { test } from 'vitest';
 import { createInitialState } from '../src/index';
 import { runFrames, walkCycleScript } from '../src/testing';
 
-/** Both fighters with the fixture move set; `combatBlockScript` fights with hits and blocks. */
+// The moves `combatBlockScript`'s buttons reach (A1 light, A2 overhead, A3 heavy) and their cancel
+// targets, in priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_HEAVY,
+  CHAIN_LIGHT,
+  MOVE_SET_OVERHEAD,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
+/** Both fighters with that fixture; `combatBlockScript` fights with hits and blocks. */
 const COMBAT_OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } as const;
 
 // Headless throughput baseline. Compare runs on the same machine only; never gate CI on it.

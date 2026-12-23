@@ -120,16 +120,17 @@ function namedStateText(state: SimulationState, player: Player): string {
     .join(' ');
 }
 
-/** A fighter's projectiles in flight, `<move> <x> <y>` each (sub-units); `-` without any. */
+/** A fighter's projectiles in flight, `<move> x <x> y <y>` each (sub-units); `-` without any. */
 function projectilesText(state: SimulationState, player: Player): string {
   const { projectiles = [] } = state.combat[player];
   if (!projectiles.length) return '-';
-  return projectiles.map(({ move, x, y }) => `${move} ${x} ${y}`).join(', ');
+  return projectiles.map(({ move, x, y }) => `${move} x ${x} y ${y}`).join(', ');
 }
 
 /** `guarding` while a fighter holds back inside an attack's proximity box; `-` otherwise. */
-const guardText = (state: SimulationState, player: Player) =>
-  state.combat[player].guarding ? 'guarding' : '-';
+function guardText(state: SimulationState, player: Player): string {
+  return state.combat[player].guarding ? 'guarding' : '-';
+}
 
 /** The text of every frame-data readout, by readout key; `-` for what has not happened yet. */
 export function readoutTexts(readouts: Readouts, state: SimulationState): Record<string, string> {

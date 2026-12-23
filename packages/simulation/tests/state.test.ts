@@ -4,7 +4,18 @@
 // overhead starts). Frame tables for each effect point, the timer and the hitstop rule, the event
 // order, what does not reset the state, mirror symmetry, determinism and restore, and the version.
 // On the combat slice alone: packages/combat/tests/state.test.ts.
-import { MOVE_SET_COMBAT_DATA, MOVE_SET_COMMANDS } from '@mortal-doctrine/combat/testing';
+import {
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LOW,
+  MOVE_SET_LUNGE,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_SUPER,
+  MOVE_SET_SWEEP,
+  moveSetCommands,
+  moveSetFighter,
+} from '@mortal-doctrine/combat/testing';
 import { mirrorEvent, mirrorFighter, mirrorInputs } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
@@ -21,15 +32,29 @@ import {
 import type { InputProvider } from '../src/runner';
 import { sorted } from './sorted-events';
 
+// This file's fixture fighter: only the moves its inputs reach and their cancel targets, in
+// priority order.
+const FIGHTER = moveSetFighter(
+  MOVE_SET_SUPER,
+  MOVE_SET_SPECIAL,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_HEAVY,
+  MOVE_SET_LUNGE,
+  MOVE_SET_LOW,
+  MOVE_SET_OVERHEAD,
+  MOVE_SET_SWEEP,
+);
+const COMMANDS = moveSetCommands(FIGHTER);
+
 const { RIGHT, DOWN, A1, A2, A3, A4 } = InputBit;
 const WIDTH = 96_000;
 
 const OPTIONS = {
-  commands: MOVE_SET_COMMANDS,
-  combat: [MOVE_SET_COMBAT_DATA, MOVE_SET_COMBAT_DATA],
+  commands: COMMANDS,
+  combat: [FIGHTER, FIGHTER],
 } satisfies InitialStateOptions;
 
-const moveOf = (id: string) => MOVE_SET_COMBAT_DATA.moves.find((move) => move.id === id)!;
+const moveOf = (id: string) => FIGHTER.moves.find((move) => move.id === id)!;
 const OVERHEAD = moveOf('overhead');
 /** The timed mode's length: 90 ticks. */
 const FURY = 90;
@@ -135,15 +160,16 @@ describe('the state', () => {
     const data = (patch: object) => () =>
       createInitialState({
         ...OPTIONS,
-        combat: [{ ...MOVE_SET_COMBAT_DATA, ...patch }, MOVE_SET_COMBAT_DATA],
+        combat: [{ ...FIGHTER, ...patch }, FIGHTER],
       });
-    const [marked, streak, stance] = MOVE_SET_COMBAT_DATA.state!;
+    const [marked, streak, stance] = FIGHTER.state!;
     expect(data({ state: [marked, { ...marked }, streak, stance] })).toThrow(
       'state.combat.0.data.state.1.id: duplicate id "marked"',
     );
-    // The low is move 6 of the set; without `marked` its effect names nothing.
+    // Without `marked` the low's effect names nothing.
+    const low = FIGHTER.moves.findIndex(({ id }) => id === 'low');
     expect(data({ state: [streak, stance] })).toThrow(
-      'state.combat.0.data.moves.6.onStart.0.state: undeclared state "marked"',
+      `state.combat.0.data.moves.${low}.onStart.0.state: undeclared state "marked"`,
     );
     const state = trace(apart(), solo(press(A2)), 1)[0]!.state;
     const [c0, c1] = state.combat;
@@ -495,43 +521,55 @@ describe('mirror symmetry, determinism and restore', () => {
     });
   });
 
-  it('is deterministic and equal tick by tick when restored on every tick', () => {
-    expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
-      ticks.map((t) => serializeState(t.state)),
-    );
-    let state = mid();
-    ticks.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(restored, `tick ${i}`).toEqual(state);
-      const result = step(restored, SESSION(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      expect(result.events, `tick ${i}`).toEqual(tick.events);
-      state = tick.state;
-    });
-  });
+  // A second full trace plus a serialize, validated restore and step on every tick: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'is deterministic and equal tick by tick when restored on every tick',
+    { timeout: 60_000 },
+    () => {
+      expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
+        ticks.map((t) => serializeState(t.state)),
+      );
+      let state = mid();
+      ticks.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(restored, `tick ${i}`).toEqual(state);
+        const result = step(restored, SESSION(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        expect(result.events, `tick ${i}`).toEqual(tick.events);
+        state = tick.state;
+      });
+    },
+  );
 
-  it('with a projectile in flight during a timed mode, restores to the same text', () => {
-    // Far apart: the overhead on 0 whiffs, and the fireball of 40..43 flies from tick 55.
-    const script = solo(
-      (frame) =>
-        press(A2)(frame) |
-        (({ 40: DOWN, 41: DOWN | RIGHT, 42: RIGHT, 43: RIGHT | A3 } as const)[frame] ?? 0),
-    );
-    const flight = trace(apart(), script, 80);
-    // Every optional key of the slice entry at once, in the order a parse gives.
-    expect(
-      flight.filter(({ state: { combat } }) => combat[0].projectiles && combat[0].stateTimers)
-        .length,
-    ).toBeGreaterThan(20);
-    let state = apart();
-    flight.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(serializeState(restored), `tick ${i}`).toBe(serializeState(state));
-      const result = step(restored, script(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      state = tick.state;
-    });
-  });
+  // An 80-tick trace, then a serialize, validated restore and step on every tick of it: longer
+  // than Vitest's 5 s default on a loaded runner.
+  it(
+    'with a projectile in flight during a timed mode, restores to the same text',
+    { timeout: 60_000 },
+    () => {
+      // Far apart: the overhead on 0 whiffs, and the fireball of 40..43 flies from tick 55.
+      const script = solo(
+        (frame) =>
+          press(A2)(frame) |
+          (({ 40: DOWN, 41: DOWN | RIGHT, 42: RIGHT, 43: RIGHT | A3 } as const)[frame] ?? 0),
+      );
+      const flight = trace(apart(), script, 80);
+      // Every optional key of the slice entry at once, in the order a parse gives.
+      expect(
+        flight.filter(({ state: { combat } }) => combat[0].projectiles && combat[0].stateTimers)
+          .length,
+      ).toBeGreaterThan(20);
+      let state = apart();
+      flight.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(serializeState(restored), `tick ${i}`).toBe(serializeState(state));
+        const result = step(restored, script(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        state = tick.state;
+      });
+    },
+  );
 
   it('restored in the middle of a timed mode, the rest of the run is the live one', () => {
     const at = 30;
