@@ -13,7 +13,7 @@ export const MANNEQUIN_SOURCE = /\/characters\/mannequin\/src\/moves\.ts(\?|$)/;
 export const CLIP_FIXTURES_SOURCE = /\/characters\/mannequin\/src\/clips\.ts(\?|$)/;
 /** The first cancel into the heavy (the light's), into a move that does not exist. */
 export const UNKNOWN_CANCEL = [/into:\s*["']heavy["']/, 'into: "no-such-move"'] as const;
-/** The `light` clip one frame shorter than its last key: `loadClip` rejects it, naming the clip. */
+/** The `light` clip one frame shorter than its last key: `loadCharacter` lists it at its definition path. */
 export const SHORT_LIGHT_CLIP = [
   /defineClip\(\s*["']light["'],\s*11\b/,
   'defineClip("light", 10',

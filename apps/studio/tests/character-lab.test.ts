@@ -49,6 +49,32 @@ describe('validation', () => {
     ]);
   });
 
+  it('reports an invalid clip at its definition path, one item per problem', () => {
+    const broken = structuredClone(MANNEQUIN) as unknown as {
+      presentation: { clips: { moves: Record<string, { duration: number }> } };
+    };
+    // `fury-jab` shares the light's clip, and `structuredClone` keeps the sharing.
+    broken.presentation.clips.moves.light!.duration = 10;
+    const beyond =
+      'Invalid clip "light": bone "upper-arm-right" rotation key frame 11 is beyond duration 10; ' +
+      'bone "hand-right" rotation key frame 11 is beyond duration 10';
+    const result = validate(broken);
+    expect(result.character).toBeUndefined();
+    expect(result.problems).toEqual([
+      { path: 'character.presentation.clips.moves.light', message: beyond },
+      { path: 'character.presentation.clips.moves.fury-jab', message: beyond },
+      // The coverage checks run in the move list's order, where the fury-jab comes first.
+      {
+        path: 'character.presentation.clips.moves.fury-jab',
+        message: 'Clip for move "fury-jab" is 10 frames long; the move is 11',
+      },
+      {
+        path: 'character.presentation.clips.moves.light',
+        message: 'Clip for move "light" is 10 frames long; the move is 11',
+      },
+    ]);
+  });
+
   it('reports a problem without a path at the definition', () => {
     const { problems } = validate({ schemaVersion: 99 });
     expect(problems.map(({ path }) => path)).toEqual(['character']);
