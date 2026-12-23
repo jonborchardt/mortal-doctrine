@@ -110,11 +110,14 @@ describe('mannequin assets', () => {
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 const { gameplay } = parseCharacterDefinition(MANNEQUIN);
 /** The `stance` mode's declared duration, in frames. */
-const STANCE_FRAMES = gameplay.combat.state?.flatMap((entry) =>
-  entry.kind === 'mode' && entry.id === 'stance' ? [entry.frames] : [],
-)[0];
-if (STANCE_FRAMES === undefined)
-  throw new Error('The mannequin stance mode declares no duration (`frames`)');
+const STANCE_FRAMES = (() => {
+  const frames = gameplay.combat.state?.flatMap((entry) =>
+    entry.kind === 'mode' && entry.id === 'stance' ? [entry.frames] : [],
+  )[0];
+  if (frames === undefined)
+    throw new Error('The mannequin stance mode declares no duration (`frames`)');
+  return frames;
+})();
 
 function session(): SimulationState {
   return createInitialState({
