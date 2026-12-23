@@ -161,8 +161,8 @@ numbered workflow. Not covered: texture and manifest changes need a page reload;
 Combat Sandbox and the Integration Lab still load the character when their module is imported.
 When built, the mannequin's data was mostly engine fixtures, so its import-time errors carried
 the fixture loader's text, not a definition path. With the data in the package (ticket 0558) an
-invalid move, command or rig is reported by `loadCharacter` with its definition path; the
-package still checks its clips as it is imported, so an invalid clip is listed as before.
+invalid move, command, rig or clip is reported by `loadCharacter` with its definition path
+(ticket 0569 removed the package's import-time clip check).
 
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32
