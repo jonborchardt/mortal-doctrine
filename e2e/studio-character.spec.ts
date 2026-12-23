@@ -107,6 +107,10 @@ test('stepping the light to its first active frame shows its hitbox; key poses',
   await expect(readout(page, 'phase')).toHaveText('startup');
   await expectPixels(page, BODY_PLAIN, true);
   await expectPixels(page, HITBOX, false);
+  // The legend names every box kind the overlay draws, in text.
+  await expect(
+    page.getByRole('list', { name: 'Combat box colours' }).getByRole('listitem'),
+  ).toHaveText(['hitbox', 'hurtbox', 'pushbox', 'throw box', 'proximity guard box']);
 
   // The light's startup is 3: frame 3 is its first active frame.
   await stepTo(page, 3);
@@ -151,7 +155,13 @@ test('availability follows the resources and named state; the cancel graph lists
     path: testInfo.outputPath('character-availability-rest.png'),
   });
 
-  await page.getByLabel('meter').fill('50');
+  // A cleared field stays empty while typing (the value is kept), then takes the typed number.
+  const meter = page.getByLabel('meter');
+  await meter.fill('');
+  await expect(meter).toHaveValue('');
+  await expect(superRow).toHaveText(['no', 'cost: not enough meter']);
+  await meter.pressSequentially('50');
+  await expect(meter).toHaveValue('50');
   await expect(superRow).toHaveText(['yes', '']);
   await page.getByLabel('stance').selectOption('fury');
   await expect(furyRow).toHaveText(['yes', '']);

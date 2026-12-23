@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { moveFrames, movePhase } from '@mortal-doctrine/combat';
-import { createBoxOverlay, poseFor, type LoadedCharacter } from '@mortal-doctrine/match-view';
+import {
+  BOX_COLOURS,
+  createBoxOverlay,
+  poseFor,
+  type BoxKind,
+  type LoadedCharacter,
+} from '@mortal-doctrine/match-view';
 import { createArenaRenderer, loadTextureManifest } from '@mortal-doctrine/renderer';
 import type { SimulationState } from '@mortal-doctrine/simulation';
 import {
@@ -20,25 +26,81 @@ import {
 } from './review';
 
 // One canvas: the three key poses on the left, then the stepped pose with its combat boxes at
-// player 0's start position (24000). Player 1 starts 480 world units further right, off the
-// canvas, so the overlay draws player 0's boxes only. 1 px per world unit, ground 20 px up.
+// player 1's (index 0's) start position (24000). Player 2 starts 480 world units further right,
+// off the canvas, so the overlay draws player 1's boxes only. 1 px per world unit, ground 20 px up.
 const WIDTH = 960;
 const HEIGHT = 330;
 const STEPPED_X = 800;
 const VIEW = { scale: 1, originX: STEPPED_X - 240, originY: HEIGHT - 20 } as const;
 /** Screen x of the three key poses (startup, active, recovery). */
 const KEY_POSE_X = [110, 330, 550] as const;
+/** The skeletons on the canvas: one per key pose, then the stepped pose. */
+const SKELETONS = KEY_POSE_X.length + 1;
 /** World sub-units of a screen x on the ground line. */
 const worldX = (screenX: number) => (screenX - VIEW.originX) * 100;
 
 const buttonClass = 'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700';
 const fieldClass = 'rounded bg-neutral-800 px-2 py-1 text-sm';
 const tableClass = 'font-mono text-xs [&_td]:pr-4 [&_th]:pr-4 [&_th]:text-left [&_th]:font-normal';
-const captionClass = 'mb-1 text-left text-sm text-neutral-300';
+const captionClass = 'mb-1 text-left text-sm text-neutral-400';
+/** The overlay's box kinds, named for the legend. */
+const BOX_LEGEND: readonly (readonly [BoxKind, string])[] = [
+  ['hitbox', 'hitbox'],
+  ['hurtbox', 'hurtbox'],
+  ['pushbox', 'pushbox'],
+  ['throw', 'throw box'],
+  ['proximity', 'proximity guard box'],
+];
 
 /** Clamps `value` to an integer in `min..max`; `undefined` for a non-number (an empty field). */
 const bounded = (value: number, min: number, max: number) =>
   Number.isNaN(value) ? undefined : Math.min(max, Math.max(min, Math.trunc(value)));
+
+/**
+ * A number input bounded to `min..max`, captioned with its bounds. It keeps the typed text as a
+ * draft, so a field can be cleared and retyped; each valid number is clamped and committed, and
+ * leaving the field shows the committed value again.
+ */
+function NumberField({
+  min,
+  max,
+  value,
+  onCommit,
+}: {
+  readonly min: number;
+  readonly max: number;
+  readonly value: number;
+  readonly onCommit: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  // A new committed value (a clamp, or Reset) replaces the draft.
+  const [shown, setShown] = useState(value);
+  if (shown !== value) {
+    setShown(value);
+    setDraft(String(value));
+  }
+  return (
+    <>
+      <input
+        type="number"
+        className={`${fieldClass} w-20`}
+        min={min}
+        max={max}
+        step={1}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          const next = bounded(event.target.valueAsNumber, min, max);
+          if (next !== undefined) onCommit(next);
+        }}
+        onBlur={() => setDraft(String(value))}
+      />
+      <span className="text-neutral-400">
+        of {min}..{max}
+      </span>
+    </>
+  );
+}
 
 export function CharacterLab() {
   const [packageId, setPackageId] = useState<string>(CHARACTER_PACKAGES[0].id);
@@ -51,7 +113,7 @@ export function CharacterLab() {
     <section className="space-y-4">
       <h1 className="text-xl font-semibold">Character Lab</h1>
       <div className="flex items-center gap-2">
-        <label className="text-sm text-neutral-300" htmlFor="character-package">
+        <label className="text-sm text-neutral-400" htmlFor="character-package">
           Character
         </label>
         <select
@@ -68,7 +130,7 @@ export function CharacterLab() {
         </select>
       </div>
       <section aria-labelledby="character-validation-heading">
-        <h2 id="character-validation-heading" className="text-sm text-neutral-300">
+        <h2 id="character-validation-heading" className="text-sm text-neutral-400">
           Validation (<code>loadCharacter</code>)
         </h2>
         {validation.character ? (
@@ -94,10 +156,14 @@ function Review({ character }: { readonly character: LoadedCharacter }) {
   const { moves, state: declared = [], resources = [] } = character.gameplay.combat;
   const fixture = useMemo(() => startValues(character), [character]);
   const [values, setValues] = useState<FighterValues>(fixture);
-  const [moveId, setMoveId] = useState(moves[0]?.id ?? '');
+  const firstMove = moves[0]?.id ?? '';
+  const [moveId, setMoveId] = useState(firstMove);
   const [frame, setFrame] = useState(0);
+  const availability = useMemo(() => availabilityRows(character, values), [character, values]);
+  const rows = useMemo(() => moveRows(character), [character]);
+  const cancels = useMemo(() => cancelRows(character), [character]);
   const move = moves.find(({ id }) => id === moveId) ?? moves[0];
-  if (!move) throw new Error(`Character Lab: character has no moves`);
+  if (!move) return <p className="text-sm text-neutral-400">No moves to review.</p>;
   const last = moveFrames(move) - 1;
   const keys = keyPoses(move);
 
@@ -110,29 +176,24 @@ function Review({ character }: { readonly character: LoadedCharacter }) {
     ),
     poseFor(character.clips, preview, 0),
   ];
-  const availability = useMemo(() => availabilityRows(character, values), [character, values]);
-  const rows = useMemo(() => moveRows(character), [character]);
-  const cancels = useMemo(() => cancelRows(character), [character]);
-
   const reset = () => {
     setValues(fixture);
-    setMoveId(moves[0]?.id ?? '');
+    setMoveId(firstMove);
     setFrame(0);
   };
-  const setState = (id: string, value: number | undefined) =>
-    value !== undefined && setValues({ ...values, state: { ...values.state, [id]: value } });
-  const setResourceValue = (id: string, value: number | undefined) =>
-    value !== undefined &&
+  const setState = (id: string, value: number) =>
+    setValues({ ...values, state: { ...values.state, [id]: value } });
+  const setResourceValue = (id: string, value: number) =>
     setValues({ ...values, resources: { ...values.resources, [id]: value } });
 
   return (
     <>
       <section aria-labelledby="character-preview-heading" className="space-y-2">
-        <h2 id="character-preview-heading" className="text-sm text-neutral-300">
+        <h2 id="character-preview-heading" className="text-sm text-neutral-400">
           Move preview (player 1, never stepped)
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-sm text-neutral-300" htmlFor="character-move">
+          <label className="text-sm text-neutral-400" htmlFor="character-move">
             Move
           </label>
           <select
@@ -171,17 +232,20 @@ function Review({ character }: { readonly character: LoadedCharacter }) {
             Reset
           </button>
         </div>
-        <dl className="grid w-fit grid-cols-[auto_auto] gap-x-4 font-mono text-sm">
-          <dt className="text-neutral-300">Move frame</dt>
+        <dl
+          aria-live="polite"
+          className="grid w-fit grid-cols-[auto_auto] gap-x-4 font-mono text-sm"
+        >
+          <dt className="text-neutral-400">Move frame</dt>
           <dd data-testid="character-frame">{frame}</dd>
-          <dt className="text-neutral-300">Move frames</dt>
+          <dt className="text-neutral-400">Move frames</dt>
           <dd data-testid="character-frames">{last + 1}</dd>
-          <dt className="text-neutral-300">Phase</dt>
+          <dt className="text-neutral-400">Phase</dt>
           <dd data-testid="character-phase">{movePhase(move, frame)}</dd>
         </dl>
         <figure data-testid="character-poses" className="w-fit space-y-1">
           <PoseCanvas character={character} state={preview} poses={poses} />
-          <figcaption className="text-sm text-neutral-300">
+          <figcaption id="character-poses-caption" className="text-sm text-neutral-400">
             Left to right: key poses{' '}
             {keys
               .map(({ phase, frame: at }) =>
@@ -189,29 +253,40 @@ function Review({ character }: { readonly character: LoadedCharacter }) {
               )
               .join(', ')}
             ; then the stepped pose on frame {frame} with its combat boxes.
+            <ul
+              aria-label="Combat box colours"
+              data-testid="character-box-legend"
+              className="mt-1 flex flex-wrap gap-x-4"
+            >
+              {BOX_LEGEND.map(([kind, name]) => (
+                <li key={kind} className="flex items-center gap-1">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-3 w-3 border-2"
+                    style={{ borderColor: BOX_COLOURS[kind] }}
+                  />
+                  {name}
+                </li>
+              ))}
+            </ul>
           </figcaption>
         </figure>
       </section>
 
       <section aria-labelledby="character-fighter-heading" className="space-y-2">
-        <h2 id="character-fighter-heading" className="text-sm text-neutral-300">
+        <h2 id="character-fighter-heading" className="text-sm text-neutral-400">
           Named state and resources (player 1, at rest)
         </h2>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {declared.map((entry) => (
             <label key={entry.id} className="flex items-center gap-2">
-              <span className="text-neutral-300">{entry.id}</span>
+              <span className="text-neutral-400">{entry.id}</span>
               {entry.kind === 'counter' ? (
-                <input
-                  type="number"
-                  className={`${fieldClass} w-20`}
+                <NumberField
                   min={entry.min}
                   max={entry.max}
-                  step={1}
                   value={values.state[entry.id] ?? entry.start}
-                  onChange={(event) =>
-                    setState(entry.id, bounded(event.target.valueAsNumber, entry.min, entry.max))
-                  }
+                  onCommit={(value) => setState(entry.id, value)}
                 />
               ) : (
                 <select
@@ -230,108 +305,108 @@ function Review({ character }: { readonly character: LoadedCharacter }) {
           ))}
           {resources.map(({ id, max }) => (
             <label key={id} className="flex items-center gap-2">
-              <span className="text-neutral-300">{id}</span>
-              <input
-                type="number"
-                className={`${fieldClass} w-20`}
+              <span className="text-neutral-400">{id}</span>
+              <NumberField
                 min={0}
                 max={max}
-                step={1}
                 value={values.resources[id] ?? 0}
-                onChange={(event) =>
-                  setResourceValue(id, bounded(event.target.valueAsNumber, 0, max))
-                }
+                onCommit={(value) => setResourceValue(id, value)}
               />
-              <span className="text-neutral-300">of {max}</span>
             </label>
           ))}
         </div>
       </section>
 
-      <table className={tableClass}>
-        <caption className={captionClass}>Move availability at rest</caption>
-        <thead>
-          <tr>
-            <th scope="col">Move</th>
-            <th scope="col">Available</th>
-            <th scope="col">Why not</th>
-          </tr>
-        </thead>
-        <tbody>
-          {availability.map(({ move: id, available, reasons }) => (
-            <tr key={id}>
-              <th scope="row">{id}</th>
-              <td className={available ? 'text-green-400' : 'text-red-400'}>
-                {available ? 'yes' : 'no'}
-              </td>
-              <td>{reasons.join('; ')}</td>
+      <div className="overflow-x-auto">
+        <table className={tableClass}>
+          <caption className={captionClass}>Move availability at rest</caption>
+          <thead>
+            <tr>
+              <th scope="col">Move</th>
+              <th scope="col">Available</th>
+              <th scope="col">Why not</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <table className={tableClass}>
-        <caption className={captionClass}>Moves (frame data)</caption>
-        <thead>
-          <tr>
-            {[
-              'Move',
-              'Command',
-              'Stance',
-              'Startup',
-              'Active',
-              'Recovery',
-              'Total',
-              'Requires',
-              'Cost',
-            ].map((name) => (
-              <th key={name} scope="col">
-                {name}
-              </th>
+          </thead>
+          <tbody>
+            {availability.map(({ move: id, available, reasons }) => (
+              <tr key={id}>
+                <th scope="row">{id}</th>
+                <td className={available ? 'text-green-400' : 'text-red-400'}>
+                  {available ? 'yes' : 'no'}
+                </td>
+                <td>{reasons.join('; ')}</td>
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <th scope="row">{row.id}</th>
-              <td>{row.command}</td>
-              <td>{row.stance}</td>
-              <td>{row.startup}</td>
-              <td>{row.active}</td>
-              <td>{row.recovery}</td>
-              <td>{row.total}</td>
-              <td>{row.requires}</td>
-              <td>{row.cost}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
 
-      <table className={tableClass}>
-        <caption className={captionClass}>Cancel graph</caption>
-        <thead>
-          <tr>
-            {['From', 'Into', 'Frames', 'On', 'Requires', 'Cost'].map((name) => (
-              <th key={name} scope="col">
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {cancels.map((row) => (
-            <tr key={`${row.source} ${row.into} ${row.window}`}>
-              <th scope="row">{row.source}</th>
-              <td>{row.into}</td>
-              <td>{row.window}</td>
-              <td>{row.on}</td>
-              <td>{row.requires}</td>
-              <td>{row.cost}</td>
+      <div className="overflow-x-auto">
+        <table className={tableClass}>
+          <caption className={captionClass}>Moves (frame data)</caption>
+          <thead>
+            <tr>
+              {[
+                'Move',
+                'Command',
+                'Stance',
+                'Startup',
+                'Active',
+                'Recovery',
+                'Total',
+                'Requires',
+                'Cost',
+              ].map((name) => (
+                <th key={name} scope="col">
+                  {name}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id}>
+                <th scope="row">{row.id}</th>
+                <td>{row.command}</td>
+                <td>{row.stance}</td>
+                <td>{row.startup}</td>
+                <td>{row.active}</td>
+                <td>{row.recovery}</td>
+                <td>{row.total}</td>
+                <td>{row.requires}</td>
+                <td>{row.cost}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className={tableClass}>
+          <caption className={captionClass}>Cancel graph</caption>
+          <thead>
+            <tr>
+              {['From', 'Into', 'Frames', 'On', 'Requires', 'Cost'].map((name) => (
+                <th key={name} scope="col">
+                  {name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {cancels.map((row) => (
+              <tr key={`${row.source} ${row.into} ${row.window}`}>
+                <th scope="row">{row.source}</th>
+                <td>{row.into}</td>
+                <td>{row.window}</td>
+                <td>{row.on}</td>
+                <td>{row.requires}</td>
+                <td>{row.cost}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -340,7 +415,7 @@ type Pose = ReturnType<typeof poseFor>;
 
 /**
  * Hands each skeleton its pose: the key poses at their fixed spots (hidden for a missing phase),
- * the stepped pose at player 0's position, where the overlay draws its boxes.
+ * the stepped pose at player 1's (index 0's) position, where the overlay draws its boxes.
  */
 function applyPoses(
   skeletons: readonly SkeletonRenderable[],
@@ -396,7 +471,7 @@ function PoseCanvas({
       overlay.visible = true;
       renderer.register(overlay);
       // One texture handle per skeleton, loaded one after another.
-      for (let index = 0; index <= KEY_POSE_X.length; index++) {
+      for (let index = 0; index < SKELETONS; index++) {
         const textures = await loadTextureManifest(character.manifestUrl);
         if (disposed) return void (await textures.release());
         const skeleton = createSkeletonRenderable({
@@ -431,6 +506,7 @@ function PoseCanvas({
         ref={hostRef}
         role="img"
         aria-label="Key poses and the stepped pose with its combat boxes"
+        aria-describedby="character-poses-caption"
         data-testid="arena"
         className="overflow-hidden rounded border border-neutral-800"
       />

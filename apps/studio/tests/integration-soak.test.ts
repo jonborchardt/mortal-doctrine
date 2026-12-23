@@ -1,4 +1,4 @@
-import { SEED } from '@mortal-doctrine/match-view/testing';
+import { SEED, SESSION_OPTIONS } from '@mortal-doctrine/match-view/testing';
 import {
   createReplayPlayer,
   deserializeReplay,
@@ -81,11 +81,13 @@ it(
       'wall-contact',
     ]);
     // Every move of the mannequin starts at least once, for one player or the other: the fixture
-    // move set and, since ticket 0547, its `fury-jab` (A1 in the overhead's fury stance).
+    // move set and, since ticket 0547, its `fury-jab` (A1 in the overhead's fury stance). The
+    // expected ids come from the fixture, not the session under test.
     const started = new Set(
       events.flat().flatMap((event) => (event.type === 'move-start' ? [event.move] : [])),
     );
-    expect([...started].sort()).toEqual(SESSION.combat[0].moves.map(({ id }) => id).sort());
+    const expected = [...SESSION_OPTIONS.combat[0].moves.map(({ id }) => id), 'fury-jab'];
+    expect([...started].sort()).toEqual(expected.sort());
 
     // The same run again, serialized and restored at seeded random frames.
     const restores = restoreFrames(RESTORES);

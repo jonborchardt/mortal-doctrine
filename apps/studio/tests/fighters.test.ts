@@ -23,6 +23,8 @@ it('starts the Integration Lab and the sandbox where the placeholder sessions st
   const moves = SESSION.combat[0].moves;
   const fixtureIds = SESSION_OPTIONS.combat[0].moves.map(({ id }) => id);
   expect(moves.map(({ id }) => id).filter((id) => !fixtureIds.includes(id))).toEqual(['fury-jab']);
+  // The other 17 are the fixture's, unchanged and in order.
+  expect(moves.filter(({ id }) => id !== 'fury-jab')).toEqual(SESSION_OPTIONS.combat[0].moves);
   const withMoves = (options: typeof SESSION_OPTIONS | typeof PLAYGROUND_SESSION_OPTIONS) => ({
     ...options,
     combat: [

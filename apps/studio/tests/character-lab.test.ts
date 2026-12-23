@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 import {
   availabilityRows,
   cancelRows,
-  conditionText,
   keyPoses,
   moveRows,
   reasonText,
@@ -79,37 +78,22 @@ it('lists every move with its frame data', () => {
 });
 
 it('lists every cancel entry of every move, one row each', () => {
-  const entries = moves.flatMap((move) => move.cancels.map((cancel) => ({ move, cancel })));
-  const rows = cancelRows(character);
-  expect(rows).toHaveLength(entries.length);
-  rows.forEach((row, index) => {
-    const { move, cancel } = entries[index] ?? {};
-    if (!move || !cancel) throw new Error(`no entry ${index}`);
-    expect(row).toEqual({
-      source: move.id,
-      into: cancel.into,
-      window: `${cancel.from}..${cancel.to}`,
-      on: cancel.on,
-      requires: cancel.requires?.map(conditionText).join(' and ') ?? '',
-      cost: cancel.cost ? `${cancel.cost.amount} ${cancel.cost.resource}` : '',
-    });
-  });
-  expect(rows).toContainEqual({
-    source: 'fury-jab',
-    into: 'heavy',
-    window: '4..7',
-    on: 'always',
-    requires: 'marked = 1',
-    cost: '',
-  });
-  expect(rows).toContainEqual({
-    source: 'heavy',
-    into: 'special',
-    window: '10..16',
-    on: 'either',
-    requires: '',
-    cost: '30 meter',
-  });
+  const row = (
+    source: string,
+    into: string,
+    window: string,
+    on: string,
+    requires = '',
+    cost = '',
+  ) => ({ source, into, window, on, requires, cost });
+  expect(cancelRows(character)).toEqual([
+    row('special', 'super', '7..14', 'either'),
+    row('heavy', 'special', '5..9', 'either'),
+    row('heavy', 'special', '10..16', 'either', '', '30 meter'),
+    row('fury-jab', 'heavy', '4..7', 'always', 'marked = 1'),
+    row('light', 'heavy', '4..7', 'hit'),
+    row('light', 'special', '4..7', 'hit'),
+  ]);
 });
 
 describe('availability at rest', () => {
