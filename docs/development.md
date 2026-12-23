@@ -484,3 +484,20 @@ on one machine and run, 195.1 ms mean with 17 moves against 163.2 ms with five).
 Each sandbox sample is one display frame's value read once a second, not an average; GPU time is
 not included. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
 numbers.
+
+### Bench re-baseline (2026-12-23, ticket 0561)
+
+`pnpm bench` at `83df93b` (current `main` integrated into the ticket branch). Same machine as the
+baseline: Intel Core i7-4930K, Windows 10 Pro 10.0.19045, Node v24.19.0.
+
+| Measurement                                                     | Result                                          |
+| --------------------------------------------------------------- | ----------------------------------------------- |
+| `pnpm bench`: 3600 frames, walk cycle (no combat)               | 50.8 ms mean (~14 µs/tick), ±2.84%, 64 samples  |
+| `pnpm bench`: 3600 frames, move-set fight (`combatBlockScript`) | 171.7 ms mean (~48 µs/tick), ±1.96%, 64 samples |
+
+These are the first rows since ticket 0558 gave the bench fighter its five move-set pieces, and
+they are the baseline to compare later `pnpm bench` runs against. The fight row's doubling against
+M2's 112.2 ms is not a new regression: it predates this commit and is recorded in the M3 section
+above (cause still not investigated). A second run on the same commit measured 52.7 ms and
+185.0 ms (fight 7.8% higher). Caveats as in M3: Vitest's module runner overhead inflates both
+rows; other processes on the machine were not controlled; compare only rows of one run.
