@@ -48,6 +48,38 @@ test('unknown lab routes report not found', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('No lab at /labs/does-not-exist.');
 });
 
+test('the Labs nav sits beside the lab on desktop and stacks above it at a 375px viewport', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/labs/sandbox');
+  await expect(page.getByRole('heading', { name: 'Combat Sandbox' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const nav = page.getByRole('navigation', { name: 'Labs' });
+  const main = page.getByRole('main');
+  const box = async (locator: Locator) => {
+    const b = await locator.boundingBox();
+    if (!b) throw new Error('No bounding box');
+    return b;
+  };
+
+  // Desktop: the 224px nav on the left, the lab to its right.
+  await expect.poll(async () => (await box(nav)).width).toBe(224);
+  await expect.poll(async () => (await box(main)).x).toBeGreaterThanOrEqual(224);
+
+  // Narrow: the lab gets the viewport width (ticket 0573) and the nav is above it, still usable.
+  await page.setViewportSize({ width: 375, height: 700 });
+  await expect.poll(async () => (await box(main)).width).toBeGreaterThanOrEqual(300);
+  await expect
+    .poll(async () => {
+      const n = await box(nav);
+      return (await box(main)).y - (n.y + n.height);
+    })
+    .toBeGreaterThanOrEqual(0);
+  await expect(nav.getByRole('link', { name: 'Simulation Lab' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('studio-shell-375.png'), fullPage: true });
+});
+
 test('simulation lab loads directly with exactly one canvas and live diagnostics', async ({
   page,
 }) => {
