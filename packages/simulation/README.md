@@ -181,9 +181,11 @@ manifest field: the asset manifest location is derived from `id` (`match-view` R
 3. Every move's `command` is the id of one of `gameplay.commands` (the combat package's
    `unknownMoveCommands`): `character.gameplay.combat.moves.2.command: unknown command "x"`.
 
-The gameplay part feeds `createInitialState`; there is no helper for it. Both players share one
-command list (`InitialStateOptions.commands`), so a match of two different characters needs their
-lists merged by the caller.
+The gameplay part feeds `createInitialState`. Both players share one command list
+(`InitialStateOptions.commands`). For a match of two different characters, `sessionOptions` in
+`@mortal-doctrine/match-view` merges the two lists by id: player 0's commands in its order, then
+player 1's commands with new ids in its order; one id defined differently throws. A caller that
+builds its own list must follow the same rule.
 
 ```ts
 const { gameplay } = parseCharacterDefinition(definition);
