@@ -115,41 +115,122 @@ the same id in `labs/index.ts`.
 
 ## Adding a character
 
-One character package exists: [`characters/mannequin`](../characters/README.md) (M3.05). The
-game, the Combat Sandbox and the Integration Lab load it for both players (M3.06). The format
-and its loaders are implemented:
+A character is authored by hand: schema-validated data files in its package, reviewed live in
+the Studio labs. There is no in-lab editor and no scaffold generator. One package exists,
+[`characters/mannequin`](../characters/mannequin/README.md); every step below names what it does.
 
-- One package per character: `characters/<id>/`, name `@mortal-doctrine/character-<id>`,
-  layer `content`, depending only on public engine entry points; never on another character.
-- The package exports one **character definition**: plain data with `schemaVersion: 1`, `id`,
-  `name`, `gameplay: { combat, commands, movement }` and `presentation: { rig, clips }`. The
-  format is in [content-conventions.md](content-conventions.md#character-definition); the
-  fields, the loader and its checks are in the
-  [simulation](../packages/simulation/README.md) and
-  [match-view](../packages/match-view/README.md) READMEs ("Character definition").
-- Simulation-layer code takes the gameplay part with `parseCharacterDefinition`
-  (`@mortal-doctrine/simulation`) and passes it to `createInitialState`.
-- Presentation loads the whole definition with `loadCharacter` (`@mortal-doctrine/match-view`):
-  it returns the gameplay part, the runtime rig, the `ClipTable` for `poseFor` and the manifest
-  URL, and rejects a definition whose moves name unknown commands, lack clips of their length,
-  or whose clips name bones the rig does not have. Every error names the failing path.
-- Assets under the package's `assets/` with a manifest; see
-  [content-conventions.md](content-conventions.md). The composing app serves them at
-  `/content/<package name without scope>/` (ADR 0008; `apps/game/vite.config.ts` and
-  `apps/studio/vite.config.ts` do it for `arena-training-hall` and `character-mannequin` with
-  `scripts/content-assets.ts`),
-  so the manifest URL is `/content/character-<id>/manifest.json`, which the loader derives from
-  `id`. Once the manifest is loaded, `checkCharacterTextures` checks that every rig attachment
-  has a texture; `mountMatchStage` runs it for each fighter.
-- To put a character in the game or the labs: add its package as a dependency of the app, serve
-  its `assets/` with `contentAssets`, `loadCharacter` it, and pass the loaded value per player
-  to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor` (`apps/game/src/match.ts`,
-  `apps/studio/src/labs/fighters.ts`). To review it in the Character Lab, add it to
-  `CHARACTER_PACKAGES` in `apps/studio/src/labs/character/review.ts`.
-- The fixtures to copy from are `GAMEPLAY_CHARACTER` (`@mortal-doctrine/simulation/testing`) and
-  `MANNEQUIN_CHARACTER` (`@mortal-doctrine/match-view/testing`).
-- Adding a character must not require engine changes for ordinary behavior. If it does, the
-  engine contract is missing something: raise a separate ticket.
+1. **Create the package** `characters/<id>/` (`pnpm-workspace.yaml` already includes
+   `characters/*`), with the mannequin's layout:
+
+   ```text
+   characters/<id>/
+     package.json     name @mortal-doctrine/character-<id>, "mortalDoctrine": { "layer": "content" },
+                      "exports": { ".": "./src/index.ts" }, scripts typecheck/test,
+                      dependency @mortal-doctrine/match-view
+     tsconfig.json    extends ../../tsconfig.base.json
+     README.md
+     src/index.ts     the character definition
+     tests/           *.test.ts
+     assets/          manifest.json and textures/
+   ```
+
+   Then `pnpm install`. A character depends on public engine entry points only, never on another
+   character or an arena (`pnpm check:boundaries`). Copying `characters/mannequin` gives the
+   layout, but not the data: its `src/index.ts` imports the engine fixture
+   `MANNEQUIN_CHARACTER` from `@mortal-doctrine/match-view/testing`, a mannequin-only exception
+   ([testing.md](testing.md#fixtures)). A real fighter writes its own rig, clips and moves.
+
+2. **Write the definition** in `src/index.ts`: one exported constant of plain data,
+   `satisfies FullCharacterDefinitionData` (`@mortal-doctrine/match-view`), with
+   `schemaVersion: 1`, `id`, `name`, `gameplay: { combat, commands, movement }` and
+   `presentation: { rig, clips }`. The format is in
+   [content-conventions.md](content-conventions.md#character-definition); the fields and the
+   loader's checks are in the [simulation](../packages/simulation/README.md) and
+   [match-view](../packages/match-view/README.md) READMEs ("Character definition"). The
+   mannequin exports `MANNEQUIN`. Its data lives in these files today (moving it into the package
+   is ticket #560):
+
+   | Data                            | Where                                                                                                                                                                                   |
+   | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Rig                             | `MANNEQUIN_RIG` in `packages/rig/src/testing.ts`; its drawn limbs `LIMBS` in `packages/match-view/src/testing.ts`                                                                       |
+   | Clips                           | `MOVE_CLIPS`, `THROW_CLIPS`, `WALK_CYCLE`, `HITSTUN_STANDING` and the others in `packages/animation/src/testing.ts`; `idle` and `crouch` inline in `packages/match-view/src/testing.ts` |
+   | Moves, commands                 | `MOVE_SET_COMBAT_DATA` and `MOVE_SET_COMMANDS` in `packages/combat/src/testing.ts`, through `GAMEPLAY_CHARACTER` in `packages/simulation/src/testing.ts`                                |
+   | Composition                     | `MANNEQUIN_CHARACTER` in `packages/match-view/src/testing.ts`                                                                                                                           |
+   | The `fury-jab` and its clip key | `characters/mannequin/src/index.ts`                                                                                                                                                     |
+
+   All but the last are engine fixtures: an edit there also changes the tests of those packages
+   and what the game app plays. Edit them to try the workflow, not to keep the change.
+
+3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
+   attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
+   and the texture files ([content-conventions.md](content-conventions.md#asset-manifests)). The
+   manifest URL is not authored: the loader derives `/content/character-<id>/manifest.json` from
+   `id` (ADR 0008). `checkCharacterTextures` (`@mortal-doctrine/match-view`) checks that every
+   rig attachment has a texture; `mountMatchStage` runs it for each fighter, and
+   `characters/mannequin/tests/mannequin.test.ts` runs it against the files.
+
+4. **Register it in the Studio**, in three places:
+   - `apps/studio/package.json`: the dependency `"@mortal-doctrine/character-<id>": "workspace:*"`
+     (then `pnpm install`);
+   - `apps/studio/vite.config.ts`: a `contentAssets` plugin entry for `character-<id>` like the
+     one for `character-mannequin`, which serves `assets/` at `/content/character-<id>/`
+     (`scripts/content-assets.ts`);
+   - `apps/studio/src/labs/character/review.ts`: an entry in `CHARACTER_PACKAGES` with `id`,
+     `name` and a `load` that imports the package with a string literal, as the mannequin's does.
+
+   The Character Lab then lists it under "Character", and the Animation Lab under "Rig" as
+   `character-<id>`. To put it in the game or the playable labs, `loadCharacter` it and pass the
+   loaded value per player to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor`
+   (`apps/game/src/match.ts` with `apps/game/vite.config.ts` and `apps/game/package.json`;
+   `apps/studio/src/labs/fighters.ts`).
+
+5. **Run the Studio dev server**: `pnpm dev:studio` (port 5174), and open
+   - the Character Lab, `http://localhost:5174/labs/character?character=mannequin`: validation,
+     move list, cancel graph, key poses and the stepped pose with its boxes;
+   - the Animation Lab, `http://localhost:5174/labs/animation?rig=character-mannequin`: every
+     clip of the character's clip table under its table key (`moves.light`, `hitstun.standing`,
+     `idle`), drawn with the character's own textures. Two keys may share one clip
+     (`moves.fury-jab` plays the `light` clip).
+
+6. **Edit and watch.** Save a change to the definition or to a file it imports and both labs
+   show it without a restart or a reload: the lab imports the package again after the hot
+   update. The selection is in the URL query and is kept:
+   `/labs/character?character=mannequin&move=fury-jab&frame=5`,
+   `/labs/animation?rig=character-mannequin&clip=moves.light&frame=3`. A move or clip key that
+   no longer exists becomes the first one, and a frame past the new end becomes the last frame.
+   The same URL is the link to put in a review. Not hot: a changed texture or manifest needs a
+   page reload; a change to `package.json` or `vite.config.ts` needs the dev server restarted.
+   A move's frame data and its clip change together: `loadCharacter` requires the clip of a move
+   to be exactly as long as the move.
+
+7. **Read the errors.** An invalid edit replaces the lab's view with a list of problems, and the
+   next valid save brings the view back on the same selection. Two forms:
+   - a problem `loadCharacter` finds, with its definition path:
+     `character.gameplay.combat.moves.4.cancels.0.into: unknown move "no-such-move"`,
+     `character.presentation.clips.moves.fury-jab: Clip for move "fury-jab" is 11 frames long; the move is 12`;
+   - an error thrown while the package's modules are imported, at the path `character` with the
+     error's own text. Mannequin only, because the engine fixtures load their clips and rig when
+     they are imported:
+     `character: Invalid clip "light": bone "upper-arm-right" rotation key frame 11 is beyond duration 10`.
+     A clip that fails its schema there has no id in the text
+     (`character: Invalid clip: clip.duration: ...`).
+
+   A syntax error is not a validation problem: Vite shows it in its own overlay over the page,
+   which goes away with the fix. The game app, the Combat Sandbox and the Integration Lab do not
+   show these lists; they load the character when their module is imported.
+
+   Known limit of the keyboard flow: the problem list replaces every control of the lab except
+   the "Character" and "Rig" pickers. If the keyboard focus was on one of the replaced controls
+   (the move or clip select, a step button), it is not put back when the view returns: Tab starts
+   from the top of the page again.
+
+8. **Run the checks.** Give the package a test like `characters/mannequin/tests/mannequin.test.ts`
+   (the definition loads with no clip gap, the manifest covers the rig, every move starts in a
+   scripted run), then `pnpm --filter @mortal-doctrine/character-<id> test`, `pnpm check` and
+   `pnpm test:e2e`.
+
+Adding a character must not require engine changes for ordinary behavior. If it does, the engine
+contract is missing something: raise a separate ticket.
 
 ## Diagnostics and performance
 
@@ -262,6 +343,15 @@ and its loaders are implemented:
   values and the move frame as plain data, validated by `simulationStateSchema`) that is never
   stepped. Reset returns to the declared start values and the first move. Its tables are
   headless (`apps/studio/src/labs/character/review.ts`; `apps/studio/tests/character-lab.test.ts`).
+  The package, move and frame are in the URL query (`?character=&move=&frame=`), and the lab
+  imports the package again after a hot update ([Adding a character](#adding-a-character)).
+- The Animation Lab (`/labs/animation`) plays a rig's clips through the production pipeline
+  (`sample`, an optional blend with a second clip) as a bone line drawing and on a canvas with
+  the production skeletal renderable. Its "Rig" entries are two fixtures and one per character
+  package (`character-<id>`: the loaded character's rig, every clip of its clip table by table
+  key, its own textures). The rig, clip and whole frame are in the URL query
+  (`?rig=&clip=&frame=`), written on pause, step and scrub. A rig that fails to load shows its
+  problems in place of the view.
 - Diagnostics are measured by the host app around simulation calls; the simulation itself never
   reads clocks.
 - `pnpm bench` runs headless Vitest benchmarks (`tests/*.bench.ts`). Compare results only on the
@@ -349,3 +439,39 @@ higher than the 28.8 ms measured at `eb626ff` (not investigated; other processes
 were not controlled), so compare only rows of one run. Each sandbox sample is one display frame's value read once a
 second, not an average; GPU time is not included. One desktop's numbers say nothing about
 lower-end hardware. No CI job checks these numbers.
+
+### M3 integration (2026-12-22, Combat Sandbox)
+
+Ticket 0549 (M3.09), on its branch from `main` at `0999efd`. Same machine as the baseline: Intel
+Core i7-4930K (3.4 GHz, 6 cores / 12 threads), 16 GB RAM, NVIDIA GeForce GTX 1080, Windows 10
+Pro 10.0.19045, Node v24.19.0, Playwright 1.65.1 Chromium 159.0.8154.6, headed dev build of the
+Studio with vsync. The fighters are `@mortal-doctrine/character-mannequin` loaded with
+`loadCharacter` (`apps/studio/src/labs/fighters.ts`, `PLAYGROUND_SESSION`).
+
+| Measurement                                                       | Result                                          |
+| ----------------------------------------------------------------- | ----------------------------------------------- |
+| `pnpm bench`: 3600 frames, walk cycle (no combat)                 | 56.9 ms mean (~16 µs/tick), ±2.49%, 64 samples  |
+| `pnpm bench`: 3600 frames, move-set fight (`combatBlockScript`)   | 207.8 ms mean (~58 µs/tick), ±3.29%, 64 samples |
+| Combat Sandbox, live play, both fighters walking in and attacking | 60 FPS in nine of ten samples, 61 in one        |
+| Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart    | 1.1 to 2.0 ms, median 1.35 ms                   |
+| Integration soak test: 36,037 frames, simulated three times       | 23.0 s of test time (Vitest, the file alone)    |
+
+Compared with M2 (median 0.9 ms frame CPU, 60 FPS), frame CPU is up by about half and still
+under 15% of the 16.7 ms frame budget; FPS is unchanged. The frame now draws package-loaded
+fighters (the rig with its limb slots and 15 part textures from `/content/character-mannequin/`)
+and the named-state readouts on top of the M2 frame. The move-set fight row is about twice M2's
+112.2 ms while the walk cycle row matches M2's 54.1 ms, so the difference is in combat (not
+investigated: the move set gained M2b's mechanics and named state since; another job measured the
+same doubling before this one, #561); it is still about 0.35% of a frame per tick. The soak time
+is about four times M1's 5 to 7 s (not investigated; the run has had combat, 12,879 events, since
+M2, and since ticket 0549 it adds a restore on a frame in a timed mode). The sandbox samples came from a script
+that held both players' forward keys for 4 s, then pressed lights, heavies, kicks and jumps for
+both about four times a second (18 hits and 112 effects in the 10 s sampled).
+
+Caveats: Vitest's module runner adds per-call overhead to cross-module imports (it prints its
+warning on this run too), so both bench rows overstate the real cost; the bench runs the engine
+fixtures (`MOVE_SET_COMBAT_DATA`), not the package-loaded definition (the same move set plus the
+`fury-jab`). Other processes on the machine were not controlled; compare only rows of one run.
+Each sandbox sample is one display frame's value read once a second, not an average; GPU time is
+not included. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
+numbers.

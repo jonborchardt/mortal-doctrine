@@ -36,18 +36,21 @@ export interface SkeletonCanvasHandle {
  * The production skeletal renderable drawing `rig` (with `meshes`, loaded for it) in its own Pixi
  * canvas. Keep `meshes` stable per rig: a new list rebuilds the renderable. The pose comes from
  * the `pose` prop or, per frame, from `ref.setPose`; a caller uses one of the two, not both.
+ * Textures come from `manifestUrl` (default: the Studio skeleton fixture's manifest).
  */
 export function SkeletonCanvas({
   rig,
   meshes,
   pose,
   facing,
+  manifestUrl = MANIFEST,
   ref,
 }: {
   readonly rig: Rig;
   readonly meshes: readonly Mesh[];
   readonly pose?: AnimatedPose;
   readonly facing: Facing;
+  readonly manifestUrl?: string | undefined;
   readonly ref?: Ref<SkeletonCanvasHandle>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -111,7 +114,7 @@ export function SkeletonCanvas({
     loads.current = loads.current
       .then(async () => {
         if (cancelled) return;
-        const textures = await loadTextureManifest(MANIFEST);
+        const textures = await loadTextureManifest(manifestUrl);
         const renderable = createSkeletonRenderable({
           rig,
           layer: 'fighters',
@@ -133,7 +136,7 @@ export function SkeletonCanvas({
       renderableRef.current = undefined;
       unregister();
     };
-  }, [renderer, rig, meshes]);
+  }, [renderer, rig, meshes, manifestUrl]);
 
   return (
     <div className="w-[36rem] max-w-full">

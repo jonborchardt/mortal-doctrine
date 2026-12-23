@@ -95,6 +95,14 @@ it(
 
     const types = new Set(original.flatMap(({ events }) => events.map(({ type }) => type)));
     for (const type of ['hit', 'block', 'combo'] as const) expect(types).toContain(type);
+    // Through the character definition (ticket 0549): a named-state change and the mannequin's
+    // conditional `fury-jab` happen in this window, so the mirror equalities below cover them.
+    expect(types).toContain('state-change');
+    expect(
+      original.some(({ events }) =>
+        events.some((event) => event.type === 'move-start' && event.move === 'fury-jab'),
+      ),
+    ).toBe(true);
 
     original.forEach(({ state, events }, tick) => {
       const [p0, p1] = state.fighters;
