@@ -439,3 +439,39 @@ higher than the 28.8 ms measured at `eb626ff` (not investigated; other processes
 were not controlled), so compare only rows of one run. Each sandbox sample is one display frame's value read once a
 second, not an average; GPU time is not included. One desktop's numbers say nothing about
 lower-end hardware. No CI job checks these numbers.
+
+### M3 integration (2026-12-22, Combat Sandbox)
+
+Ticket 0549 (M3.09), on its branch from `main` at `0999efd`. Same machine as the baseline: Intel
+Core i7-4930K (3.4 GHz, 6 cores / 12 threads), 16 GB RAM, NVIDIA GeForce GTX 1080, Windows 10
+Pro 10.0.19045, Node v24.19.0, Playwright 1.65.1 Chromium 159.0.8154.6, headed dev build of the
+Studio with vsync. The fighters are `@mortal-doctrine/character-mannequin` loaded with
+`loadCharacter` (`apps/studio/src/labs/fighters.ts`, `PLAYGROUND_SESSION`).
+
+| Measurement                                                       | Result                                          |
+| ----------------------------------------------------------------- | ----------------------------------------------- |
+| `pnpm bench`: 3600 frames, walk cycle (no combat)                 | 56.9 ms mean (~16 µs/tick), ±2.49%, 64 samples  |
+| `pnpm bench`: 3600 frames, move-set fight (`combatBlockScript`)   | 207.8 ms mean (~58 µs/tick), ±3.29%, 64 samples |
+| Combat Sandbox, live play, both fighters walking in and attacking | 60 FPS in nine of ten samples, 61 in one        |
+| Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart    | 1.1 to 2.0 ms, median 1.35 ms                   |
+| Integration soak test: 36,037 frames, simulated three times       | 23.0 s of test time (Vitest, the file alone)    |
+
+Compared with M2 (median 0.9 ms frame CPU, 60 FPS), frame CPU is up by about half and still
+under 15% of the 16.7 ms frame budget; FPS is unchanged. The frame now draws package-loaded
+fighters (the rig with its limb slots and 15 part textures from `/content/character-mannequin/`)
+and the named-state readouts on top of the M2 frame. The move-set fight row is about twice M2's
+112.2 ms while the walk cycle row matches M2's 54.1 ms, so the difference is in combat (not
+investigated: the move set gained M2b's mechanics and named state since; another job measured the
+same doubling before this one, #561); it is still about 0.35% of a frame per tick. The soak time
+is about four times M1's 5 to 7 s (not investigated; the run has had combat, 12,879 events, since
+M2, and since ticket 0549 it adds a restore on a frame in a timed mode). The sandbox samples came from a script
+that held both players' forward keys for 4 s, then pressed lights, heavies, kicks and jumps for
+both about four times a second (18 hits and 112 effects in the 10 s sampled).
+
+Caveats: Vitest's module runner adds per-call overhead to cross-module imports (it prints its
+warning on this run too), so both bench rows overstate the real cost; the bench runs the engine
+fixtures (`MOVE_SET_COMBAT_DATA`), not the package-loaded definition (the same move set plus the
+`fury-jab`). Other processes on the machine were not controlled; compare only rows of one run.
+Each sandbox sample is one display frame's value read once a second, not an average; GPU time is
+not included. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
+numbers.
