@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "textures": {
+    "tail-plain": "textures/tail-plain@2x.png",
+    "body-plain": "textures/body-plain@2x.png",
+    "head-plain": "textures/head-plain@2x.png"
+  }
+}
