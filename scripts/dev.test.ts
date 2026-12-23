@@ -37,6 +37,7 @@ describe('dev launcher', () => {
   const started: number[] = [];
   const directories: string[] = [];
 
+  // One taskkill per recorded PID on Windows: each start can take seconds under load.
   afterEach(() => {
     for (const pid of started.splice(0)) {
       try {
@@ -52,8 +53,9 @@ describe('dev launcher', () => {
     for (const directory of directories.splice(0)) {
       rmSync(directory, { recursive: true, force: true, maxRetries: 10 });
     }
-  });
+  }, 70_000);
 
+  // Two chained Node starts (plus cmd.exe and PowerShell on Windows) can pass 5 s under load.
   it('exits with the exit code of the command', async () => {
     const child = spawn(process.execPath, [launcher, process.execPath, fixture, '7'], {
       stdio: 'ignore',
@@ -61,7 +63,7 @@ describe('dev launcher', () => {
     started.push(child.pid!);
     const code = await new Promise((resolve) => child.on('exit', resolve));
     expect(code).toBe(7);
-  });
+  }, 70_000);
 
   /** Runs a `pnpm dev` like the real one and waits until its process tree is up. */
   async function startPnpmDev(directory: string, env?: NodeJS.ProcessEnv) {
