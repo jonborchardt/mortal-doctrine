@@ -107,17 +107,22 @@ describe('proximity guard and air blocking', () => {
     expect([...moves('hit')]).toEqual(['overhead']);
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, script(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // 720 serialize/parse/step ticks take about 2 s idle and over 5 s under full-suite load.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 30_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, script(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it('restored once mid-run, in each of the new states, the rest of the run is the live one', () => {
     const picks = {
