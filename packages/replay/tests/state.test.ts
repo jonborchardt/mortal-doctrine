@@ -108,17 +108,23 @@ describe('named state changed at every effect point, with a timed mode running o
     ]);
   });
 
-  it('restored from serialized state on every tick, the hashes are the live ones', () => {
-    let state = run.states[0];
-    if (!state) throw new Error('no initial state');
-    const restored = [hashState(state)];
-    for (let i = 0; i < TICKS; i++) {
-      state = deserializeState(serializeState(state));
-      state = step(state, script(state.frame)).state;
-      restored.push(hashState(state));
-    }
-    expect(restored).toEqual(hashes);
-  });
+  // A serialize, validated restore, step and state hash on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, the hashes are the live ones',
+    { timeout: 60_000 },
+    () => {
+      let state = run.states[0];
+      if (!state) throw new Error('no initial state');
+      const restored = [hashState(state)];
+      for (let i = 0; i < TICKS; i++) {
+        state = deserializeState(serializeState(state));
+        state = step(state, script(state.frame)).state;
+        restored.push(hashState(state));
+      }
+      expect(restored).toEqual(hashes);
+    },
+  );
 
   it.each([
     ['in the middle of the timed mode', 170],

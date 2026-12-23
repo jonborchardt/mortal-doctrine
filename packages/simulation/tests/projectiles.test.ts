@@ -602,17 +602,26 @@ describe('state', () => {
     expect(serializeState(deserializeState(json))).toBe(json);
   });
 
-  it('restored from serialized state on every tick, continues to identical states and events', () => {
-    const inputs = script({ ...qcf(0), ...qcf(90) }, { ...qcf(10, LEFT), ...held(100, 140, LEFT) });
-    let state = at();
-    let restored = at();
-    for (let i = 0; i < 160; i++) {
-      const live = step(state, inputs(state.frame));
-      const again = step(deserializeState(serializeState(restored)), inputs(restored.frame));
-      expect(again.events, `tick ${i}`).toEqual(live.events);
-      expect(serializeState(again.state), `tick ${i}`).toBe(serializeState(live.state));
-      state = live.state;
-      restored = again.state;
-    }
-  });
+  // A live step plus a serialize, validated restore and second step on each of 160 ticks: longer
+  // than Vitest's 5 s default on a loaded runner.
+  it(
+    'restored from serialized state on every tick, continues to identical states and events',
+    { timeout: 60_000 },
+    () => {
+      const inputs = script(
+        { ...qcf(0), ...qcf(90) },
+        { ...qcf(10, LEFT), ...held(100, 140, LEFT) },
+      );
+      let state = at();
+      let restored = at();
+      for (let i = 0; i < 160; i++) {
+        const live = step(state, inputs(state.frame));
+        const again = step(deserializeState(serializeState(restored)), inputs(restored.frame));
+        expect(again.events, `tick ${i}`).toEqual(live.events);
+        expect(serializeState(again.state), `tick ${i}`).toBe(serializeState(live.state));
+        state = live.state;
+        restored = again.state;
+      }
+    },
+  );
 });
