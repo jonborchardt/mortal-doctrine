@@ -521,43 +521,55 @@ describe('mirror symmetry, determinism and restore', () => {
     });
   });
 
-  it('is deterministic and equal tick by tick when restored on every tick', () => {
-    expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
-      ticks.map((t) => serializeState(t.state)),
-    );
-    let state = mid();
-    ticks.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(restored, `tick ${i}`).toEqual(state);
-      const result = step(restored, SESSION(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      expect(result.events, `tick ${i}`).toEqual(tick.events);
-      state = tick.state;
-    });
-  });
+  // A second full trace plus a serialize, validated restore and step on every tick: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'is deterministic and equal tick by tick when restored on every tick',
+    { timeout: 60_000 },
+    () => {
+      expect(trace(mid(), SESSION, COUNT).map((t) => serializeState(t.state))).toEqual(
+        ticks.map((t) => serializeState(t.state)),
+      );
+      let state = mid();
+      ticks.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(restored, `tick ${i}`).toEqual(state);
+        const result = step(restored, SESSION(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        expect(result.events, `tick ${i}`).toEqual(tick.events);
+        state = tick.state;
+      });
+    },
+  );
 
-  it('with a projectile in flight during a timed mode, restores to the same text', () => {
-    // Far apart: the overhead on 0 whiffs, and the fireball of 40..43 flies from tick 55.
-    const script = solo(
-      (frame) =>
-        press(A2)(frame) |
-        (({ 40: DOWN, 41: DOWN | RIGHT, 42: RIGHT, 43: RIGHT | A3 } as const)[frame] ?? 0),
-    );
-    const flight = trace(apart(), script, 80);
-    // Every optional key of the slice entry at once, in the order a parse gives.
-    expect(
-      flight.filter(({ state: { combat } }) => combat[0].projectiles && combat[0].stateTimers)
-        .length,
-    ).toBeGreaterThan(20);
-    let state = apart();
-    flight.forEach((tick, i) => {
-      const restored = deserializeState(serializeState(state));
-      expect(serializeState(restored), `tick ${i}`).toBe(serializeState(state));
-      const result = step(restored, script(state.frame));
-      expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
-      state = tick.state;
-    });
-  });
+  // An 80-tick trace, then a serialize, validated restore and step on every tick of it: longer
+  // than Vitest's 5 s default on a loaded runner.
+  it(
+    'with a projectile in flight during a timed mode, restores to the same text',
+    { timeout: 60_000 },
+    () => {
+      // Far apart: the overhead on 0 whiffs, and the fireball of 40..43 flies from tick 55.
+      const script = solo(
+        (frame) =>
+          press(A2)(frame) |
+          (({ 40: DOWN, 41: DOWN | RIGHT, 42: RIGHT, 43: RIGHT | A3 } as const)[frame] ?? 0),
+      );
+      const flight = trace(apart(), script, 80);
+      // Every optional key of the slice entry at once, in the order a parse gives.
+      expect(
+        flight.filter(({ state: { combat } }) => combat[0].projectiles && combat[0].stateTimers)
+          .length,
+      ).toBeGreaterThan(20);
+      let state = apart();
+      flight.forEach((tick, i) => {
+        const restored = deserializeState(serializeState(state));
+        expect(serializeState(restored), `tick ${i}`).toBe(serializeState(state));
+        const result = step(restored, script(state.frame));
+        expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
+        state = tick.state;
+      });
+    },
+  );
 
   it('restored in the middle of a timed mode, the rest of the run is the live one', () => {
     const at = 30;

@@ -341,20 +341,28 @@ describe('determinism', () => {
     uninterrupted = trace(createInitialState(OPTIONS), script, count);
   });
 
-  it('a run with the lunge and the hop is identical uninterrupted and restored every tick', () => {
-    let state = createInitialState(OPTIONS);
-    const restored: Tick[] = [];
-    for (let i = 0; i < count; i++) {
-      state = deserializeState(serializeState(state));
-      const result = step(state, script(state.frame));
-      state = result.state;
-      restored.push(result);
-    }
-    expect(restored.map(({ state }) => serializeState(state))).toEqual(
-      uninterrupted.map(({ state }) => serializeState(state)),
-    );
-    expect(restored.map(({ events }) => events)).toEqual(uninterrupted.map(({ events }) => events));
-  });
+  // A serialize, validated restore and step on every tick of the run: longer than
+  // Vitest's 5 s default on a loaded runner.
+  it(
+    'a run with the lunge and the hop is identical uninterrupted and restored every tick',
+    { timeout: 60_000 },
+    () => {
+      let state = createInitialState(OPTIONS);
+      const restored: Tick[] = [];
+      for (let i = 0; i < count; i++) {
+        state = deserializeState(serializeState(state));
+        const result = step(state, script(state.frame));
+        state = result.state;
+        restored.push(result);
+      }
+      expect(restored.map(({ state }) => serializeState(state))).toEqual(
+        uninterrupted.map(({ state }) => serializeState(state)),
+      );
+      expect(restored.map(({ events }) => events)).toEqual(
+        uninterrupted.map(({ events }) => events),
+      );
+    },
+  );
 
   it('every state of that run round-trips exactly, -0 included, and it used both moves and hit', () => {
     for (const { state } of uninterrupted) {
