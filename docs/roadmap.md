@@ -107,7 +107,7 @@ M3.09 depend on.
 | M3.04 | #544 | Studio serves content packages at `/content/<package>/`                                                 | P1       | —                  | application (tooling)     |
 | M3.05 | #545 | Mannequin as the first character package                                                                | P1       | 01                 | content                   |
 | M3.06 | #546 | Game and Combat Sandbox load fighters from a character definition (built)                               | P1       | 04, 05             | presentation, application |
-| M3.07 | #547 | Character Lab                                                                                           | P1       | 02, 03, 04, 05, 06 | application               |
+| M3.07 | #547 | Character Lab (built)                                                                                   | P1       | 02, 03, 04, 05, 06 | application               |
 | M3.08 | #548 | Authoring workflow: edit data files, see them live in the labs                                          | P2       | 07, #219           | application               |
 | M3.09 | #549 | M3 integration and acceptance                                                                           | P1       | 01–08, #219        | application               |
 
@@ -131,6 +131,18 @@ merging is M4). The game, the Combat Sandbox and the Integration Lab load `MANNE
 clips and gameplay. A replay may name its characters (`characters: [id, id]`, optional;
 `REPLAY_VERSION` 1); the Integration Lab writes `['mannequin', 'mannequin']`. The initial state,
 soak hashes and event counts are unchanged.
+
+M3.07 as built ([development.md](development.md#diagnostics-and-performance), Character Lab):
+`/labs/character` (Content) loads a character package's definition through `loadCharacter` and
+shows its validation, move list, cancel graph, key poses and a frame-steppable pose with boxes
+on one canvas, and move availability (`moveAvailability`) at rest for a chosen named state and
+resources. `MANNEQUIN` is now `MANNEQUIN_CHARACTER` extended by one conditional move, the
+`fury-jab` (A1 in the `fury` stance, directly before the light, with the light's frames, hitbox
+and clip), whose cancel into the heavy requires the `marked` flag; the match-view fixture and
+every engine fixture are unchanged. The game's and the labs' fighters therefore start a
+fury-jab instead of a light while in fury: the Studio soak now starts all 18 moves (its
+determinism checks are unchanged), and the labs' sessions start from the placeholder fixture
+with that move list.
 
 M3.02 as built ([combat README](../packages/combat/README.md), Named state): `state` in the
 fighter data (counters, a flag being a counter `0..1`, and modes, optionally timed), one int32

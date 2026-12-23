@@ -93,7 +93,8 @@ the roadmap's [M3 planning input: character artwork](roadmap.md#m3-planning-inpu
     before surface detail.
   - Deliberate ambiguity (shared startup, feints, mix-ups) is allowed. Each instance is a
     decision recorded in the move's authoring notes; an unrecorded look-alike is a defect.
-  - Review evidence for a character's moves shows the key poses side by side.
+  - Review evidence for a character's moves shows the key poses side by side. The Character Lab
+    (`/labs/character`) produces it: pick the move and screenshot its key poses.
 
 ## Moves and boxes
 
