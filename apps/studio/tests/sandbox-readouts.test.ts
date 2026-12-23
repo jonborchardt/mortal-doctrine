@@ -339,7 +339,11 @@ describe('knockdown over the sandbox move set', () => {
 
 describe('proximity guard and projectiles over the sandbox move set', () => {
   /** Every tick's texts of `count` ticks of `script` from `start`. */
-  const texts = (start: SimulationState, script: (frame: number) => FrameInputs, count: number) => {
+  const tickTexts = (
+    start: SimulationState,
+    script: (frame: number) => FrameInputs,
+    count: number,
+  ) => {
     let state = start;
     const readouts = createReadouts();
     return Array.from({ length: count }, () => {
@@ -352,7 +356,7 @@ describe('proximity guard and projectiles over the sandbox move set', () => {
 
   it('reads guarding while P2 holds back inside the overhead proximity box, until it blocks', () => {
     // From the corner (6000 apart): the overhead on 0 (12 frames of startup, blocked on 12).
-    const run = texts(at(PLAYGROUND_SESSION, [...CORNER]), attack(A2, STAND_GUARD), 20);
+    const run = tickTexts(at(PLAYGROUND_SESSION, [...CORNER]), attack(A2, STAND_GUARD), 20);
     expect(run.slice(0, 12).map((tick) => tick['p2-guard'])).toEqual(
       Array.from({ length: 12 }, () => 'guarding'),
     );
@@ -360,7 +364,7 @@ describe('proximity guard and projectiles over the sandbox move set', () => {
     expect(run[5]).toMatchObject({ 'p2-action': 'neutral', 'p1-guard': '-' });
     expect(run[12]).toMatchObject({ 'p2-guard': '-', 'p2-action': 'stun blockstun 10' });
     // Holding nothing, no guard.
-    const open = texts(at(PLAYGROUND_SESSION, [...CORNER]), attack(A2, 0), 12);
+    const open = tickTexts(at(PLAYGROUND_SESSION, [...CORNER]), attack(A2, 0), 12);
     expect(open.every((tick) => tick['p2-guard'] === '-')).toBe(true);
   });
 
@@ -368,17 +372,17 @@ describe('proximity guard and projectiles over the sandbox move set', () => {
     // From the start positions: the fireball starts on 3, spawns on 15 at 30400, 10000 (P1 walked
     // forward on the motion's forward frames) and flies 600 a tick.
     const motion = [DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3];
-    const run = texts(
+    const run = tickTexts(
       createInitialState(PLAYGROUND_SESSION),
       (frame) => [motion[frame] ?? 0, 0] as const,
       60,
     );
     expect(run[14]?.['p1-projectiles']).toBe('-');
-    expect(run[15]?.['p1-projectiles']).toBe('fireball 30400 10000');
-    expect(run[16]?.['p1-projectiles']).toBe('fireball 31000 10000');
+    expect(run[15]?.['p1-projectiles']).toBe('fireball x 30400 y 10000');
+    expect(run[16]?.['p1-projectiles']).toBe('fireball x 31000 y 10000');
     expect(run[50]).toMatchObject({
       'p1-action': 'neutral',
-      'p1-projectiles': 'fireball 51400 10000',
+      'p1-projectiles': 'fireball x 51400 y 10000',
     });
     expect(run.every((tick) => tick['p2-projectiles'] === '-')).toBe(true);
   });

@@ -3,9 +3,9 @@
 // opponent's scripted choice, asserted on an observable (a hit taken, often during recovery;
 // a resource spent for no hit; position lost to the corner). Each title names the counterplay
 // kind (positioning, anticipation, timing, commitment, resource, punishment). The sessions and
-// their timing are in `sandbox-sessions.ts`.
+// their timing are in `sandbox-session-data.ts`.
 import { describe, expect, it } from 'vitest';
-import { keyEvents, play, stateAt, type Played } from './sandbox-session';
+import { combatAt, keyEvents, play, stateAt } from './sandbox-session';
 import {
   AIR_GUARD_HEAVY,
   AIR_GUARD_OVERHEAD,
@@ -19,15 +19,10 @@ import {
   STRIKE_PRESSURE,
   SUPER_BLOCKED,
   THROW_WHIFF,
-} from './sandbox-sessions';
+} from './sandbox-session-data';
 
 // Each test plays whole sessions (several times for the equivalences); generous under load.
 const TIMEOUT = 30_000;
-
-const action = (played: Played, frame: number, player: 0 | 1) =>
-  stateAt(played, frame).combat[player].action;
-const resources = (played: Played, frame: number, player: 0 | 1) =>
-  stateAt(played, frame).combat[player].resources;
 
 describe('strike pressure', { timeout: TIMEOUT }, () => {
   it('punishment: a blocked heavy is -4, and the defender light hits its recovery', () => {
@@ -42,7 +37,7 @@ describe('strike pressure', { timeout: TIMEOUT }, () => {
       '39 P2 combo-end 1 30',
     ]);
     // Player 1 is still in the heavy's recovery (move frames 7..18) when it is hit.
-    expect(action(played, 22, 0)).toMatchObject({ move: 'heavy', frame: 17 });
+    expect(combatAt(played, 22, 0).action).toMatchObject({ move: 'heavy', frame: 17 });
   });
 });
 
@@ -60,7 +55,7 @@ describe('throw', { timeout: TIMEOUT }, () => {
       '33 P2 combo-end 1 60',
     ]);
     // In the throw's recovery (move frames 5..24).
-    expect(action(played, 13, 0)).toMatchObject({ move: 'throw', frame: 9 });
+    expect(combatAt(played, 13, 0).action).toMatchObject({ move: 'throw', frame: 9 });
   });
 });
 
@@ -135,7 +130,7 @@ describe('launcher and knockdown pressure', { timeout: TIMEOUT }, () => {
       '45 P2 combo-end 1 60',
     ]);
     // In the launcher's recovery (move frames 9..22).
-    expect(action(played, 25, 0)).toMatchObject({ move: 'launcher', frame: 20 });
+    expect(combatAt(played, 25, 0).action).toMatchObject({ move: 'launcher', frame: 20 });
   });
 });
 
@@ -156,10 +151,10 @@ describe('the action out of stun', { timeout: TIMEOUT }, () => {
       '56 P1 combo-end 1 70',
     ]);
     // The burst's focus is spent and gone.
-    expect(resources(played, 11, 1)).toMatchObject({ focus: 1 });
-    expect(resources(played, 59, 1)).toMatchObject({ focus: 0 });
+    expect(combatAt(played, 11, 1).resources).toMatchObject({ focus: 1 });
+    expect(combatAt(played, 59, 1).resources).toMatchObject({ focus: 0 });
     // Hit in its recovery (move frames 6..29; the block's hitstop froze it).
-    expect(action(played, 33, 1)).toMatchObject({ move: 'burst', frame: 15 });
+    expect(combatAt(played, 33, 1).action).toMatchObject({ move: 'burst', frame: 15 });
   });
 
   it('timing: a guard cancel against an attacker that stopped is blocked, and its recovery is hit', () => {
@@ -178,10 +173,10 @@ describe('the action out of stun', { timeout: TIMEOUT }, () => {
       `${at(55)} P1 combo-end 1 70`,
     ]);
     // Two lunge hits earned 40 meter; the guard cancel spent 25 of it.
-    expect(resources(played, at(10), 1)).toMatchObject({ meter: 40 });
-    expect(resources(played, at(11), 1)).toMatchObject({ meter: 15 });
+    expect(combatAt(played, at(10), 1).resources).toMatchObject({ meter: 40 });
+    expect(combatAt(played, at(11), 1).resources).toMatchObject({ meter: 15 });
     // Hit in its recovery (move frames 7..26).
-    expect(action(played, at(32), 1)).toMatchObject({ move: 'guard-cancel', frame: 16 });
+    expect(combatAt(played, at(32), 1).action).toMatchObject({ move: 'guard-cancel', frame: 16 });
   });
 });
 
@@ -197,9 +192,9 @@ describe('spending a resource', { timeout: TIMEOUT }, () => {
       '158 P1 hitstun',
       '174 P2 combo-end 1 30',
     ]);
-    expect(resources(played, 119, 0)).toMatchObject({ meter: 60 });
-    expect(resources(played, 120, 0)).toMatchObject({ meter: 10 });
+    expect(combatAt(played, 119, 0).resources).toMatchObject({ meter: 60 });
+    expect(combatAt(played, 120, 0).resources).toMatchObject({ meter: 10 });
     // Hit in its recovery (move frames 12..35).
-    expect(action(played, 157, 0)).toMatchObject({ move: 'super', frame: 27 });
+    expect(combatAt(played, 157, 0).action).toMatchObject({ move: 'super', frame: 27 });
   });
 });

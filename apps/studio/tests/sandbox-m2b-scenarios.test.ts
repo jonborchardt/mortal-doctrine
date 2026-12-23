@@ -1,9 +1,10 @@
 // The M2b mechanics together, in the Combat Sandbox's composition (`sandbox-session.ts`): each
 // scenario's key events by frame and type, worked out from the move set's data (the combat
 // README's tables), and the three equivalences (a second run, a restore mid-mechanic and a replay).
-// The sessions and their timing are in `sandbox-sessions.ts`.
+// The sessions and their timing are in `sandbox-session-data.ts`.
 import { describe, expect, it } from 'vitest';
 import {
+  combatAt,
   expectEquivalences,
   keyEvents,
   play,
@@ -21,7 +22,7 @@ import {
   PROXIMITY,
   SWEEP_MEATY_BLOCK,
   SWEEP_MEATY_PRESS,
-} from './sandbox-sessions';
+} from './sandbox-session-data';
 
 // Each test plays whole sessions (several times for the equivalences); generous under load.
 const TIMEOUT = 30_000;
@@ -32,10 +33,6 @@ function scenario(session: Session, restoreAt: number): Played {
   expectEquivalences(session, played, restoreAt);
   return played;
 }
-
-const health = (played: Played, frame: number, player: 0 | 1) =>
-  stateAt(played, frame).combat[player].health;
-const meter = (played: Played, frame: number) => stateAt(played, frame).combat[0].resources?.meter;
 
 describe('(a) lunge into throw', { timeout: TIMEOUT }, () => {
   it('a blocked lunge, then a throw on the tick it ends: thrown through the guard', () => {
@@ -54,8 +51,8 @@ describe('(a) lunge into throw', { timeout: TIMEOUT }, () => {
       '86 P2 down',
     ]);
     // 90 off on the damage tick; refilled on the same tick, when its one-hit combo ends.
-    expect(health(played, 65, 1)).toBe(995);
-    expect(health(played, 66, 1)).toBe(1000);
+    expect(combatAt(played, 65, 1).health).toBe(995);
+    expect(combatAt(played, 66, 1).health).toBe(1000);
   });
 
   it('the same throw teched: throw-tech, both in blockstun, no damage', () => {
@@ -74,7 +71,7 @@ describe('(a) lunge into throw', { timeout: TIMEOUT }, () => {
       '48 P2 blockstun',
     ]);
     // Only the lunge's chip: the tech deals nothing.
-    expect(health(played, 69, 1)).toBe(995);
+    expect(combatAt(played, 69, 1).health).toBe(995);
   });
 });
 
@@ -176,10 +173,10 @@ describe('(c) launcher, juggle, wall bounce and super as one combo', { timeout: 
     expect(combo(82)).toMatchObject({ hits: 3, bounces: { wall: 1 } });
     expect(combo(108)).toMatchObject({ hits: 4, damage: 340, airHits: 3 });
     // The super's 50 meter, spent on the tick it starts.
-    expect(meter(played, at(99))).toBe(60);
-    expect(meter(played, at(100))).toBe(10);
-    expect(health(played, at(158), 1)).toBe(1000 - 340);
-    expect(health(played, at(159), 1)).toBe(1000);
+    expect(combatAt(played, at(99), 0).resources?.meter).toBe(60);
+    expect(combatAt(played, at(100), 0).resources?.meter).toBe(10);
+    expect(combatAt(played, at(158), 1).health).toBe(1000 - 340);
+    expect(combatAt(played, at(159), 1).health).toBe(1000);
   });
 });
 
