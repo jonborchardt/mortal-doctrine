@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { arenaCanvas } from './canvas';
 
 // An accessibility pass (axe, WCAG 2.0, 2.1 and 2.2 at levels A and AA, no rule disabled) over
 // the Combat Sandbox: at rest, and paused mid-scenario with the combat boxes shown, on the tick a
@@ -21,7 +20,7 @@ async function violations(page: Page): Promise<string[]> {
   );
 }
 
-/** Runs one paused tick per `keys` entry, holding those keys, and waits for its drawn frame. */
+/** Runs one paused tick with all of `keys` held, and waits for its drawn frame. */
 async function step(page: Page, keys: readonly string[]) {
   const frame = Number(await readout(page, 'frame').textContent());
   await Promise.all(keys.map((key) => page.keyboard.down(key)));
@@ -60,6 +59,6 @@ test('the combat sandbox has no axe violations, at rest and paused mid-scenario'
   await expect(readout(page, 'tech')).toHaveText(`P2 frame ${start + 4}`);
   await expect(readout(page, 'p1-action')).toHaveText('stun blockstun 12');
   await expect(readout(page, 'p2-action')).toHaveText('stun blockstun 12');
-  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-throw-tech.png') });
+  await page.screenshot({ path: testInfo.outputPath('sandbox-throw-tech.png'), fullPage: true });
   expect(await violations(page)).toEqual([]);
 });
