@@ -1,7 +1,8 @@
 // Match flow through `step` (M4.02, ticket 0578): the frame tables of `intro`, `fight`,
 // `round-end` and `match-end`, the KO tick, the round reset against a fresh state, double KOs,
 // the end of a match, the edge cases (hitstop, throw, projectile, combo, inputs from before the
-// reset), the events and their order, mirror symmetry, determinism and restore in every phase.
+// reset), the events and their order, mirror symmetry, determinism and restore in every phase,
+// and the round timer and time-out (M4.03, ticket 0579).
 // The combat-side rules (`knockOut`, `resetCombat`) are also tested in
 // packages/combat/tests/knockout.test.ts; replay equivalence is in packages/replay/tests.
 import { combatBoxes, projectileBoxes, type FighterCombatData } from '@mortal-doctrine/combat';
@@ -39,7 +40,7 @@ import { MATCH_ARENA, SHORT_MATCH_RULES } from '../src/testing';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 const EVERYTHING = RIGHT | UP | A1 | A2 | A3 | A4 | A5 | A6;
-const MATCH_TYPES = ['round-start', 'fight', 'ko', 'round-end', 'match-end'];
+const MATCH_TYPES = ['round-start', 'fight', 'ko', 'time-up', 'round-end', 'match-end'];
 
 const I = SHORT_MATCH_RULES.introFrames; // 5
 const E = SHORT_MATCH_RULES.roundEndFrames; // 7
@@ -134,7 +135,12 @@ const FULL = KO[2]! + E + 11;
 
 describe('match rules and options', () => {
   it('has the default rules the ticket lists', () => {
-    expect(DEFAULT_MATCH_RULES).toEqual({ roundsToWin: 2, introFrames: 90, roundEndFrames: 180 });
+    expect(DEFAULT_MATCH_RULES).toEqual({
+      roundsToWin: 2,
+      introFrames: 90,
+      roundEndFrames: 180,
+      timerFrames: 5940,
+    });
   });
 
   it('starts round 1 in intro with no wins, and round-trips', () => {
@@ -145,6 +151,7 @@ describe('match rules and options', () => {
       phase: 'intro',
       elapsed: 0,
       wins: [0, 0],
+      timer: 5940,
     });
     expect(deserializeState(serializeState(state))).toEqual(state);
   });
@@ -205,14 +212,14 @@ describe('free play (no match rules)', () => {
     expect(stunOf(last(ticks), 1)).toBe('neutral');
   });
 
-  it('rejects a version-9 state, naming version 10', () => {
-    expect(SCHEMA_VERSION).toBe(10);
+  it('rejects a version-10 state, naming version 11', () => {
+    expect(SCHEMA_VERSION).toBe(11);
     const old = serializeState(createInitialState(FREE)).replace(
+      '"schemaVersion":11',
       '"schemaVersion":10',
-      '"schemaVersion":9',
     );
     expect(() => deserializeState(old)).toThrow(
-      'Unsupported simulation state schemaVersion 9; supported: 10',
+      'Unsupported simulation state schemaVersion 10; supported: 11',
     );
   });
 });
@@ -863,5 +870,294 @@ describe('mirror, determinism and restore over a full three-round match (AC7)', 
     expect(ticks.some((tick) => tick.state.combat[0].ko && tick.state.combat[0].state)).toBe(true);
     expect(matchOf(last(ticks))).toMatchObject({ round: 3, wins: [1, 1] });
     expectRestorable(ticks, script);
+  });
+});
+
+// The round timer (M4.03, ticket 0579): its frame table, the time-out and its winner by health
+// share, a KO on the last tick, no timer, the events, determinism and restore.
+describe('round timer (M4.03)', () => {
+  const N = 12;
+  const TIMED = { ...SHORT_MATCH_RULES, timerFrames: N };
+  /** 100 health: one fixture jab (50) leaves the fighter standing at 50. */
+  const STURDY: FighterCombatData = { ...FIXTURE_COMBAT_DATA, maxHealth: 100 };
+  const timed = (rules: MatchRules = TIMED, combat = [STURDY, STURDY] as const) =>
+    createInitialState({ ...OPTIONS, combat, match: rules });
+  const neutral: Script = () => [0, 0];
+  /** The tick the timer reaches 0 in round 1: the N-th `fight` tick. */
+  const UP_AT = I + N - 1;
+  const timerOf = (state: SimulationState) => matchOf(state).timer;
+  /** `state` with `health` and match fields set by hand (state is plain data). */
+  const patched = (
+    state: SimulationState,
+    health: readonly [number, number],
+    match: object = {},
+  ): SimulationState =>
+    simulationStateSchema.parse({
+      ...state,
+      combat: state.combat.map((fighter, player) => ({ ...fighter, health: health[player] })),
+      match: { ...state.match, ...match },
+    });
+  /** Player 0 (or `who`) jabs on the first `fight` tick of every round. */
+  const jabEachRound =
+    (who: 0 | 1 | 'both' = 0): Script =>
+    ({ match }) => {
+      const press = match?.phase === 'fight' && match.elapsed === 0 ? A1 : 0;
+      return [who === 1 ? 0 : press, who === 0 ? 0 : press];
+    };
+
+  describe('frame table (AC1)', () => {
+    const ticks = play(timed(), neutral, UP_AT + 3);
+
+    it('fires time-up on the N-th fight tick, round-end on the same tick, and stops at 0', () => {
+      const up = tickAt(ticks, UP_AT);
+      expect(matchEvents([up])).toEqual([
+        { type: 'time-up', frame: UP_AT, round: 1 },
+        { type: 'round-end', frame: UP_AT, round: 1, winner: null },
+      ]);
+      expect(matchOf(up.state)).toMatchObject({ phase: 'round-end', elapsed: 0, timer: 0 });
+      expect(
+        ticks.filter((tick) => tick.before.frame < UP_AT).flatMap((tick) => tick.events),
+      ).not.toContainEqual(expect.objectContaining({ type: 'time-up' }));
+      for (let k = 1; k <= N; k++) {
+        expect(timerOf(tickAt(ticks, I + k - 1).state), `fight tick ${k}`).toBe(N - k);
+      }
+      expect([I, N, UP_AT]).toEqual([5, 12, 16]);
+    });
+  });
+
+  describe('counting (AC2)', () => {
+    // Two rounds, each won by time-out after player 0's jab: the match ends in match-end.
+    const ticks = play(timed(), jabEachRound(), 2 * (I + N + E) + 20);
+
+    it('holds in intro, round-end and match-end, counts every fight tick, and resets', () => {
+      const phases = new Set<string>();
+      for (const { before, state } of ticks) {
+        const { phase } = matchOf(before);
+        phases.add(phase);
+        const resets = phase === 'round-end' && matchOf(state).phase === 'intro';
+        if (phase === 'intro') expect(timerOf(state)).toBe(N);
+        else if (phase === 'fight') expect(timerOf(state)).toBe(timerOf(before)! - 1);
+        else if (resets) expect(timerOf(state)).toBe(N);
+        else expect(timerOf(state)).toBe(timerOf(before));
+      }
+      expect([...phases].sort()).toEqual(['fight', 'intro', 'match-end', 'round-end']);
+      expect(matchOf(last(ticks))).toMatchObject({ phase: 'match-end', timer: 0, wins: [2, 0] });
+      expect(matchOf(tickAt(ticks, UP_AT + E).state)).toMatchObject({
+        phase: 'intro',
+        round: 2,
+        timer: N,
+      });
+    });
+
+    it('counts down by exactly 1 on fight ticks in hitstop', () => {
+      // The jab lands on tick I + 3 with 3 ticks of hitstop for both fighters.
+      const frozen = ticks.filter(
+        ({ before }) => matchOf(before).phase === 'fight' && before.combat[0].hitstop > 0,
+      );
+      expect(frozen.map(({ before }) => before.frame).slice(0, 3)).toEqual([I + 4, I + 5, I + 6]);
+      for (const { before, state } of frozen) {
+        expect(timerOf(state)).toBe(timerOf(before)! - 1);
+      }
+    });
+  });
+
+  describe('time-out winner by health share (AC3)', () => {
+    const timeOut = (state: SimulationState) => tickAt(play(state, neutral, UP_AT + 1), UP_AT);
+    const roundEnd = (tick: Tick) => tick.events.find((event) => event.type === 'round-end');
+
+    it('equal maxHealth: the higher health wins', () => {
+      const tick = tickAt(play(timed(), jabEachRound(), UP_AT + 1), UP_AT);
+      expect(health(tick.state)).toEqual([100, 50]);
+      expect(roundEnd(tick)).toEqual({ type: 'round-end', frame: UP_AT, round: 1, winner: 0 });
+      expect(matchOf(tick.state).wins).toEqual([1, 0]);
+      const other = tickAt(play(timed(), jabEachRound(1), UP_AT + 1), UP_AT);
+      expect(roundEnd(other)).toMatchObject({ winner: 1 });
+      expect(matchOf(other.state).wins).toEqual([0, 1]);
+    });
+
+    it('different maxHealth: the larger share wins over the larger health', () => {
+      const big = { ...FIXTURE_COMBAT_DATA, maxHealth: 1000 };
+      // 100/100 against 950/1000: player 0 has less health but the larger share.
+      const tick = timeOut(patched(timed(TIMED, [STURDY, big]), [100, 950]));
+      expect(roundEnd(tick)).toMatchObject({ winner: 0 });
+      expect(matchOf(tick.state).wins).toEqual([1, 0]);
+    });
+
+    it('equal shares: a drawn round, a win for each, and from [1,1] a drawn match', () => {
+      const wide = { ...FIXTURE_COMBAT_DATA, maxHealth: 200 };
+      for (const state of [
+        timed(),
+        patched(timed(), [30, 30]),
+        patched(timed(TIMED, [STURDY, wide]), [50, 100]),
+      ]) {
+        const tick = timeOut(state);
+        expect(roundEnd(tick)).toMatchObject({ winner: null });
+        expect(matchOf(tick.state).wins).toEqual([1, 1]);
+        expect(tick.events.some((event) => event.type === 'ko')).toBe(false);
+        expect(tick.state.combat.map((fighter) => fighter.ko)).toEqual([undefined, undefined]);
+      }
+      const tick = timeOut(patched(timed(), [100, 100], { round: 3, wins: [1, 1] }));
+      expect(tick.events.slice(-3)).toEqual([
+        { type: 'time-up', frame: UP_AT, round: 3 },
+        { type: 'round-end', frame: UP_AT, round: 3, winner: null },
+        { type: 'match-end', frame: UP_AT, winner: null },
+      ]);
+      expect(matchOf(tick.state)).toMatchObject({ wins: [2, 2], result: { winner: null } });
+    });
+
+    it('is exact for shares one unit apart with maxHealth near 2^31 - 1', () => {
+      const M = 2 ** 31 - 1;
+      const data = (maxHealth: number) => ({ ...FIXTURE_COMBAT_DATA, maxHealth });
+      // (M-1)(M-1) against (M-2)M: one apart, and equal as doubles.
+      expect((M - 1) * (M - 1)).toBe((M - 2) * M);
+      const first = timeOut(patched(timed(TIMED, [data(M), data(M - 1)]), [M - 1, M - 2]));
+      expect(roundEnd(first)).toMatchObject({ winner: 0 });
+      const second = timeOut(patched(timed(TIMED, [data(M - 1), data(M)]), [M - 2, M - 1]));
+      expect(roundEnd(second)).toMatchObject({ winner: 1 });
+      const equal = timeOut(patched(timed(TIMED, [data(M), data(M)]), [M - 1, M - 1]));
+      expect(roundEnd(equal)).toMatchObject({ winner: null });
+    });
+  });
+
+  describe('a KO on the last tick (AC4)', () => {
+    // The fixture jab pressed on the first fight tick lands JAB_TICKS later: the timer's last tick.
+    const LAST = { ...SHORT_MATCH_RULES, timerFrames: JAB_TICKS + 1 };
+
+    it('is a KO: ko, then round-end with its winner, and no time-up', () => {
+      const tick = tickAt(play(timed(LAST, [FRAIL, FRAIL]), jabEachRound(), KO[0]! + 1), KO[0]!);
+      expect(timerOf(tick.state)).toBe(0);
+      expect(matchEvents([tick])).toEqual([
+        { type: 'ko', frame: KO[0], player: 1 },
+        { type: 'round-end', frame: KO[0], round: 1, winner: 0 },
+      ]);
+    });
+
+    it('a double KO on that tick is a double KO', () => {
+      const tick = tickAt(
+        play(timed(LAST, [FRAIL, FRAIL]), jabEachRound('both'), KO[0]! + 1),
+        KO[0]!,
+      );
+      expect(matchEvents([tick])).toEqual([
+        { type: 'ko', frame: KO[0], player: 0 },
+        { type: 'ko', frame: KO[0], player: 1 },
+        { type: 'round-end', frame: KO[0], round: 1, winner: null },
+      ]);
+    });
+  });
+
+  describe('no timer and the schema (AC5)', () => {
+    it('without timerFrames: no timer key and no time-up in a fight longer than 5940 ticks', () => {
+      const state = createInitialState({ ...OPTIONS, combat: [STURDY, STURDY] });
+      expect('timer' in matchOf(state)).toBe(false);
+      const ticks = play(state, neutral, I + 5940 + 60);
+      expect(ticks.every((tick) => !('timer' in matchOf(tick.state)))).toBe(true);
+      expect(matchEvents(ticks)).toEqual([
+        { type: 'round-start', frame: 0, round: 1 },
+        { type: 'fight', frame: I, round: 1 },
+      ]);
+      expect(matchOf(last(ticks)).phase).toBe('fight');
+    });
+
+    it('rejects invalid timerFrames, naming the path', () => {
+      for (const timerFrames of [0, 1.5, 2 ** 31]) {
+        expect(() =>
+          createInitialState({ ...OPTIONS, match: { ...SHORT_MATCH_RULES, timerFrames } }),
+        ).toThrow(/state\.match\.rules\.timerFrames/);
+      }
+    });
+
+    it('rejects a timer that contradicts the rules, naming the path', () => {
+      const text = (state: SimulationState, patch: object) =>
+        JSON.stringify({
+          schemaVersion: SCHEMA_VERSION,
+          state: { ...state, match: { ...state.match, ...patch } },
+        });
+      const untimed = createInitialState(OPTIONS);
+      const withTimer = timed();
+      for (const json of [
+        text(untimed, { timer: 3 }),
+        text(withTimer, { timer: N + 1 }),
+        text(withTimer, { timer: -1 }),
+        // JSON leaves the undefined key out: a timed match with no timer.
+        text(withTimer, { timer: undefined }),
+      ]) {
+        expect(() => deserializeState(json)).toThrow(/state\.match\.timer/);
+      }
+    });
+  });
+
+  describe('events (AC6)', () => {
+    it('time-up comes after every non-match event of its tick, then round-end and match-end', () => {
+      // The jab lands on the timer's last tick without a KO.
+      const rules = { ...SHORT_MATCH_RULES, timerFrames: JAB_TICKS + 1 };
+      const tick = tickAt(play(timed(rules), jabEachRound(), KO[0]! + 1), KO[0]!);
+      expect(typesOf(tick)).toEqual(['hit', 'stun-start', 'combo', 'time-up', 'round-end']);
+      const deciding = tickAt(
+        play(patched(timed(rules), [100, 100], { wins: [1, 0] }), jabEachRound(), KO[0]! + 1),
+        KO[0]!,
+      );
+      expect(typesOf(deciding)).toEqual([
+        'hit',
+        'stun-start',
+        'combo',
+        'time-up',
+        'round-end',
+        'match-end',
+      ]);
+      for (const { events, before } of [tick, deciding]) {
+        expect(Object.isFrozen(events)).toBe(true);
+        for (const event of events) {
+          expect(event.frame).toBe(before.frame);
+          expect(Object.isFrozen(event)).toBe(true);
+        }
+      }
+    });
+  });
+
+  describe('determinism and restore (AC7)', () => {
+    // Round 1 times out (a drawn round), round 2 ends by player 0's KO and the match.
+    const script: Script = ({ match }) =>
+      match?.round === 2 && match.phase === 'fight' && match.elapsed === 0 ? [A1, 0] : [0, 0];
+    const start = () => createInitialState({ ...OPTIONS, match: TIMED });
+    const ticks = play(start(), script, 2 * (I + N + E) + 10);
+
+    it('has a time-out round and a KO round', () => {
+      expect(matchEvents(ticks).map((event) => event.type)).toEqual([
+        'round-start',
+        'fight',
+        'time-up',
+        'round-end',
+        'round-start',
+        'fight',
+        'ko',
+        'round-end',
+        'match-end',
+      ]);
+      expect(matchOf(last(ticks))).toMatchObject({ wins: [2, 1], result: { winner: 0 } });
+    });
+
+    it('is identical on every tick across two runs', () => {
+      const again = play(start(), script, ticks.length);
+      expect(again.map((tick) => serializeState(tick.state))).toEqual(
+        ticks.map((tick) => serializeState(tick.state)),
+      );
+      expect(again.map((tick) => tick.events)).toEqual(ticks.map((tick) => tick.events));
+    });
+
+    it('continues identically after a round trip on fight ticks N-3 to N+1', () => {
+      const final = serializeState(last(ticks));
+      // Fight tick k ran frame I + k - 1.
+      for (let k = N - 3; k <= N + 1; k++) {
+        const index = ticks.findIndex((tick) => tick.before.frame === I + k - 1);
+        const { state } = ticks[index]!;
+        const text = serializeState(state);
+        const restored = deserializeState(text);
+        expect(restored).toEqual(state);
+        expect(serializeState(restored)).toBe(text);
+        const rest = play(restored, script, ticks.length - 1 - index);
+        expect(serializeState(rest.at(-1)!.state)).toBe(final);
+        expect(rest.map((t) => t.events)).toEqual(ticks.slice(index + 1).map((t) => t.events));
+      }
+    });
   });
 });

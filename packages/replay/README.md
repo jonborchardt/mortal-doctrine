@@ -59,7 +59,8 @@ still reported under `replay.options.arena`, so a future cross-slice rule needs 
 here.
 
 `options.match` (optional) is the session's match rules (`MatchRules`, `@mortal-doctrine/simulation`:
-`{ roundsToWin, introFrames, roundEndFrames }`). The recorder writes it, as a validated copy, only
+`{ roundsToWin, introFrames, roundEndFrames, timerFrames? }`, `timerFrames` the round timer since
+M4.03 #579). The recorder writes it, as a validated copy, only
 for a session created with match rules, and playback passes it to `createInitialState`; a replay
 without it (every replay recorded before match flow, and every free-play session) plays as free
 play. `replayVersion` is still 1. Import rejects invalid rules naming a path under

@@ -129,9 +129,10 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     fighters: fighters.slice,
     inputs: validInputs,
   });
-  // 7. Match (only with a `match` slice): in `fight` a fighter at 0 health is knocked out, the
-  //    round is awarded and `round-end` begins; `intro` and `round-end` count ticks, and the
-  //    last `round-end` tick resets the round or enters `match-end`.
+  // 7. Match (only with a `match` slice): in `fight` the round timer counts down, a fighter at
+  //    0 health is knocked out or, with nobody out, a timer at 0 ends the round by time-out
+  //    (`time-up`); the round is awarded and `round-end` begins; `intro` and `round-end` count
+  //    ticks, and the last `round-end` tick resets the round or enters `match-end`.
   const played = {
     input: input.slice,
     fighters: fighters.slice,
