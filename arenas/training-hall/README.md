@@ -24,14 +24,14 @@ between the two halves.
 
 ## Values
 
-| Field                 | Value                                                                   |
-| --------------------- | ----------------------------------------------------------------------- |
-| `rules.width`         | 96000 sub-units (equal to `DEFAULT_ARENA_RULES`, so replay works; #216) |
-| `rules.maxSeparation` | none                                                                    |
-| `arena.id`            | `training-hall`                                                         |
-| `arena.groundLine`    | 10000                                                                   |
-| `arena.visualBounds`  | −4000 … 100000 (centre 48000 = `width / 2`)                             |
-| `arena.layers`        | `sky` 0, `far` 0.25, `mid` 0.5, `ground` 1 (back to front)              |
+| Field                 | Value                                                      |
+| --------------------- | ---------------------------------------------------------- |
+| `rules.width`         | 96000 sub-units (equal to `DEFAULT_ARENA_RULES`)           |
+| `rules.maxSeparation` | none                                                       |
+| `arena.id`            | `training-hall`                                            |
+| `arena.groundLine`    | 10000                                                      |
+| `arena.visualBounds`  | −4000 … 100000 (centre 48000 = `width / 2`)                |
+| `arena.layers`        | `sky` 0, `far` 0.25, `mid` 0.5, `ground` 1 (back to front) |
 
 Textures (`assets/manifest.json`, flat-colour placeholders copied from the Studio arena fixture):
 `sun`, `far-tower`, `mid-block`, `ground`, `ground-post`.

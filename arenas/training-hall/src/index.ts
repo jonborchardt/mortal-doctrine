@@ -14,10 +14,9 @@ export interface TrainingHallDefinition {
 const row = (texture: string, xs: readonly number[]) => xs.map((x) => ({ texture, x, y: 10_000 }));
 
 /**
- * Width 96000 sub-units (equal to the default gameplay arena, so default-rules sessions and
- * replay stay usable until #216), no separation limit. Visual bounds 4000 sub-units beyond each
- * wall, centred on the gameplay range. Layers back to front: `sky` 0, `far` 0.25, `mid` 0.5,
- * `ground` 1. Textures: `assets/manifest.json`.
+ * Width 96000 sub-units (equal to the default gameplay arena), no separation limit. Visual
+ * bounds 4000 sub-units beyond each wall, centred on the gameplay range. Layers back to front:
+ * `sky` 0, `far` 0.25, `mid` 0.5, `ground` 1. Textures: `assets/manifest.json`.
  */
 export const TRAINING_HALL: TrainingHallDefinition = {
   rules: { width: 96_000 },
