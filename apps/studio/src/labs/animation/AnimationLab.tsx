@@ -390,21 +390,24 @@ export function AnimationLab() {
         </label>
       </div>
       <div className="flex flex-wrap items-start gap-6">
-        <svg
-          role="img"
-          aria-label={`${rig.id} rig playing ${clipKey}`}
-          data-testid="animation-view"
-          viewBox="-130 -195 260 210"
-          className="w-[36rem] max-w-full rounded border border-neutral-800 bg-neutral-950"
-        >
-          <line x1={-130} y1={0} x2={130} y2={0} stroke="#404040" strokeWidth={0.5} />
-          {rig.bones.map(({ id }) => (
-            <g key={`${rig.id}/${id}`} data-bone={id}>
-              <title>{`bone ${id}`}</title>
-              <line stroke="#e5e5e5" strokeWidth={2} strokeLinecap="round" />
-            </g>
-          ))}
-        </svg>
+        <figure className="w-[36rem] max-w-full space-y-1">
+          <figcaption className="text-sm text-neutral-400">Bone view (debug)</figcaption>
+          <svg
+            role="img"
+            aria-label={`${rig.id} rig playing ${clipKey}`}
+            data-testid="animation-view"
+            viewBox="-130 -195 260 210"
+            className="w-full rounded border border-neutral-800 bg-neutral-950"
+          >
+            <line x1={-130} y1={0} x2={130} y2={0} stroke="#404040" strokeWidth={0.5} />
+            {rig.bones.map(({ id }) => (
+              <g key={`${rig.id}/${id}`} data-bone={id}>
+                <title>{`bone ${id}`}</title>
+                <line stroke="#e5e5e5" strokeWidth={2} strokeLinecap="round" />
+              </g>
+            ))}
+          </svg>
+        </figure>
         <SkeletonCanvas
           ref={canvasRef}
           rig={rig}

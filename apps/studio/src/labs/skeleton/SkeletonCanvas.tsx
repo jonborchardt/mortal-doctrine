@@ -139,19 +139,25 @@ export function SkeletonCanvas({
   }, [renderer, rig, meshes, manifestUrl]);
 
   return (
-    <div className="w-[36rem] max-w-full">
+    <figure className="w-[36rem] max-w-full space-y-1">
+      <figcaption className="text-sm text-neutral-400">
+        Rendered view (@mortal-doctrine/skeleton-renderer)
+      </figcaption>
+      {/* The canvas's height from the first paint: the ratio sizes the content box, which the
+          canvas (`width: 100%; height: auto`) fills exactly inside the border. */}
       <div
         ref={hostRef}
         role="img"
         aria-label={`${rig.id} rig rendered view`}
         data-testid="arena"
-        className="overflow-hidden rounded border border-neutral-800"
+        style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
+        className="box-content overflow-hidden rounded border border-neutral-800"
       />
       {error !== null && (
         <p role="alert" className="mt-1 text-sm text-red-400">
           Skeleton rendering failed: {error}
         </p>
       )}
-    </div>
+    </figure>
   );
 }
