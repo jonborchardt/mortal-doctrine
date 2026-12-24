@@ -11,8 +11,8 @@ observe it. It uses no Pixi objects, DOM, clock or `Math.random`, so it runs in 
 
 **Non-goals:** vertical tracking (the ground line never moves; a jump zooms out instead),
 rotation, cinematic or super cameras, sub-tick interpolation, parallax and arena art (M1.12),
-effects (M1.13), gameplay separation limits (`movement`), wiring into `apps/game`. Visual bounds
-are configuration: an arena package supplies them later.
+effects (M1.13), gameplay separation limits (`movement`). Visual bounds are configuration: an
+arena package supplies them later.
 
 ## API
 
