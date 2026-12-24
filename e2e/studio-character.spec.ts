@@ -118,11 +118,15 @@ test('stepping the light to its first active frame shows its hitbox; key poses',
   await expect(
     page.getByRole('list', { name: 'Combat box colours' }).getByRole('listitem'),
   ).toHaveText(['hitbox', 'hurtbox', 'pushbox', 'throw box', 'proximity guard box']);
+  // The caption names the kinds on the stepped frame, so colour is not the only cue.
+  const caption = page.getByTestId('character-poses').locator('figcaption');
+  await expect(caption).toContainText('boxes on frame 0: hurtbox, pushbox)');
 
   // The light's startup is 3: frame 3 is its first active frame.
   await stepTo(page, 3);
   await expect(readout(page, 'phase')).toHaveText('active');
   await expectPixels(page, HITBOX, true);
+  await expect(caption).toContainText('boxes on frame 3: hitbox, hurtbox, pushbox)');
   await page
     .getByTestId('character-poses')
     .screenshot({ path: testInfo.outputPath('character-first-active.png') });
@@ -169,6 +173,12 @@ test('availability follows the resources and named state; the cancel graph lists
   await expect(superRow).toHaveText(['no', 'cost: not enough meter']);
   await meter.pressSequentially('50');
   await expect(meter).toHaveValue('50');
+  await expect(superRow).toHaveText(['yes', '']);
+  // A number past the maximum shows clamped while the field still has the focus.
+  await meter.fill('');
+  await meter.pressSequentially('1000');
+  await expect(meter).toBeFocused();
+  await expect(meter).toHaveValue('100');
   await expect(superRow).toHaveText(['yes', '']);
   await page.getByLabel('stance').selectOption('fury');
   await expect(furyRow).toHaveText(['yes', '']);
