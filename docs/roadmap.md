@@ -202,7 +202,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | ----- | ---- | ------------------------------------------------------------------ | -------- | -------------- | ------------------------ |
 | M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter              | P1       | —              | docs                     |
 | M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)        | P1       | —              | simulation               |
-| M4.03 | #579 | Round timer and time-out                                           | P1       | 02             | simulation               |
+| M4.03 | #579 | Round timer and time-out (built)                                   | P1       | 02             | simulation               |
 | M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses    | P1       | 02, 03         | presentation             |
 | M4.05 | #581 | Per-character presentation: effects, sounds, projectile art        | P1       | —              | presentation (+ content) |
 | M4.06 | #582 | Content art script for any character or arena (built)              | P1       | —              | tooling                  |
@@ -230,6 +230,16 @@ RNG and the frame, and `match-end` is terminal. Without `match` a session is fre
 Five events (`round-start`, `fight`, `ko`, `round-end`, `match-end`); `SCHEMA_VERSION` is 10; a
 replay carries the rules as an optional `options.match`. The Match Flow Lab (`/labs/match`) plays
 scripted rounds.
+
+M4.03 as built (#579; [simulation README](../packages/simulation/README.md), Match flow): the
+rules gain an optional `timerFrames` (default rules: 5940, 99 s; none: no time limit) and the
+slice an optional `timer`, the frames left. It counts down on every `fight` tick, hitstop
+included, and holds in `intro`, `round-end` and `match-end`. With nobody knocked out, the tick it
+reaches 0 ends the round by time-out (`time-up`, then `round-end`): the larger health share wins,
+compared exactly as `health × opponent's maxHealth`, and equal shares are a drawn round scored
+like a double KO; a KO on that tick is a KO. `SCHEMA_VERSION` is 11; replays carry the timer in
+`options.match` with no format change. The Match Flow Lab shows the timer and can set a 20-frame
+one.
 
 M4.14 as built (#590; [arena-church README](../arenas/church/README.md)): the content package
 `@mortal-doctrine/arena-church` exports `CHURCH` (`{ rules, arena }`). Its rules equal the

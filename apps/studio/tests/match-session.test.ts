@@ -1,19 +1,29 @@
 // The Match Flow Lab's session module, headless: the scripted rounds the lab plays, through the
 // production runner, and the readouts the lab shows (`e2e/studio-match.spec.ts` reads the same
 // values in the browser).
-import { createSimulationRunner, type SimulationEvent } from '@mortal-doctrine/simulation';
+import {
+  createSimulationRunner,
+  type InitialStateOptions,
+  type SimulationEvent,
+} from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import {
   formatLogLine,
   MATCH_LAB_OPTIONS,
   MATCH_LAB_RULES,
   matchLabInputs,
+  matchLabRules,
   matchReadout,
+  timerReadout,
   type MatchLabScript,
 } from '../src/labs/match/session';
 
-function run(script: MatchLabScript, ticks: number) {
-  const runner = createSimulationRunner(MATCH_LAB_OPTIONS);
+function run(
+  script: MatchLabScript,
+  ticks: number,
+  options: InitialStateOptions = MATCH_LAB_OPTIONS,
+) {
+  const runner = createSimulationRunner(options);
   const events: SimulationEvent[] = [];
   for (let i = 0; i < ticks; i++) {
     events.push(...runner.stepOnce(() => matchLabInputs(script, runner.state)));
@@ -89,5 +99,42 @@ describe('the match lab session', () => {
       health: '100 / 100',
       result: '–',
     });
+  });
+});
+
+describe('the match lab timer (M4.03)', () => {
+  const timed = (timer: 'full' | 'short') => ({
+    ...MATCH_LAB_OPTIONS,
+    match: matchLabRules(timer),
+  });
+
+  it('ends round 1 by time-out on frame 49 with the 20-frame timer: P1 wins on health', () => {
+    // Fight from frame 30: the 20th fight tick is frame 49. The jab of frame 40 hits on 43.
+    const { runner, log } = run('p1', 50, timed('short'));
+    expect(log).toEqual([
+      'frame 0: round-start round 1',
+      'frame 30: fight round 1',
+      'frame 43: hit P1 hits P2 for 50',
+      'frame 49: time-up round 1',
+      'frame 49: round-end round 1: P1',
+    ]);
+    expect(matchReadout(runner.state)).toMatchObject({ phase: 'round-end', wins: '1–0' });
+    expect(timerReadout(runner.state)).toBe('0 (0 frames)');
+  });
+
+  it('draws round 1 by time-out with the trade script', () => {
+    const { log } = run('trade', 50, timed('short'));
+    expect(log.slice(-2)).toEqual([
+      'frame 49: time-up round 1',
+      'frame 49: round-end round 1: no winner',
+    ]);
+  });
+
+  it('reads – with no timer and 99 at the start with the 99 s timer', () => {
+    expect(timerReadout(run('p1', 0).runner.state)).toBe('–');
+    expect(timerReadout(run('p1', 0, timed('full')).runner.state)).toBe('99 (5940 frames)');
+    // One fight tick later: 5939 frames is still 99 displayed seconds.
+    expect(timerReadout(run('p1', 31, timed('full')).runner.state)).toBe('99 (5939 frames)');
+    expect(matchLabRules('none')).toBe(MATCH_LAB_RULES);
   });
 });

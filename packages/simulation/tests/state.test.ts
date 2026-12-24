@@ -142,17 +142,17 @@ describe('the state', () => {
     expect('state' in createInitialState().combat[0]).toBe(false);
   });
 
-  it('round-trips at version 10, mid-timer, and refuses version 8', () => {
+  it('round-trips at version 11, mid-timer, and refuses version 8', () => {
     const state = trace(apart(), solo(press(A2)), 10)[9]!.state;
     expect(state.combat[0].state).toEqual({ ...START, stance: 1 });
     expect(state.combat[0].stateTimers).toEqual({ stance: FURY - 9 });
     const json = serializeState(state);
-    expect(SCHEMA_VERSION).toBe(10);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 10 });
+    expect(SCHEMA_VERSION).toBe(11);
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 11 });
     expect(deserializeState(json)).toEqual(state);
     expect(serializeState(deserializeState(json))).toBe(json);
     expect(() => deserializeState(JSON.stringify({ schemaVersion: 8, state }))).toThrow(
-      'Unsupported simulation state schemaVersion 8; supported: 10',
+      'Unsupported simulation state schemaVersion 8; supported: 11',
     );
   });
 
@@ -176,7 +176,7 @@ describe('the state', () => {
     const slice = (patch: object) => () =>
       deserializeState(
         JSON.stringify({
-          schemaVersion: 10,
+          schemaVersion: 11,
           state: { ...state, combat: [{ ...c0, ...patch }, c1] },
         }),
       );

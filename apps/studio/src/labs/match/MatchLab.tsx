@@ -1,4 +1,4 @@
-import type { SimulationEvent } from '@mortal-doctrine/simulation';
+import type { MatchRules, SimulationEvent } from '@mortal-doctrine/simulation';
 import { useEffect, useRef, useState } from 'react';
 import { startSimLoop, type SimLoop } from '../simulation/sim-loop';
 import {
@@ -6,17 +6,24 @@ import {
   MATCH_LAB_OPTIONS,
   MATCH_LAB_RULES,
   MATCH_LAB_SCRIPTS,
+  MATCH_LAB_TIMERS,
   matchLabInputs,
+  matchLabRules,
   matchReadout,
+  timerReadout,
   type MatchLabScript,
+  type MatchLabTimer,
   type MatchReadout,
 } from './session';
 
 const EVENTS_KEPT = 40;
 const SCRIPTS = Object.keys(MATCH_LAB_SCRIPTS) as MatchLabScript[];
+const TIMERS = Object.keys(MATCH_LAB_TIMERS) as MatchLabTimer[];
 
 interface Session {
   readonly loop: SimLoop;
+  /** The runner's options object: `runner.reset()` rebuilds the state from it, `match` included. */
+  readonly options: { match: MatchRules };
   /** Recent log lines, oldest first. Mutated by the loop and the controls, never React state. */
   readonly log: string[];
   /** Writes the readouts and the log for the runner's current state. */
@@ -30,6 +37,7 @@ export function MatchLab() {
   const sessionRef = useRef<Session | null>(null);
   const scriptRef = useRef<MatchLabScript>('p1');
   const [script, setScript] = useState<MatchLabScript>('p1');
+  const [timer, setTimer] = useState<MatchLabTimer>('none');
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,11 +59,12 @@ export function MatchLab() {
       if (element && element.textContent !== text) element.textContent = text;
     };
     let shownLog = '';
+    const options = { ...MATCH_LAB_OPTIONS, match: matchLabRules('none') };
 
     // Per-frame work stays outside React; React only handles the controls.
     const loop = startSimLoop(host, {
       inputs: () => matchLabInputs(scriptRef.current, loop.runner.state),
-      runner: MATCH_LAB_OPTIONS,
+      runner: options,
       renderer: { width: 960, height: 540 },
       onFrame: ({ events }) => {
         record(session.log, events);
@@ -64,12 +73,14 @@ export function MatchLab() {
     });
     const session: Session = {
       loop,
+      options,
       log: [],
       show() {
         const { state } = loop.runner;
         write('frame', String(state.frame));
         const readout = matchReadout(state);
         for (const key of Object.keys(readout) as (keyof MatchReadout)[]) write(key, readout[key]);
+        write('timer', timerReadout(state));
         const logText = session.log.join('\n');
         if (logText === shownLog) return;
         shownLog = logText;
@@ -128,10 +139,19 @@ export function MatchLab() {
     setScript(next);
     reset();
   };
+  const chooseTimer = (next: MatchLabTimer) => {
+    setTimer(next);
+    control(({ options, loop: { runner }, log }) => {
+      options.match = matchLabRules(next);
+      runner.reset();
+      log.length = 0;
+    });
+  };
 
   const buttonClass =
     'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
   const { roundsToWin, introFrames, roundEndFrames } = MATCH_LAB_RULES;
+  const timerFrames = MATCH_LAB_TIMERS[timer].frames;
 
   return (
     <section ref={rootRef} className="space-y-4">
@@ -179,8 +199,23 @@ export function MatchLab() {
             ))}
           </select>
         </label>
+        <label className="ml-2 flex items-center gap-2 text-sm">
+          Timer
+          <select
+            className="rounded bg-neutral-800 px-2 py-1"
+            value={timer}
+            aria-describedby="match-script-hint"
+            onChange={(event) => chooseTimer(event.target.value as MatchLabTimer)}
+          >
+            {TIMERS.map((id) => (
+              <option key={id} value={id}>
+                {MATCH_LAB_TIMERS[id].label}
+              </option>
+            ))}
+          </select>
+        </label>
         <span id="match-script-hint" className="text-xs text-neutral-400">
-          (changing it resets the match)
+          (changing either resets the match)
         </span>
       </div>
       <h2 id="match-readouts" className="text-sm text-neutral-400">
@@ -198,12 +233,14 @@ export function MatchLab() {
         <dd data-testid="match-wins" data-readout="wins" />
         <dt>Health (P1 / P2)</dt>
         <dd data-testid="match-health" data-readout="health" />
+        <dt>Timer (s, frames left)</dt>
+        <dd data-testid="match-timer" data-readout="timer" />
         <dt>Result</dt>
         <dd data-testid="match-result" data-readout="result" />
         <dt>Rules</dt>
         <dd data-testid="match-rules">
           first to {roundsToWin} rounds, intro {introFrames} frames, round end {roundEndFrames}{' '}
-          frames
+          frames, {timerFrames === undefined ? 'no timer' : `timer ${timerFrames} frames`}
         </dd>
       </dl>
       <div className="flex flex-wrap items-start gap-4">
@@ -231,8 +268,9 @@ export function MatchLab() {
         health. Player 1 presses the jab (50 damage) on every 20th frame; the selected script
         decides whether player 2 jabs too, which makes every round a double KO and the match a draw.
         The simulation ignores inputs outside <code>fight</code>, knocks a fighter out on the tick
-        its health reaches 0, resets the round after <code>round-end</code> and stops at{' '}
-        <code>match-end</code>. Reset starts the match again.
+        its health reaches 0 or, with a timer, ends the round by time-out when the timer reaches 0
+        (the larger health share wins; equal shares are a drawn round), resets the round after{' '}
+        <code>round-end</code> and stops at <code>match-end</code>. Reset starts the match again.
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-400">
