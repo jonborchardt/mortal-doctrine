@@ -1,0 +1,17 @@
+{
+  "body-plain": { "source": "body-plain.svg" },
+  "body-robe": { "source": null },
+  "face-neutral": { "source": "face-neutral.svg" },
+  "face-angry": { "source": "face-angry.svg" },
+  "staff": { "source": "staff.svg" },
+  "hips-plain": { "source": "hips-plain.svg" },
+  "pelvis-plain": { "source": "pelvis-plain.svg" },
+  "thigh-left-plain": { "source": "thigh.svg" },
+  "thigh-right-plain": { "source": "thigh.svg" },
+  "shin-left-plain": { "source": "shin.svg" },
+  "shin-right-plain": { "source": "shin.svg" },
+  "upper-arm-left-plain": { "source": "upper-arm.svg", "flip": true },
+  "upper-arm-right-plain": { "source": "upper-arm.svg" },
+  "forearm-left-plain": { "source": "forearm.svg", "flip": true },
+  "forearm-right-plain": { "source": "forearm.svg" }
+}
