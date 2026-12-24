@@ -64,13 +64,13 @@ expected.
 
 Direction decided 2026-11-29; readability rules from the review of 2026-11-30
 ([design-principles.md](design-principles.md)). The reference example is the placeholder
-mannequin in `scripts/mannequin-art/` (#319); the general intent and the visual references are in
+mannequin in `characters/mannequin/art/` (#319); the general intent and the visual references are in
 the roadmap's [M3 planning input: character artwork](roadmap.md#m3-planning-input-character-artwork).
 
 - **Cutout/puppet style.** A character is a set of part textures, one per articulated part,
   attached to the 2D skeletal rig and moved by it. Never whole-pose or frame-by-frame sheets.
 - **Source.** Vector art authored as code (SVG), rasterized to PNG part textures
-  (`node scripts/mannequin-art.ts`, see [development.md](development.md#placeholder-mannequin-art)).
+  (`node scripts/content-art.ts <package folder>`, see [development.md](development.md#content-art)).
   No image generator or hand-painted raster for the first fighters. The pipeline consumes only
   PNG part textures, so generated or commissioned art can replace a character later without
   engine changes.
