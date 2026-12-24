@@ -15,16 +15,19 @@ import { updateCommands, type CommandEvent, type Facing } from '@mortal-doctrine
 import { updateMovement, wallAt, type MovementEvent } from '@mortal-doctrine/movement';
 import { assertInt32, parseFrameInputs, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { updateInput } from './input';
+import { matchGate, updateMatch, type MatchEvent } from './match';
 import type { SimulationState } from './state';
 
 /** Every event `step` can return. Ordered by phase, then player index, then emission. */
-export type SimulationEvent = CommandEvent | MovementEvent | CombatEvent;
+export type SimulationEvent = CommandEvent | MovementEvent | CombatEvent | MatchEvent;
 
 export interface StepResult {
   readonly state: SimulationState;
   /** A new frozen array every step. */
   readonly events: readonly SimulationEvent[];
 }
+
+const NEUTRAL_INPUTS: FrameInputs = [0, 0];
 
 /** The stored facing of each fighter, which the next `step` uses for command recognition. */
 export function playerFacing(state: SimulationState): readonly [Facing, Facing] {
@@ -37,11 +40,16 @@ export function playerFacing(state: SimulationState): readonly [Facing, Facing] 
  * state, unless `inputs` is exactly two valid `InputFrame`s.
  */
 export function step(state: SimulationState, inputs: FrameInputs): StepResult {
-  const validInputs = parseFrameInputs(inputs);
+  const parsedInputs = parseFrameInputs(inputs);
   const frame = state.frame;
   assertInt32(frame + 1, 'frame');
 
   // Phase order (also in docs/architecture.md). Each owner sees only a read-only context.
+  // 0. Match gate (only with a `match` slice): outside `fight` every later phase, the input
+  //    history included, runs on neutral frames; `round-start` and `fight` are emitted on the
+  //    first tick of their phase.
+  const gate = state.match && matchGate(state.match, frame);
+  const validInputs = gate && !gate.live ? NEUTRAL_INPUTS : parsedInputs;
   // 1. Input history: append this tick's raw frames before anything else runs.
   const input = updateInput(state.input, { frame, inputs: validInputs });
   // 2. Commands: recognize definitions from the history with start-of-tick facing.
@@ -121,8 +129,20 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     fighters: fighters.slice,
     inputs: validInputs,
   });
-  // 7. Collect events in phase order (each phase already orders by player, then emission).
+  // 7. Match (only with a `match` slice): in `fight` a fighter at 0 health is knocked out, the
+  //    round is awarded and `round-end` begins; `intro` and `round-end` count ticks, and the
+  //    last `round-end` tick resets the round or enters `match-end`.
+  const played = {
+    input: input.slice,
+    fighters: fighters.slice,
+    commands: commands.slice,
+    combat: combat.slice,
+  };
+  const match = state.match && updateMatch(state.match, played, { frame, arena: state.arena });
+  const slices = match?.slices ?? played;
+  // 8. Collect events in phase order (each phase already orders by player, then emission).
   const events: readonly SimulationEvent[] = Object.freeze([
+    ...(gate?.events ?? []),
     ...input.events,
     ...commands.events,
     ...actions.events,
@@ -130,6 +150,7 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     ...landing.events,
     ...projectiles.events,
     ...combat.events,
+    ...(match?.events ?? []),
   ]);
 
   // The rng slice passes through: no gameplay draws yet (see rng.ts).
@@ -137,11 +158,12 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
     state: {
       frame: frame + 1,
       rng: state.rng,
-      input: input.slice,
+      input: slices.input,
       arena: state.arena,
-      fighters: fighters.slice,
-      commands: commands.slice,
-      combat: combat.slice,
+      fighters: slices.fighters,
+      commands: slices.commands,
+      combat: slices.combat,
+      ...(match && { match: match.match }),
     },
     events,
   };

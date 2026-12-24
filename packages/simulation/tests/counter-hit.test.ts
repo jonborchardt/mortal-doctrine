@@ -181,6 +181,7 @@ describe('mirror symmetry, determinism and restore', () => {
         defender: swapPlayer(event.defender),
       };
     }
+    if (!('player' in event)) throw new Error('free play has no match event');
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
   const noContact = (event: SimulationEvent): SimulationEvent =>

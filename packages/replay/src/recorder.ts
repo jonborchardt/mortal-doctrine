@@ -4,6 +4,7 @@ import { parseFrameInputs, type FrameInputs } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
   DEFAULT_HISTORY_CAPACITY,
+  matchRulesSchema,
   serializeState,
   type InitialStateOptions,
   type InputProvider,
@@ -60,6 +61,8 @@ export function createReplayRecorder(config: ReplayRecorderConfig): ReplayRecord
     movement: movementPairSchema.parse(config.options?.movement ?? DEFAULT_MOVEMENT_PAIR),
     arena: arenaRulesSchema.parse(config.options?.arena ?? DEFAULT_ARENA_RULES),
     combat: combatPairSchema.parse(config.options?.combat ?? DEFAULT_COMBAT_PAIR),
+    // Written only for a session with match rules: a replay without them plays as free play.
+    ...(config.options?.match && { match: matchRulesSchema.parse(config.options.match) }),
   };
   const characters =
     config.characters === undefined ? undefined : replayCharactersSchema.parse(config.characters);

@@ -331,6 +331,14 @@ contract is missing something: raise a separate ticket.
   `@mortal-doctrine/match-view/testing`, textures from the Studio fixture
   `/content/character-tailed/`) as player 0 next to the mannequin, at frame 0 of their mixed
   session. Static: no input, stepping or controls.
+- The Match Flow Lab (`/labs/match`) runs the production simulation runner under match rules
+  (`createInitialState({ match })`) with lab-local short phases (30 ticks of intro, 60 of round
+  end) and 100 health, drawn by the Simulation Lab's loop and placeholder renderer. A script
+  presses the jab on every 20th frame (for player 1 every round, or for both for double KOs).
+  Pause/Resume, Step, Advance 10 and Reset; readouts
+  show the frame, phase, round, round wins, health and result, and a log lists the match events
+  and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless in
+  `apps/studio/tests/match-session.test.ts`.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, with both fighters from
