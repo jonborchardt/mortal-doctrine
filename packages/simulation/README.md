@@ -280,11 +280,16 @@ const saved = serializeState(later.state);
 In a host loop:
 
 ```ts
+import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
+
 const runner = createSimulationRunner({ seed: 7 });
+const p1 = createInputCapture(DEFAULT_PLAYER_BINDINGS[0]);
+const p2 = createInputCapture(DEFAULT_PLAYER_BINDINGS[1]);
 onDisplayFrame((elapsedMs) => {
-  const { events } = runner.advance(elapsedMs, () => [keyboard.read(), NEUTRAL_INPUT]);
+  const { events } = runner.advance(elapsedMs, () => [p1.sample(), p2.sample()]);
   renderer.render(runner.state);
 });
+// on teardown: p1.dispose(); p2.dispose();
 ```
 
 ## Tests
