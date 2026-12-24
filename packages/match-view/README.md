@@ -22,8 +22,7 @@ fixture, built on those defaults; the mannequin is the character package
 **Non-goals:** owning the simulation runner, input capture or the audio player (the app creates
 them); recording, playback, pause and step (Integration Lab); an animation state machine (the
 package provides a snapshot-to-clip mapping over a clip table the caller supplies; the table and
-its clips remain the caller's, content); round timer, names and portraits in the HUD; content. It adds no options for the open engine gaps
-(#220 to #222): their workarounds live here once, as they were in the lab.
+its clips remain the caller's, content); round timer, names and portraits in the HUD; content.
 
 ## API
 

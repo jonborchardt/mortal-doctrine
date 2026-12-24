@@ -10,9 +10,8 @@ expires them on display time. It reads snapshots and events and writes nothing: 
 observe it. It never reads a clock or `Math.random`.
 
 **Non-goals:** camera shake (`camera`), audio (`audio`), textured or art assets, manifest loading,
-character content, pooling, blend modes, screen-space or HUD effects, rollback, wiring into
-`apps/game` (`match-view` does that). The mapping matches on the event `type`; any other choice
-is the caller's `select`.
+character content, pooling, blend modes, screen-space or HUD effects, rollback. The mapping
+matches on the event `type`; any other choice is the caller's `select`.
 
 ## API
 
@@ -96,10 +95,10 @@ renderer.onFrame((elapsedMs) => {
 - **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit`
   and `block`, `view`) from `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
-- **Used by** the Studio Effects Lab (`/labs/effects`) and `@mortal-doctrine/match-view`, whose
-  core effects build on `CORE_EFFECTS` and `CORE_MAPPING`, whose character definition schema
-  embeds `effectDefinitionSchema`, and whose stage passes `select` to spawn each fighter's own
-  effects.
+- **Used by** the Studio Effects Lab (`/labs/effects`) and `@mortal-doctrine/match-view`,
+  through which `apps/game` and the Studio labs draw the match; its core effects build on
+  `CORE_EFFECTS` and `CORE_MAPPING`, its character definition schema embeds
+  `effectDefinitionSchema`, and its stage passes `select` to spawn each fighter's own effects.
 
 **Public API change (#581, M4.05).** New: `EffectsRenderableOptions.select`, `EffectTarget`,
 `effectDefinitionSchema`; `CORE_EFFECTS` and `CORE_MAPPING` moved to the main entry (`./testing`

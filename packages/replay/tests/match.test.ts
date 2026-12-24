@@ -1,6 +1,7 @@
 // Replay equivalence for match flow (M4.02, ticket 0578): a full three-round match recorded with
 // `options.match` plays back to the same state hash on every tick with no desync, the rules
-// survive export and import, and a replay recorded without them is free play as before.
+// survive export and import, and a replay recorded without them is free play as before. A match
+// with a round timer (M4.03, ticket 0579) whose rounds end by time-out plays back the same way.
 import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
@@ -41,14 +42,14 @@ const script: InputProvider = (frame) => {
 };
 const TICKS = 80;
 
-function record(options: InitialStateOptions) {
+function record(options: InitialStateOptions, inputs: InputProvider = script) {
   const runner = createSimulationRunner(options);
   const recorder = createReplayRecorder({
     options,
     checksumInterval: 1,
     getState: () => runner.state,
   });
-  const provider = recorder.provider(script);
+  const provider = recorder.provider(inputs);
   const hashes = [hashState(runner.state)];
   for (let i = 0; i < TICKS; i++) {
     runner.stepOnce(provider);
@@ -127,5 +128,41 @@ describe('a session recorded without match rules', () => {
     const player = createReplayPlayer(withRules);
     player.seek(player.length);
     expect(player.desync?.frame).toBe(1);
+  });
+});
+
+describe('a match recorded with a round timer', () => {
+  // 100 health and a 12-frame timer: player 0's jab on the first fight tick of each round
+  // leaves player 1 at 50, and each round ends by time-out on its 12th fight tick.
+  const rules = { ...SHORT_MATCH_RULES, timerFrames: 12 };
+  const STURDY = { ...FIXTURE_COMBAT_DATA, maxHealth: 100 };
+  const options = { ...FREE, combat: [STURDY, STURDY], match: rules } satisfies InitialStateOptions;
+  // Round 1's fight starts on frame 5, round 2's on 5 + 12 + 7 + 5 = 29.
+  const jabs: InputProvider = (frame) => [frame === 5 || frame === 29 ? A1 : 0, 0];
+  const { replay, state, hashes } = record(options, jabs);
+
+  it('keeps options.match.timerFrames through export and import', () => {
+    expect(replay.options.match).toEqual(rules);
+    expect(deserializeReplay(serializeReplay(replay)).options.match?.timerFrames).toBe(12);
+  });
+
+  it('plays back its time-outs with no desync on every tick', () => {
+    const player = createReplayPlayer(deserializeReplay(serializeReplay(replay)));
+    const played = [hashState(player.state)];
+    const events = [];
+    while (player.frame < player.length) {
+      const result = player.stepOnce();
+      if (result === null) throw new Error('the player stopped before the end of the replay');
+      events.push(...result.events);
+      played.push(hashState(player.state));
+    }
+    expect(player.desync).toBeNull();
+    expect(played).toEqual(hashes);
+    expect(player.state).toEqual(state);
+    expect(events.filter((event) => event.type === 'time-up')).toEqual([
+      { type: 'time-up', frame: 16, round: 1 },
+      { type: 'time-up', frame: 40, round: 2 },
+    ]);
+    expect(state.match).toMatchObject({ phase: 'match-end', wins: [2, 0], timer: 0 });
   });
 });

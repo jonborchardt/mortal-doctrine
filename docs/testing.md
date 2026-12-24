@@ -37,7 +37,10 @@ Every simulation-layer subsystem must show:
   its camera, core effects, cues and seed from the main entry of `@mortal-doctrine/match-view`
   (M4.05), its arena from `@mortal-doctrine/arena-training-hall` and its fighters from
   `@mortal-doctrine/character-mannequin` (M3.06). Character packages' `src/` must not
-  import `testing`: a character owns its data.
+  import an engine `testing` entry: a character owns its data. A character may publish fixtures
+  of its own: `@mortal-doctrine/character-bishop/testing` holds the Bishop's two scripted game
+  plans (`createPulpit`, `createMission`), `playMatch` and `planReport`, which its playstyle
+  tests and `apps/studio/tests/bishop-vs-mannequin.test.ts` share.
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and

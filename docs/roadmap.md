@@ -202,12 +202,12 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | ----- | ---- | ------------------------------------------------------------------- | -------- | -------------- | ------------------------ |
 | M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter               | P1       | —              | docs                     |
 | M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)         | P1       | —              | simulation               |
-| M4.03 | #579 | Round timer and time-out                                            | P1       | 02             | simulation               |
+| M4.03 | #579 | Round timer and time-out (built)                                    | P1       | 02             | simulation               |
 | M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses     | P1       | 02, 03         | presentation             |
 | M4.05 | #581 | Per-character presentation: effects, sounds, projectile art (built) | P1       | —              | presentation (+ content) |
 | M4.06 | #582 | Content art script for any character or arena (built)               | P1       | —              | tooling                  |
 | M4.07 | #583 | Game flow: title, character select, match, result, rematch          | P1       | 04             | application              |
-| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence   | P1       | 01             | content                  |
+| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle (built)    | P1       | 01             | content                  |
 | M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips               | P1       | 08, 06         | content                  |
 | M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art  | P1       | 09, 05, 04     | content                  |
 | M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence      | P1       | 01             | content                  |
@@ -231,6 +231,16 @@ Five events (`round-start`, `fight`, `ko`, `round-end`, `match-end`); `SCHEMA_VE
 replay carries the rules as an optional `options.match`. The Match Flow Lab (`/labs/match`) plays
 scripted rounds.
 
+M4.03 as built (#579; [simulation README](../packages/simulation/README.md), Match flow): the
+rules gain an optional `timerFrames` (default rules: 5940, 99 s; none: no time limit) and the
+slice an optional `timer`, the frames left. It counts down on every `fight` tick, hitstop
+included, and holds in `intro`, `round-end` and `match-end`. With nobody knocked out, the tick it
+reaches 0 ends the round by time-out (`time-up`, then `round-end`): the larger health share wins,
+compared exactly as `health × opponent's maxHealth`, and equal shares are a drawn round scored
+like a double KO; a KO on that tick is a KO. `SCHEMA_VERSION` is 11; replays carry the timer in
+`options.match` with no format change. The Match Flow Lab shows the timer and can set a 20-frame
+one.
+
 M4.05 as built (#581; [match-view README](../packages/match-view/README.md), Per-character
 presentation and Production defaults): a character definition's `presentation` may carry its own
 effects and cues (ids `<character>/<name>`), a mapping of its `hit`, `block`, `move-start` and
@@ -243,6 +253,18 @@ arena bounds), the stage defaults and the seed are production exports of match-v
 imports no `testing` entry. Cues are still synthesized tones. The mannequin's fireball has its
 own flash, burst, cue and projectile art; the Character Lab names and plays a move's effect and
 cue on the frames they happen.
+
+M4.08 as built (#584; [character-bishop README](../characters/bishop/README.md)): the Bishop's
+gameplay as a character package without `presentation`. `BISHOP` holds the 27 moves, 12
+commands, the `testament` mode on A4 and `meter` of [the design](characters/bishop.md), with
+first-pass numbers inside its ranges and no engine change. The README's frame-data table is
+measured by a test. Headless tests show the mechanic through `moveAvailability`, the three uses
+of `meter`, every cancel edge, two scripted playstyles (also against the mannequin, in
+`apps/studio/tests`), counterplay to the nine core options, an answer matrix in which every move
+and route loses to something, and repeat, restore, replay and mirror equivalence over one long
+match. No option without counterplay was found. He is not playable in the Combat Sandbox: that
+needs a `presentation` (M4.09, M4.10) or the stand-in drawing of #618. #619 records what the
+scripted plans showed for playtesting.
 
 ## M2 readiness
 

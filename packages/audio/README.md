@@ -7,9 +7,8 @@ and replays: a data-defined cue registry plus an event-consuming audio player wi
 and music buses.
 
 **Non-goals:** music systems or adaptive music, spatial or panned audio, settings persistence,
-recorded production sounds, queueing events that arrive while locked, wiring into `apps/game`
-(`match-view` does that). Cues match on the event `type`; any other choice is the caller's
-`select`. It never writes simulation state.
+recorded production sounds, queueing events that arrive while locked. Cues match on the event
+`type`; any other choice is the caller's `select`. It never writes simulation state.
 
 ## API
 
