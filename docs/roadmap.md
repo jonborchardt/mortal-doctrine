@@ -420,10 +420,10 @@ are requirements on the character format and the Character Lab, not a backlog.
   meaningfully different, potentially competitive playstyles. Actual competitive viability is a
   playtesting question; automated tests cannot establish it.
 - **M4, owner decisions of 2026-12-23.** The two M4 fighters are a Christian and a Muslim
-  fighter, designed in [docs/characters/](characters/bishop.md) (M4.01). The M4 arena is a
-  church, the Christian fighter's home. Every character has a home arena; the Muslim fighter's,
-  a mosque (#593), comes after M4. Match rules are the genre's standard set: first to two rounds,
-  a 99-second timer. The content rules for the satire are
+  fighter, designed in [bishop.md](characters/bishop.md) and [dervish.md](characters/dervish.md)
+  (M4.01). The M4 arena is a church, the Christian fighter's home. Every character has a home
+  arena; the Muslim fighter's, a mosque (#593), comes after M4. Match rules are the genre's
+  standard set: first to two rounds, a 99-second timer. The content rules for the satire are
   [Content rules](content-conventions.md#content-rules).
 - **M5 and later balance tooling** includes combo graph exploration, resource efficiency, move
   utilization, strategy diversity, replay analysis and scripted opponent comparisons. Automated

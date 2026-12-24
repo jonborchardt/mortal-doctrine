@@ -26,8 +26,8 @@ Packages: `@mortal-doctrine/character-<id>` in `characters/<id>/`,
 ## Content rules
 
 Decided by the owner on 2026-12-23 for every character, arena and other piece of content. The
-fighter designs in [`docs/characters/`](characters/bishop.md) each end with a check against
-these rules.
+fighter designs ([the Bishop](characters/bishop.md), [the Dervish](characters/dervish.md)) each
+end with a check against these rules.
 
 - **Invented archetypes only.** A fighter is an invented archetype, never a real or sacred
   person. No prophet, deity, saint, or named historical or living figure is depicted, as a

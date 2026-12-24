@@ -201,7 +201,7 @@ The branches that make these routes and not scripts:
   frame trap that leaves him −6 to −4, `finger-wag` (open only on block) is an overhead with a
   gap any button beats, and doing nothing leaves him −5 to −3 and in range to throw a guard that
   waits. The defender's answers differ for each: guard and punish, press a button, or tech.
-- **`outreach`** branches on `meter`. With 25, on hit: `turn-old` leaves him +6 to +9, enough to
+- **`outreach`** branches on `meter`. With 25, on hit: `turn-old` leaves him +7 to +9, enough to
   link `pole-jab` and go on in Old (`chain-swing`, then `final-appeal` with 50 more). With 25, on
   block: `turn-old` leaves him +1 to +3, safe, but now holding the slow Old moves at close range.
   Without 25 he is −6 to −4 and pushed out.
@@ -220,7 +220,7 @@ gainOnBeingHit: [{ resource: 'meter', amount: 3 }];
 
 | Source                            | Field                                              | Amount (starting values)                                             |
 | --------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
-| Hitting                           | `gainOnHit` on each hitbox                         | A tenth of the hitbox's damage (3 for `open-hand`, 8 for `usher`, …) |
+| Hitting                           | `gainOnHit` on each hitbox                         | A tenth of the hitbox's damage (3 for `open-hand`, 5 for `usher`, …) |
 | Being blocked                     | `gainOnBlock` on each hitbox                       | Half the hit gain                                                    |
 | The coin purse hits or is blocked | `gainOnHit` / `gainOnBlock` on `projectile.hitbox` | 5 / 2                                                                |
 | Being hit                         | `gainOnBeingHit` on the fighter                    | 3 per hit                                                            |
@@ -278,10 +278,10 @@ the mannequin's values and are tuned in M4.08.
 
 Pulpit wins the long range and loses the short; Mission is the reverse. Pulpit's damage needs the
 opponent to come to him and make a mistake, and it banks `meter` for defence. Mission makes its
-own openings but pays `meter` for every conversion and is defenceless when it is spent. The key
-moves overlap in one move, `final-appeal`, which Pulpit uses only at 100 `meter`. A player can
-also change plan mid-round with one A4 press, at the price of the switch's 14 to 16 frames or of
-25 `meter`, which is the mechanic's point.
+own openings but pays `meter` for every conversion and is defenceless when it is spent. Their key
+moves overlap in none: `final-appeal` is a key move of Mission only, and Pulpit reaches it only
+at 100 `meter` from a landed `hoist`. A player can also change plan mid-round with one A4 press,
+at the price of the switch's 14 to 16 frames or of 25 `meter`, which is the mechanic's point.
 
 ## Counterplay
 
@@ -300,21 +300,22 @@ also change plan mid-round with one A4 press, at the price of the switch's 14 to
 ## Matchup
 
 **The Bishop against the Dervish.** The ranges are close: the appeal pole and the Dervish's
-streamer reach about the same distance, and the streamer's normals are a little faster to recover
-while the pole's hit harder. The difference at range is the coin purse: the Dervish has no
-projectile, so against Pulpit the Dervish is the one who must move. That suits the Dervish's
-advancing spins and jump-ins, and a spin that arrives next to an Old-Testament Bishop meets
-nothing faster than 7 frames. So Pulpit must stop the approach before it arrives (`banner-swing`
-against the advancing `reel`, `hoist` against the jump), and Whirlwind must get in without
-eating a `hoist`. Mission against Caravan turns it around: the Dervish's long streamer pokes keep
-a New-Testament Bishop out, and every poke the Dervish lands or spin it finishes banks whirl
-toward a trance, so the Bishop cannot wait. He has to take a risk with `outreach` or a jump
-before the trance comes, and should hold 50 `meter` for the guard cancel while it lasts (6 to 8
-seconds). Up close both have a 4 to 5 frame light, a low, an overhead and a throw; the Bishop's
-conversions cost `meter`, the Dervish's cost whirl. Neither has an invulnerable reversal: the
-Dervish's `updraft` only avoids high attacks and the Bishop has none at all, so a knockdown
-matters to both. The matchup is intended to be even, decided by who makes the other play at the
-wrong range.
+streamer reach about the same distance, and the closest pair of pokes is nearly even: `pole-jab`
+is a little faster (startup 7 to 9 and recovery 12 to 14 frames, against 9 to 11 and 14 to 16
+for `streamer-snap`) and does about the same damage (45 to 55 against 50 to 60). The difference
+at range is the coin purse: the Dervish has no projectile, so against Pulpit the Dervish is the
+one who must move. That suits the Dervish's advancing spins and jump-ins, and a spin that arrives
+next to an Old-Testament Bishop meets nothing faster than 7 frames. So Pulpit must stop the
+approach before it arrives (`banner-swing` against the advancing `reel`, `hoist` against the
+jump), and Whirlwind must get in without eating a `hoist`. Mission against Caravan turns it
+around: the Dervish's long streamer pokes keep a New-Testament Bishop out, and every spin the
+Dervish starts or lands banks whirl toward a trance, so the Bishop cannot wait. He has to take a
+risk with `outreach` or a jump before the trance comes, and should hold 50 `meter` for the guard
+cancel while it lasts (6 to 8 seconds). Up close both have a 4 to 5 frame light, a low, an
+overhead and a throw; the Bishop's conversions cost `meter`, the Dervish's cost whirl. Neither
+has an invulnerable reversal: the Dervish's `updraft` only avoids high attacks and the Bishop has
+none at all, so a knockdown matters to both. The matchup is intended to be even, decided by who
+makes the other play at the wrong range.
 
 The same paragraph from the other side is in [the Dervish's document](dervish.md#matchup); the
 two were written together and state the same facts.
