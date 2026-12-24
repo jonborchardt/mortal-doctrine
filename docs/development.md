@@ -335,9 +335,10 @@ contract is missing something: raise a separate ticket.
   (`createInitialState({ match })`) with lab-local short phases (30 ticks of intro, 60 of round
   end) and 100 health, drawn by the Simulation Lab's loop and placeholder renderer. A script
   presses the jab on every 20th frame (for player 1 every round, or for both for double KOs).
-  Pause/Resume, Step, Advance 10 and Reset; readouts
-  show the frame, phase, round, round wins, health and result, and a log lists the match events
-  and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless in
+  A Timer control picks no timer (the default), the 99 s timer or a 20-frame one (changing it
+  restarts the match). Pause/Resume, Step, Advance 10 and Reset; readouts
+  show the frame, phase, round, round wins, health, timer and result, and a log lists the match
+  events (`time-up` included) and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless in
   `apps/studio/tests/match-session.test.ts`.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
