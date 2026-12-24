@@ -23,6 +23,32 @@ All identifiers are lowercase ASCII kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), stabl
 Packages: `@mortal-doctrine/character-<id>` in `characters/<id>/`,
 `@mortal-doctrine/arena-<id>` in `arenas/<id>/` **(implemented in the boundary checker)**.
 
+## Content rules
+
+Decided by the owner on 2026-12-23 for every character, arena and other piece of content. The
+fighter designs in [`docs/characters/`](characters/bishop.md) each end with a check against
+these rules.
+
+- **Invented archetypes only.** A fighter is an invented archetype, never a real or sacred
+  person. No prophet, deity, saint, or named historical or living figure is depicted, as a
+  fighter or anywhere else in the game (arenas, effects, text).
+- **No scripture text** is shown, and no calligraphy of sacred text.
+- **No sacred object is damaged, desecrated or used as a weapon.** This includes what a fighter
+  wears: a ceremonial or devotional garment or object (a mitre, a robe, a ritual hat or skirt, a
+  ring of office) is costume only and is never a striking surface, and no liturgical or
+  devotional object (a staff of office, a censer, prayer beads, a book, a vessel) is a weapon.
+  Every weapon is a separate prop that is not sacred and that satirises the institution or a
+  human foible. Unarmed strikes with the body are allowed. The rule is applied identically to
+  every fighter.
+- **No ethnic or national stereotypes.**
+- **No terrorism or extremism imagery.**
+- **The same kind and the same degree of satire for every fighter,** aimed at institutions and
+  human foibles, never at believers as people. A design says what its satire targets and how it
+  was compared with the other fighters'.
+- **Every character has a home arena.** The Bishop's is the church (M4.14, #590); the Dervish's
+  is the mosque (#593, after M4). A character package never names its arena, because content
+  packages do not depend on each other: the pairing is the app's knowledge.
+
 ## Coordinates and units
 
 | Topic            | Convention                                                                                                                                                                                                                                                                                                                                                                                                     |

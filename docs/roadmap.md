@@ -191,6 +191,42 @@ and is posed by `poseFor` and `createPresenter` over every bone, with no engine 
 frame budget with package-loaded fighters is in
 [development.md](development.md#m3-integration-2026-12-22-combat-sandbox).
 
+## M4 backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1 to M3. This table only maps planning ids to tickets.
+
+#593 (Mosque arena, the Muslim fighter's home) follows M4 and is not part of its acceptance.
+
+| ID    | orch | Ticket                                                             | Priority | Depends on     | Layer(s)                 |
+| ----- | ---- | ------------------------------------------------------------------ | -------- | -------------- | ------------------------ |
+| M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter              | P1       | —              | docs                     |
+| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match                | P1       | —              | simulation               |
+| M4.03 | #579 | Round timer and time-out                                           | P1       | 02             | simulation               |
+| M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses    | P1       | 02, 03         | presentation             |
+| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art        | P1       | —              | presentation (+ content) |
+| M4.06 | #582 | Content art script for any character or arena                      | P1       | —              | tooling                  |
+| M4.07 | #583 | Game flow: title, character select, match, result, rematch         | P1       | 04             | application              |
+| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence  | P1       | 01             | content                  |
+| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips              | P1       | 08, 06         | content                  |
+| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art | P1       | 09, 05, 04     | content                  |
+| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence     | P1       | 01             | content                  |
+| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                 | P1       | 11, 06         | content                  |
+| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art    | P1       | 12, 05, 04     | content                  |
+| M4.14 | #590 | Church arena: the Christian fighter's home                         | P1       | —              | content                  |
+| M4.15 | #591 | The game plays the two fighters in the church                      | P1       | 07, 10, 13, 14 | application              |
+| M4.16 | #592 | M4 integration and acceptance                                      | P1       | 01–15          | application              |
+
+Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
+Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
+must land before 10 and 13.
+
+M4.01 as written ([the Bishop](characters/bishop.md), [the Dervish](characters/dervish.md)): the
+Christian fighter is `bishop` (A4: the mode `testament`) and the Muslim fighter is `dervish` (A4:
+the counter `whirl` and the timed mode `trance`). Both designs fit `fighterCombatDataSchema` as
+it is. Two follow-ups were logged for a person to decide: #599 (show named state in a match) and
+#600 (a crouching normal cannot cancel into a standing special).
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the
@@ -389,6 +425,13 @@ are requirements on the character format and the Character Lab, not a backlog.
   section. Each initial fighter needs evidence of at least two
   meaningfully different, potentially competitive playstyles. Actual competitive viability is a
   playtesting question; automated tests cannot establish it.
+- **M4, owner decisions of 2026-12-23.** The two M4 fighters are a Christian and a Muslim
+  fighter, designed in [docs/characters/](characters/bishop.md) (M4.01). The M4 arena is a
+  church, the Christian fighter's home. Every character has a home arena; the Muslim fighter's,
+  a mosque (#593), comes after M4. Match rules are the genre's standard set: first to two rounds,
+  a 99-second timer. The content rules for the satire are
+  [Content rules](content-conventions.md#content-rules). The tickets are in the
+  [M4 backlog](#m4-backlog).
 - **M5 and later balance tooling** includes combo graph exploration, resource efficiency, move
   utilization, strategy diversity, replay analysis and scripted opponent comparisons. Automated
   analysis identifies potential dominant strategies and balance problems; it does not claim to
