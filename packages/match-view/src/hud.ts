@@ -18,9 +18,9 @@ const MARKER = { y: 48, radius: 5, step: 14 } as const;
 const ANNOUNCEMENT_Y = 104;
 // A dark plate behind the timer and the announcement, so their fill reads at least 4.5:1 over
 // any arena (a light fixture behind the stage centre too). Sized from the monospace text without
-// measuring it (headless runs have no canvas): `advance` em per character, `line` em high, plus
+// measuring it (headless runs have no canvas): `advance` em per character, one em high, plus
 // the casing stroke and this padding. ponytail: an estimate; a font wider than 0.62 em overhangs.
-const PLATE = { alpha: 0.9, advance: 0.62, line: 1, padX: 6, padY: 2 } as const;
+const PLATE = { alpha: 0.9, advance: 0.62, padX: 6, padY: 2 } as const;
 const COLOURS = { back: '#1c1a22', trail: '#d9534f', health: '#e8c547', frame: '#f2efe6' } as const;
 /** Resource fills by data position, repeating: a light and a dark hue. */
 const RESOURCE_COLOURS = ['#8fe0ff', '#9b5de5'] as const;
@@ -211,7 +211,7 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
       ] as const) {
         if (!text.visible) continue;
         const width = text.text.length * fontSize * PLATE.advance + stroke.width;
-        const height = fontSize * PLATE.line + stroke.width;
+        const height = fontSize + stroke.width;
         plates
           .rect(
             text.x - width / 2 - PLATE.padX,
