@@ -515,15 +515,7 @@ const TIME_OUT_LOSS: ClipData = defineClip('time-out-loss', 20, {
 });
 /** One held pose: knocked out (`down` with `ko`), lying on the back as `down` does, face blank. */
 const KNOCKED_OUT: ClipData = defineClip('ko', 1, {
-  bones: {
-    hips: {
-      translation: [key(0, LYING.hips.translation)],
-      rotation: [key(0, LYING.hips.rotation)],
-    },
-    head: { rotation: [key(0, 20)] },
-    'upper-arm-left': { rotation: [key(0, LYING['upper-arm-left'])] },
-    'upper-arm-right': { rotation: [key(0, LYING['upper-arm-right'])] },
-  },
+  bones: { ...KNOCKED_DOWN.bones, head: { rotation: [key(0, 20)] } },
 });
 
 /**
