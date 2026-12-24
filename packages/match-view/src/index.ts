@@ -10,7 +10,7 @@ export {
   STAGE_DEFAULTS,
   toneAudio,
 } from './defaults';
-export { matchCues, matchEffects } from './presentation';
+export { matchEffects } from './presentation';
 export { createPresenter, type DrawFrame, type PresenterOptions, type Tick } from './presenter';
 export { createTickSource, type TickSource } from './ticks';
 export {
@@ -37,11 +37,8 @@ export {
   fullCharacterDefinitionSchema,
   loadCharacter,
   ownPresentation,
-  PRESENTATION_EVENTS,
   sessionOptions,
   type CharacterPresentation,
   type FullCharacterDefinitionData,
   type LoadedCharacter,
-  type PresentationEvent,
-  type PresentationTargets,
 } from './character';

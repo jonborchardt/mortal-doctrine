@@ -44,8 +44,8 @@ const clipsSchema = z
   .readonly();
 
 /** The event types a character can map to its own effects and cues. */
-export const PRESENTATION_EVENTS = ['hit', 'block', 'move-start', 'projectile-spawn'] as const;
-export type PresentationEvent = (typeof PRESENTATION_EVENTS)[number];
+const PRESENTATION_EVENTS = ['hit', 'block', 'move-start', 'projectile-spawn'] as const;
+type PresentationEvent = (typeof PRESENTATION_EVENTS)[number];
 
 /** What one event shows and plays: an effect (with its offset, in sub-units) and a cue, by id. */
 const targetSchema = z
@@ -57,7 +57,7 @@ const targetSchema = z
   .readonly();
 const targetsSchema = z.partialRecord(z.enum(PRESENTATION_EVENTS), targetSchema).readonly();
 /** A character's targets by event type. */
-export type PresentationTargets = z.infer<typeof targetsSchema>;
+type PresentationTargets = z.infer<typeof targetsSchema>;
 
 /**
  * The full character definition: the simulation base schema with `presentation` required: `rig`
