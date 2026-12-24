@@ -31,8 +31,9 @@ gameplay plane.
 - **Readability.** Every colour has a relative luminance under 0.075, so each debug overlay
   outline colour (`BOX_COLOURS`) reaches at least 3:1 on the arena without its dark casing and the
   HUD text reaches 4.5:1. `e2e/studio-arena.spec.ts` measures this on a grid of canvas points at
-  the left, centre and right of the arena (lowest measured: outlines 3.59:1, HUD text 7.97:1).
-  The candle flames are dim for this reason.
+  the left, centre and right of the arena (lowest measured: outlines 3.66:1, HUD text 8.15:1).
+  The candle flames are dim for this reason. The glass, which runs behind the fighters, is tinted
+  grey: each lozenge colour has an HSV saturation under 0.25, like the stone around it.
 - **"Foreground" props.** The near pillar edges and candle stands are images of the `floor` layer
   (parallax 1) placed outside the gameplay walls (x < 0 and x > 96000, inside the visual bounds).
   No fighter can stand there and fighters are drawn after the arena, so they never hide one. A

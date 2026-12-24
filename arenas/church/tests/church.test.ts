@@ -110,7 +110,9 @@ describe('church arena', () => {
         expect(floorMin.x, `floor left, centre ${centre}`).toBeLessThanOrEqual(0);
         expect(floorMin.y, `floor top, centre ${centre}`).toBeLessThanOrEqual(groundY);
         expect(floorMax.x, `floor right, centre ${centre}`).toBeGreaterThanOrEqual(viewport.width);
-        expect(floorMax.y, `floor bottom`).toBeGreaterThanOrEqual(viewport.height);
+        expect(floorMax.y, `floor bottom, centre ${centre}`).toBeGreaterThanOrEqual(
+          viewport.height,
+        );
       }
     },
   );

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { arenaCanvas, countPixels, expectColours, type Rgb } from './canvas';
 import {
   expectArrowKeysDoNotScroll,
@@ -227,6 +227,44 @@ test('combat sandbox toggles the combat boxes while paused at rest', async ({ pa
   expect(errors).toEqual([]);
 });
 
+/** The few browser APIs the contrast reading uses (e2e code is typed without the DOM lib). */
+interface StyleBrowser {
+  getComputedStyle(element: unknown): { color: string; backgroundColor: string };
+  OffscreenCanvas: new (
+    width: number,
+    height: number,
+  ) => {
+    getContext(type: '2d'): {
+      fillStyle: string;
+      fillRect(x: number, y: number, w: number, h: number): void;
+      getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+    } | null;
+  };
+}
+
+/** The WCAG contrast of an element's computed text colour against its own background colour. */
+const labelContrast = (control: Locator) =>
+  control.evaluate((element: unknown) => {
+    const browser = globalThis as unknown as StyleBrowser;
+    const context = new browser.OffscreenCanvas(1, 1).getContext('2d');
+    if (!context) throw new Error('No 2D context');
+    // Any CSS colour syntax (the theme's are oklch), read back as sRGB bytes.
+    const luminance = (colour: string) => {
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0] = [...context.getImageData(0, 0, 1, 1).data].map((byte) => {
+        const c = byte / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const style = browser.getComputedStyle(element);
+    const [low = 0, high = 0] = [luminance(style.color), luminance(style.backgroundColor)].sort(
+      (x, y) => x - y,
+    );
+    return (high + 0.05) / (low + 0.05);
+  });
+
 test('church arena: loads from its package and draws behind the fighters, boxes and HUD', async ({
   page,
   request,
@@ -251,6 +289,11 @@ test('church arena: loads from its package and draws behind the fighters, boxes 
   await expect(church).toBeFocused();
   await expect(button(page, 'Placeholder')).toHaveAttribute('aria-pressed', 'false');
   await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  // The unpressed arena button's label keeps 4.5:1 on its hover background (WCAG 1.4.3).
+  await button(page, 'Placeholder').hover();
+  await expect.poll(() => labelContrast(button(page, 'Placeholder'))).toBeGreaterThanOrEqual(4.5);
+  await expect.poll(() => labelContrast(church)).toBeGreaterThanOrEqual(4.5);
+  await page.mouse.move(0, 0);
   await expect(page.getByTestId('arena')).toHaveAttribute(
     'aria-label',
     'Two mannequin fighters in the church arena',

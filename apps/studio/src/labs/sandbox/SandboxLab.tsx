@@ -270,6 +270,8 @@ export function SandboxLab() {
           for (const capture of captures) capture.dispose();
           audio.dispose();
           actionsRef.current = null;
+          // The next stage writes its own values with its first frame.
+          for (const element of readouts.values()) element.textContent = '';
         };
       })
       .catch((cause: unknown) => {
@@ -352,13 +354,15 @@ export function SandboxLab() {
           <button
             key={id}
             type="button"
-            className={pressableClass}
+            // A light label: the group's grey one is under 4.5:1 on the hover background.
+            className={`${pressableClass} text-neutral-100`}
             aria-pressed={arenaId === id}
             onClick={() => {
               if (id === arenaId) return;
               // A new stage and a new match: every control returns to its state on load.
               setArenaId(id);
               setReady(false);
+              setError(null);
               setPaused(false);
               setBoxes(false);
               setP2Source('device');
@@ -600,11 +604,11 @@ export function SandboxLab() {
         The full combat composition from the production packages, as on the game screen: a
         fighter&apos;s health refills when the combo against it ends, so play never stops. Arena
         draws the placeholder arena or the church (the same rules and bounds) and starts a new
-        match. Pause, then Step runs one tick with the keys held at that moment and Advance 10 runs
-        ten such ticks. Reset returns both fighters to their start positions at full health; Reset
-        left corner and Reset right corner then walk both to that wall. Combat boxes draws each
-        fighter&apos;s pushbox (grey), hurtboxes (blue), active hitboxes (red) and active throw
-        boxes (pink).
+        match, which clears the Player 2 recording. Pause, then Step runs one tick with the keys
+        held at that moment and Advance 10 runs ten such ticks. Reset returns both fighters to their
+        start positions at full health; Reset left corner and Reset right corner then walk both to
+        that wall. Combat boxes draws each fighter&apos;s pushbox (grey), hurtboxes (blue), active
+        hitboxes (red) and active throw boxes (pink).
       </p>
       <p className="text-sm text-neutral-400">
         Training: a Player 2 dummy replaces player 2&apos;s keys and pad. Block all holds back while
@@ -632,6 +636,11 @@ export function SandboxLab() {
         adds 1, a blocked lunge subtracts 1) as value/max, and stance (neutral, or fury with the
         ticks left for 90 ticks after an overhead starts; hitstop does not count).
       </p>
+      {!ready && !error && (
+        <p role="status" className="text-sm text-neutral-400">
+          Loading the {arenaLabel.toLowerCase()} arena…
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-red-400">
           Sandbox failed: {error}

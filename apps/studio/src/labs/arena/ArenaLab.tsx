@@ -126,6 +126,8 @@ export function ArenaLab() {
           unsubscribe();
           renderer.destroy();
           actionsRef.current = null;
+          // The next session writes its own values with its first frame.
+          for (const element of readouts.values()) element.textContent = '';
         };
       })
       .catch((cause: unknown) => {
@@ -175,6 +177,7 @@ export function ArenaLab() {
                 // A new session: paused at frame 0, no pan, every layer shown.
                 setArenaId(id);
                 setReady(false);
+                setError(null);
                 setPaused(true);
                 setPan('hold');
               }}
@@ -277,7 +280,16 @@ export function ArenaLab() {
         factor (0 is fixed on screen, 1 moves with the ground). Fighters are not drawn. While
         paused, Step advances one frame.
       </p>
-      {error && <p className="text-red-400">Arena failed: {error}</p>}
+      {!ready && !error && (
+        <p role="status" className="text-sm text-neutral-400">
+          Loading the {label.toLowerCase()} arena…
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-red-400">
+          Arena failed: {error}
+        </p>
+      )}
     </section>
   );
 }
