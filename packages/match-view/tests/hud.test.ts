@@ -590,6 +590,21 @@ describe('createHud: names and the match (M4.04)', () => {
             .filter(({ action }) => action === 'circle')
             .map(({ data }) => [...data.slice(0, 3), instruction.data.style.color]),
     );
+  /** The timer's and the announcement's plates: each filled rectangle the plate graphics drew. */
+  const plates = (hud: Hud) =>
+    (text(hud, 'match-plates') as unknown as Graphics).context.instructions.map((instruction) => {
+      const { style, path } = instruction.data as {
+        style: { color: number; alpha: number };
+        path: { instructions: { action: string; data: number[] }[] };
+      };
+      const [x, y, w, h] = path.instructions.find(({ action }) => action === 'rect')!.data as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      return { action: instruction.action, color: style.color, alpha: style.alpha, x, y, w, h };
+    });
   const HEALTH = 0xe8c547;
   const BACK = 0x1c1a22;
 
@@ -712,20 +727,7 @@ describe('createHud: names and the match (M4.04)', () => {
     }
     // The timer and the announcement sit on a dark plate covering their bounds; the fill reads
     // at least 4.5:1 against the plate even composited over white (an arena's light fixture).
-    const plates = text(hud, 'match-plates') as unknown as Graphics;
-    const drawn = plates.context.instructions.map((instruction) => {
-      const { style, path } = instruction.data as {
-        style: { color: number; alpha: number };
-        path: { instructions: { action: string; data: number[] }[] };
-      };
-      const [x, y, w, h] = path.instructions.find(({ action }) => action === 'rect')!.data as [
-        number,
-        number,
-        number,
-        number,
-      ];
-      return { action: instruction.action, color: style.color, alpha: style.alpha, x, y, w, h };
-    });
+    const drawn = plates(hud);
     expect(drawn).toHaveLength(2);
     ['timer', 'announcement'].forEach((label, index) => {
       const shown = text(hud, label)!;
@@ -753,12 +755,7 @@ describe('createHud: names and the match (M4.04)', () => {
     const hud = createHud(960);
     const widths = (state: SimulationState) => {
       hud.update(drawFrame(state));
-      return (text(hud, 'match-plates') as unknown as Graphics).context.instructions.map(
-        (instruction) =>
-          (
-            instruction.data as { path: { instructions: { action: string; data: number[] }[] } }
-          ).path.instructions.find(({ action }) => action === 'rect')!.data[2],
-      );
+      return plates(hud).map((plate) => plate.w);
     };
     const [, roundOne] = widths(MATCH);
     const [, won] = widths(WON);
