@@ -130,93 +130,96 @@ export function SkeletonLab() {
         </select>
       </div>
       <div className="flex flex-wrap items-start gap-6">
-        {/* World space is y-up; the view flips y. */}
-        <svg
-          role="img"
-          aria-label={`${rig.id} rig debug view`}
-          aria-describedby="skeleton-anchor-list skeleton-slot-list"
-          data-testid="skeleton-view"
-          viewBox="-130 -195 260 210"
-          className="w-[36rem] max-w-full rounded border border-neutral-800 bg-neutral-950"
-        >
-          <line x1={-130} y1={0} x2={130} y2={0} stroke="#404040" strokeWidth={0.5} />
-          {result.bones.map(({ id, transform }) => {
-            const tip = apply(transform, { x: boneOf(id).length, y: 0 });
-            return (
-              <g key={id} data-bone={id}>
-                <title>{`bone ${id}`}</title>
-                <line
-                  x1={transform.tx}
-                  y1={-transform.ty}
-                  x2={tip.x}
-                  y2={-tip.y}
-                  stroke="#e5e5e5"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                />
-                <circle
-                  cx={transform.tx}
-                  cy={-transform.ty}
-                  r={2}
-                  fill="#171717"
-                  stroke="#e5e5e5"
-                />
-              </g>
-            );
-          })}
-          {result.slots.map(({ id, bone, attachment, transform }) => {
-            // Drawn three quarters of the way along the slot's bone: clear of the joints at both
-            // ends, and its label clears whatever is attached at the bone's middle.
-            const at = apply(transform, { x: boneOf(bone).length * 0.75, y: 0 });
-            // Slot labels sit below the marker; anchor labels sit level with theirs (or above or
-            // below it on the centre line), so the two do not share a spot.
-            const side = sideOf(at.x) || 1;
-            return (
-              <g key={id} data-slot={id}>
-                <title>{`slot ${id}: ${attachment ?? 'none'}`}</title>
-                <rect
-                  x={at.x - 2.5}
-                  y={-at.y - 2.5}
-                  width={5}
-                  height={5}
-                  fill={attachment === null ? 'none' : '#38bdf8'}
-                  stroke="#38bdf8"
-                />
-                <text
-                  x={at.x + side * 4}
-                  y={-at.y + 6.5}
-                  textAnchor={TEXT_ANCHOR[side]}
-                  fontSize={LABEL_SIZE}
-                  fill="#38bdf8"
-                  {...HALO}
-                >
-                  {attachment ?? `${id}: none`}
-                </text>
-              </g>
-            );
-          })}
-          {result.anchors.map(({ id, position }) => {
-            const side = sideOf(position.x);
-            // On the centre line: above the marker, or below it at ground level and under.
-            const dy = side !== 0 ? 1.6 : position.y > 0.5 ? -4 : 7;
-            return (
-              <g key={id} data-anchor={id}>
-                <title>{`anchor ${id}`}</title>
-                <circle cx={position.x} cy={-position.y} r={2} fill="#facc15" />
-                <text
-                  x={position.x + side * 8}
-                  y={-position.y + dy}
-                  textAnchor={TEXT_ANCHOR[side]}
-                  fontSize={LABEL_SIZE}
-                  fill="#facc15"
-                  {...HALO}
-                >
-                  {id}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+        <figure className="w-[36rem] max-w-full space-y-1">
+          <figcaption className="text-sm text-neutral-400">Bone view (debug)</figcaption>
+          {/* World space is y-up; the view flips y. */}
+          <svg
+            role="img"
+            aria-label={`${rig.id} rig debug view`}
+            aria-describedby="skeleton-anchor-list skeleton-slot-list"
+            data-testid="skeleton-view"
+            viewBox="-130 -195 260 210"
+            className="w-full rounded border border-neutral-800 bg-neutral-950"
+          >
+            <line x1={-130} y1={0} x2={130} y2={0} stroke="#404040" strokeWidth={0.5} />
+            {result.bones.map(({ id, transform }) => {
+              const tip = apply(transform, { x: boneOf(id).length, y: 0 });
+              return (
+                <g key={id} data-bone={id}>
+                  <title>{`bone ${id}`}</title>
+                  <line
+                    x1={transform.tx}
+                    y1={-transform.ty}
+                    x2={tip.x}
+                    y2={-tip.y}
+                    stroke="#e5e5e5"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                  />
+                  <circle
+                    cx={transform.tx}
+                    cy={-transform.ty}
+                    r={2}
+                    fill="#171717"
+                    stroke="#e5e5e5"
+                  />
+                </g>
+              );
+            })}
+            {result.slots.map(({ id, bone, attachment, transform }) => {
+              // Drawn three quarters of the way along the slot's bone: clear of the joints at both
+              // ends, and its label clears whatever is attached at the bone's middle.
+              const at = apply(transform, { x: boneOf(bone).length * 0.75, y: 0 });
+              // Slot labels sit below the marker; anchor labels sit level with theirs (or above or
+              // below it on the centre line), so the two do not share a spot.
+              const side = sideOf(at.x) || 1;
+              return (
+                <g key={id} data-slot={id}>
+                  <title>{`slot ${id}: ${attachment ?? 'none'}`}</title>
+                  <rect
+                    x={at.x - 2.5}
+                    y={-at.y - 2.5}
+                    width={5}
+                    height={5}
+                    fill={attachment === null ? 'none' : '#38bdf8'}
+                    stroke="#38bdf8"
+                  />
+                  <text
+                    x={at.x + side * 4}
+                    y={-at.y + 6.5}
+                    textAnchor={TEXT_ANCHOR[side]}
+                    fontSize={LABEL_SIZE}
+                    fill="#38bdf8"
+                    {...HALO}
+                  >
+                    {attachment ?? `${id}: none`}
+                  </text>
+                </g>
+              );
+            })}
+            {result.anchors.map(({ id, position }) => {
+              const side = sideOf(position.x);
+              // On the centre line: above the marker, or below it at ground level and under.
+              const dy = side !== 0 ? 1.6 : position.y > 0.5 ? -4 : 7;
+              return (
+                <g key={id} data-anchor={id}>
+                  <title>{`anchor ${id}`}</title>
+                  <circle cx={position.x} cy={-position.y} r={2} fill="#facc15" />
+                  <text
+                    x={position.x + side * 8}
+                    y={-position.y + dy}
+                    textAnchor={TEXT_ANCHOR[side]}
+                    fontSize={LABEL_SIZE}
+                    fill="#facc15"
+                    {...HALO}
+                  >
+                    {id}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </figure>
         <SkeletonCanvas rig={rig} meshes={meshes} pose={pose} facing={facing} />
         <div className="space-y-4">
           <section aria-labelledby="skeleton-anchors">
