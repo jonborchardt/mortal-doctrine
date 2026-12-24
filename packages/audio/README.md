@@ -8,7 +8,7 @@ and music buses.
 
 **Non-goals:** music systems or adaptive music, spatial or panned audio, settings persistence,
 production sounds, queueing events that arrive while locked, matching on event fields other than
-`type`, wiring into `apps/game` (M1.18). It never writes simulation state.
+`type`. It never writes simulation state.
 
 ## API
 

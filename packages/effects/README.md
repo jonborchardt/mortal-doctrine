@@ -11,7 +11,7 @@ observe it. It never reads a clock or `Math.random`.
 
 **Non-goals:** camera shake (`camera`), audio (`audio`), textured or art assets, manifest loading,
 character content, pooling, blend modes, screen-space or HUD effects, matching on event fields
-other than `type`, rollback, wiring into `apps/game` (M1.18).
+other than `type`, rollback.
 
 ## API
 
@@ -85,4 +85,5 @@ renderer.onFrame((elapsedMs) => {
 - **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit`
   and `block`, `view`) from `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
-- **Used by** the Studio Effects Lab (`/labs/effects`). Not wired into `apps/game` yet.
+- **Used by** the Studio Effects Lab (`/labs/effects`) and `@mortal-doctrine/match-view`,
+  through which `apps/game` and the Studio labs draw the match.
