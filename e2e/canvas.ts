@@ -77,6 +77,11 @@ export async function countPixels(page: Page, colour: Rgb): Promise<number> {
   return (await readCanvas(page, [], colour)).count;
 }
 
+/** The colours at logical canvas points, read once (for a canvas that is not changing). */
+export async function sampleColours(page: Page, points: readonly Point[]): Promise<Rgb[]> {
+  return (await readCanvas(page, points)).colours;
+}
+
 /**
  * Budget for the whole colour poll. One sample (attribute read, element screenshot with its
  * stability wait, PNG sent into the page and decoded there) took over 5 s on a starved runner

@@ -17,6 +17,7 @@ import {
 } from '@mortal-doctrine/match-view/testing';
 import { TICK_MS, type InputFrame } from '@mortal-doctrine/sim-core';
 import { createSimulationRunner } from '@mortal-doctrine/simulation';
+import { LAB_ARENA_IDS, LAB_ARENAS, type LabArenaId } from '../arenas';
 import { CHARACTERS, characterPose, PLAYGROUND_SESSION } from '../fighters';
 import { createDummy, walkToCorner, type DummyBehaviour } from './dummy';
 import { createReadouts, foldReadouts, readoutTexts } from './readouts';
@@ -67,6 +68,8 @@ export function SandboxLab() {
   const rootRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<Actions | null>(null);
+  const [arenaId, setArenaId] = useState<LabArenaId>('placeholder');
+  const { label: arenaLabel, arena, manifest: arenaManifest } = LAB_ARENAS[arenaId];
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const [boxes, setBoxes] = useState(false);
@@ -80,7 +83,12 @@ export function SandboxLab() {
     if (!host || !root) return;
     let disposed = false;
     let teardown = () => {};
-    const mount = mountMatchStage(host, { ...STAGE, characters: CHARACTERS });
+    const mount = mountMatchStage(host, {
+      ...STAGE,
+      arena,
+      arenaManifest,
+      characters: CHARACTERS,
+    });
 
     mount.ready
       .then((stage) => {
@@ -274,7 +282,7 @@ export function SandboxLab() {
       teardown();
       mount.dispose();
     };
-  }, []);
+  }, [arena, arenaManifest]);
 
   const buttonClass =
     'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
@@ -331,6 +339,35 @@ export function SandboxLab() {
         >
           Combat boxes
         </button>
+      </div>
+      <div
+        role="group"
+        aria-label="Arena"
+        className="flex flex-wrap items-center gap-2 text-sm text-neutral-400"
+      >
+        <span>Arena</span>
+        {/* Buttons, like the dummy's. Never disabled: the pressed one keeps keyboard focus while
+            the new stage loads. */}
+        {LAB_ARENA_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={pressableClass}
+            aria-pressed={arenaId === id}
+            onClick={() => {
+              if (id === arenaId) return;
+              // A new stage and a new match: every control returns to its state on load.
+              setArenaId(id);
+              setReady(false);
+              setPaused(false);
+              setBoxes(false);
+              setP2Source('device');
+              setRecording(false);
+            }}
+          >
+            {LAB_ARENAS[id].label}
+          </button>
+        ))}
       </div>
       <div
         role="group"
@@ -427,7 +464,7 @@ export function SandboxLab() {
         ref={hostRef}
         data-testid="arena"
         role="img"
-        aria-label="Two mannequin fighters in the placeholder arena"
+        aria-label={`Two mannequin fighters in the ${arenaLabel.toLowerCase()} arena`}
         aria-describedby="sandbox-diagnostics"
         className="w-full max-w-[960px]"
       />
@@ -561,10 +598,11 @@ export function SandboxLab() {
       </div>
       <p className="text-sm text-neutral-400">
         The full combat composition from the production packages, as on the game screen: a
-        fighter&apos;s health refills when the combo against it ends, so play never stops. Pause,
-        then Step runs one tick with the keys held at that moment and Advance 10 runs ten such
-        ticks. Reset returns both fighters to their start positions at full health; Reset left
-        corner and Reset right corner then walk both to that wall. Combat boxes draws each
+        fighter&apos;s health refills when the combo against it ends, so play never stops. Arena
+        draws the placeholder arena or the church (the same rules and bounds) and starts a new
+        match. Pause, then Step runs one tick with the keys held at that moment and Advance 10 runs
+        ten such ticks. Reset returns both fighters to their start positions at full health; Reset
+        left corner and Reset right corner then walk both to that wall. Combat boxes draws each
         fighter&apos;s pushbox (grey), hurtboxes (blue), active hitboxes (red) and active throw
         boxes (pink).
       </p>

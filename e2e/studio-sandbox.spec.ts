@@ -227,6 +227,70 @@ test('combat sandbox toggles the combat boxes while paused at rest', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('church arena: loads from its package and draws behind the fighters, boxes and HUD', async ({
+  page,
+  request,
+  baseURL,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const requested: string[] = [];
+  page.on('request', (sent) => requested.push(sent.url()));
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`HTTP ${response.status()}: ${response.url()}`);
+  });
+  const canvas = arenaCanvas(page);
+  await openLab(page);
+  await expect(button(page, 'Placeholder')).toHaveAttribute('aria-pressed', 'true');
+  expect(requested.filter((url) => url.includes('/content/arena-church/'))).toEqual([]);
+
+  // Choosing the church builds a new stage and a new, running match; the button keeps focus.
+  const church = button(page, 'Church');
+  await church.click();
+  await expect(church).toHaveAttribute('aria-pressed', 'true');
+  await expect(church).toBeFocused();
+  await expect(button(page, 'Placeholder')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByTestId('arena')).toHaveAttribute(
+    'aria-label',
+    'Two mannequin fighters in the church arena',
+  );
+  await expect(canvas).toHaveCount(1);
+  await expectFixture(page);
+  await expectColours(page, BOTH_MANNEQUINS);
+
+  // The stage loaded the church manifest and every texture it names.
+  const manifestUrl = new URL('/content/arena-church/manifest.json', baseURL).href;
+  expect(requested).toContain(manifestUrl);
+  const manifest = (await (await request.get(manifestUrl)).json()) as {
+    textures: Record<string, string>;
+  };
+  for (const path of Object.values(manifest.textures)) {
+    expect(requested, path).toContain(new URL(path, manifestUrl).href);
+  }
+
+  // Review evidence: both mannequins, the combat boxes and the HUD on the church, at the left
+  // wall, the start positions and the right wall.
+  await pause(page);
+  const boxes = button(page, 'Combat boxes');
+  await boxes.click();
+  await expect(boxes).toHaveAttribute('aria-pressed', 'true');
+  const shots = [
+    ['left', 'Reset left corner', '3000', '9000'],
+    ['centre', 'Reset', '24000', '72000'],
+    ['right', 'Reset right corner', '87000', '93000'],
+  ] as const;
+  for (const [name, reset, p1, p2] of shots) {
+    await button(page, reset).click();
+    await expectReadouts(page, { 'p1-x': p1, 'p2-x': p2, 'p1-health': '1.000' });
+    // The pushbox outlines are drawn: the reset frame is on the canvas.
+    await expect.poll(() => countPixels(page, [0xb8, 0xb0, 0xc8])).toBeGreaterThan(100);
+    await canvas.screenshot({ path: testInfo.outputPath(`sandbox-church-${name}.png`) });
+  }
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('combat sandbox survives leaving and comes back running from the fixture', async ({
   page,
 }) => {

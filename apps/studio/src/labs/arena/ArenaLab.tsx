@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { createArenaRenderable, parseArena } from '@mortal-doctrine/arena';
-import { PLACEHOLDER_ARENA } from '@mortal-doctrine/arena/testing';
+import { createArenaRenderable } from '@mortal-doctrine/arena';
 import { createCamera, visibleSpan, type CameraConfig } from '@mortal-doctrine/camera';
 import { FIXTURE_CAMERA_CONFIG } from '@mortal-doctrine/camera/testing';
 import { createArenaRenderer, loadTextureManifest } from '@mortal-doctrine/renderer';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createSimulationRunner } from '@mortal-doctrine/simulation';
+import { LAB_ARENA_IDS, LAB_ARENAS, type LabArenaId } from '../arenas';
 
-const MANIFEST = '/fixtures/arena/manifest.json';
-const ARENA = parseArena(PLACEHOLDER_ARENA);
-// The arena supplies the visual bounds. No shake: a fighter reaching a wall must not move the view.
-const CONFIG: CameraConfig = { ...FIXTURE_CAMERA_CONFIG, bounds: ARENA.visualBounds, shake: {} };
+// No shake: a fighter reaching a wall must not move the view.
+const CONFIG: CameraConfig = { ...FIXTURE_CAMERA_CONFIG, shake: {} };
 const { viewport } = CONFIG;
 
 // Both fighters hold the same direction, so the camera pans with their midpoint.
@@ -38,6 +36,8 @@ export function ArenaLab() {
   // Tail of the sessions so far: the manifest's URLs have one owner at a time, so a session
   // starts only after the previous one was torn down (StrictMode mounts twice).
   const sessions = useRef<Promise<void>>(Promise.resolve());
+  const [arenaId, setArenaId] = useState<LabArenaId>('placeholder');
+  const { label, arena: data, manifest } = LAB_ARENAS[arenaId];
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(true);
   const [pan, setPan] = useState<Pan>('hold');
@@ -57,9 +57,9 @@ export function ArenaLab() {
         const renderer = await createArenaRenderer(host, { ...viewport, placeholders: false });
         teardown = () => renderer.destroy();
         if (disposed) return teardown();
-        const textures = await loadTextureManifest(MANIFEST);
+        const textures = await loadTextureManifest(manifest);
         const arena = createArenaRenderable({
-          arena: ARENA,
+          arena: data,
           textures,
           viewportWidth: viewport.width,
         });
@@ -74,7 +74,8 @@ export function ArenaLab() {
         const load = () => {
           runner = createSimulationRunner();
           runner.pause();
-          camera = createCamera(CONFIG);
+          // The arena supplies the visual bounds.
+          camera = createCamera({ ...CONFIG, bounds: data.visualBounds });
           inputs = PANS.hold.inputs;
         };
         load();
@@ -136,7 +137,7 @@ export function ArenaLab() {
       disposed = true;
       teardown();
     };
-  }, []);
+  }, [data, manifest]);
 
   // Event handlers only: refs must not be read during render.
   const act = (action: (actions: Actions) => void) => {
@@ -161,6 +162,27 @@ export function ArenaLab() {
           Frame <span data-testid="arena-frame" data-readout="frame" />
         </span>
       </header>
+      <fieldset className="flex items-center gap-2 text-sm text-neutral-400">
+        <legend className="float-left pr-2">Arena</legend>
+        {/* Never disabled: the chosen radio keeps keyboard focus while the new arena loads. */}
+        {LAB_ARENA_IDS.map((id) => (
+          <label key={id} className="flex items-center gap-1">
+            <input
+              type="radio"
+              name="arena-choice"
+              checked={arenaId === id}
+              onChange={() => {
+                // A new session: paused at frame 0, no pan, every layer shown.
+                setArenaId(id);
+                setReady(false);
+                setPaused(true);
+                setPan('hold');
+              }}
+            />
+            {LAB_ARENAS[id].label}
+          </label>
+        ))}
+      </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <fieldset className="flex items-center gap-2 text-sm text-neutral-400">
           <legend className="float-left pr-2">Pan</legend>
@@ -215,8 +237,8 @@ export function ArenaLab() {
       </div>
       <fieldset className="flex flex-wrap items-center gap-3 text-sm text-neutral-400">
         <legend className="float-left pr-2">Layers (back to front)</legend>
-        {ARENA.layers.map(({ id, parallax }) => (
-          <label key={id} className="flex items-center gap-1">
+        {data.layers.map(({ id, parallax }) => (
+          <label key={`${arenaId}-${id}`} className="flex items-center gap-1">
             <input
               type="checkbox"
               defaultChecked
@@ -233,7 +255,7 @@ export function ArenaLab() {
         ref={hostRef}
         data-testid="arena"
         role="img"
-        aria-label="Placeholder arena through the camera"
+        aria-label={`${label} arena through the camera`}
         aria-describedby="arena-diagnostics"
         className="w-full max-w-[960px]"
       />
@@ -249,10 +271,11 @@ export function ArenaLab() {
         {readout('Fighter midpoint', 'midpoint')}
       </dl>
       <p className="text-sm text-neutral-400">
-        The placeholder arena fixture drawn by the production arena renderable. Pan makes both
-        fighters walk through production <code>step</code>; the production camera frames them and
-        each layer follows by its parallax factor (0 is fixed on screen, 1 moves with the ground).
-        Fighters are not drawn. While paused, Step advances one frame.
+        The chosen arena (the placeholder fixture, or the church content package) drawn by the
+        production arena renderable. Pan makes both fighters walk through production{' '}
+        <code>step</code>; the production camera frames them and each layer follows by its parallax
+        factor (0 is fixed on screen, 1 moves with the ground). Fighters are not drawn. While
+        paused, Step advances one frame.
       </p>
       {error && <p className="text-red-400">Arena failed: {error}</p>}
     </section>

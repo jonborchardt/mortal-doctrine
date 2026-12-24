@@ -45,7 +45,7 @@ end with a check against these rules.
 - **The same kind and the same degree of satire for every fighter,** aimed at institutions and
   human foibles, never at believers as people. A design says what its satire targets and how it
   was compared with the other fighters'.
-- **Every character has a home arena.** The Bishop's is the church (M4.14, #590); the Dervish's
+- **Every character has a home arena.** The Bishop's is the church (M4.14, #590) **(implemented: `arena-church`)**; the Dervish's
   is the mosque (#593, after M4). A character package never names its arena, because content
   packages do not depend on each other: the pairing is the app's knowledge.
 
@@ -60,7 +60,7 @@ end with a check against these rules.
 | Rounding         | Division and ratio scaling (`divTrunc`, `scaleRatio`) truncate toward zero, so `f(−x) === −f(x)` and mirrored fighters behave identically. Friction is `decelerate` (clamped at zero) or a bounded `scaleRatio`; acceleration and gravity are integer additions. Exception: movement rules 4 and 5 halve the separation excess and pushbox overlap with `Math.ceil` so both shares cover it. **(implemented)** |
 | Gameplay axes    | +x right; +y **up**; y = 0 is the ground line. **(implemented: fighter x, y in `@mortal-doctrine/movement`)**                                                                                                                                                                                                                                                                                                  |
 | Screen axes      | Pixi/screen: +y **down**. Conversion happens only in presentation: `screenY = groundY − y`.                                                                                                                                                                                                                                                                                                                    |
-| Arena            | Gameplay bounds are arena rules `{ width, maxSeparation? }` in simulation state (default width 96000 sub-units = 960 units): pushbox edges stay in [0, width] **(implemented)**. An arena package exports its rules with its presentation data in one definition **(implemented: `arena-training-hall`)**; camera handles framing.                                                                             |
+| Arena            | Gameplay bounds are arena rules `{ width, maxSeparation? }` in simulation state (default width 96000 sub-units = 960 units): pushbox edges stay in [0, width] **(implemented)**. An arena package exports its rules with its presentation data in one definition **(implemented: `arena-training-hall`, `arena-church`)**; camera handles framing.                                                             |
 | Facing           | `facing: 1` (right) or `-1` (left), stored per fighter; grounded fighters turn toward the opponent, airborne ones keep their facing **(implemented)**. All content is authored facing right; presentation and hit geometry mirror by `facing`.                                                                                                                                                                 |
 | Character origin | Ground contact point, horizontally centered between the feet (bottom-center of the pushbox). **(implemented for placeholders)**                                                                                                                                                                                                                                                                                |
 | Angles           | Degrees in authored content files; radians at runtime. Convert once in the loader. Positive = counter-clockwise in gameplay space (y-up). **(implemented in `@mortal-doctrine/math`)**                                                                                                                                                                                                                         |
@@ -345,7 +345,7 @@ Each content package keeps assets in `assets/` with an `assets/manifest.json`:
   into `dist/content/<name>/` at build), so the manifest URL is
   `/content/<name>/manifest.json`. Both apps do it with the shared plugin
   `scripts/content-assets.ts`: `apps/game/vite.config.ts` and `apps/studio/vite.config.ts`
-  serve `/content/arena-training-hall/`. See ADR 0008.
+  serve `/content/arena-training-hall/` and `/content/arena-church/`. See ADR 0008.
 - Texture files: `<attachment-or-name>@2x.png`, kebab-case.
 - Every content file (manifest, rig, animation set, move list) has an integer `schemaVersion`;
   loaders validate with the Zod schema for that version and reject unknown versions.

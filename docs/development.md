@@ -308,8 +308,9 @@ contract is missing something: raise a separate ticket.
   change the constraint data. The SVG view draws the limit arcs; readouts show the target, the
   end effector, its distance from the shoulder against full reach, and each limited bone's
   rotation.
-- The Arena Lab (`/labs/arena`) draws `PLACEHOLDER_ARENA` with the production arena renderable
-  (renderer placeholders off), paused at frame 0. Pan (Left / Hold / Right) makes both fighters
+- The Arena Lab (`/labs/arena`) draws `PLACEHOLDER_ARENA`, or the church content package
+  (`@mortal-doctrine/arena-church`) when Church is chosen under Arena, with the production arena
+  renderable (renderer placeholders off), paused at frame 0. Pan (Left / Hold / Right) makes both fighters
   walk through production `step`; the production camera frames them. Play/Pause, Step, Reset and
   one visibility toggle per arena layer; readouts show the frame, the visible span and the
   fighters' midpoint.
@@ -341,7 +342,8 @@ contract is missing something: raise a separate ticket.
   `apps/studio/tests/match-session.test.ts`.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
-  overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, with both fighters from
+  overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA` (or the church, chosen
+  under Arena, which starts a new match), with both fighters from
   the mannequin character package (`@mortal-doctrine/character-mannequin`), running
   `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts` (`sessionOptions` over the loaded
   characters plus the free-play flags), so a fighter's health refills on the tick the combo
@@ -522,6 +524,26 @@ on one machine and run, 195.1 ms mean with 17 moves against 163.2 ms with five).
 Each sandbox sample is one display frame's value read once a second, not an average; GPU time is
 not included. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
 numbers.
+
+### M4.14 church arena (2026-12-24, Combat Sandbox)
+
+Ticket 0590, on its branch. Same machine as the baseline: Intel Core i7-4930K, Windows 10 Pro
+10.0.19045, Node v24.19.0, Playwright 1.65.1 Chromium, headed dev build of the Studio with vsync.
+The Combat Sandbox with each choice of Arena, one run after the other, the same scripted keys.
+
+| Measurement                                                    | Placeholder arena            | Church                       |
+| -------------------------------------------------------------- | ---------------------------- | ---------------------------- |
+| Combat Sandbox, live play, both fighters walking in, attacking | 60 FPS in all ten samples    | 60 FPS in all ten samples    |
+| Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart | 0.9 to 1.7 ms, median 1.3 ms | 1.1 to 1.8 ms, median 1.3 ms |
+
+Frame CPU with the church equals the placeholder arena's in the same run and M3's (median
+1.35 ms), under 15% of the 16.7 ms frame budget. The church draws 17 sprites of six textures (the
+largest 2160×1040 px) against the placeholder's 16 sprites of five. The samples came from a script
+that held both players' forward keys for 4 s, then pressed lights, heavies, lunges and jumps for
+both about four times a second (4 hits and 60 effects in the 10 s sampled on the placeholder, 5
+and 60 on the church). Caveats as in M3: each sample is one display frame's value read once a
+second, not an average; GPU time is not included; other processes on the machine were not
+controlled. One desktop's numbers say nothing about lower-end hardware.
 
 ### Bench re-baseline (2026-12-23, ticket 0561)
 

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { arenaCanvas, expectColours, type Point, type Rgb } from './canvas';
+import { writeFileSync } from 'node:fs';
+import { arenaCanvas, expectColours, sampleColours, type Point, type Rgb } from './canvas';
 import { openLab } from './lab';
 
 const ARENA_LAB = '/labs/arena';
@@ -223,5 +224,107 @@ test('panning moves each layer by its parallax factor, the ground line stays put
   await expectFixture(page);
   await expect(page.getByRole('radio', { name: 'Hold', exact: true })).toBeChecked();
   await expectColours(page, fixtureChecks);
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+});
+
+// The church content package (`arenas/church`), chosen in the lab.
+
+// The renderer's clear colour: what a gap in the arena would show.
+const CLEAR: Rgb = [0x15, 0x13, 0x1c];
+// The debug overlay's outline colours (`BOX_COLOURS` in `@mortal-doctrine/match-view`) and the
+// HUD's text colour. Non-text needs 3:1 against its background and text 4.5:1 (WCAG 2.x).
+const BOX_COLOURS = ['#b8b0c8', '#e6c84a', '#5aa9ff', '#ff7a66', '#ff9cf0'];
+const HUD_TEXT = '#f2efe6';
+
+const rgb = (hex: string): Rgb =>
+  [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
+function luminance(colour: Rgb): number {
+  const [r = 0, g = 0, b = 0] = colour.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a: Rgb, b: Rgb): number {
+  const [low = 0, high = 0] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+const range = (from: number, to: number, step: number) =>
+  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, index) => from + index * step);
+const COLUMNS = [...range(0, 920, 40), WIDTH - 1];
+const grid = (rows: readonly number[]): Point[] =>
+  rows.flatMap((y) => COLUMNS.map((x) => ({ x, y })));
+// Where fighters and their boxes are drawn (above the ground line), and where the HUD is.
+const FIGHTER_BAND = grid([...range(100, 440, 20), 456]);
+const HUD_BAND = grid([...range(0, 80, 20), 90]);
+
+/**
+ * The lowest contrast of the arena alone, with no overlay casing: every box colour against each
+ * fighter-band sample, and the HUD text against each HUD-band sample.
+ */
+async function measureContrast(page: Page) {
+  const lowest = (samples: readonly Rgb[], foregrounds: readonly string[]) =>
+    Math.min(...samples.flatMap((sample) => foregrounds.map((hex) => contrast(rgb(hex), sample))));
+  return {
+    boxes: lowest(await sampleColours(page, FIGHTER_BAND), BOX_COLOURS),
+    hudText: lowest(await sampleColours(page, HUD_BAND), [HUD_TEXT]),
+  };
+}
+
+test('church: draws its layers, covers the view at both extremes and keeps overlay and HUD contrast', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openLab(page, ARENA_LAB, 'Arena Lab');
+  await expect(page.getByRole('radio', { name: 'Placeholder', exact: true })).toBeChecked();
+  const church = page.getByRole('radio', { name: 'Church', exact: true });
+  await church.check();
+  await expect(church).toBeFocused();
+  await expect(page.getByTestId('arena')).toHaveAttribute(
+    'aria-label',
+    'Church arena through the camera',
+  );
+  await expect(button(page, 'Play')).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+  await expect(page.getByRole('checkbox')).toHaveCount(4);
+  for (const id of ['wall', 'arcade', 'nave', 'floor']) {
+    await expect(layerToggle(page, id)).toBeChecked();
+  }
+  await expectFixture(page);
+
+  // The view's left and right edges, above and below the ground line.
+  const edges = [2, WIDTH - 3].flatMap((x) =>
+    [120, 300, 440, 500].map((y) => ({ point: { x, y }, colour: CLEAR, not: true })),
+  );
+  const measured: Record<string, { boxes: number; hudText: number }> = {};
+  const review = async (name: string) => {
+    await expectColours(page, edges);
+    measured[name] = await measureContrast(page);
+    await arenaCanvas(page).screenshot({ path: testInfo.outputPath(`arena-church-${name}.png`) });
+  };
+  await review('centre');
+
+  // Both fighters walk to a wall: the camera ends at its closest zoom, clamped to the bounds.
+  const pans = [
+    ['Left', 'left', '-4000', '44000'],
+    ['Right', 'right', '52000', '100000'],
+  ] as const;
+  for (const [pan, side, left, right] of pans) {
+    await page.getByRole('radio', { name: pan, exact: true }).check();
+    await button(page, 'Play').click();
+    // Both readouts: the bound is reached before the zoom has settled.
+    await expect(readout(page, 'left')).toHaveText(left, { timeout: 60_000 });
+    await expect(readout(page, 'right')).toHaveText(right, { timeout: 60_000 });
+    await button(page, 'Pause').click();
+    await expect(button(page, 'Step')).toBeEnabled();
+    await review(side);
+  }
+
+  writeFileSync(testInfo.outputPath('church-contrast.json'), JSON.stringify(measured, null, 2));
+  for (const [name, { boxes, hudText }] of Object.entries(measured)) {
+    expect(boxes, `box outlines on the arena, ${name}`).toBeGreaterThanOrEqual(3);
+    expect(hudText, `HUD text on the arena, ${name}`).toBeGreaterThanOrEqual(4.5);
+  }
   await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
 });

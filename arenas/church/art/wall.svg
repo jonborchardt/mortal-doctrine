@@ -1,0 +1,36 @@
+<!-- Far wall, 1080x520 world units, its bottom edge on the ground line. Dressed stone with six
+     tall lancet windows of abstract lozenge glass: geometry only, no figure and no lettering.
+     Every colour is dark (relative luminance under 0.075), so the debug overlay's outlines and
+     the HUD text keep their contrast on it. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="1040" viewBox="0 0 1080 520">
+  <defs>
+    <pattern id="stone" width="80" height="80" patternUnits="userSpaceOnUse">
+      <rect width="80" height="80" fill="#332f3b"/>
+      <path d="M0,0 H80 M0,40 H80 M20,0 V40 M60,40 V80" stroke="#2b2733" stroke-width="1.5" fill="none"/>
+    </pattern>
+    <pattern id="glass" width="40" height="60" patternUnits="userSpaceOnUse">
+      <rect width="40" height="60" fill="#17151d"/>
+      <path d="M10,2 L19,15 L10,28 L1,15Z M30,32 L39,45 L30,58 L21,45Z" fill="#1b2f6b"/>
+      <path d="M30,2 L39,15 L30,28 L21,15Z M10,32 L19,45 L10,58 L1,45Z" fill="#3a2060"/>
+      <path d="M20,17 L29,30 L20,43 L11,30Z" fill="#174838"/>
+      <path d="M20,-13 L29,0 L20,13 L11,0Z M20,47 L29,60 L20,73 L11,60Z M0,17 L9,30 L0,43 L-9,30Z M40,17 L49,30 L40,43 L31,30Z" fill="#641a2a"/>
+      <path d="M0,-13 L9,0 L0,13 L-9,0Z M40,-13 L49,0 L40,13 L31,0Z M0,47 L9,60 L0,73 L-9,60Z M40,47 L49,60 L40,73 L31,60Z" fill="#5e4316"/>
+    </pattern>
+    <g id="window">
+      <path d="M-40,400 V150 Q-40,100 0,70 Q40,100 40,150 V400Z" fill="url(#glass)" stroke="#453f4f" stroke-width="8" stroke-linejoin="round"/>
+      <path d="M-40,150 H40 M-40,275 H40" stroke="#17151d" stroke-width="3" fill="none"/>
+      <rect x="-50" y="400" width="100" height="8" fill="#453f4f"/>
+    </g>
+  </defs>
+  <rect width="1080" height="520" fill="url(#stone)"/>
+  <!-- string course and dado -->
+  <rect y="36" width="1080" height="5" fill="#3d3846"/>
+  <rect y="440" width="1080" height="80" fill="#2e2a35"/>
+  <rect y="436" width="1080" height="5" fill="#3d3846"/>
+  <use href="#window" x="90"/>
+  <use href="#window" x="270"/>
+  <use href="#window" x="450"/>
+  <use href="#window" x="630"/>
+  <use href="#window" x="810"/>
+  <use href="#window" x="990"/>
+</svg>
