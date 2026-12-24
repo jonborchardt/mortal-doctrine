@@ -4,6 +4,7 @@ import {
   BOX_COLOURS,
   createBoxOverlay,
   poseFor,
+  screenBoxes,
   type BoxKind,
   type LoadedCharacter,
 } from '@mortal-doctrine/match-view';
@@ -60,8 +61,9 @@ const bounded = (value: number, min: number, max: number) =>
 
 /**
  * A number input bounded to `min..max`, captioned with its bounds. It keeps the typed text as a
- * draft, so a field can be cleared and retyped; each valid number is clamped and committed, and
- * leaving the field shows the committed value again.
+ * draft, so a field can be cleared and retyped; each valid number is clamped and committed (a
+ * number the clamp changed is shown clamped at once), and leaving the field shows the committed
+ * value again.
  */
 function NumberField({
   min,
@@ -91,8 +93,9 @@ function NumberField({
         step={1}
         value={draft}
         onChange={(event) => {
-          setDraft(event.target.value);
-          const next = bounded(event.target.valueAsNumber, min, max);
+          const typed = event.target.valueAsNumber;
+          const next = bounded(typed, min, max);
+          setDraft(next === undefined || next === typed ? event.target.value : String(next));
           if (next !== undefined) onCommit(next);
         }}
         onBlur={() => setDraft(String(value))}
@@ -224,6 +227,11 @@ function Review({
   const keys = keyPoses(move);
 
   const preview = snapshot(character, values, { move: move.id, frame });
+  // The kinds the overlay draws for player 1 on this frame, in the legend's names and order.
+  const drawn = new Set(
+    screenBoxes(preview, VIEW).flatMap((box) => (box.player === 0 ? [box.kind] : [])),
+  );
+  const kinds = BOX_LEGEND.flatMap(([kind, name]) => (drawn.has(kind) ? [name] : []));
   const poses = [
     ...keys.map(({ frame: at }) =>
       at === null
@@ -308,12 +316,9 @@ function Review({
                 at === null ? `no ${phase}` : `${phase} (frame ${at})`,
               )
               .join(', ')}
-            ; then the stepped pose on frame {frame} with its combat boxes.
-            <ul
-              aria-label="Combat box colours"
-              data-testid="character-box-legend"
-              className="mt-1 flex flex-wrap gap-x-4"
-            >
+            ; then the stepped pose on frame {frame} with its combat boxes (boxes on frame {frame}:{' '}
+            {kinds.join(', ')}).
+            <ul aria-label="Combat box colours" className="mt-1 flex flex-wrap gap-x-4">
               {BOX_LEGEND.map(([kind, name]) => (
                 <li key={kind} className="flex items-center gap-1">
                   <span
