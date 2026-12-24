@@ -207,7 +207,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.05 | #581 | Per-character presentation: effects, sounds, projectile art             | P1       | —              | presentation (+ content) |
 | M4.06 | #582 | Content art script for any character or arena (built)                   | P1       | —              | tooling                  |
 | M4.07 | #583 | Game flow: title, character select, match, result, rematch              | P1       | 04             | application              |
-| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence       | P1       | 01             | content                  |
+| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle (built)        | P1       | 01             | content                  |
 | M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips                   | P1       | 08, 06         | content                  |
 | M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art      | P1       | 09, 05, 04     | content                  |
 | M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence          | P1       | 01             | content                  |
@@ -238,7 +238,7 @@ included, and holds in `intro`, `round-end` and `match-end`. With nobody knocked
 reaches 0 ends the round by time-out (`time-up`, then `round-end`): the larger health share wins,
 compared exactly as `health × opponent's maxHealth`, and equal shares are a drawn round scored
 like a double KO; a KO on that tick is a KO. `SCHEMA_VERSION` is 11; replays carry the timer in
-`options.match` with no format change. The Match Flow Lab shows the timer and can set a 20-frame
+`options.match` with no format change. The Match Flow Lab shows the timer and can set a 60-frame
 one.
 
 M4.04 as built (#580; [match-view README](../packages/match-view/README.md), Combat HUD and Pose
@@ -254,6 +254,18 @@ one tone cue each for `ko` and `round-start` (spawned at the fighters' midpoint,
 rule). The Match Flow Lab draws the production stage: the mannequin with 60 health in the
 Training Hall, with the camera, effects, audio, HUD and an `aria-live` announcement; its short
 timer is 60 frames.
+
+M4.08 as built (#584; [character-bishop README](../characters/bishop/README.md)): the Bishop's
+gameplay as a character package without `presentation`. `BISHOP` holds the 27 moves, 12
+commands, the `testament` mode on A4 and `meter` of [the design](characters/bishop.md), with
+first-pass numbers inside its ranges and no engine change. The README's frame-data table is
+measured by a test. Headless tests show the mechanic through `moveAvailability`, the three uses
+of `meter`, every cancel edge, two scripted playstyles (also against the mannequin, in
+`apps/studio/tests`), counterplay to the nine core options, an answer matrix in which every move
+and route loses to something, and repeat, restore, replay and mirror equivalence over one long
+match. No option without counterplay was found. He is not playable in the Combat Sandbox: that
+needs a `presentation` (M4.09, M4.10) or the stand-in drawing of #618. #619 records what the
+scripted plans showed for playtesting.
 
 ## M2 readiness
 
