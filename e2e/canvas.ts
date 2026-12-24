@@ -121,13 +121,14 @@ const top = async (locator: Locator) => (await locator.boundingBox())?.y ?? Numb
 export async function expectCaptionedViews(page: Page, boneView: string) {
   const main = page.getByRole('main');
   const views = [
-    { caption: /^Bone view/, panel: page.getByTestId(boneView) },
-    { caption: /^Rendered view/, panel: page.getByTestId('arena') },
+    { caption: /^Bone view/, testId: boneView },
+    { caption: /^Rendered view/, testId: 'arena' },
   ];
-  for (const { caption, panel } of views) {
+  for (const { caption, testId } of views) {
     const figure = main.getByRole('figure', { name: caption });
+    const panel = figure.getByTestId(testId);
     await expect(figure.locator('figcaption')).toBeVisible();
-    await expect(figure.locator(panel)).toBeVisible();
+    await expect(panel).toBeVisible();
     expect(await top(figure.locator('figcaption'))).toBeLessThan(await top(panel));
   }
 

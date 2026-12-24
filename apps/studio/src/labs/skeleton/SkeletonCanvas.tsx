@@ -150,7 +150,8 @@ export function SkeletonCanvas({
         role="img"
         aria-label={`${rig.id} rig rendered view`}
         data-testid="arena"
-        className="box-content aspect-[520/420] overflow-hidden rounded border border-neutral-800"
+        style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
+        className="box-content overflow-hidden rounded border border-neutral-800"
       />
       {error !== null && (
         <p role="alert" className="mt-1 text-sm text-red-400">
