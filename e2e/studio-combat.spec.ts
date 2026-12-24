@@ -621,6 +621,8 @@ test('throw: the whiffing throw draws P1 grab on its active frames only, no hit'
     await expect(grab).toHaveAttribute('x', String(pushX + 40));
     await expect(grab).toHaveAttribute('stroke-dasharray', '6 2 1 2');
     await expect(label).toBeVisible();
+    // The label sits 2 past the box's right edge (40 + 50 + 2), clear of P1's box outlines.
+    await expect(label).toHaveAttribute('x', String(pushX + 92));
     // A throw box is not a hitbox, and the whiff touches nobody.
     await expect(page.getByTestId('combat-hitboxes')).toHaveText('0');
     await expect(page.getByTestId('combat-hit')).toHaveText('none');
