@@ -4,7 +4,7 @@
 import { createSimulationRunner, type SimulationEvent } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import {
-  formatMatchEvent,
+  formatLogLine,
   MATCH_LAB_OPTIONS,
   MATCH_LAB_RULES,
   matchLabInputs,
@@ -18,7 +18,7 @@ function run(script: MatchLabScript, ticks: number) {
   for (let i = 0; i < ticks; i++) {
     events.push(...runner.stepOnce(() => matchLabInputs(script, runner.state)));
   }
-  return { runner, events, log: events.flatMap((event) => formatMatchEvent(event) ?? []) };
+  return { runner, events, log: events.flatMap((event) => formatLogLine(event) ?? []) };
 }
 
 describe('the match lab session', () => {

@@ -937,7 +937,8 @@ const fighterCombatSchema = z
     /**
      * Knocked out (`knockOut`), present (`true`) until the slice is reset (`resetCombat`): the
      * fighter is `falling`, `down` or still `thrown`, its `down` never becomes `wakeup`, and
-     * nothing connects for either fighter. Declared last: `knockOut` adds it by spreading.
+     * nothing connects for either fighter. Declared last: `knockOut` adds it by spreading, and the
+     * helpers that rebuild a fighter in key order (`withStunUse` and its like) write it last.
      */
     ko: z.literal(true).optional(),
   })
@@ -1452,7 +1453,8 @@ export function resetCombat(slice: CombatSlice): CombatSlice {
  * put down. A fighter in an air stun (`air`, `air-blockstun`, `falling`) or not `grounded` goes
  * `falling` (keeping its pending velocity, rebound and projectile hold) and lands into `down`;
  * one in `thrown` stays in it and the throw's release puts it down; any other goes `down` (a
- * stun's pending velocity kept). The opponent's combo on it ends. Events: `stun-start` if the
+ * stun's pending velocity kept); one already `falling` or `down` keeps its stun unchanged. The
+ * opponent's combo on it ends. Events: `stun-start` if the
  * stun kind changed, then `combo-end` if a combo was live. While `ko` is set the `down` stun
  * never becomes `wakeup`, `refillOnComboEnd` does not refill and nothing connects for either
  * fighter (`updateCombatHits`). Pure.
@@ -1540,7 +1542,7 @@ function withState(
   state: Readonly<Record<string, number>>,
   timers: Readonly<Record<string, number>>,
 ): CombatSlice[number] {
-  const { guarding, throwProtected, ...rest } = fighter;
+  const { guarding, throwProtected, ko, ...rest } = fighter;
   const kept: { -readonly [K in keyof typeof rest]: (typeof rest)[K] } = { ...rest, state };
   delete kept.stateTimers;
   const ordered = (fighter.data.state ?? []).flatMap(({ id }): [string, number][] => {
@@ -1552,6 +1554,7 @@ function withState(
     ...(ordered.length > 0 ? { stateTimers: Object.fromEntries(ordered) } : {}),
     ...(guarding ? { guarding } : {}),
     ...(throwProtected === undefined ? {} : { throwProtected }),
+    ...(ko ? { ko } : {}),
   };
 }
 
@@ -1820,8 +1823,8 @@ function stunUsesOf(fighter: CombatSlice[number], move: string, kind: FromStunKi
 
 /**
  * `fighter` with one more use of `move` out of `kind` stun counted, its keys in the order a parse
- * gives (`stunUses` before the optional flags), so serialized state is the same text after a
- * round trip.
+ * gives (`stunUses` before the optional flags, `ko` last), so serialized state is the same text
+ * after a round trip.
  */
 function withStunUse(
   fighter: CombatSlice[number],
@@ -1835,6 +1838,7 @@ function withStunUse(
     stateTimers,
     guarding,
     throwProtected,
+    ko,
     ...rest
   } = fighter;
   const counted = stunUses.some((used) => used.move === move && used.stun === kind)
@@ -1850,6 +1854,7 @@ function withStunUse(
     ...(stateTimers ? { stateTimers } : {}),
     ...(guarding ? { guarding } : {}),
     ...(throwProtected === undefined ? {} : { throwProtected }),
+    ...(ko ? { ko } : {}),
   };
 }
 
@@ -1861,7 +1866,15 @@ function withProjectiles(
   fighter: CombatSlice[number],
   projectiles: readonly Projectile[],
 ): CombatSlice[number] {
-  const { projectiles: current, state, stateTimers, guarding, throwProtected, ...rest } = fighter;
+  const {
+    projectiles: current,
+    state,
+    stateTimers,
+    guarding,
+    throwProtected,
+    ko,
+    ...rest
+  } = fighter;
   if (current === projectiles) return fighter;
   return {
     ...rest,
@@ -1870,6 +1883,7 @@ function withProjectiles(
     ...(stateTimers ? { stateTimers } : {}),
     ...(guarding ? { guarding } : {}),
     ...(throwProtected === undefined ? {} : { throwProtected }),
+    ...(ko ? { ko } : {}),
   };
 }
 

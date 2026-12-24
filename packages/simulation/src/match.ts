@@ -118,6 +118,8 @@ export interface MatchEndEvent extends SimulationEventEnvelope<'match-end'> {
   readonly winner: 0 | 1 | null;
 }
 export type MatchEvent = RoundStartEvent | FightEvent | KoEvent | RoundEndEvent | MatchEndEvent;
+/** What `updateMatch` can emit: the KO tick's events, combat's among them. */
+type MatchUpdateEvent = KoEvent | StunStartEvent | ComboEndEvent | RoundEndEvent | MatchEndEvent;
 
 const PLAYERS = [0, 1] as const;
 
@@ -177,9 +179,7 @@ export function updateMatch(
 ): {
   readonly match: MatchSlice;
   readonly slices: RoundSlices;
-  readonly events: readonly (
-    KoEvent | StunStartEvent | ComboEndEvent | RoundEndEvent | MatchEndEvent
-  )[];
+  readonly events: readonly MatchUpdateEvent[];
 } {
   const { frame, arena } = context;
   const { rules, phase, round, wins } = match;
@@ -211,7 +211,7 @@ export function updateMatch(
   }
   const out = PLAYERS.filter((player) => slices.combat[player].health === 0);
   if (out.length === 0) return { match: { ...match, elapsed }, slices, events: [] };
-  const events: (KoEvent | StunStartEvent | ComboEndEvent | RoundEndEvent | MatchEndEvent)[] = [];
+  const events: MatchUpdateEvent[] = [];
   let { combat } = slices;
   for (const player of out) {
     events.push(Object.freeze({ type: 'ko', frame, player }));

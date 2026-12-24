@@ -96,6 +96,23 @@ const typesOf = (tick: Tick | undefined) => tick?.events.map((event) => event.ty
 const tickAt = (ticks: readonly Tick[], frame: number) =>
   ticks.find((tick) => tick.before.frame === frame)!;
 
+/**
+ * Every tick's state is the same text after a serialize and deserialize round trip, and the
+ * restored state continues under `script` to the run's final state.
+ */
+function expectRestorable(ticks: readonly Tick[], script: Script) {
+  const final = serializeState(last(ticks));
+  ticks.forEach((tick, index) => {
+    const text = serializeState(tick.state);
+    const restored = deserializeState(text);
+    expect(serializeState(restored), `frame ${tick.state.frame}`).toBe(text);
+    const rest = play(restored, script, ticks.length - 1 - index);
+    expect(serializeState(rest.at(-1)?.state ?? restored), `from frame ${tick.state.frame}`).toBe(
+      final,
+    );
+  });
+}
+
 // The frame table of a match in which each round's winner jabs on the first `fight` tick:
 // round r's intro starts on tick START[r], its fight on FIGHT[r], its KO lands on KO[r].
 const START = [0, I + JAB_TICKS + E + 1, 2 * (I + JAB_TICKS + E + 1)] as const; // 0, 16, 32
@@ -513,6 +530,7 @@ describe('edge cases (AC5)', () => {
     expect(stunOf(last(ticks), 1)).toBe('down');
     expect(matchOf(last(ticks)).phase).toBe('round-end');
     expect(health(last(ticks))).toEqual([1000, 0]);
+    expectRestorable(ticks, byFrame({ [I]: A5 }));
   });
 
   it('a projectile overlapping a fighter after the KO does nothing', () => {
@@ -567,6 +585,9 @@ describe('edge cases (AC5)', () => {
     expect(contacts).toEqual([]);
     expect(after.every((tick) => tick.state.combat[0].health === 1000)).toBe(true);
     expect(matchOf(last(ticks))).toMatchObject({ phase: 'round-end', wins: [1, 0] });
+    // The knocked-out fighter has named state and a projectile in flight: `ko` stays the last key.
+    expect(ko.state.combat[1].state).toBeDefined();
+    expectRestorable(ticks, script);
   });
 
   it('a KO blow inside a combo ends the combo on the KO tick', () => {
@@ -605,6 +626,7 @@ describe('edge cases (AC5)', () => {
     ).toEqual([expect.objectContaining({ player: 1, kind: 'down' })]);
     expect(last(ticks).fighters[1].grounded).toBe(true);
     expect(stunOf(last(ticks), 1)).toBe('down');
+    expectRestorable(ticks, byFrame({ [I + 1]: A1 }, { [I]: UP }));
   });
 
   describe('commands, charges and buffered input from before the reset', () => {
@@ -817,5 +839,29 @@ describe('mirror, determinism and restore over a full three-round match (AC7)', 
       expect(rest.map((t) => t.events)).toEqual(ticks.slice(index + 1).map((t) => t.events));
     });
     expect([...phases].sort()).toEqual(['fight', 'intro', 'match-end', 'round-end']);
+  });
+
+  it('round-trips every tick of a KO, a round reset and a second KO for fighters with named state', () => {
+    // Regression (review 1.1): a knocked-out fighter's `ko` key was written before `state`.
+    const fighter = moveSetFighter(MOVE_SET_FIREBALL);
+    const frail = { ...fighter, maxHealth: MOVE_SET_FIREBALL.projectile!.hitbox.damage };
+    const rules = { ...SHORT_MATCH_RULES, roundEndFrames: 40 };
+    const state = createInitialState({
+      commands: moveSetCommands(fighter),
+      combat: [frail, frail],
+      arena: MATCH_ARENA,
+      match: rules,
+    });
+    // A fireball (down, down-forward, forward + A3) from each `fight` tick on, every 30 frames:
+    // player 0 throws in round 1, player 1 in round 2.
+    const fireball = (toward: number, phase: number) => (frame: number) =>
+      [DOWN, DOWN | toward, toward | A3][(frame - phase) % 30] ?? 0;
+    const script: Script = ({ frame, match }) =>
+      match?.round === 1 ? [fireball(RIGHT, I)(frame), 0] : [0, fireball(LEFT, I)(frame)];
+    const ticks = play(state, script, 160);
+    expect(ticks.some((tick) => tick.state.combat[1].ko && tick.state.combat[1].state)).toBe(true);
+    expect(ticks.some((tick) => tick.state.combat[0].ko && tick.state.combat[0].state)).toBe(true);
+    expect(matchOf(last(ticks))).toMatchObject({ round: 3, wins: [1, 1] });
+    expectRestorable(ticks, script);
   });
 });

@@ -1,7 +1,8 @@
+import type { SimulationEvent } from '@mortal-doctrine/simulation';
 import { useEffect, useRef, useState } from 'react';
 import { startSimLoop, type SimLoop } from '../simulation/sim-loop';
 import {
-  formatMatchEvent,
+  formatLogLine,
   MATCH_LAB_OPTIONS,
   MATCH_LAB_RULES,
   MATCH_LAB_SCRIPTS,
@@ -187,7 +188,7 @@ export function MatchLab() {
       </h2>
       <dl
         aria-labelledby="match-readouts"
-        className="grid w-fit grid-cols-[auto_auto] gap-x-4 font-mono text-sm text-neutral-200"
+        className="grid w-fit grid-cols-[auto_auto] gap-x-4 font-mono text-sm text-neutral-400 [&>dd]:text-neutral-100"
       >
         <dt>Phase</dt>
         <dd data-testid="match-phase" data-readout="phase" />
@@ -201,7 +202,8 @@ export function MatchLab() {
         <dd data-testid="match-result" data-readout="result" />
         <dt>Rules</dt>
         <dd data-testid="match-rules">
-          first to {roundsToWin} rounds, intro {introFrames} ticks, round end {roundEndFrames} ticks
+          first to {roundsToWin} rounds, intro {introFrames} frames, round end {roundEndFrames}{' '}
+          frames
         </dd>
       </dl>
       <div className="flex flex-wrap items-start gap-4">
@@ -209,7 +211,7 @@ export function MatchLab() {
           ref={hostRef}
           data-testid="arena"
           role="img"
-          aria-label="The two placeholder fighters in the arena"
+          aria-label="Placeholder arena"
           className="w-full max-w-[960px]"
         />
         <section
@@ -226,9 +228,10 @@ export function MatchLab() {
       </div>
       <p className="text-sm text-neutral-400">
         The production simulation runner under match rules, with lab-local short phases and 100
-        health. The scripted attacker presses the jab (50 damage) on every 20th frame; the
-        simulation ignores inputs outside <code>fight</code>, knocks a fighter out on the tick its
-        health reaches 0, resets the round after <code>round-end</code> and stops at{' '}
+        health. Player 1 presses the jab (50 damage) on every 20th frame; the selected script
+        decides whether player 2 jabs too, which makes every round a double KO and the match a draw.
+        The simulation ignores inputs outside <code>fight</code>, knocks a fighter out on the tick
+        its health reaches 0, resets the round after <code>round-end</code> and stops at{' '}
         <code>match-end</code>. Reset starts the match again.
       </p>
       {error && (
@@ -240,9 +243,9 @@ export function MatchLab() {
   );
 }
 
-function record(log: string[], events: readonly Parameters<typeof formatMatchEvent>[0][]) {
+function record(log: string[], events: readonly SimulationEvent[]) {
   for (const event of events) {
-    const line = formatMatchEvent(event);
+    const line = formatLogLine(event);
     if (line !== null) log.push(line);
   }
   log.splice(0, Math.max(0, log.length - EVENTS_KEPT));

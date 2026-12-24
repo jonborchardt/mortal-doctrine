@@ -74,7 +74,7 @@ const LOGGED = new Set(['round-start', 'fight', 'hit', 'ko', 'round-end', 'match
 const named = (winner: 0 | 1 | null) => (winner === null ? 'no winner' : `P${winner + 1}`);
 
 /** One line for the lab's event log, or `null` for an event the log leaves out. */
-export function formatMatchEvent(event: SimulationEvent): string | null {
+export function formatLogLine(event: SimulationEvent): string | null {
   if (!LOGGED.has(event.type)) return null;
   const detail =
     event.type === 'round-start' || event.type === 'fight'

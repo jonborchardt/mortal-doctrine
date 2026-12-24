@@ -437,7 +437,7 @@ function formatEvent(event: SimulationEvent): string {
       : event.type === 'wall-contact'
         ? ` ${event.side}`
         : '';
-  // Match events have no player; this free-play session emits none.
+  // Match events have no player. Unreachable: this free-play session emits none.
   if (!('attacker' in event) && !('player' in event)) return `frame ${event.frame}: ${event.type}`;
   return `frame ${event.frame}: ${event.type} P${('attacker' in event ? event.attacker : event.player) + 1}${detail}`;
 }

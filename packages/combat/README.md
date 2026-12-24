@@ -664,10 +664,11 @@ All hits of the tick are found from the same snapshot before any is applied, so 
 (both fighters hit on one tick) applies both and does not depend on order. Then each defender's
 `health` becomes `max(0, health − Σ damage)`, and each attacker's `connected` gains the groups
 that hit (kept ascending). A group therefore hits at most once per move instance, several groups
-can hit on one tick (one `hit` each), and restoring a state mid-move keeps the record. At
-`health` 0 nothing else happens and later hits still register. Every fighter that took a hit
-then reacts (next section); an attacker that was itself hit on the same tick loses its move, so
-its `connected` record goes with it.
+can hit on one tick (one `hit` each), and restoring a state mid-move keeps the record. In free
+play nothing else happens at `health` 0 and later hits still register; under match rules the
+match flow knocks the fighter out (`knockOut`) and nothing connects any more. Every fighter that
+took a hit then reacts (next section); an attacker that was itself hit on the same tick loses
+its move, so its `connected` record goes with it.
 
 **Mirror rule for `contact`.** Mirroring the arena maps `x → W − x` and an intersection
 `[l, r]` to `[W − r, W − l]`, whose floored centre is `W − ⌈(l + r) / 2⌉`. So the mirrored

@@ -83,8 +83,8 @@ describe('a match recorded with options.match', () => {
     const events = [];
     while (player.frame < player.length) {
       const result = player.stepOnce();
-      expect(result).not.toBeNull();
-      events.push(...(result?.events ?? []));
+      if (result === null) throw new Error('the player stopped before the end of the replay');
+      events.push(...result.events);
       played.push(hashState(player.state));
     }
     expect(player.desync).toBeNull();
