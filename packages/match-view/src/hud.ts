@@ -15,7 +15,7 @@ const COMBO_Y = 48;
 // bars, the round-win markers under each bar's inner end and the announcement centred.
 const NAME_Y = 2;
 const MARKER = { y: 48, radius: 5, step: 14 } as const;
-const ANNOUNCEMENT_Y = 150;
+const ANNOUNCEMENT_Y = 120;
 const COLOURS = { back: '#1c1a22', trail: '#d9534f', health: '#e8c547', frame: '#f2efe6' } as const;
 /** Resource fills by data position, repeating: a light and a dark hue. */
 const RESOURCE_COLOURS = ['#8fe0ff', '#9b5de5'] as const;

@@ -198,24 +198,24 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 
 #593 (Mosque arena, the Muslim fighter's home) follows M4 and is not part of its acceptance.
 
-| ID    | orch | Ticket                                                             | Priority | Depends on     | Layer(s)                 |
-| ----- | ---- | ------------------------------------------------------------------ | -------- | -------------- | ------------------------ |
-| M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter              | P1       | —              | docs                     |
-| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)        | P1       | —              | simulation               |
-| M4.03 | #579 | Round timer and time-out (built)                                   | P1       | 02             | simulation               |
-| M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses    | P1       | 02, 03         | presentation             |
-| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art        | P1       | —              | presentation (+ content) |
-| M4.06 | #582 | Content art script for any character or arena (built)              | P1       | —              | tooling                  |
-| M4.07 | #583 | Game flow: title, character select, match, result, rematch         | P1       | 04             | application              |
-| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence  | P1       | 01             | content                  |
-| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips              | P1       | 08, 06         | content                  |
-| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art | P1       | 09, 05, 04     | content                  |
-| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence     | P1       | 01             | content                  |
-| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                 | P1       | 11, 06         | content                  |
-| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art    | P1       | 12, 05, 04     | content                  |
-| M4.14 | #590 | Church arena: the Christian fighter's home                         | P1       | —              | content                  |
-| M4.15 | #591 | The game plays the two fighters in the church                      | P1       | 07, 10, 13, 14 | application              |
-| M4.16 | #592 | M4 integration and acceptance                                      | P1       | 01–15          | application              |
+| ID    | orch | Ticket                                                                  | Priority | Depends on     | Layer(s)                 |
+| ----- | ---- | ----------------------------------------------------------------------- | -------- | -------------- | ------------------------ |
+| M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter                   | P1       | —              | docs                     |
+| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)             | P1       | —              | simulation               |
+| M4.03 | #579 | Round timer and time-out (built)                                        | P1       | 02             | simulation               |
+| M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses (built) | P1       | 02, 03         | presentation             |
+| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art             | P1       | —              | presentation (+ content) |
+| M4.06 | #582 | Content art script for any character or arena (built)                   | P1       | —              | tooling                  |
+| M4.07 | #583 | Game flow: title, character select, match, result, rematch              | P1       | 04             | application              |
+| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence       | P1       | 01             | content                  |
+| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips                   | P1       | 08, 06         | content                  |
+| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art      | P1       | 09, 05, 04     | content                  |
+| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence          | P1       | 01             | content                  |
+| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                      | P1       | 11, 06         | content                  |
+| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art         | P1       | 12, 05, 04     | content                  |
+| M4.14 | #590 | Church arena: the Christian fighter's home                              | P1       | —              | content                  |
+| M4.15 | #591 | The game plays the two fighters in the church                           | P1       | 07, 10, 13, 14 | application              |
+| M4.16 | #592 | M4 integration and acceptance                                           | P1       | 01–15          | application              |
 
 Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
 Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
@@ -240,6 +240,20 @@ compared exactly as `health × opponent's maxHealth`, and equal shares are a dra
 like a double KO; a KO on that tick is a KO. `SCHEMA_VERSION` is 11; replays carry the timer in
 `options.match` with no format change. The Match Flow Lab shows the timer and can set a 20-frame
 one.
+
+M4.04 as built (#580; [match-view README](../packages/match-view/README.md), Combat HUD and Pose
+mapping): the `match` slice gains `roundWinner`, the last round's `round-end` winner, present
+exactly in `round-end` and `match-end` (`SCHEMA_VERSION` 12), so presentation never recomputes a
+winner from health. `matchHud(state)` is the HUD's match view, a pure function of the snapshot:
+the timer (`ceil(timer / 60)`), `roundsToWin` markers per player and the announcement (`Round N`
+or `Final round`, `Fight`, `KO`, `Double KO` or `Time up`, then the round's or the match's
+winner). `createHud` draws it, with optional display names (`LoadedCharacter.name`). The clip
+table gains the optional `intro`, `win`, `timeOutLoss` and `ko` clips, reported by `clipCoverage`
+and mapped by `clipFor`; the mannequin has them. The placeholder presentation has one effect and
+one tone cue each for `ko` and `round-start` (spawned at the fighters' midpoint, a new `effects`
+rule). The Match Flow Lab draws the production stage: the mannequin with 60 health in the
+Training Hall, with the camera, effects, audio, HUD and an `aria-live` announcement; its short
+timer is 60 frames.
 
 ## M2 readiness
 

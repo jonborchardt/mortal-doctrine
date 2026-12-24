@@ -633,7 +633,7 @@ describe('createHud: names and the match (M4.04)', () => {
       text: 'Round 1',
       visible: true,
       x: 480,
-      y: 150,
+      y: 120,
       anchor: [0.5, 0.5],
     });
     hud.destroy();
