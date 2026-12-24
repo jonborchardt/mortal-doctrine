@@ -334,8 +334,8 @@ contract is missing something: raise a separate ticket.
 - The Match Flow Lab (`/labs/match`) runs the production simulation runner under match rules
   (`createInitialState({ match })`) with lab-local short phases (30 ticks of intro, 60 of round
   end) and 100 health, drawn by the Simulation Lab's loop and placeholder renderer. A script
-  presses the jab for the round's attacker on every 20th frame (player 1 every round, the
-  players in turn, or both for double KOs). Pause/Resume, Step, Advance 10 and Reset; readouts
+  presses the jab on every 20th frame (for player 1 every round, or for both for double KOs).
+  Pause/Resume, Step, Advance 10 and Reset; readouts
   show the frame, phase, round, round wins, health and result, and a log lists the match events
   and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless in
   `apps/studio/tests/match-session.test.ts`.

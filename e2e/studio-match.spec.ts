@@ -75,16 +75,6 @@ test('match flow lab plays a scripted round to a KO and counts the round win', a
   expect(errors).toEqual([]);
 });
 
-test('match flow lab ends a match of double KOs as a draw', async ({ page }) => {
-  await openPaused(page);
-  await page.getByLabel('Script').selectOption('trade');
-  await expect(page.getByTestId('match-frame')).toHaveText('0');
-  await page.getByRole('button', { name: 'Resume' }).click();
-  await expect(page.getByTestId('match-phase')).toHaveText('match-end', { timeout: 30_000 });
-  await expect(page.getByTestId('match-wins')).toHaveText('2–2');
-  await expect(page.getByTestId('match-result')).toHaveText('draw');
-});
-
 test('match flow lab has no axe violations, at rest and after a KO', async ({ page }) => {
   // WCAG 2.0, 2.1 and 2.2 at levels A and AA, no rule disabled, over the whole page.
   const violations = async () => {

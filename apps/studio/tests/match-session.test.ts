@@ -67,13 +67,7 @@ describe('the match lab session', () => {
     expect(matchReadout(runner.state)).toMatchObject({ phase: 'intro', round: '1', wins: '0–0' });
   });
 
-  it('alternates winners to 2–1 and trades to a 2–2 draw', () => {
-    expect(matchReadout(run('alternate', 600).runner.state)).toMatchObject({
-      phase: 'match-end',
-      round: '3',
-      wins: '2–1',
-      result: 'P1 wins',
-    });
+  it('trades to a 2–2 draw', () => {
     const trade = run('trade', 600);
     expect(matchReadout(trade.runner.state)).toMatchObject({
       phase: 'match-end',

@@ -28,10 +28,9 @@ export const MATCH_LAB_OPTIONS = {
   match: MATCH_LAB_RULES,
 } satisfies InitialStateOptions;
 
-/** Who jabs: player 1 every round, the players in turn (odd rounds player 1), or both. */
+/** Who jabs: player 1, or both. */
 export const MATCH_LAB_SCRIPTS = {
   p1: 'P1 wins every round',
-  alternate: 'P1 and P2 win in turn',
   trade: 'Both attack: double KOs',
 } as const;
 export type MatchLabScript = keyof typeof MATCH_LAB_SCRIPTS;
@@ -39,15 +38,12 @@ export type MatchLabScript = keyof typeof MATCH_LAB_SCRIPTS;
 const JAB_EVERY = 20;
 
 /**
- * The scripted inputs for the tick `state` is about to run: the round's attacker presses the jab
- * (A1) on every 20th frame. The simulation ignores it outside `fight`.
+ * The scripted inputs for the tick `state` is about to run: the attacker presses the jab (A1) on
+ * every 20th frame. The simulation ignores it outside `fight`.
  */
 export function matchLabInputs(script: MatchLabScript, state: SimulationState): FrameInputs {
   if (state.frame % JAB_EVERY !== 0) return [0, 0];
-  const round = state.match?.round ?? 1;
-  const attacks = (player: 0 | 1) =>
-    script === 'trade' || (script === 'p1' ? 0 : (round - 1) % 2) === player;
-  return [attacks(0) ? InputBit.A1 : 0, attacks(1) ? InputBit.A1 : 0];
+  return [InputBit.A1, script === 'trade' ? InputBit.A1 : 0];
 }
 
 export interface MatchReadout {
