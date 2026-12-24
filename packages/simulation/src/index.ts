@@ -21,6 +21,7 @@ export {
   type MatchSlice,
   type RoundEndEvent,
   type RoundStartEvent,
+  type TimeUpEvent,
 } from './match';
 export { playerFacing, step, type SimulationEvent, type StepResult } from './step';
 export {

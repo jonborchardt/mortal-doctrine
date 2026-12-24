@@ -98,3 +98,36 @@ test('match flow lab has no axe violations, at rest and after a KO', async ({ pa
   await expect(page.getByTestId('match-wins')).toHaveText('1–0');
   expect(await violations()).toEqual([]);
 });
+
+test('match flow lab ends a round by time-out with the short timer', async ({ page }, testInfo) => {
+  // M4.03 (ticket 0579): the 20-frame timer. Fight runs from frame 30; the jab of frame 40
+  // hits on 43 (100 / 50), and the 20th fight tick, frame 49, is the time-out: P1 wins on health.
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openPaused(page);
+  const timer = page.getByTestId('match-timer');
+  await expect(timer).toHaveText('–');
+  await page.getByRole('combobox', { name: 'Timer' }).selectOption({ label: '20 frames' });
+  await expect(page.getByTestId('match-frame')).toHaveText('0');
+  await expect(timer).toHaveText('1 (20 frames)');
+  await expect(page.getByTestId('match-rules')).toContainText('timer 20 frames');
+
+  const advance = page.getByRole('button', { name: 'Advance 10' });
+  for (let click = 1; click <= 5; click++) {
+    await advance.click();
+    await expect(page.getByTestId('match-frame')).toHaveText(String(10 * click));
+  }
+  await expect(page.getByTestId('match-phase')).toHaveText('round-end');
+  await expect(timer).toHaveText('0 (0 frames)');
+  await expect(page.getByTestId('match-wins')).toHaveText('1–0');
+  const events = page.getByTestId('match-events').getByRole('listitem');
+  await expect(events.first()).toHaveText('frame 49: round-end round 1: P1');
+  await expect(events.nth(1)).toHaveText('frame 49: time-up round 1');
+  await page.screenshot({ path: testInfo.outputPath('match-lab-time-out.png'), fullPage: true });
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
+    .analyze();
+  expect(violations.map(({ id, nodes }) => `${id}: ${nodes.length}`)).toEqual([]);
+  expect(errors).toEqual([]);
+});

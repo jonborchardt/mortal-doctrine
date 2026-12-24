@@ -119,7 +119,7 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 10, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `{ "schemaVersion": 11, "state": … }` (2 since M2b.05 #325: the combat slice gained the
   `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
   `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
   `knockdown`; 4 since M2b.03 #323: the `throw` action, the `thrown` stun, the fighter's
@@ -131,7 +131,8 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   flag and `hold`; 9 since M3.02 #542: named state — the data's optional `state`, the moves'
   optional `onStart`, the hitboxes' optional `onHit` and `onBlock`, and the fighter's optional
   `state` and `stateTimers`; 10 since M4.02 #578: match flow — the optional `match` slice and
-  the fighter's optional `ko` flag); an unsupported version throws naming the found and
+  the fighter's optional `ko` flag; 11 since M4.03 #579: the round timer — the rules' optional
+  `timerFrames` and the match slice's optional `timer`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists. The version is part
   of every replay state checksum, so a bump makes earlier replays report a desync
@@ -155,8 +156,8 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   (which fighters guard instead of walking, from the slice after phase 3), (4) movement (walk, crouch,
   jump, gravity and landing, wall clamp, optional max separation, pushbox separation, facing;
   rules in the `movement` README), (5) combat landing, then the projectiles (travel, removal,
-  spawn, clash), (6) combat hits, (7) match, only with a `match` slice (KO, round award, phase
-  count, round reset), (8) collect events; then `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
+  spawn, clash), (6) combat hits, (7) match, only with a `match` slice (round timer, KO or
+  time-out, round award, phase count, round reset), (8) collect events; then `frame + 1`. Combat has three phases because a move must lock movement before it runs, must see
   where the fighter ended up afterwards, and hits are tested on the boxes of the state after the
   tick (see Combat below). During hitstop phases 1 and 2 run as usual, phase 3 only records the
   tick's commands in the input buffers, the proximity guard, phases 4 and 5 and the projectiles
@@ -403,25 +404,33 @@ implicitly. Each real change is a `state-change` event. A move and a cancel entr
 state and resources through `requires` (#543): a closed set of typed conditions, checked in
 phase 3 where `cost` is; `moveAvailability` is the pure query of that selection.
 
-**Match flow (M4.02 #578).** Optional: `createInitialState({ match: rules })` adds the `match`
+**Match flow (M4.02 #578; round timer M4.03 #579).** Optional: `createInitialState({ match: rules })` adds the `match`
 slice, owned by `packages/simulation/src/match.ts`; without it the state has no `match` key,
 `step` runs neither match phase and a session is endless free play (health stops at 0 and nothing
-else happens). `MatchRules` is `{ roundsToWin, introFrames, roundEndFrames }` (positive int32s;
-`DEFAULT_MATCH_RULES` is 2, 90 and 180). The slice is `{ rules, round, phase, elapsed, wins,
-result? }`: the 1-based round, the phase (`intro`, `fight`, `round-end`, `match-end`), the ticks
-run in it, each player's round wins and, once a player has `roundsToWin` wins, `result:
-{ winner }` (`null`: both reached it on one double KO).
+else happens). `MatchRules` is `{ roundsToWin, introFrames, roundEndFrames, timerFrames? }`
+(positive int32s; `DEFAULT_MATCH_RULES` is 2, 90, 180 and a 99 s timer of 5940; no `timerFrames`
+is no time limit). The slice is `{ rules, round, phase, elapsed, wins, timer?, result? }`: the
+1-based round, the phase (`intro`, `fight`, `round-end`, `match-end`), the ticks run in it, each
+player's round wins, the frames left on the round timer (present exactly when `timerFrames` is)
+and, once a player has `roundsToWin` wins, `result: { winner }` (`null`: both reached it on one
+drawn round).
 
 - **Phase 0, the match gate.** Outside `fight` the tick's inputs are replaced by neutral frames
   for every later phase, the input history included, so nothing entered outside `fight` reaches
   commands, charges, buffers, the guard or movement (the given inputs are still validated). On
   the first tick of an `intro` it emits `round-start`, on the first tick of a `fight`, `fight`.
-- **Phase 7, match**, on the slices after phase 6. In `fight`, each fighter at 0 health is
+- **Phase 7, match**, on the slices after phase 6. In `fight`, the timer (if any) counts down by
+  1, hitstop ticks included, and each fighter at 0 health is
   knocked out in player order: `ko`, then combat's `knockOut` (the fighter gets `ko: true` and
   is put down: `falling` in the air, staying `thrown` until the throw releases it, else `down`;
   `stun-start` if its stun kind changed; the opponent's combo ends, `combo-end`). The other
-  player wins the round, a double KO is a win for each; then `round-end`, then `match-end` if a
-  player reached `roundsToWin`; the phase becomes `round-end`. While a fighter is `ko` its `down`
+  player wins the round, a double KO is a win for each. With nobody at 0 health and the timer at
+  0 the round ends by time-out: `time-up` (no `ko`, `knockOut` is not called), and the larger
+  health share wins, compared exactly as the integers `health × opponent's maxHealth`; equal
+  shares are a drawn round, a win for each. A KO on the timer's last tick is a KO. Then
+  `round-end`, then `match-end` if a player reached `roundsToWin`; the phase becomes `round-end`.
+  The timer keeps its value through `round-end` and `match-end` and is back at `timerFrames`
+  after the round reset. While a fighter is `ko` its `down`
   never becomes `wakeup`, `refillOnComboEnd` does not refill and no strike, throw or projectile
   connects for either fighter, so a projectile that arrives after the round is decided does
   nothing. `intro` and `round-end` count every tick, hitstop included. On the last `round-end`
@@ -432,6 +441,7 @@ run in it, each player's round wins and, once a player has `roundsToWin` wins, `
   0..I−1; tick 0 emits `round-start`. Tick I is the first `fight` tick and emits `fight`. A KO on
   tick K emits its events in phase 7 of tick K. Ticks K+1..K+E are `round-end`; the state after
   tick K+E is the next round's `intro` (its `round-start` is on tick K+E+1) or `match-end`.
+  With N = `timerFrames` and no KO, the time-out tick K is I+N−1, the N-th `fight` tick.
 - **Round reset.** `fighters` is `initialMovement` of the same parameters and arena (start
   positions, facing, no velocity), `combat` is combat's `resetCombat` (`initialCombat` of the
   same data: action, health, hitstop, buffer, combo, `stunUses`, projectiles, named state and
@@ -441,8 +451,9 @@ run in it, each player's round wins and, once a player has `roundsToWin` wins, `
   the phase lengths. Carried, and nothing else: each fighter's `resources`, `wins`, `rng` and
   `frame`.
 
-**Intended (not built).** The extended mechanics are integrated by #328. The round timer and
-time-out, the match HUD and announcements, and match rules in `apps/game` are later M4 tickets.
+**Intended (not built).** The extended mechanics are integrated by #328. The match HUD and
+announcements, and match rules in `apps/game` are later M4 tickets; overtime, sudden death and
+freezing the fighters after a time-out are not planned.
 Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
 
@@ -655,16 +666,21 @@ type SimulationEvent =
       readonly player: 0 | 1; // the fighter knocked out
     } // the tick its health reached 0 during fight (phase 7)
   | {
+      readonly type: 'time-up';
+      readonly frame: number;
+      readonly round: number;
+    } // the tick the round timer reached 0 during fight with nobody knocked out (phase 7)
+  | {
       readonly type: 'round-end';
       readonly frame: number;
       readonly round: number;
-      readonly winner: 0 | 1 | null; // null: a double KO, a win for each
-    } // the KO tick, after the ko events
+      readonly winner: 0 | 1 | null; // null: a double KO or equal health shares, a win for each
+    } // the KO or time-up tick, after the ko or time-up events
   | {
       readonly type: 'match-end';
       readonly frame: number;
-      readonly winner: 0 | 1 | null; // null: both players reached roundsToWin on one double KO
-    }; // the deciding KO's tick, after its round-end
+      readonly winner: 0 | 1 | null; // null: both players reached roundsToWin on one drawn round
+    }; // the deciding round's KO or time-up tick, after its round-end
 ```
 
 - Discriminated unions on `type`, plain serializable data, stamped with the processed `frame`.
@@ -677,7 +693,8 @@ type SimulationEvent =
 - Match events (only with a `match` slice) frame the others: `round-start` or `fight` (phase 0)
   comes before every other event of its tick; phase 7's come after all of them: per knocked-out
   player in player order `ko`, its `stun-start` if its stun kind changed and the opponent's
-  `combo-end` if a combo was live, then `round-end`, then `match-end`.
+  `combo-end` if a combo was live, or `time-up` on a time-out, then `round-end`, then
+  `match-end`.
 - Combat events come from three phases. Order within a frame: `command` events; combat actions
   by player, within a player `move-end` (`completed`) or `stun-end` (and `combo-end` directly
   after it), then `move-start`; movement
