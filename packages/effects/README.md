@@ -10,23 +10,26 @@ expires them on display time. It reads snapshots and events and writes nothing: 
 observe it. It never reads a clock or `Math.random`.
 
 **Non-goals:** camera shake (`camera`), audio (`audio`), textured or art assets, manifest loading,
-character content, pooling, blend modes, screen-space or HUD effects, matching on event fields
-other than `type`, rollback, wiring into `apps/game` (M1.18).
+character content, pooling, blend modes, screen-space or HUD effects, rollback, wiring into
+`apps/game` (`match-view` does that). The mapping matches on the event `type`; any other choice
+is the caller's `select`.
 
 ## API
 
-| Export                                                                             | Meaning                                                                                                                     |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `parseEffectDefinitions(json)`                                                     | Validates `EffectDefinition[]`; rejects malformed or duplicate ids and non-positive lifetimes, sizes and counts.            |
-| `parseEffectMapping(json, definitions)`                                            | Validates `{ [eventType]: { effect, offset?: { x, y } } }`; rejects an `effect` missing from `definitions`.                 |
-| `createEffectsRenderable({ definitions, mapping })`                                | The renderable, in the `effects` layer. Validates both inputs and throws naming the field.                                  |
-| `effects.update(frame)`                                                            | Called by the renderer: spawns effects for new mapped events and places every effect through `frame.view`.                  |
-| `effects.advance(elapsedMs)`                                                       | Ages every effect by host display time; an effect whose age reaches `lifetimeMs` is destroyed.                              |
-| `effects.clear()`                                                                  | Destroys every effect and forgets every spawned event, for a host-driven restore or seek.                                   |
-| `effects.active`                                                                   | Diagnostics: `{ id, key, ageMs, lifetimeMs }` per active effect, oldest first.                                              |
-| `effects.destroy()`                                                                | Destroys every effect's display objects and the container. Idempotent; the renderer calls it on unregister.                 |
-| `KEY_WINDOW_FRAMES`                                                                | 600: spawned-event keys older than this many frames before the newest snapshot frame are forgotten.                         |
-| `CORE_EFFECTS`, `CORE_MAPPING`, `FIXTURE_EVENTS`, `TWIN_LAND_EVENTS` (`./testing`) | Core placeholder effects, a mapping for every event type with an anchor, and representative events (two of them identical). |
+| Export                                                                        | Meaning                                                                                                                                                                          |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `parseEffectDefinitions(json)`                                                | Validates `EffectDefinition[]`; rejects malformed or duplicate ids and non-positive lifetimes, sizes and counts.                                                                 |
+| `parseEffectMapping(json, definitions)`                                       | Validates `{ [eventType]: { effect, offset?: { x, y } } }`; rejects an `effect` missing from `definitions`.                                                                      |
+| `createEffectsRenderable({ definitions, mapping, select? })`                  | The renderable, in the `effects` layer. Validates `definitions` and `mapping` and throws naming the field. `select(event)` may choose the effect of one event (see "Select").    |
+| `effects.update(frame)`                                                       | Called by the renderer: spawns effects for new mapped events and places every effect through `frame.view`.                                                                       |
+| `effects.advance(elapsedMs)`                                                  | Ages every effect by host display time; an effect whose age reaches `lifetimeMs` is destroyed.                                                                                   |
+| `effects.clear()`                                                             | Destroys every effect and forgets every spawned event, for a host-driven restore or seek.                                                                                        |
+| `effects.active`                                                              | Diagnostics: `{ id, key, ageMs, lifetimeMs }` per active effect, oldest first.                                                                                                   |
+| `effects.destroy()`                                                           | Destroys every effect's display objects and the container. Idempotent; the renderer calls it on unregister.                                                                      |
+| `KEY_WINDOW_FRAMES`                                                           | 600: spawned-event keys older than this many frames before the newest snapshot frame are forgotten.                                                                              |
+| `CORE_EFFECTS`, `CORE_MAPPING`                                                | The core effects (two sprites and a particle burst) and a mapping for every movement event type with an anchor, plus `hit`. Production data: the match's defaults build on them. |
+| `effectDefinitionSchema`, `EffectDefinition`, `EffectMapping`, `EffectTarget` | The Zod schema of one definition (for schemas that embed effect definitions) and the types; `EffectTarget` is one mapping entry, `{ effect, offset? }`.                          |
+| `FIXTURE_EVENTS`, `TWIN_LAND_EVENTS` (`./testing`)                            | Representative events (two of them identical); `./testing` also re-exports `CORE_EFFECTS` and `CORE_MAPPING`.                                                                    |
 
 Errors name the offending field: `0.id: must be "core/<name>" or "<character>/<name>" in
 kebab-case`, `2.id: duplicate effect id "core/land-ring"`, `1.lifetimeMs: …`,
@@ -47,10 +50,18 @@ units: logical pixels at view scale 1).
 
 **Position.** An effect spawns at the event's `player` fighter position in the snapshot drawn
 with it, plus the mapping's `offset` (sub-units). A combat `hit` or `block` spawns at its
-`contact` point plus the `offset`, whatever the fighters' positions. Other events without a
+`contact` point plus the `offset`, whatever the fighters' positions, and a `projectile-spawn` at
+the event's `x`/`y` (where the projectile appears) plus the `offset`. Other events without a
 `player` (`combo`, `combo-end`) spawn nothing.
 It stays at that world position and follows the view (camera) on every drawn frame. In a
 multi-tick batch, an earlier tick's event uses the latest snapshot position.
+
+**Select.** With `select`, the renderable asks it for each event: a returned
+`{ effect, offset? }` is spawned instead of the mapping's entry for the event's type (a fighter's
+own hit spark instead of the core one); `undefined` leaves the event to the mapping. It must be
+a function of the event only, so the same event always gets the same effect; the event's
+identity does not depend on it. An `effect` that is not in `definitions` throws
+`Effect "<id>" is not defined` when the event is drawn.
 
 **Event identity.** As in `@mortal-doctrine/audio`: frame, type and every other field, plus the
 occurrence index among identical events in one `update`. A key already spawned never spawns
@@ -85,4 +96,12 @@ renderer.onFrame((elapsedMs) => {
 - **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit`
   and `block`, `view`) from `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
-- **Used by** the Studio Effects Lab (`/labs/effects`). Not wired into `apps/game` yet.
+- **Used by** the Studio Effects Lab (`/labs/effects`) and `@mortal-doctrine/match-view`, whose
+  core effects build on `CORE_EFFECTS` and `CORE_MAPPING`, whose character definition schema
+  embeds `effectDefinitionSchema`, and whose stage passes `select` to spawn each fighter's own
+  effects.
+
+**Public API change (#581, M4.05).** New: `EffectsRenderableOptions.select`, `EffectTarget`,
+`effectDefinitionSchema`; `CORE_EFFECTS` and `CORE_MAPPING` moved to the main entry (`./testing`
+still exports them); an effect mapped or selected for `projectile-spawn` is anchored at the
+event's position instead of the fighter's.

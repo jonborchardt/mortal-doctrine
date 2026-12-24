@@ -1,10 +1,16 @@
 import { Container, Graphics } from 'pixi.js';
-import { worldToScreen, type Renderable, type View } from '@mortal-doctrine/renderer';
+import {
+  worldToScreen,
+  type RenderFrame,
+  type Renderable,
+  type View,
+} from '@mortal-doctrine/renderer';
 import {
   parseEffectDefinitions,
   parseEffectMapping,
   type EffectDefinition,
   type EffectMapping,
+  type EffectTarget,
 } from './definitions';
 
 /**
@@ -25,6 +31,12 @@ export interface ActiveEffect {
 export interface EffectsRenderableOptions {
   readonly definitions: readonly EffectDefinition[];
   readonly mapping: EffectMapping;
+  /**
+   * Chooses the effect of one event (a fighter's own spark, say) instead of `mapping`'s entry for
+   * its type; `undefined` leaves the event to `mapping`. Must be a function of the event only,
+   * and name an effect of `definitions`: an unknown one throws when the event is drawn.
+   */
+  readonly select?: (event: RenderFrame['events'][number]) => EffectTarget | undefined;
 }
 
 export interface EffectsRenderable extends Renderable {
@@ -50,7 +62,8 @@ interface Effect {
 
 /**
  * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter (a `hit` or `block` at its contact point). Effects age only by
+ * identity, at the event's fighter (a `hit` or `block` at its contact point, a `projectile-spawn`
+ * where the projectile appears). Effects age only by
  * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
  * definitions or mapping.
  */
@@ -128,7 +141,7 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
 
       const occurrences = new Map<string, number>();
       for (const event of events) {
-        const target = mapping[event.type];
+        const target = options.select?.(event) ?? mapping[event.type];
         // `hit` and `block` anchor to their contact point; other events without a `player`
         // spawn nothing.
         const atContact = event.type === 'hit' || event.type === 'block';
@@ -144,8 +157,13 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        const anchor = atContact ? event.contact : state.fighters[event.player];
-        const definition = byId.get(target.effect)!;
+        const anchor = atContact
+          ? event.contact
+          : event.type === 'projectile-spawn'
+            ? event
+            : state.fighters[event.player];
+        const definition = byId.get(target.effect);
+        if (!definition) throw new Error(`Effect "${target.effect}" is not defined`);
         spawn(
           definition,
           key,

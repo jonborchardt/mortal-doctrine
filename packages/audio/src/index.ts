@@ -49,8 +49,8 @@ const cueSchema = z.strictObject({
   bus: z.enum(AUDIO_BUSES),
   /** Sound ids; one is picked per event, deterministically from its identity. */
   variations: z.array(z.string().min(1)).min(1),
-  /** Event `type`s that trigger this cue. */
-  events: z.array(z.string().min(1)).min(1),
+  /** Event `type`s that trigger this cue; none for a cue only `AudioPlayerOptions.select` plays. */
+  events: z.array(z.string().min(1)),
 });
 export type CueDefinition = z.infer<typeof cueSchema>;
 
@@ -73,6 +73,50 @@ export function parseCueRegistry(json: unknown): CueDefinition[] {
   const result = cueRegistrySchema.safeParse(json);
   if (!result.success) throw new Error(`Invalid cue registry: ${describeIssues(result.error)}`);
   return result.data;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Synthesized tones: the sounds the game plays until recorded audio exists.
+
+/** Sound id → tone (frequency Hz, duration ms). */
+export const TONES: Readonly<Record<string, { frequency: number; durationMs: number }>> = {
+  'command-low': { frequency: 330, durationMs: 120 },
+  'command-mid': { frequency: 440, durationMs: 120 },
+  'command-high': { frequency: 554, durationMs: 120 },
+  'jump-voice': { frequency: 660, durationMs: 180 },
+  'land-thud': { frequency: 110, durationMs: 160 },
+  'wall-sting': { frequency: 220, durationMs: 400 },
+  'hit-thump': { frequency: 150, durationMs: 140 },
+  'block-clack': { frequency: 880, durationMs: 70 },
+};
+
+/** Every bus, a multi-variation cue, and one cue per movement event type, on `TONES`. */
+export const CORE_CUES: readonly CueDefinition[] = [
+  {
+    id: 'command',
+    bus: 'sfx',
+    variations: ['command-low', 'command-mid', 'command-high'],
+    events: ['command'],
+  },
+  { id: 'jump', bus: 'voice', variations: ['jump-voice'], events: ['jump'] },
+  { id: 'land', bus: 'sfx', variations: ['land-thud'], events: ['land'] },
+  { id: 'wall', bus: 'music', variations: ['wall-sting'], events: ['wall-contact'] },
+];
+
+/** Synthesizes `TONES` as decaying sine tones in memory, keyed by sound id. */
+export function createToneBuffers(context: AudioContextLike): Record<string, AudioBufferLike> {
+  const rate = context.sampleRate;
+  return Object.fromEntries(
+    Object.entries(TONES).map(([id, { frequency, durationMs }]) => {
+      const length = Math.max(1, Math.round((rate * durationMs) / 1000));
+      const buffer = context.createBuffer(1, length, rate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        samples[i] = 0.3 * Math.sin((2 * Math.PI * frequency * i) / rate) * (1 - i / length);
+      }
+      return [id, buffer];
+    }),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -172,6 +216,12 @@ export interface AudioPlayerOptions {
   readonly buffers: Readonly<Record<string, AudioBufferLike>>;
   /** The first `pointerdown` or `keydown` here unlocks playback. */
   readonly gestureTarget: EventTarget;
+  /**
+   * Chooses the one cue (by id) an event plays (a fighter's own sound, say) instead of the cues
+   * its type triggers; `undefined` leaves the event to those. Must be a function of the event
+   * only, and name a cue of `cues`: an unknown one throws when the event is played.
+   */
+  readonly select?: (event: SimulationEventEnvelope<string>) => string | undefined;
 }
 
 export interface AudioPlayer {
@@ -214,6 +264,7 @@ export function createAudioPlayer(options: AudioPlayerOptions): AudioPlayer {
         throw new Error(`Cue "${cue.id}" names sound "${sound}", which has no buffer`);
     }
   }
+  const cuesById = new Map(cues.map((cue) => [cue.id, cue]));
   const cuesByType = new Map<string, CueDefinition[]>();
   for (const cue of cues) {
     for (const type of cue.events) cuesByType.set(type, [...(cuesByType.get(type) ?? []), cue]);
@@ -295,7 +346,10 @@ export function createAudioPlayer(options: AudioPlayerOptions): AudioPlayer {
             if (frame < newestFrame - DEDUPE_WINDOW_FRAMES) played.delete(old);
           }
         }
-        for (const cue of cuesByType.get(event.type) ?? []) {
+        const selected = options.select?.(event);
+        const own = selected === undefined ? undefined : cuesById.get(selected);
+        if (selected !== undefined && !own) throw new Error(`Cue "${selected}" is not defined`);
+        for (const cue of own ? [own] : (cuesByType.get(event.type) ?? [])) {
           const variation = cue.variations[hash(`${cue.id}|${key}`) % cue.variations.length]!;
           start(cue, variation);
           log.push({ frame: event.frame, type: event.type, cue: cue.id, variation });

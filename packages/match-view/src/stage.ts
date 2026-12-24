@@ -15,8 +15,9 @@ import {
   type SkeletonRenderable,
 } from '@mortal-doctrine/skeleton-renderer';
 import { checkCharacterTextures, type LoadedCharacter } from './character';
+import { matchEffects } from './presentation';
 import type { DrawFrame } from './presenter';
-import { createProjectileRenderable } from './projectiles';
+import { createProjectileRenderable, type ProjectileTextures } from './projectiles';
 
 export interface MatchStageOptions {
   /** Canvas size in logical pixels. */
@@ -26,9 +27,11 @@ export interface MatchStageOptions {
   readonly arenaManifest: string;
   /**
    * Player 0's and player 1's loaded characters (`loadCharacter`): fighter `i` is drawn with
-   * `characters[i].rig` and the textures of `characters[i].manifestUrl`.
+   * `characters[i].rig` and the textures of `characters[i].manifestUrl`, its projectiles with
+   * its projectile textures, and its events spawn its own effects where it maps them.
    */
   readonly characters: readonly [LoadedCharacter, LoadedCharacter];
+  /** The core effects and mapping: what an event spawns when its fighter maps nothing for it. */
   readonly effects: EffectsRenderableOptions;
 }
 
@@ -57,7 +60,7 @@ let mounts: Promise<unknown> = Promise.resolve();
 
 /**
  * Builds the match canvas in `host`: a renderer without placeholders, the arena, two skeletons,
- * the placeholder projectiles and the effects. Mounts are queued; one disposed while waiting or
+ * the projectiles and the effects (`matchEffects`). Mounts are queued; one disposed while waiting or
  * loading builds nothing more.
  */
 export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): MatchStageMount {
@@ -100,6 +103,8 @@ export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): 
     // Each skeleton owns its own handle on its manifest; a texture shared by both (the same
     // character twice) is unloaded with the last handle.
     const skeletons: SkeletonRenderable[] = [];
+    // Borrowed from the skeletons' handles, which outlive every drawn frame.
+    const projectileTextures: ProjectileTextures[] = [];
     for (const character of characters) {
       if (disposed) break;
       const textures = await load(character.manifestUrl);
@@ -117,11 +122,19 @@ export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): 
       });
       created.register(skeleton);
       skeletons.push(skeleton);
+      projectileTextures.push(
+        new Map(
+          Object.entries(character.presentation.projectiles).flatMap(([move, id]) => {
+            const texture = textures.textures[id];
+            return texture ? [[move, texture] as const] : [];
+          }),
+        ),
+      );
     }
     if (disposed) return undefined;
     // After the skeletons: the projectiles are drawn over the fighters.
-    created.register(createProjectileRenderable());
-    const effects = createEffectsRenderable(options.effects);
+    created.register(createProjectileRenderable(projectileTextures));
+    const effects = createEffectsRenderable(matchEffects(options.effects, characters));
     created.register(effects);
 
     return {

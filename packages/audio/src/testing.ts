@@ -1,5 +1,11 @@
 import type { SimulationEventEnvelope } from '@mortal-doctrine/sim-core';
-import type { AudioBufferLike, AudioContextLike, AudioSourceLike, CueDefinition } from './index';
+import {
+  CORE_CUES,
+  type AudioBufferLike,
+  type AudioContextLike,
+  type AudioSourceLike,
+  type CueDefinition,
+} from './index';
 
 export interface FakeGain {
   readonly gain: { value: number };
@@ -112,31 +118,10 @@ export class FakeGestureTarget extends EventTarget {
   }
 }
 
-/** Sound id → placeholder tone (frequency Hz, duration ms). */
-const FIXTURE_TONES: Readonly<Record<string, { frequency: number; durationMs: number }>> = {
-  'command-low': { frequency: 330, durationMs: 120 },
-  'command-mid': { frequency: 440, durationMs: 120 },
-  'command-high': { frequency: 554, durationMs: 120 },
-  'jump-voice': { frequency: 660, durationMs: 180 },
-  'land-thud': { frequency: 110, durationMs: 160 },
-  'wall-sting': { frequency: 220, durationMs: 400 },
-  // Used by the placeholder match's cues (`@mortal-doctrine/match-view/testing`).
-  'hit-thump': { frequency: 150, durationMs: 140 },
-  'block-clack': { frequency: 880, durationMs: 70 },
-};
+export { createToneBuffers } from './index';
 
-/** Every bus, a multi-variation cue, and one cue per current `SimulationEvent` type. */
-export const FIXTURE_CUES: readonly CueDefinition[] = [
-  {
-    id: 'command',
-    bus: 'sfx',
-    variations: ['command-low', 'command-mid', 'command-high'],
-    events: ['command'],
-  },
-  { id: 'jump', bus: 'voice', variations: ['jump-voice'], events: ['jump'] },
-  { id: 'land', bus: 'sfx', variations: ['land-thud'], events: ['land'] },
-  { id: 'wall', bus: 'music', variations: ['wall-sting'], events: ['wall-contact'] },
-];
+/** Every bus, a multi-variation cue, and one cue per movement `SimulationEvent` type. */
+export const FIXTURE_CUES: readonly CueDefinition[] = CORE_CUES;
 
 type FixtureEvent = SimulationEventEnvelope<string> & Readonly<Record<string, unknown>>;
 
@@ -149,19 +134,3 @@ export const FIXTURE_EVENTS: readonly FixtureEvent[] = [
   { type: 'land', frame: 52, player: 0 },
   { type: 'wall-contact', frame: 70, player: 1, side: 'right' },
 ];
-
-/** Synthesizes the fixture sounds as decaying sine tones in memory, keyed by sound id. */
-export function createToneBuffers(context: AudioContextLike): Record<string, AudioBufferLike> {
-  const rate = context.sampleRate;
-  return Object.fromEntries(
-    Object.entries(FIXTURE_TONES).map(([id, { frequency, durationMs }]) => {
-      const length = Math.max(1, Math.round((rate * durationMs) / 1000));
-      const buffer = context.createBuffer(1, length, rate);
-      const samples = buffer.getChannelData(0);
-      for (let i = 0; i < length; i++) {
-        samples[i] = 0.3 * Math.sin((2 * Math.PI * frequency * i) / rate) * (1 - i / length);
-      }
-      return [id, buffer];
-    }),
-  );
-}

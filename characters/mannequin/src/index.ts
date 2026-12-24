@@ -1,9 +1,11 @@
 // The Mannequin: the placeholder fighter as the first character package. The package owns its
-// data: commands (`commands.ts`), combat data (`moves.ts`), rig (`rig.ts`) and clips (`clips.ts`).
+// data: commands (`commands.ts`), combat data (`moves.ts`), rig (`rig.ts`), clips (`clips.ts`) and its
+// own effects, cues and projectile art (`presentation.ts`).
 import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
 import { CLIPS } from './clips';
 import { COMMANDS } from './commands';
 import { COMBAT } from './moves';
+import { PRESENTATION } from './presentation';
 import { RIG } from './rig';
 
 /** The mannequin's character definition (`loadCharacter` accepts it). Assets: `assets/`. */
@@ -30,5 +32,5 @@ export const MANNEQUIN = {
       },
     },
   },
-  presentation: { rig: RIG, clips: CLIPS },
+  presentation: { rig: RIG, clips: CLIPS, ...PRESENTATION },
 } satisfies FullCharacterDefinitionData;

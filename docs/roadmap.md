@@ -198,24 +198,24 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 
 #593 (Mosque arena, the Muslim fighter's home) follows M4 and is not part of its acceptance.
 
-| ID    | orch | Ticket                                                             | Priority | Depends on     | Layer(s)                 |
-| ----- | ---- | ------------------------------------------------------------------ | -------- | -------------- | ------------------------ |
-| M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter              | P1       | —              | docs                     |
-| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)        | P1       | —              | simulation               |
-| M4.03 | #579 | Round timer and time-out                                           | P1       | 02             | simulation               |
-| M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses    | P1       | 02, 03         | presentation             |
-| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art        | P1       | —              | presentation (+ content) |
-| M4.06 | #582 | Content art script for any character or arena (built)              | P1       | —              | tooling                  |
-| M4.07 | #583 | Game flow: title, character select, match, result, rematch         | P1       | 04             | application              |
-| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence  | P1       | 01             | content                  |
-| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips              | P1       | 08, 06         | content                  |
-| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art | P1       | 09, 05, 04     | content                  |
-| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence     | P1       | 01             | content                  |
-| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                 | P1       | 11, 06         | content                  |
-| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art    | P1       | 12, 05, 04     | content                  |
-| M4.14 | #590 | Church arena: the Christian fighter's home                         | P1       | —              | content                  |
-| M4.15 | #591 | The game plays the two fighters in the church                      | P1       | 07, 10, 13, 14 | application              |
-| M4.16 | #592 | M4 integration and acceptance                                      | P1       | 01–15          | application              |
+| ID    | orch | Ticket                                                              | Priority | Depends on     | Layer(s)                 |
+| ----- | ---- | ------------------------------------------------------------------- | -------- | -------------- | ------------------------ |
+| M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter               | P1       | —              | docs                     |
+| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)         | P1       | —              | simulation               |
+| M4.03 | #579 | Round timer and time-out                                            | P1       | 02             | simulation               |
+| M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses     | P1       | 02, 03         | presentation             |
+| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art (built) | P1       | —              | presentation (+ content) |
+| M4.06 | #582 | Content art script for any character or arena (built)               | P1       | —              | tooling                  |
+| M4.07 | #583 | Game flow: title, character select, match, result, rematch          | P1       | 04             | application              |
+| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence   | P1       | 01             | content                  |
+| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips               | P1       | 08, 06         | content                  |
+| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art  | P1       | 09, 05, 04     | content                  |
+| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence      | P1       | 01             | content                  |
+| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                  | P1       | 11, 06         | content                  |
+| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art     | P1       | 12, 05, 04     | content                  |
+| M4.14 | #590 | Church arena: the Christian fighter's home                          | P1       | —              | content                  |
+| M4.15 | #591 | The game plays the two fighters in the church                       | P1       | 07, 10, 13, 14 | application              |
+| M4.16 | #592 | M4 integration and acceptance                                       | P1       | 01–15          | application              |
 
 Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
 Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
@@ -230,6 +230,19 @@ RNG and the frame, and `match-end` is terminal. Without `match` a session is fre
 Five events (`round-start`, `fight`, `ko`, `round-end`, `match-end`); `SCHEMA_VERSION` is 10; a
 replay carries the rules as an optional `options.match`. The Match Flow Lab (`/labs/match`) plays
 scripted rounds.
+
+M4.05 as built (#581; [match-view README](../packages/match-view/README.md), Per-character
+presentation and Production defaults): a character definition's `presentation` may carry its own
+effects and cues (ids `<character>/<name>`), a mapping of its `hit`, `block`, `move-start` and
+`projectile-spawn` events (per character and per move) to them, and a manifest texture id per
+projectile-spawning move; `loadCharacter` cross-checks them with the failing path. An event uses
+its owner's mapping and the core defaults for what the owner does not map, once per event in live
+play and replay. Projectiles are drawn with their character's texture, mirrored by facing, with
+the tinted disc as the fallback. The core effects and cues, the camera configuration (without
+arena bounds), the stage defaults and the seed are production exports of match-view: the game
+imports no `testing` entry. Cues are still synthesized tones. The mannequin's fireball has its
+own flash, burst, cue and projectile art; the Character Lab names and plays a move's effect and
+cue on the frames they happen.
 
 ## M2 readiness
 

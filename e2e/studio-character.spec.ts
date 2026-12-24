@@ -195,6 +195,41 @@ test('availability follows the resources and named state; the cancel graph lists
   await expect(arenaCanvas(page)).toHaveCount(1);
 });
 
+// Ticket 0581: a move's own effect and cue are named, and played, on the frame they happen.
+// The effect fades in real time, so the canvas is not sampled for it: the screenshot is review
+// evidence of the mannequin's fireball flash where the projectile leaves the hand.
+test('stepping the fireball to its spawn frame names its own effect and cue', async ({
+  page,
+}, testInfo) => {
+  const errors = collectErrors(page);
+  await openLab(page, CHARACTER_LAB, 'Character Lab');
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('fireball');
+  // The first frame is the move's start, which neither the mannequin nor the core maps.
+  await expect(readout(page, 'effect')).toHaveText('move-start: none');
+  await expect(readout(page, 'cue')).toHaveText('move-start: none');
+  await expectPixels(page, BODY_PLAIN, true);
+
+  await stepTo(page, 11);
+  await expect(readout(page, 'effect')).toHaveText('no event on this frame');
+  await expect(readout(page, 'cue')).toHaveText('no event on this frame');
+
+  // The projectile spawns on move frame 12.
+  await stepTo(page, 12);
+  await expect(readout(page, 'effect')).toHaveText('projectile-spawn: mannequin/fireball-flash');
+  await expect(readout(page, 'cue')).toHaveText('projectile-spawn: mannequin/fireball-cast');
+  await page
+    .getByTestId('character-poses')
+    .screenshot({ path: testInfo.outputPath('character-fireball-effect.png') });
+
+  // Away and back onto the frame: named again, and the canvas is still the one renderer.
+  await button(page, 'Step').click();
+  await expect(readout(page, 'effect')).toHaveText('no event on this frame');
+  await button(page, 'Step back').click();
+  await expect(readout(page, 'cue')).toHaveText('projectile-spawn: mannequin/fireball-cast');
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 // Ticket 0548: the selection lives in the URL query, so it survives a hot update and a reload.
 test('the URL query selects the move and frame, and the controls keep it current', async ({
   page,
