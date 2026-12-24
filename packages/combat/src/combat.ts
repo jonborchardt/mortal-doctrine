@@ -892,8 +892,8 @@ const fighterCombatSchema = z
     resources: z.record(z.string(), int32Schema.nonnegative()).readonly().optional(),
     /**
      * The moves this fighter has started out of a stun under a `limit`, in first-use order: `uses`
-     * times `move` out of `stun` in this round (a session is one round until rounds exist, so it
-     * never resets). One entry per move and stun kind; absent while there is none. Declared
+     * times `move` out of `stun` in this round (`resetCombat` clears it; a free-play session is
+     * one round). One entry per move and stun kind; absent while there is none. Declared
      * before the optional flags below for the same reason as `resources`.
      */
     stunUses: z
@@ -934,9 +934,25 @@ const fighterCombatSchema = z
      * which this fighter cannot be thrown (`1..data.throwProtection`).
      */
     throwProtected: positive.optional(),
+    /**
+     * Knocked out (`knockOut`), present (`true`) until the slice is reset (`resetCombat`): the
+     * fighter is `falling`, `down` or still `thrown`, its `down` never becomes `wakeup`, and
+     * nothing connects for either fighter. Declared last: `knockOut` adds it by spreading.
+     */
+    ko: z.literal(true).optional(),
   })
   .superRefine((fighter, ctx) => {
     const { data, action, health, buffered, guarding, throwProtected, resources } = fighter;
+    if (
+      fighter.ko &&
+      !(action.kind === 'stun' && ['falling', 'down', 'thrown'].includes(action.stun))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ko'],
+        message: 'needs falling, down or thrown stun',
+      });
+    }
     const { stunUses = [] } = fighter;
     const { projectiles = [] } = fighter;
     const { state, stateTimers } = fighter;
@@ -1165,6 +1181,13 @@ export const combatSliceSchema = z
           message: thrown
             ? 'thrown stun needs the opponent in a throw'
             : 'a throw needs the opponent in thrown stun',
+        });
+      }
+      if (attacker.combo && defender.ko) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [player, 'combo'],
+          message: 'a combo needs the opponent not knocked out',
         });
       }
       if (
@@ -1407,6 +1430,79 @@ export function initialCombat(
     }),
   });
   return [fighter(data[0]), fighter(data[1])];
+}
+
+/**
+ * The slice for a new round: `initialCombat` of the same data, with each fighter's `resources`
+ * carried over. Everything else is as at the start of a session: action, health, hitstop,
+ * buffer, combo, `stunUses`, projectiles, named state and its timers, throw protection,
+ * `guarding` and `ko`. Pure.
+ */
+export function resetCombat(slice: CombatSlice): CombatSlice {
+  const fresh = initialCombat([slice[0].data, slice[1].data]);
+  const carried = (player: 0 | 1): CombatSlice[number] => {
+    const { resources } = slice[player];
+    return resources ? { ...fresh[player], resources } : fresh[player];
+  };
+  return [carried(0), carried(1)];
+}
+
+/**
+ * Knocks `player` out (the match flow calls it for a fighter at 0 health): it gets `ko` and is
+ * put down. A fighter in an air stun (`air`, `air-blockstun`, `falling`) or not `grounded` goes
+ * `falling` (keeping its pending velocity, rebound and projectile hold) and lands into `down`;
+ * one in `thrown` stays in it and the throw's release puts it down; any other goes `down` (a
+ * stun's pending velocity kept). The opponent's combo on it ends. Events: `stun-start` if the
+ * stun kind changed, then `combo-end` if a combo was live. While `ko` is set the `down` stun
+ * never becomes `wakeup`, `refillOnComboEnd` does not refill and nothing connects for either
+ * fighter (`updateCombatHits`). Pure.
+ */
+export function knockOut(
+  slice: CombatSlice,
+  context: {
+    readonly frame: number;
+    readonly player: 0 | 1;
+    /** Whether `player` is grounded at the end of the tick. */
+    readonly grounded: boolean;
+  },
+): CombatUpdate<StunStartEvent | ComboEndEvent> {
+  const { frame, player, grounded } = context;
+  const attacker = player === 0 ? 1 : 0;
+  const { action } = slice[player];
+  const stun = action.kind === 'stun' ? action : undefined;
+  let next: CombatAction & { kind: 'stun' };
+  if (stun?.stun === 'thrown' || stun?.stun === 'down' || stun?.stun === 'falling') {
+    next = stun;
+  } else if (stun?.stun === 'air' || stun?.stun === 'air-blockstun' || !grounded) {
+    next = {
+      kind: 'stun',
+      stun: 'falling',
+      frames: 0,
+      velocity: stun?.velocity ?? null,
+      down: 0,
+      ...(stun?.bounce ? { bounce: stun.bounce } : {}),
+      ...(stun?.projectile ? { projectile: true } : {}),
+      ...(stun?.hold === undefined ? {} : { hold: stun.hold }),
+    };
+  } else {
+    next = {
+      kind: 'stun',
+      stun: 'down',
+      frames: 0,
+      velocity: stun?.velocity ?? null,
+      ...(stun?.projectile ? { projectile: true } : {}),
+      ...(stun?.hold === undefined ? {} : { hold: stun.hold }),
+    };
+  }
+  const events: (StunStartEvent | ComboEndEvent)[] = [];
+  if (next.stun !== stun?.stun) {
+    events.push(Object.freeze({ type: 'stun-start', frame, player, kind: next.stun }));
+  }
+  events.push(...comboEndEvents(slice, frame, player));
+  const fighters: [CombatSlice[number], CombatSlice[number]] = [slice[0], slice[1]];
+  fighters[player] = { ...withGuarding(slice[player], false), action: next, ko: true };
+  if (fighters[attacker].combo) fighters[attacker] = { ...fighters[attacker], combo: null };
+  return { slice: fighters, events };
 }
 
 /**
@@ -1928,11 +2024,16 @@ export function updateCombatActions(
         action = NEUTRAL;
       }
     } else if (action.kind === 'stun') {
-      if (action.stun === 'down' && action.frames === 0) {
+      if (action.stun === 'down' && action.frames === 0 && !self.ko) {
         // Getting up: no control yet, and the combo already ended when it went down.
         events.push(Object.freeze({ type: 'stun-start', frame, player, kind: 'wakeup' }));
         action = { kind: 'stun', stun: 'wakeup', frames: WAKE_UP_FRAMES - 1, velocity: null };
-      } else if (action.stun !== 'air' && action.stun !== 'falling' && action.frames === 0) {
+      } else if (
+        action.stun !== 'air' &&
+        action.stun !== 'falling' &&
+        action.frames === 0 &&
+        !self.ko
+      ) {
         events.push(Object.freeze({ type: 'stun-end', frame, player }));
         events.push(...comboEndEvents(slice, frame, player));
         action = NEUTRAL;
@@ -2028,6 +2129,7 @@ export function updateCombatActions(
     if (action.kind !== 'stun' || action.stun !== 'thrown' || opponent.action.kind !== 'throw') {
       return [];
     }
+    if (slice[player].ko) return [];
     if (!held || opponent.action.frame + 1 > held.tech.window) return [];
     const own = data.moves.find((move) => move.throw && firedBy(player).includes(move.command));
     if (!own?.throw) return [];
@@ -2044,7 +2146,7 @@ export function updateCombatActions(
   const ended = (player: 0 | 1): CombatSlice[number] => {
     const fighter = advanced[player];
     const refilled =
-      fighter.data.refillOnComboEnd && comboEnds(player === 0 ? 1 : 0)
+      fighter.data.refillOnComboEnd && !fighter.ko && comboEnds(player === 0 ? 1 : 0)
         ? { ...fighter, health: fighter.data.maxHealth }
         : fighter;
     return comboEnds(player) ? { ...refilled, combo: null } : refilled;
@@ -2351,7 +2453,7 @@ function endCombosOnDown(slice: CombatSlice): CombatSlice {
     const fighter = slice[player];
     const opponent = slice[player === 0 ? 1 : 0];
     const refillsHealth =
-      isDown(player) && opponent.combo !== null && fighter.data.refillOnComboEnd;
+      isDown(player) && opponent.combo !== null && fighter.data.refillOnComboEnd && !fighter.ko;
     const endsCombo = isDown(player === 0 ? 1 : 0) && fighter.combo !== null;
     if (!refillsHealth && !endsCombo) return fighter;
     return {
@@ -2734,6 +2836,8 @@ export function updateCombatHits(
   }
   // The projectiles' hitstop counts down; a projectile held at the start of the tick does not hit.
   const slice: CombatSlice = [releaseHolds(start[0]), releaseHolds(start[1])];
+  // A knocked-out fighter decides the round: nothing connects for either fighter any more.
+  if (slice[0].ko || slice[1].ko) return { slice, events: [] };
   const boxes = combatBoxes(slice, fighters);
   /**
    * The groups that hit or were blocked, then the projectiles that hit or were blocked, their

@@ -191,6 +191,17 @@ and is posed by `poseFor` and `createPresenter` over every bone, with no engine 
 frame budget with package-loaded fighters is in
 [development.md](development.md#m3-integration-2026-12-22-combat-sandbox).
 
+M4.02 as built (#578; [simulation README](../packages/simulation/README.md), Match flow): match
+flow is optional in the simulation. `createInitialState({ match })` adds a `match` slice
+(`roundsToWin`, `introFrames`, `roundEndFrames`; default rules 2, 90, 180) with the phases
+`intro`, `fight`, `round-end` and `match-end`; a fighter at 0 health in `fight` is knocked out on
+that tick, a double KO is a win for each player, the round reset keeps only resources, wins, the
+RNG and the frame, and `match-end` is terminal. Without `match` a session is free play as before.
+Five events (`round-start`, `fight`, `ko`, `round-end`, `match-end`); `SCHEMA_VERSION` is 10; a
+replay carries the rules as an optional `options.match`. The Match Flow Lab (`/labs/match`) plays
+scripted rounds. The M4 backlog table is not on this branch yet (it comes with M4.01, #577), so
+its M4.02 row is to be marked "(built)" when the two meet.
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the

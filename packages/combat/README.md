@@ -46,8 +46,7 @@ sizes and their prices are M4 content decisions, and so is whether it has a burs
 cancel and what one costs: this package only lets a move be authored to start out of a stun. Not
 planned: moves that start out of `air`, `falling`, `air-blockstun`, `landing`, `down`, `wakeup`
 or `thrown` stun, invulnerability rules for moves started out of a stun, a cancel out of a stun
-into a move without `fromStun`, per-combo limits on such moves (round resets come with rounds,
-M4), shared or tug-of-war resources,
+into a move without `fromStun`, per-combo limits on such moves, shared or tug-of-war resources,
 decay, regeneration, formula gains, resources carried over between rounds, resource-dependent
 damage, gains that change on a counter-hit, gains or costs on throws, a resource event, a
 counter-hit on recovery frames (a punish is not a counter), counter-hit effects, sounds or a
@@ -59,7 +58,9 @@ parries, kara cancels, negative edge, plinking, per-move scaling modifiers, jugg
 proration by starter. Projectiles: several projectiles per move, homing, gravity or arcs, swept
 (tunnelling-proof) collision, reflecting or absorbing, projectile health or durability classes,
 projectile-invulnerable moves, a projectile started out of a stun, and its own art, animation or
-sound (the placeholder disc is `match-view`'s); per-fighter hitstop for strikes. KO, rounds and match flow are M4: health stays at 0 and nothing else
+sound (the placeholder disc is `match-view`'s); per-fighter hitstop for strikes. Rounds, wins and the match are the simulation's match flow
+(`simulation` README, "Match flow"): this package only knocks a fighter out (`knockOut`) and
+resets its slice (`resetCombat`) when asked; left alone, health stays at 0 and nothing else
 happens. No character move lists: move sets are data passed in by the caller, and the ones here
 are `./testing` placeholders.
 
@@ -187,7 +188,10 @@ gainOnBeingHit?, state? }`: the starting health (> 0), the input buffer length
   are non-empty and unique across both kinds; absent = no state, and then no effect anywhere in
   the data is valid.
 - **Slice** `combat: [{ data, action, health, hitstop, buffered, combo, resources?, stunUses?,
-projectiles?, state?, stateTimers?, guarding?, throwProtected? }, …]`. `state` is present
+projectiles?, state?, stateTimers?, guarding?, throwProtected?, ko? }, …]`. `ko` is the
+  knock-out flag: `true` from `knockOut` until `resetCombat`, absent otherwise, only allowed on
+  a fighter in `falling`, `down` or `thrown` stun, and never with a live combo on it (see Knock-out
+  and round reset). `state` is present
   exactly when `data.state` is: an object with one int32 per declared id and no other key, a
   counter's value in `min..max` or a mode's index in its `values` (0 is the default);
   `initialCombat` sets a counter to `start` and a mode to 0. `stateTimers` is present only while
@@ -1413,8 +1417,8 @@ Entering the same value again restarts the timer at `frames` (no event); `stateT
 while no timer runs.
 
 **No implicit reset.** Nothing else changes the state: not a move ending, being interrupted or
-cancelled, a stun, a knockdown, a throw or a combo ending. Only effects, a timer running out and
-a new initial state do (a session is one round until rounds exist).
+cancelled, a stun, a knockdown, a throw or a combo ending. Only effects, a timer running out, the
+round reset (`resetCombat`, which returns every state to its start) and a new initial state do.
 
 **Events.** `{ type: 'state-change', frame, player, state, value }` whenever a stored value
 really changes; `value` is the new stored int32. A `set` to the value it has, an `add` at its
@@ -1573,8 +1577,8 @@ on this tick makes the fighter neutral first: the plain rule applies, any move c
   action's `elapsed`: unfrozen ticks since this stun began, so a new hit or block, which begins a
   new stun, starts it again at 0. It is kept only for a fighter whose data has an entry of that
   kind with `after` above 0, and only up to the largest such `after`.
-- **`limit: n`.** The fighter may start this move out of this stun kind `n` times a round. Until
-  rounds exist (M4) a session is one round, so the count never resets. It is kept per fighter,
+- **`limit: n`.** The fighter may start this move out of this stun kind `n` times a round: the
+  round reset (`resetCombat`) clears the count, and a free-play session is one round. It is kept per fighter,
   per move and per stun kind in the slice's `stunUses`, and only entries with a `limit` are
   counted. A start from neutral is not a use. A per-combo limit would mean nothing: the move ends
   the combo (below).
@@ -1705,6 +1709,38 @@ the defender blocks and is pushed away from the owner, not along the projectile'
 high speed (no swept collision): keep a projectile's speed below its hitbox's width plus the
 narrowest hurtbox's (the fixture fireball: 600 a tick against 3000 + 4000).
 
+## Knock-out and round reset (#578)
+
+Two operations for the simulation's match flow; this package does not decide when a round ends.
+
+**`knockOut(slice, { frame, player, grounded })`** knocks `player` out (the match flow calls it
+for a fighter at 0 health, after phase 6, with `grounded` from the end-of-tick fighter). The
+fighter gets `ko: true` and is put down:
+
+| The fighter is                                              | It becomes                                                                   |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| in `air` or `air-blockstun` stun, or not grounded           | `falling` with `down: 0`, keeping its pending velocity, rebound and `hold`   |
+| in `falling`, `down` or `thrown` stun                       | unchanged: the throw's last tick puts a thrown fighter `down` as usual       |
+| anything else (grounded: `hitstun`, `blockstun`, `landing`) | `down` with 0 frames, keeping its pending velocity (the pushback) and `hold` |
+
+The opponent's combo on it ends (`combo` becomes `null`). Events, in order: `stun-start` with the
+new kind if the stun kind changed, then `combo-end` with the combo's totals if one was live. Pure.
+
+While a fighter has `ko`:
+
+- its `down` stun never becomes `wakeup` and never ends (phase 3), so it stays down; a `falling`
+  one lands into `down` (phase 5) and a thrown one is released into `down` (phase 3);
+- it cannot break a throw (no tech);
+- `refillOnComboEnd` does not refill it;
+- phase 6 finds nothing for **either** fighter: no strike, throw or projectile connects (holds
+  still count down, hitstop still counts down, projectiles still fly and expire). A projectile
+  that reaches a fighter after the knock-out does nothing.
+
+**`resetCombat(slice)`** is the slice for a new round: `initialCombat` of the same data with each
+fighter's `resources` carried over. Everything else is as at the start of a session: action,
+health, hitstop, buffer, combo, `stunUses`, projectiles, named state and its timers, throw
+protection, `guarding` and `ko`. Pure.
+
 ## Box query (D6)
 
 `combatBoxes(combat, fighters)` returns per fighter `{ hurtboxes, hitboxes, proximity?, throw? }` as world
@@ -1765,6 +1801,8 @@ Both messages contain the unknown command id.
 | `Move`, `FighterCombatData`, `MovePhase`                                                   | Data types                                                       |
 | `DEFAULT_FIGHTER_COMBAT_DATA`                                                              | `maxHealth` 1000, no moves, no hurtboxes                         |
 | `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop, no combo       |
+| `knockOut(slice, { frame, player, grounded })`                                             | The fighter gets `ko` and is put down (#578). Pure               |
+| `resetCombat(slice)`                                                                       | `initialCombat` of the same data, resources carried (#578). Pure |
 | `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
 | `updateProximityGuard(slice, { fighters, inputs })`                                        | Between phases 3 and 4: the `guarding` flags (#325). Pure        |
 | `updateCombatLanding(slice, { frame, fighters, walls })`                                   | Phase 5: rebounds, end airborne moves, landing recovery. Pure    |
@@ -2158,6 +2196,10 @@ state round trip and the version-5 rejection, a session that gains, spends and c
 restore on every tick, the runner's `setResource`) are in
 `packages/simulation/tests/resources.test.ts`, and that session restored mid-sequence and
 replayed in `packages/replay/tests/resources.test.ts`.
+The knock-out and the round reset (`tests/knockout.test.ts`: `knockOut` per stance and stun, the
+`ko` schema rules, no wake-up, no refill, no contact for either fighter, `resetCombat`); rounds
+and the match through `step` are in `packages/simulation/tests/match.test.ts`, and a recorded
+match replayed in `packages/replay/tests/match.test.ts`.
 Actions out of stun through `step` (the burst and the guard cancel from a press during hitstop,
 each refused without its resource and out of the other stun, neither from neutral, a hit on the
 start tick, the counterplay of each with exact ticks, a session with `after` and `limit` under

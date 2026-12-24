@@ -382,6 +382,8 @@ function record(session: Session, events: readonly SimulationEvent[]) {
         : event.type === 'command'
           ? ` ${event.command}`
           : '';
+    // Match events have no player; this free-play session emits none.
+    if (!('attacker' in event) && !('player' in event)) continue;
     session.log.push(
       `frame ${event.frame}: ${event.type} P${('attacker' in event ? event.attacker : event.player) + 1}${detail}`,
     );
