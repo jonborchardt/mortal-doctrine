@@ -14,9 +14,10 @@ import {
   moveSetFighter,
 } from '@mortal-doctrine/combat/testing';
 import { GENERIC_COMMANDS } from '@mortal-doctrine/commands/testing';
-import { DEFAULT_MOVEMENT_PARAMETERS } from '@mortal-doctrine/movement';
+import { DEFAULT_MOVEMENT_PARAMETERS, type ArenaRules } from '@mortal-doctrine/movement';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { CharacterDefinitionData } from './character';
+import type { MatchRules } from './match';
 import type { InputProvider } from './runner';
 import type { InitialStateOptions, SimulationState } from './state';
 import { step, type SimulationEvent } from './step';
@@ -29,6 +30,15 @@ export function held(...bits: number[]): InputFrame {
 export const IDLE: FrameInputs = [0, 0];
 export const P1_RIGHT: FrameInputs = [InputBit.RIGHT, 0];
 export const P1_LEFT: FrameInputs = [InputBit.LEFT, 0];
+
+/** Short non-default match rules: best of three, 5 ticks of intro and 7 of round end. */
+export const SHORT_MATCH_RULES: MatchRules = { roundsToWin: 2, introFrames: 5, roundEndFrames: 7 };
+
+/**
+ * A narrow arena whose fighters start (and stay within) 7000 apart: in reach of the combat
+ * fixtures' strikes and throw from the first `fight` tick of every round.
+ */
+export const MATCH_ARENA: ArenaRules = { width: 40_000, maxSeparation: 7000 };
 
 /** Non-default seed and capacity, so tests notice anything that ignores the options. */
 export const SEEDED_OPTIONS: InitialStateOptions = { seed: 0x9e37_79b9, historyCapacity: 8 };

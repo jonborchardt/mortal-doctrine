@@ -38,6 +38,7 @@ function mirrorOf(event: SimulationEvent, width: number): SimulationEvent {
   if (event.type === 'projectile-spawn') {
     return { ...event, player: swap(event.player), x: width - event.x };
   }
+  if (!('player' in event)) throw new Error('free play has no match event');
   return { ...mirrorEvent(event), player: swap(event.player) };
 }
 

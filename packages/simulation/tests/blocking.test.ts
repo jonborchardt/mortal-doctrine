@@ -92,6 +92,7 @@ const names = (events: readonly SimulationEvent[]) =>
     }
     if (event.type === 'throw') return [event.type];
     const detail = 'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
+    if (!('player' in event)) throw new Error('free play has no match event');
     return [`${event.type} P${event.player + 1}${detail}`];
   });
 const action = (state: SimulationState, player: 0 | 1) => {
@@ -276,6 +277,7 @@ describe('mirror symmetry', () => {
         defender: swapPlayer(event.defender),
       };
     }
+    if (!('player' in event)) throw new Error('free play has no match event');
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
 
