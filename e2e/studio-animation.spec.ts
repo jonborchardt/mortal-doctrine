@@ -330,8 +330,9 @@ test('the canvas follows the rig picker, also when switched back without waiting
 // Ticket 0548: a character package as a "Rig" entry, its clips under their clip table keys.
 const CHARACTER_RIG = 'character-mannequin';
 // The mannequin's clip table, flattened: 18 move keys (the fixture's 17 clips and the fury-jab,
-// which reuses the light's), 2 hitstun, 2 blockstun, 2 throws and 10 single clips.
-const CHARACTER_CLIPS = 34;
+// which reuses the light's), 2 hitstun, 2 blockstun, 2 throws, 10 single clips and the 4 match
+// clips (M4.04: intro, win, timeOutLoss, ko).
+const CHARACTER_CLIPS = 38;
 
 test('a character package rig lists its clip table keys and plays them with its own textures', async ({
   page,
