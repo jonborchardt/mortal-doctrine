@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { arenaCanvas, expectColours, sampleColours, type Point, type Rgb } from './canvas';
+import {
+  arenaCanvas,
+  contrast,
+  expectColours,
+  sampleColours,
+  type Point,
+  type Rgb,
+} from './canvas';
 import { openLab } from './lab';
 
 const ARENA_LAB = '/labs/arena';
@@ -238,17 +245,6 @@ const HUD_TEXT = '#f2efe6';
 
 const rgb = (hex: string): Rgb =>
   [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
-function luminance(colour: Rgb): number {
-  const [r = 0, g = 0, b = 0] = colour.map((channel) => {
-    const c = channel / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-function contrast(a: Rgb, b: Rgb): number {
-  const [low = 0, high = 0] = [luminance(a), luminance(b)].sort((x, y) => x - y);
-  return (high + 0.05) / (low + 0.05);
-}
 
 const range = (from: number, to: number, step: number) =>
   Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, index) => from + index * step);

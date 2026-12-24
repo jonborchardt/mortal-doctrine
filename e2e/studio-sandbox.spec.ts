@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { arenaCanvas, countPixels, expectColours, type Rgb } from './canvas';
+import { arenaCanvas, contrast, countPixels, expectColours, type Rgb } from './canvas';
 import {
   expectArrowKeysDoNotScroll,
   expectBindings,
@@ -243,27 +243,23 @@ interface StyleBrowser {
 }
 
 /** The WCAG contrast of an element's computed text colour against its own background colour. */
-const labelContrast = (control: Locator) =>
-  control.evaluate((element: unknown) => {
+async function labelContrast(control: Locator): Promise<number> {
+  const [text, background] = await control.evaluate((element: unknown) => {
     const browser = globalThis as unknown as StyleBrowser;
     const context = new browser.OffscreenCanvas(1, 1).getContext('2d');
     if (!context) throw new Error('No 2D context');
     // Any CSS colour syntax (the theme's are oklch), read back as sRGB bytes.
-    const luminance = (colour: string) => {
+    const bytes = (colour: string): [number, number, number] => {
       context.fillStyle = colour;
       context.fillRect(0, 0, 1, 1);
-      const [r = 0, g = 0, b = 0] = [...context.getImageData(0, 0, 1, 1).data].map((byte) => {
-        const c = byte / 255;
-        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+      return [r, g, b];
     };
     const style = browser.getComputedStyle(element);
-    const [low = 0, high = 0] = [luminance(style.color), luminance(style.backgroundColor)].sort(
-      (x, y) => x - y,
-    );
-    return (high + 0.05) / (low + 0.05);
+    return [bytes(style.color), bytes(style.backgroundColor)] as const;
   });
+  return contrast(text, background);
+}
 
 test('church arena: loads from its package and draws behind the fighters, boxes and HUD', async ({
   page,

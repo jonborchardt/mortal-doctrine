@@ -6,6 +6,19 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export type Rgb = readonly [number, number, number];
 export type Point = { readonly x: number; readonly y: number };
 
+function luminance(colour: Rgb): number {
+  const [r = 0, g = 0, b = 0] = colour.map((channel) => {
+    const c = channel / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** The WCAG 2.x contrast ratio of two sRGB colours. */
+export function contrast(a: Rgb, b: Rgb): number {
+  const [low = 0, high = 0] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
 export const arenaCanvas = (page: Page) => page.getByTestId('arena').locator('canvas');
 
 /** The few browser APIs the in-page sampler uses (e2e code is typed without the DOM lib). */
