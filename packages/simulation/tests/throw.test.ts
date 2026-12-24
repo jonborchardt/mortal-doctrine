@@ -541,6 +541,7 @@ const mirrorOf = (event: SimulationEvent): SimulationEvent => {
   if (event.type === 'combo' || event.type === 'combo-end' || event.type === 'throw') {
     return { ...event, attacker: swapPlayer(event.attacker), defender: swapPlayer(event.defender) };
   }
+  if (!('player' in event)) throw new Error('free play has no match event');
   return { ...mirrorEvent(event), player: swapPlayer(event.player) };
 };
 const noStrikeContact = (event: SimulationEvent): SimulationEvent =>
@@ -671,9 +672,9 @@ describe('determinism and restore', () => {
 
   it('writes the current schemaVersion and rejects version-3 input with the found and supported versions', () => {
     const json = serializeState(ticks[30]!.state);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 9 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 10 });
     expect(() =>
       deserializeState(JSON.stringify({ schemaVersion: 3, state: ticks[30]!.state })),
-    ).toThrow('Unsupported simulation state schemaVersion 3; supported: 9');
+    ).toThrow('Unsupported simulation state schemaVersion 3; supported: 10');
   });
 });
