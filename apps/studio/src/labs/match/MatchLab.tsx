@@ -4,13 +4,13 @@ import {
   createPresenter,
   createTickSource,
   mountMatchStage,
+  toneAudio,
   type Tick,
 } from '@mortal-doctrine/match-view';
-import { toneAudio } from '@mortal-doctrine/match-view/testing';
 import { TICK_MS } from '@mortal-doctrine/sim-core';
 import { createSimulationRunner, type SimulationEvent } from '@mortal-doctrine/simulation';
 import { useEffect, useRef, useState } from 'react';
-import { characterPose } from '../fighters';
+import { characterPose, CHARACTERS } from '../fighters';
 import {
   formatLogLine,
   hudReadout,
@@ -83,7 +83,7 @@ export function MatchLab() {
         );
         // Locked until the first key or pointer press on the page.
         const audio = createAudioPlayer({
-          ...toneAudio(new AudioContext()),
+          ...toneAudio(new AudioContext(), CHARACTERS),
           gestureTarget: window,
         });
         let presenter: ReturnType<typeof createPresenter>;

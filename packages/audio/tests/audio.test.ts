@@ -388,3 +388,62 @@ describe('cue registry and sound manifest', () => {
     );
   });
 });
+
+describe('select', () => {
+  const OWN: CueDefinition = {
+    id: 'monk/chi',
+    bus: 'voice',
+    variations: ['jump-voice'],
+    events: [],
+  };
+  function selecting() {
+    const context = createFakeAudioContext();
+    const gestureTarget = new FakeGestureTarget();
+    const player = createAudioPlayer({
+      context,
+      cues: [...FIXTURE_CUES, OWN],
+      buffers: createToneBuffers(context),
+      gestureTarget,
+      // Player 0's landings are its own; a jump names an undefined cue.
+      select: (event) => {
+        const { type, player: owner } = event as unknown as { type: string; player: number };
+        return type === 'land' && owner === 0
+          ? OWN.id
+          : type === 'jump'
+            ? 'monk/missing'
+            : undefined;
+      },
+    });
+    gestureTarget.dispatchEvent(new Event('pointerdown'));
+    return { context, player };
+  }
+
+  it('plays the selected cue instead of the cues of the type, once per event', () => {
+    const { context, player } = selecting();
+    for (let i = 0; i < 2; i++) player.play([land(5), land(5, 1), land(6)]);
+    expect(player.log.map(({ frame, type, cue }) => [frame, type, cue])).toEqual([
+      [5, 'land', 'monk/chi'],
+      [5, 'land', 'land'],
+      [6, 'land', 'monk/chi'],
+    ]);
+    expect(context.sources).toHaveLength(3);
+    // A new timeline plays them again.
+    player.clear();
+    player.play([land(5)]);
+    expect(player.log.map(({ cue }) => cue)).toEqual(['monk/chi']);
+  });
+
+  it('accepts a cue no event type triggers: only select plays it', () => {
+    expect(parseCueRegistry([OWN])).toEqual([OWN]);
+    const { context, player, unlock } = setup([OWN]);
+    unlock();
+    player.play(FIXTURE_EVENTS);
+    expect(context.sources).toHaveLength(0);
+  });
+
+  it('throws naming a selected cue that is not defined', () => {
+    expect(() => selecting().player.play([FIXTURE_EVENTS[3]!])).toThrow(
+      'Cue "monk/missing" is not defined',
+    );
+  });
+});

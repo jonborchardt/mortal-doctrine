@@ -3,8 +3,12 @@
 // `match-replay.test.ts` in `apps/studio/tests`) run the same module.
 import { TRAINING_HALL } from '@mortal-doctrine/arena-training-hall';
 import type { CameraConfig } from '@mortal-doctrine/camera';
-import type { MatchHudView, MatchStageOptions } from '@mortal-doctrine/match-view';
-import { CAMERA_CONFIG, STAGE } from '@mortal-doctrine/match-view/testing';
+import {
+  CAMERA_DEFAULTS,
+  STAGE_DEFAULTS,
+  type MatchHudView,
+  type MatchStageOptions,
+} from '@mortal-doctrine/match-view';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import type {
   InitialStateOptions,
@@ -38,17 +42,17 @@ export const MATCH_LAB_OPTIONS = {
 
 /**
  * The production stage as `apps/game` builds it: the Training Hall (its manifest served by the
- * Studio's Vite config) and the mannequin for both players; the effects are the placeholder's.
+ * Studio's Vite config) and the mannequin for both players, on the production `STAGE_DEFAULTS`.
  */
 export const MATCH_LAB_STAGE: MatchStageOptions = {
-  ...STAGE,
+  ...STAGE_DEFAULTS,
   arena: TRAINING_HALL.arena,
   arenaManifest: '/content/arena-training-hall/manifest.json',
   characters: CHARACTERS,
 };
-/** The placeholder camera, bounded by the Training Hall. */
+/** The production camera defaults, bounded by the Training Hall. */
 export const MATCH_LAB_CAMERA: CameraConfig = {
-  ...CAMERA_CONFIG,
+  ...CAMERA_DEFAULTS,
   bounds: TRAINING_HALL.arena.visualBounds,
 };
 /** The HUD's names: each player's character's display name. */

@@ -204,7 +204,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)             | P1       | —              | simulation               |
 | M4.03 | #579 | Round timer and time-out (built)                                        | P1       | 02             | simulation               |
 | M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses (built) | P1       | 02, 03         | presentation             |
-| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art             | P1       | —              | presentation (+ content) |
+| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art (built)     | P1       | —              | presentation (+ content) |
 | M4.06 | #582 | Content art script for any character or arena (built)                   | P1       | —              | tooling                  |
 | M4.07 | #583 | Game flow: title, character select, match, result, rematch              | P1       | 04             | application              |
 | M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle (built)        | P1       | 01             | content                  |
@@ -249,11 +249,24 @@ the timer (`ceil(timer / 60)`), `roundsToWin` markers per player and the announc
 or `Final round`, `Fight`, `KO`, `Double KO` or `Time up`, then the round's or the match's
 winner). `createHud` draws it, with optional display names (`LoadedCharacter.name`). The clip
 table gains the optional `intro`, `win`, `timeOutLoss` and `ko` clips, reported by `clipCoverage`
-and mapped by `clipFor`; the mannequin has them. The placeholder presentation has one effect and
-one tone cue each for `ko` and `round-start` (spawned at the fighters' midpoint, a new `effects`
-rule). The Match Flow Lab draws the production stage: the mannequin with 60 health in the
+and mapped by `clipFor`; the mannequin has them. The match's core defaults (`EFFECTS`,
+`EFFECT_MAPPING`, `CUES`) have one effect and one tone cue each for `ko` and `round-start` (the
+`round-start` effect spawned at the fighters' midpoint, a new `effects` rule). The Match Flow Lab draws the production stage: the mannequin with 60 health in the
 Training Hall, with the camera, effects, audio, HUD and an `aria-live` announcement; its short
 timer is 60 frames.
+
+M4.05 as built (#581; [match-view README](../packages/match-view/README.md), Per-character
+presentation and Production defaults): a character definition's `presentation` may carry its own
+effects and cues (ids `<character>/<name>`), a mapping of its `hit`, `block`, `move-start` and
+`projectile-spawn` events (per character and per move) to them, and a manifest texture id per
+projectile-spawning move; `loadCharacter` cross-checks them with the failing path. An event uses
+its owner's mapping and the core defaults for what the owner does not map, once per event in live
+play and replay. Projectiles are drawn with their character's texture, mirrored by facing, with
+the tinted disc as the fallback. The core effects and cues, the camera configuration (without
+arena bounds), the stage defaults and the seed are production exports of match-view: the game
+imports no `testing` entry. Cues are still synthesized tones. The mannequin's fireball has its
+own flash, burst, cue and projectile art; the Character Lab names and plays a move's effect and
+cue on the frames they happen.
 
 M4.08 as built (#584; [character-bishop README](../characters/bishop/README.md)): the Bishop's
 gameplay as a character package without `presentation`. `BISHOP` holds the 27 moves, 12

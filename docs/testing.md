@@ -33,10 +33,10 @@ Every simulation-layer subsystem must show:
 ## Fixtures
 
 - Packages publish reusable fixtures from `src/testing.ts`, exported as
-  `@mortal-doctrine/<pkg>/testing`. Production code never imports `testing`. One exception:
-  `apps/game/src/match.ts` imports `@mortal-doctrine/match-view/testing` (the placeholder
-  camera, effects, audio and seed); its arena is `@mortal-doctrine/arena-training-hall` and its
-  fighters `@mortal-doctrine/character-mannequin` (M3.06). Character packages' `src/` must not
+  `@mortal-doctrine/<pkg>/testing`. Production code never imports `testing`: `apps/game` takes
+  its camera, core effects, cues and seed from the main entry of `@mortal-doctrine/match-view`
+  (M4.05), its arena from `@mortal-doctrine/arena-training-hall` and its fighters from
+  `@mortal-doctrine/character-mannequin` (M3.06). Character packages' `src/` must not
   import an engine `testing` entry: a character owns its data. A character may publish fixtures
   of its own: `@mortal-doctrine/character-bishop/testing` holds the Bishop's two scripted game
   plans (`createPulpit`, `createMission`), `playMatch` and `planReport`, which its playstyle

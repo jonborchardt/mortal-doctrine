@@ -1,6 +1,16 @@
 export { BOX_COLOURS, screenBoxes, type BoxKind, type ScreenBox } from './boxes';
 export { createBoxOverlay, type BoxOverlay } from './overlay';
-export { createProjectileRenderable } from './projectiles';
+export { createProjectileRenderable, type ProjectileTextures } from './projectiles';
+export {
+  CAMERA_DEFAULTS,
+  CUES,
+  EFFECT_MAPPING,
+  EFFECTS,
+  SEED,
+  STAGE_DEFAULTS,
+  toneAudio,
+} from './defaults';
+export { matchEffects } from './presentation';
 export { createPresenter, type DrawFrame, type PresenterOptions, type Tick } from './presenter';
 export { createTickSource, type TickSource } from './ticks';
 export {
@@ -27,7 +37,9 @@ export {
   checkCharacterTextures,
   fullCharacterDefinitionSchema,
   loadCharacter,
+  ownPresentation,
   sessionOptions,
+  type CharacterPresentation,
   type FullCharacterDefinitionData,
   type LoadedCharacter,
 } from './character';

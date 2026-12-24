@@ -117,7 +117,7 @@ export function SandboxLab() {
         );
         // One player for the lab's lifetime, cleared for each new timeline.
         const audio = createAudioPlayer({
-          ...toneAudio(new AudioContext()),
+          ...toneAudio(new AudioContext(), CHARACTERS),
           gestureTarget: window,
         });
 

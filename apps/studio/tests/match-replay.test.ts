@@ -11,10 +11,11 @@ import { createEffectsRenderable } from '@mortal-doctrine/effects';
 import {
   createPresenter,
   createTickSource,
+  matchEffects,
   matchHud,
+  toneAudio,
   type Tick,
 } from '@mortal-doctrine/match-view';
-import { toneAudio } from '@mortal-doctrine/match-view/testing';
 import { pushboxOf } from '@mortal-doctrine/movement';
 import { createReplayPlayer, createReplayRecorder } from '@mortal-doctrine/replay';
 import {
@@ -54,10 +55,10 @@ interface Presented {
  * cues. One per timeline, as the lab makes one on Reset.
  */
 function createHeadless(initial: SimulationState) {
-  const effects = createEffectsRenderable(MATCH_LAB_STAGE.effects);
+  const effects = createEffectsRenderable(matchEffects(MATCH_LAB_STAGE.effects, CHARACTERS));
   const context = createFakeAudioContext();
   const gestures = new FakeGestureTarget();
-  const audio = createAudioPlayer({ ...toneAudio(context), gestureTarget: gestures });
+  const audio = createAudioPlayer({ ...toneAudio(context, CHARACTERS), gestureTarget: gestures });
   gestures.dispatchEvent(new Event('pointerdown'));
   expect(audio.state).toBe('unlocked');
   const frames: Presented[] = [];

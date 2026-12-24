@@ -21,9 +21,9 @@ and load the definition for both players (M3.06), the Studio's Character Lab
 
 ## API
 
-| Export      | Meaning                                                                                                                                                                                                         |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MANNEQUIN` | The full character definition (`id` `mannequin`): 18 moves with two resources and three named states, 19 commands (seven generic ones first), movement parameters, the rig with its drawn limbs, and the clips. |
+| Export      | Meaning                                                                                                                                                                                                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MANNEQUIN` | The full character definition (`id` `mannequin`): 18 moves with two resources and three named states, 19 commands (seven generic ones first), movement parameters, the rig with its drawn limbs, the clips, and its own presentation (two effects, a cue and the fireball's projectile texture). |
 
 Load it with `loadCharacter(MANNEQUIN)` (`@mortal-doctrine/match-view`); the manifest URL is
 `/content/character-mannequin/manifest.json`.
@@ -33,13 +33,14 @@ Load it with `loadCharacter(MANNEQUIN)` (`@mortal-doctrine/match-view`); the man
 The package is the one home of the mannequin's data (ticket 0558; until then it was built on
 engine test fixtures). `src/` holds it as plain data, one file per part:
 
-| File              | Export      | Holds                                                                                                      |
-| ----------------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
-| `src/commands.ts` | `COMMANDS`  | The commands, in priority order: seven generic motions, charges and chords, then the twelve its moves use. |
-| `src/moves.ts`    | `COMBAT`    | The combat data: the 18 moves in priority order, the resources, the named states, the hurtboxes.           |
-| `src/rig.ts`      | `RIG`       | The rig: 15 bones, 13 slots (body, face, held staff and ten drawn limbs behind the body), 15 attachments.  |
-| `src/clips.ts`    | `CLIPS`     | The clip table as authored data: a clip per move and throw sequence, the stun, neutral and match clips.    |
-| `src/index.ts`    | `MANNEQUIN` | The definition: the four parts and the movement parameters.                                                |
+| File                  | Export         | Holds                                                                                                      |
+| --------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
+| `src/commands.ts`     | `COMMANDS`     | The commands, in priority order: seven generic motions, charges and chords, then the twelve its moves use. |
+| `src/moves.ts`        | `COMBAT`       | The combat data: the 18 moves in priority order, the resources, the named states, the hurtboxes.           |
+| `src/rig.ts`          | `RIG`          | The rig: 15 bones, 13 slots (body, face, held staff and ten drawn limbs behind the body), 15 attachments.  |
+| `src/clips.ts`        | `CLIPS`        | The clip table as authored data: a clip per move and throw sequence, the stun, neutral and match clips.    |
+| `src/presentation.ts` | `PRESENTATION` | Its own presentation: the fireball's effects, cue, event mapping and projectile texture id.                |
+| `src/index.ts`        | `MANNEQUIN`    | The definition: the five parts and the movement parameters.                                                |
 
 The move list's order decides which move an input starts (the first that can start wins); the
 comment on `COMBAT` gives the rules. The `fury-jab` (M3.07) is a standing `punch` (A1) that
@@ -59,6 +60,19 @@ slumping forward with the arms hanging) and `ko` (one held pose lying on the bac
 as `down`, the face blank). `match-view`'s `clipFor` shows them in `intro`, `round-end` and
 `match-end`.
 
+`src/presentation.ts` is the mannequin's own presentation (M4.05), all of it the fireball's:
+
+| Event of the `fireball` move | Effect                                                                                     | Cue                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `projectile-spawn`           | `mannequin/fireball-flash`: a pale mint flash where the projectile leaves the hand, 350 ms | `mannequin/fireball-cast`: the `wall-sting` tone (220 Hz, 400 ms), bus `sfx` |
+| `hit`                        | `mannequin/fireball-burst`: a pale mint particle burst at the contact point, 450 ms        | the core `hit` cue                                                           |
+
+Its projectile is drawn with the manifest texture `fireball` (a plain mint orb with a gold rim
+and three trailing wisps, `art/fireball.svg`), mirrored when thrown to the left. Everything else
+(every other move's hits, blocks, a blocked fireball, the movement events) uses the match's core
+defaults. The art, the effects and the cue are neutral: no symbol, object or text of any
+religion ([content rules](../../docs/content-conventions.md#content-rules)).
+
 `src/clips.ts` is data only: `loadCharacter` checks each clip and reports an invalid one at its
 definition path (`character.presentation.clips.moves.light: Invalid clip "light": ...`).
 
@@ -74,8 +88,8 @@ the game, the Combat Sandbox and the Integration Lab play.
 
 ## Assets
 
-`assets/manifest.json` (`schemaVersion: 1`) maps each of the 15 rig attachment ids to
-`textures/<id>@2x.png`. All but `body-robe` are rasterized from the SVG sources in `art/` by
+`assets/manifest.json` (`schemaVersion: 1`) maps each of the 15 rig attachment ids, and the
+projectile texture `fireball`, to `textures/<id>@2x.png`. All but `body-robe` are rasterized from the SVG sources in `art/` by
 `node scripts/content-art.ts characters/mannequin`, as `art/parts.json` maps them
 ([docs/development.md](../../docs/development.md#content-art)); `body-robe` is a byte copy of the
 Studio skeleton fixture's, declared in `parts.json` as committed by hand (`"source": null`). The
@@ -86,7 +100,9 @@ PNGs are committed; no build step runs the script.
 - `tests/mannequin.test.ts`: the definition loads with no clip gap, also from a JSON round trip;
   its 18 moves and 19 commands are in their documented order and the fury-jab shares the light's
   clip; the four match clips exist and load, and `clipCoverage` reports none missing; the manifest
-  covers the rig and names files that exist; each of the 18 moves starts in a
+  covers the rig and the fireball's projectile texture and names files that exist; its own
+  effects and cue are declared under `mannequin/` and mapped to the fireball's spawn and hit
+  only; each of the 18 moves starts in a
   scripted run (the fury-jab from the fury stance), and the fury-jab's cancel into the heavy is
   taken only while `marked` is set.
 - `tests/limbs.test.ts`: a slot on every arm and leg bone, behind the body, and in every move
@@ -94,5 +110,5 @@ PNGs are committed; no build step runs the script.
 - `tests/grounded.test.ts`: the drawn mannequin stands on its origin, standing and crouching,
   and its top is still the bare skeleton's (ticket 0302); knocked out by a scripted light under
   match rules, its KO pose lies on the floor like `down` (ticket 0580).
-- `tests/headroom.test.ts`: under the placeholder camera (`CAMERA_CONFIG`) the airborne mannequin,
+- `tests/headroom.test.ts`: under the production camera defaults over the placeholder arena (`CAMERA_CONFIG`) the airborne mannequin,
   jumping attack included, stays below the viewport top.
