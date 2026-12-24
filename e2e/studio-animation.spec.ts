@@ -119,6 +119,23 @@ test('a clip that does not loop stops on its last frame', async ({ page }) => {
   );
 });
 
+// Ticket 0538: playback moved the playhead without React, so Reset at the end changed no state.
+test('reset after a clip that does not loop played to its end returns to frame 0', async ({
+  page,
+}) => {
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  await page.getByLabel('Clip', { exact: true }).selectOption('raise-staff');
+  await button(page, 'Play').click();
+  await expect(page.getByTestId('animation-frame')).toHaveText('20.00');
+  await expect(page.getByTestId('animation-mode')).toHaveText('paused');
+  await expect(page).toHaveURL(/\?rig=mannequin&clip=raise-staff&frame=20$/);
+
+  await button(page, 'Reset').click();
+  await expect(page.getByTestId('animation-frame')).toHaveText('0.00');
+  await expect(angle(page, 'upper-arm-right')).toHaveText('-90.00°');
+  await expect(page).toHaveURL(/\?rig=mannequin&clip=raise-staff&frame=0$/);
+});
+
 test('blending a second clip changes the reported angle with the weight', async ({
   page,
 }, testInfo) => {

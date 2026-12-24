@@ -192,8 +192,12 @@ export function AnimationLab() {
       if (head >= clip.duration && clip.loop) head %= clip.duration;
       headRef.current = Math.min(head, clip.duration);
       draw();
-      if (head >= clip.duration) setPlaying(false);
-      else handle = requestAnimationFrame(tick);
+      if (head >= clip.duration) {
+        // Once, at the stop: `frame` is the playhead again, so a control that moves it from here
+        // (Reset to 0 after Play from 0) changes state and redraws.
+        setFrame(headRef.current);
+        setPlaying(false);
+      } else handle = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(handle);
   }, [rig, clip, second, weight, playing, frame]);
