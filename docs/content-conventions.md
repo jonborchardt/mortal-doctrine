@@ -306,7 +306,8 @@ everything a fighter is built from.
   - `mapping`: which of them an event of the character shows and plays. `events` is keyed by
     event type, one of `hit`, `block`, `move-start`, `projectile-spawn`; `moves` is keyed by move
     id, then by event type. An entry is `{ effect?, offset?, cue? }` (`offset` in sub-units from
-    the effect's anchor: the contact point, the projectile's spawn point, or the fighter). A
+    the effect's anchor: the contact point, the projectile's spawn point, or the fighter; it is
+    in world space, +x right and +y up, and is not mirrored by the fighter's facing). A
     `hit` or `block` belongs to its attacker, a `move-start` or `projectile-spawn` to its player.
     The move's entry comes first, then the character's entry for the type, then the `core/`
     default, for the effect and for the cue separately. Other event types always use the core

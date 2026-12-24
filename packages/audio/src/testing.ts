@@ -7,6 +7,8 @@ import {
   type CueDefinition,
 } from './index';
 
+export { createToneBuffers } from './index';
+
 export interface FakeGain {
   readonly gain: { value: number };
   readonly connections: unknown[];
@@ -117,8 +119,6 @@ export class FakeGestureTarget extends EventTarget {
     super.removeEventListener(...args);
   }
 }
-
-export { createToneBuffers } from './index';
 
 /** Every bus, a multi-variation cue, and one cue per movement `SimulationEvent` type. */
 export const FIXTURE_CUES: readonly CueDefinition[] = CORE_CUES;

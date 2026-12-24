@@ -56,10 +56,10 @@ character; no test compares them, and engine packages may not import this packag
 
 `src/presentation.ts` is the mannequin's own presentation (M4.05), all of it the fireball's:
 
-| Event of the `fireball` move | Effect                                                                                | Cue                                                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `projectile-spawn`           | `mannequin/fireball-flash`: a mint flash where the projectile leaves the hand, 350 ms | `mannequin/fireball-cast`: the `wall-sting` tone (220 Hz, 400 ms), bus `sfx` |
-| `hit`                        | `mannequin/fireball-burst`: a mint particle burst at the contact point, 450 ms        | the core `hit` cue                                                           |
+| Event of the `fireball` move | Effect                                                                                     | Cue                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `projectile-spawn`           | `mannequin/fireball-flash`: a pale mint flash where the projectile leaves the hand, 350 ms | `mannequin/fireball-cast`: the `wall-sting` tone (220 Hz, 400 ms), bus `sfx` |
+| `hit`                        | `mannequin/fireball-burst`: a pale mint particle burst at the contact point, 450 ms        | the core `hit` cue                                                           |
 
 Its projectile is drawn with the manifest texture `fireball` (a plain mint orb with a gold rim
 and three trailing wisps, `art/fireball.svg`), mirrored when thrown to the left. Everything else

@@ -11,14 +11,13 @@ type Characters = readonly [LoadedCharacter, LoadedCharacter];
  * `player` of a `move-start` or `projectile-spawn`. Nothing for any other event.
  */
 function own(characters: Characters, event: { readonly type: string }) {
-  const { type, attacker, player, move } = event as Readonly<Record<string, unknown>>;
-  const owner = type === 'hit' || type === 'block' ? attacker : player;
+  const owner =
+    event.type === 'hit' || event.type === 'block'
+      ? 'attacker' in event && event.attacker
+      : 'player' in event && event.player;
   if (owner !== 0 && owner !== 1) return {};
-  return ownPresentation(
-    characters[owner],
-    event.type,
-    typeof move === 'string' ? move : undefined,
-  );
+  const move = 'move' in event && typeof event.move === 'string' ? event.move : undefined;
+  return ownPresentation(characters[owner], event.type, move);
 }
 
 /** The characters' own entries, one per id: the same character on both sides counts once. */

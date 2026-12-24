@@ -60,8 +60,8 @@ let mounts: Promise<unknown> = Promise.resolve();
 
 /**
  * Builds the match canvas in `host`: a renderer without placeholders, the arena, two skeletons,
- * the projectiles and the effects (`matchEffects`). Mounts are queued; one disposed while waiting or
- * loading builds nothing more.
+ * the projectiles and the effects (`matchEffects`). Mounts are queued; one disposed while waiting
+ * or loading builds nothing more.
  */
 export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): MatchStageMount {
   const { viewport, arena, characters } = options;

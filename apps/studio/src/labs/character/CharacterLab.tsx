@@ -312,6 +312,9 @@ function Review({
           <dd data-testid="character-frames">{last + 1}</dd>
           <dt className="text-neutral-400">Phase</dt>
           <dd data-testid="character-phase">{movePhase(move, frame)}</dd>
+        </dl>
+        {/* Outside the live region: Step announces the frame and phase, not these each time. */}
+        <dl className="grid w-fit grid-cols-[auto_auto] gap-x-4 font-mono text-sm">
           <dt className="text-neutral-400">Effect</dt>
           <dd data-testid="character-effect">
             {presentedText(({ effect }) => (effect === null ? [] : [effect]))}
@@ -334,8 +337,8 @@ function Review({
               )
               .join(', ')}
             ; then the stepped pose on frame {frame} with its combat boxes. On a move's first frame
-            and on its projectile's spawn frame, the effect named above plays there and its cue
-            sounds (after the first key or pointer press on the page).
+            and on its projectile's spawn frame, any effect named above plays there and any cue
+            named above sounds (after the first key or pointer press on the page).
             <ul
               aria-label="Combat box colours"
               data-testid="character-box-legend"

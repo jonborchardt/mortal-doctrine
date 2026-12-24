@@ -142,8 +142,9 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       const occurrences = new Map<string, number>();
       for (const event of events) {
         const target = options.select?.(event) ?? mapping[event.type];
-        // `hit` and `block` anchor to their contact point; other events without a `player`
-        // spawn nothing.
+        // `hit` and `block` anchor to their contact point and a `projectile-spawn` to its own
+        // `x`/`y`; any other event to its `player`'s fighter, and without a `player` it spawns
+        // nothing.
         const atContact = event.type === 'hit' || event.type === 'block';
         if (!target || (!atContact && !('player' in event))) continue;
         const fields = event as unknown as Readonly<Record<string, unknown>>;
@@ -157,11 +158,10 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        const anchor = atContact
-          ? event.contact
-          : event.type === 'projectile-spawn'
-            ? event
-            : state.fighters[event.player];
+        let anchor: { readonly x: number; readonly y: number };
+        if (atContact) anchor = event.contact;
+        else if (event.type === 'projectile-spawn') anchor = event;
+        else anchor = state.fighters[event.player];
         const definition = byId.get(target.effect);
         if (!definition) throw new Error(`Effect "${target.effect}" is not defined`);
         spawn(

@@ -86,6 +86,7 @@ export const TONES: Readonly<Record<string, { frequency: number; durationMs: num
   'jump-voice': { frequency: 660, durationMs: 180 },
   'land-thud': { frequency: 110, durationMs: 160 },
   'wall-sting': { frequency: 220, durationMs: 400 },
+  // The two below are used by match-view's `CUES` (its `hit` and `block` cues), not `CORE_CUES`.
   'hit-thump': { frequency: 150, durationMs: 140 },
   'block-clack': { frequency: 880, durationMs: 70 },
 };

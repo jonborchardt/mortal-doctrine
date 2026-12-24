@@ -230,6 +230,39 @@ test('stepping the fireball to its spawn frame names its own effect and cue', as
   expect(errors).toEqual([]);
 });
 
+interface AudioHost {
+  __contexts: { readonly state: string }[];
+  AudioContext: new () => { readonly state: string };
+}
+
+// Ticket 0581: the lab canvas owns an audio player, and with it an `AudioContext`. Every context
+// the page opens is recorded. React StrictMode mounts the canvas twice in development, so the
+// first mount's context must be closed by its cleanup: a leaked one would stay open.
+test('the lab canvas closes the audio context of a mount it replaced', async ({ page }) => {
+  await page.addInitScript(() => {
+    const host = globalThis as unknown as AudioHost;
+    const contexts: AudioHost['__contexts'] = [];
+    host.__contexts = contexts;
+    host.AudioContext = class extends host.AudioContext {
+      constructor() {
+        super();
+        contexts.push(this);
+      }
+    };
+  });
+  await openLab(page, CHARACTER_LAB, 'Character Lab');
+  await expectPixels(page, BODY_PLAIN, true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const all = (globalThis as unknown as AudioHost).__contexts;
+        const open = all.filter(({ state }) => state !== 'closed').length;
+        return { open, replaced: all.length > 1 };
+      }),
+    )
+    .toEqual({ open: 1, replaced: true });
+});
+
 // Ticket 0548: the selection lives in the URL query, so it survives a hot update and a reload.
 test('the URL query selects the move and frame, and the controls keep it current', async ({
   page,

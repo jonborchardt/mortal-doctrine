@@ -59,6 +59,8 @@ export const CUES: readonly CueDefinition[] = [
  * 199 world units above the feet (`characters/mannequin/tests/headroom.test.ts`) and the 56-unit
  * staff sprite, held 45° from upright, ends about 238 above them. `land` and `wall-contact`
  * shake; a hit shakes harder and longer than a block, and both are shorter than a landing.
+ * The camera package's `FIXTURE_CAMERA_CONFIG` (its `testing` entry) is a separate copy on
+ * purpose: production code imports no `testing` entry.
  */
 export const CAMERA_DEFAULTS: Omit<CameraConfig, 'bounds'> = {
   viewport: { width: 960, height: 540 },

@@ -1,7 +1,8 @@
 /// <reference types="node" />
 // The mannequin character package through public entry points: the definition loads, its clip
 // table covers every move, every move starts in a scripted headless run, and the package's
-// manifest covers the rig and the projectile art, and its own presentation. Node only here, to read the package's own assets.
+// manifest covers the rig and the projectile art, and its own presentation. Node only here, to
+// read the package's own assets.
 import { existsSync, readFileSync } from 'node:fs';
 import {
   checkCharacterTextures,

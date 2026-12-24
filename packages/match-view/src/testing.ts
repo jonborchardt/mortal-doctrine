@@ -133,9 +133,10 @@ export const PRESENTATION = {
 
 /**
  * `mountMatchStage` options for the placeholder match: the production `STAGE_DEFAULTS` (viewport
- * and effects) plus the arena and its manifest (the Studio fixture, `apps/studio/public/fixtures`). `characters` is
- * `PLACEHOLDER_CHARACTER` loaded, for both players, which has no assets: the apps and labs
- * replace it with their character packages' (`{ ...STAGE, characters }`).
+ * and effects) plus the arena and its manifest (the Studio fixture,
+ * `apps/studio/public/fixtures`). `characters` is `PLACEHOLDER_CHARACTER` loaded, for both
+ * players, which has no assets: the apps and labs replace it with their character packages'
+ * (`{ ...STAGE, characters }`).
  */
 export const STAGE: MatchStageOptions = {
   ...STAGE_DEFAULTS,

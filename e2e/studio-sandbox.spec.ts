@@ -701,7 +701,9 @@ async function pressFireball(page: Page) {
   }
 }
 // The orb of the mannequin's fireball texture (`characters/mannequin/art/fireball.svg`), which
-// the stage draws instead of the tinted disc (ticket 0581).
+// the stage draws instead of the tinted disc (ticket 0581). Only the projectile has it: the
+// fireball's flash and burst are a paler mint (#b9f2de, red 93 above the orb's against a
+// tolerance of 24), and fading over the stage only takes them further from it.
 const P1_PROJECTILE: Rgb = [0x5c, 0xf2, 0xc0];
 
 test('the fireball crosses the arena and hits; the block dummy blocks it', async ({
