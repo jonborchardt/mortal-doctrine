@@ -221,12 +221,6 @@ Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 
 Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
 must land before 10 and 13.
 
-M4.01 as written ([the Bishop](characters/bishop.md), [the Dervish](characters/dervish.md)): the
-Christian fighter is `bishop` (A4: the mode `testament`) and the Muslim fighter is `dervish` (A4:
-the counter `whirl` and the timed mode `trance`). Both designs fit `fighterCombatDataSchema` as
-it is. Two follow-ups were logged for a person to decide: #599 (show named state in a match) and
-#600 (a crouching normal cannot cancel into a standing special).
-
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the
@@ -430,8 +424,7 @@ are requirements on the character format and the Character Lab, not a backlog.
   church, the Christian fighter's home. Every character has a home arena; the Muslim fighter's,
   a mosque (#593), comes after M4. Match rules are the genre's standard set: first to two rounds,
   a 99-second timer. The content rules for the satire are
-  [Content rules](content-conventions.md#content-rules). The tickets are in the
-  [M4 backlog](#m4-backlog).
+  [Content rules](content-conventions.md#content-rules).
 - **M5 and later balance tooling** includes combo graph exploration, resource efficiency, move
   utilization, strategy diversity, replay analysis and scripted opponent comparisons. Automated
   analysis identifies potential dominant strategies and balance problems; it does not claim to

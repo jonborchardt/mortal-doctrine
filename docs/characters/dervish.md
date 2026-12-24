@@ -33,8 +33,8 @@ an engine change. The universal rules are those of
 ## Home arena
 
 The **mosque** (`arena-mosque`, #593), which follows M4 and is not part of its acceptance. In M4
-he fights in the church (M4.14, #590), the Bishop's home. Which arena is a character's home is
-the app's knowledge (the roster): this package never depends on an arena package.
+he fights in the church (M4.14, #590), the Bishop's home. The pairing is the app's knowledge; see
+[Content rules](../content-conventions.md#content-rules).
 
 ## Mechanic (A4): Whirl
 
@@ -60,7 +60,7 @@ many unfrozen ticks after it was entered (hitstop does not count), with no move 
 | A plain move the trance replaces      | `spin`, `reel`: `requires: [{ kind: 'mode', state: 'trance', value: 'off' }]`.                                                                                                                                                                 |
 | An enhanced move                      | `trance-spin`, `trance-reel`, `trance-over-turn`, `trance-under-turn`: `requires: [{ kind: 'mode', state: 'trance', value: 'on' }]`, listed before the plain move of the same command. No whirl effect and no whirl condition.                 |
 | The trance ends                       | The mode's own timer (`frames`). No move clears it.                                                                                                                                                                                            |
-| Reset at the start of a round         | Not in this data. Match flow (#578) returns named state and its timers to their initial values each round. See [Resources](#resources).                                                                                                        |
+| Reset at the start of a round         | Not in this data; see [Engine gaps](#engine-gaps).                                                                                                                                                                                             |
 
 Consequences, all of them from the rules above and none of them implicit:
 
@@ -169,7 +169,9 @@ the standing normals are the special starters; the crouching normals chain only 
 
 Solid arrows are `cancels` entries, labelled with their `on` and what they cost. "1 whirl" is the
 target move's own condition and effect, "50 meter" the target's own `cost`, and "25 meter" the
-cancel entry's `cost`.
+cancel entry's (`cost: { resource: 'meter', amount: 25 }`). `palm` and `streamer-snap` also
+carry an entry for the trance version of each target (`trance-spin`, `trance-reel`), not drawn:
+the target's `requires` picks. `under-turn` cancels on block only because on hit it knocks down.
 
 ```mermaid
 flowchart LR
@@ -203,25 +205,6 @@ flowchart LR
     trance-under-turn -->|block, 25 meter| trance-reel
   end
 ```
-
-The same as an adjacency list, with the fields:
-
-- `palm`: `streamer-snap`, `spin`, `reel` (`on: 'either'`); in a trance the same entries name
-  `trance-spin` and `trance-reel` as well (an entry per target; the target's `requires` picks).
-- `streamer-snap`: `spin` (`either`), `reel` (`hit`), and their trance versions likewise.
-- `streamer-lash`: `reel` (`hit`), `enter-trance` (`hit`).
-- `spin`: `over-turn`, `under-turn` (`either`); `enter-trance` (`hit`); `reel` (`either`,
-  `cost: { resource: 'meter', amount: 25 }`).
-- `reel`: `over-turn`, `under-turn` (`either`); `grand-finale` (`hit`).
-- `over-turn`: `reel` (`either`, cost 25). `under-turn`: `reel` (`on: 'block'`, cost 25; on hit
-  it knocks down).
-- `toe-tap`: `streamer-skim`, `low-spin` (`either`). `streamer-skim`: `heel-sweep` (`hit`).
-- `trance-spin`: `trance-over-turn`, `trance-under-turn` (`either`); `trance-reel` (`either`,
-  cost 25).
-- `trance-reel`: `trance-over-turn`, `trance-under-turn` (`either`); `grand-finale` (`hit`).
-- `trance-over-turn`: `trance-reel` (`either`, cost 25). `trance-under-turn`: `trance-reel`
-  (`block`, cost 25).
-- `low-spin`, `air-spin`, `updraft`, `heel-sweep`, `grand-finale`, `enter-trance`: no cancels.
 
 The **costed advancing cancel** is every "25 meter" entry: a spin or a follow-up cancelled into
 `reel` (or `trance-reel`), which travels forward and so undoes the pushback that would end the
@@ -268,11 +251,9 @@ counter above, shown as state. It also has competing uses: spend 1 now on a foll
 building to 3 for a trance.
 
 **Between rounds.** `meter` is carried from round to round and starts at 0 only at the start of a
-match, as universal-mechanics.md decides. `whirl` returns to 0 and `trance` to `off` (its timer
-cleared) at the start of each round. None of this is a field of this data: it is match flow's
-rule (#578, which lists "named state and its timers back to initial values" under the round
-reset and resources under what is carried). The Dervish has no `resources` entry beyond `meter`,
-so #578 needs no per-round resource field for him.
+match, as universal-mechanics.md decides. That is match flow's rule (#578), not a field of this
+data. The Dervish has no `resources` entry beyond `meter`, so #578 needs no per-round resource
+field for him.
 
 `airBlock` is absent (off). `throwProtection`, `buffer`, `scaling` and `maxAirHits` start from
 the mannequin's values and are tuned in M4.11.
@@ -402,11 +383,8 @@ alike, because one builds whirl when it whiffs and the other does not.
 
 ## Engine gaps
 
-**None in the combat data.** Every rule above uses fields `fighterCombatDataSchema` accepts
-today: one `counter` and one timed `mode`, the effects `add`, `clear` and `enter` at `onStart`
-and `add` at `onHit`, `requires` with `counter` (`gte`, `eq`) and `mode` conditions, `cost` on a
-move and on cancel entries, `fromStun.blockstun`, `motion`, `proximity`, `throw`, per-frame
-`hurtboxes`, `launchGrounded`, `knockdown` and gains on hitboxes. The `set` effect and the
+**None in the combat data.** Every rule above uses only fields `fighterCombatDataSchema`
+accepts today (see the Mechanic section and the move list). The `set` effect and the
 `projectile` field are not used. Nothing depends on an effect on the opponent, on `onHit` or
 `onBlock` of a projectile, on `or` or `not` conditions (the enhanced and plain moves are two
 moves, one condition each), on a condition on distance or health, on a cost, gain or state effect

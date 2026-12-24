@@ -32,8 +32,8 @@ an engine change. The universal rules are those of
 
 ## Home arena
 
-The **church** (`arena-church`, M4.14, #590), the M4 arena. Which arena is a character's home is
-the app's knowledge (the roster): this package never depends on the arena package.
+The **church** (`arena-church`, M4.14, #590), the M4 arena. The pairing is the app's
+knowledge; see [Content rules](../content-conventions.md#content-rules).
 
 ## Mechanic (A4): Testament
 
@@ -53,7 +53,7 @@ it.
 | A move of one Testament        | `requires: [{ kind: 'mode', state: 'testament', value: 'new' }]` (or `'old'`). Two moves share a command; the one whose condition holds starts.                                |
 | A move of both Testaments      | No `requires`: the air normals, the throws, the guard cancels.                                                                                                                 |
 | Costed switch out of a special | A cancel entry on the special: `{ into: 'turn-old', from, to, on: 'either', cost: { resource: 'meter', amount: 25 } }` (or `into: 'turn-new'`).                                |
-| Reset at the start of a round  | Not in this data. Match flow (#578) returns named state to its initial value each round. See [Resources](#resources).                                                          |
+| Reset at the start of a round  | Not in this data; see [Engine gaps](#engine-gaps).                                                                                                                             |
 
 What the switch is: `turn-old` and `turn-new` are moves with no hitbox (`hitboxes: []`,
 `cancels: []`), 14 to 16 frames long in total. From neutral they are free and are a commitment:
@@ -158,8 +158,11 @@ A cancel target must have the stance the Bishop is in, and a move keeps the stan
 standing moves cancel into standing moves and crouching ones into crouching ones (#600). So the
 standing normals are the special starters; the crouching normals chain only among themselves.
 
-Solid arrows are `cancels` entries, labelled with their `on` and any cost. Dotted arrows are
-links: the next move starts after the first has ended, because the opponent is still stunned.
+Solid arrows are `cancels` entries, labelled with their `on` and any cost. "50 meter" is the
+target move's own `cost`; "25 meter" is the cancel entry's
+(`cost: { resource: 'meter', amount: 25 }`). The `collection` entry is `on: 'always'` with
+`from` the frame after the purse spawns. Dotted arrows are links: the next move starts after the
+first has ended, because the opponent is still stunned.
 
 ```mermaid
 flowchart LR
@@ -191,22 +194,6 @@ flowchart LR
   turn-old -.->|link on hit| pole-jab
   turn-new -.->|link on hit| open-hand
 ```
-
-The same as an adjacency list, with the fields:
-
-- `open-hand`: `usher`, `glad-hand` (`on: 'either'`).
-- `usher`: `glad-hand`, `outreach` (`either`).
-- `glad-hand`: `outreach` (`either`); `finger-wag` (`on: 'block'`).
-- `knuckle-rap`: `shin-kick` (`either`). `shin-kick`: `leg-sweep` (`hit`).
-- `outreach`: `turn-old` (`either`, `cost: { resource: 'meter', amount: 25 }`).
-- `pole-jab`: `banner-swing`, `collection` (`either`); `chain-swing` (`hit`).
-- `banner-swing`: `collection` (`either`); `chain-swing` (`hit`).
-- `pole-skim`: `box-drag` (`hit`).
-- `hoist`, `box-drop`, `chain-swing`: `final-appeal` (`hit`; the 50 is the target move's own
-  `cost`, not the entry's).
-- `hoist`: `chain-swing` (`hit`).
-- `chain-swing`: `turn-new` (`either`, cost 25).
-- `collection`: `turn-new` (`on: 'always'`, `from` the frame after the purse spawns, cost 25).
 
 The branches that make these routes and not scripts:
 
@@ -249,11 +236,9 @@ So `meter` has three competing uses: escape pressure, make a special safe or con
 finish a combo.
 
 **Between rounds.** `meter` is carried from round to round and starts at 0 only at the start of a
-match, as universal-mechanics.md decides. `testament` returns to `new` at the start of each round.
-Neither is a field of this data: both are match flow's rules (#578, which lists "named state and
-its timers back to initial values" under the round reset and resources under what is carried).
-The Bishop has no character resource beyond `meter`, so #578 needs no per-round resource field
-for him.
+match, as universal-mechanics.md decides. That is match flow's rule (#578), not a field of this
+data. The Bishop has no character resource beyond `meter`, so #578 needs no per-round resource
+field for him.
 
 `airBlock` is absent (off). `throwProtection`, `buffer`, `scaling` and `maxAirHits` start from
 the mannequin's values and are tuned in M4.08.
