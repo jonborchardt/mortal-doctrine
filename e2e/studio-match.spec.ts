@@ -37,7 +37,7 @@ test('match flow lab plays a scripted round to a KO and counts the round win', a
   const markers = page.getByTestId('match-hud-markers');
   await expect(announcement).toHaveAttribute('aria-live', 'polite');
   await expect(announcement).toHaveText('Round 1');
-  await expect(markers).toHaveText('P1 ○○ · P2 ○○');
+  await expect(markers).toHaveText('P1 0 of 2 · P2 0 of 2');
   await expect(phase).toHaveText('intro');
   await expect(round).toHaveText('1');
   await expect(wins).toHaveText('0–0');
@@ -58,7 +58,7 @@ test('match flow lab plays a scripted round to a KO and counts the round win', a
       // Mid-round: one light in (60 / 30), the Fight announcement over, no marker lit.
       await expect(page.getByTestId('match-health')).toHaveText('60 / 30');
       await expect(announcement).toHaveText('');
-      await expect(markers).toHaveText('P1 ○○ · P2 ○○');
+      await expect(markers).toHaveText('P1 0 of 2 · P2 0 of 2');
       await page.screenshot({
         path: testInfo.outputPath('match-lab-mid-round.png'),
         fullPage: true,
@@ -74,7 +74,7 @@ test('match flow lab plays a scripted round to a KO and counts the round win', a
   await expect(events.nth(1)).toHaveText('frame 103: ko P2');
   // M4.04: the HUD announces the KO in the live region and lights player 1's first marker.
   await expect(announcement).toHaveText('KO');
-  await expect(markers).toHaveText('P1 ●○ · P2 ○○');
+  await expect(markers).toHaveText('P1 1 of 2 · P2 0 of 2');
   await page.screenshot({ path: testInfo.outputPath('match-lab-round-won.png'), fullPage: true });
 
   // Reset returns to the fixture and stays paused.
@@ -92,7 +92,7 @@ test('match flow lab plays a scripted round to a KO and counts the round win', a
   await expect(round).toHaveText('2');
   await expect(page.getByTestId('match-result')).toHaveText('P1 wins');
   await expect(announcement).toHaveText('P1 wins the match');
-  await expect(markers).toHaveText('P1 ●● · P2 ○○');
+  await expect(markers).toHaveText('P1 2 of 2 · P2 0 of 2');
   await page.screenshot({ path: testInfo.outputPath('match-lab-match-end.png'), fullPage: true });
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -132,6 +132,8 @@ test('match flow lab ends a round by time-out with the short timer', async ({ pa
   await openPaused(page);
   const timer = page.getByTestId('match-timer');
   await expect(timer).toHaveText('–');
+  // Enabled only once the runner exists, so the Rules line never names a timer the runner lacks.
+  await expect(page.getByRole('combobox', { name: 'Timer' })).toBeEnabled();
   await page.getByRole('combobox', { name: 'Timer' }).selectOption({ label: '60 frames' });
   await expect(page.getByTestId('match-frame')).toHaveText('0');
   await expect(timer).toHaveText('1 (60 frames)');
@@ -152,7 +154,7 @@ test('match flow lab ends a round by time-out with the short timer', async ({ pa
   // M4.04: the HUD's stopped timer, the announcement and player 1's lit marker.
   await expect(page.getByTestId('match-hud-timer')).toHaveText('0');
   await expect(page.getByTestId('match-announcement')).toHaveText('Time up');
-  await expect(page.getByTestId('match-hud-markers')).toHaveText('P1 ●○ · P2 ○○');
+  await expect(page.getByTestId('match-hud-markers')).toHaveText('P1 1 of 2 · P2 0 of 2');
   await page.screenshot({ path: testInfo.outputPath('match-lab-time-out.png'), fullPage: true });
 
   const { violations } = await new AxeBuilder({ page })

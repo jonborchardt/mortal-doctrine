@@ -49,9 +49,7 @@ units: logical pixels at view scale 1).
 with it, plus the mapping's `offset` (sub-units). A combat `hit` or `block` spawns at its
 `contact` point plus the `offset`, whatever the fighters' positions. A mapped event with neither
 a `player` nor a `contact` (`round-start`, `fight`, `combo`, ...) spawns at the midpoint of the
-two fighters, `((x₀ + x₁) / 2, (y₀ + y₁) / 2)`, plus the `offset` (M4.04, ticket 0580; until
-then it spawned nothing).
-It stays at that world position and follows the view (camera) on every drawn frame. In a
+two fighters, `((x₀ + x₁) / 2, (y₀ + y₁) / 2)`, plus the `offset`. It stays at that world position and follows the view (camera) on every drawn frame. In a
 multi-tick batch, an earlier tick's event uses the latest snapshot position.
 
 **Event identity.** As in `@mortal-doctrine/audio`: frame, type and every other field, plus the

@@ -75,7 +75,7 @@ export const MATCH_LAB_SCRIPTS = {
 } as const;
 export type MatchLabScript = keyof typeof MATCH_LAB_SCRIPTS;
 
-const JAB_EVERY = 20;
+const LIGHT_EVERY = 20;
 /** Player 2's x minus player 1's (sub-units) at which both stop walking in: the light reaches. */
 const REACH = 9000;
 
@@ -87,7 +87,7 @@ const REACH = 9000;
 export function matchLabInputs(script: MatchLabScript, state: SimulationState): FrameInputs {
   const [one, two] = state.fighters;
   if (two.x - one.x > REACH) return [InputBit.RIGHT, InputBit.LEFT];
-  if (state.frame % JAB_EVERY !== 0) return [0, 0];
+  if (state.frame % LIGHT_EVERY !== 0) return [0, 0];
   return [InputBit.A1, script === 'trade' ? InputBit.A1 : 0];
 }
 
@@ -121,17 +121,17 @@ export function timerReadout(state: SimulationState): string {
   return timer === undefined ? '–' : `${Math.ceil(timer / 60)} (${timer} frames)`;
 }
 
-/** The HUD's match view as the lab's readouts: the timer, the markers (lit ●, unlit ○). */
+/** The HUD's match view as the lab's readouts: the timer, the markers in words (`1 of 2` lit). */
 export function hudReadout(view: MatchHudView | undefined): {
   readonly timer: string;
   readonly markers: string;
   readonly announcement: string;
 } {
   if (!view) return { timer: '–', markers: '–', announcement: '' };
-  const [one, two] = view.markers.map((lit) => lit.map((on) => (on ? '●' : '○')).join(''));
+  const [one, two] = view.markers.map((lit) => `${lit.filter((on) => on).length} of ${lit.length}`);
   return {
     timer: view.timer ?? '–',
-    markers: one ? `P1 ${one} · P2 ${two}` : '–',
+    markers: view.markers[0].length ? `P1 ${one} · P2 ${two}` : '–',
     announcement: view.announcement ?? '',
   };
 }

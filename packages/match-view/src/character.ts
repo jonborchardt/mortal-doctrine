@@ -10,7 +10,7 @@ import {
   type InitialStateOptions,
 } from '@mortal-doctrine/simulation';
 import { z } from 'zod';
-import { clipCoverage, type ClipTable, type StanceClips } from './clip-table';
+import { coverageProblems, type ClipTable, type StanceClips } from './clip-table';
 
 const stanceClipsSchema = z
   .strictObject({ standing: clipDataSchema, crouching: clipDataSchema })
@@ -150,13 +150,8 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     ...optional('ko'),
   };
 
-  for (const problem of clipCoverage(gameplay.combat.moves, clips)) {
-    // `clipCoverage` names the match clip, or the move: its two throw-sequence messages start
-    // "No throw clip" and "Throw clip".
-    const key = /^No match clip "(.+)"$/.exec(problem)?.[1];
-    const move = /for move "(.+?)"/.exec(problem)?.[1];
-    const kind = /^(No throw|Throw) clip/.test(problem) ? 'throws' : 'moves';
-    problems.push(`character.presentation.clips.${key ?? `${kind}.${move}`}: ${problem}`);
+  for (const { key, problem } of coverageProblems(gameplay.combat.moves, clips)) {
+    problems.push(`character.presentation.clips.${key}: ${problem}`);
   }
 
   if (!rig || problems.length > 0) {

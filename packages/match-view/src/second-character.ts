@@ -134,8 +134,8 @@ const still = (id: string): ClipData => defineClip(id, 1, {});
 /**
  * The second character's full definition (`loadCharacter` accepts it): three moves on two
  * commands of its own, a 12-bone rig with a tail, and a clip for every `ClipTable` key, the match
- * clips included (no throw
- * move, so `throws` is empty; `thrown`, `down` and `wakeup` are still required).
+ * clips included (no throw move, so `throws` is empty; `thrown`, `down` and `wakeup` are still
+ * required).
  */
 export const SECOND_CHARACTER = {
   schemaVersion: 1,

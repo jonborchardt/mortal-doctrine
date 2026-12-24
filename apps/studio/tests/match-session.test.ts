@@ -113,12 +113,12 @@ describe('the match lab session', () => {
     expect(hudReadout(undefined)).toEqual({ timer: '–', markers: '–', announcement: '' });
     expect(hudReadout(matchHud(run('p1', 0).runner.state))).toEqual({
       timer: '–',
-      markers: 'P1 ○○ · P2 ○○',
+      markers: 'P1 0 of 2 · P2 0 of 2',
       announcement: 'Round 1',
     });
     expect(hudReadout(matchHud(run('p1', 104).runner.state))).toEqual({
       timer: '–',
-      markers: 'P1 ●○ · P2 ○○',
+      markers: 'P1 1 of 2 · P2 0 of 2',
       announcement: 'KO',
     });
   });

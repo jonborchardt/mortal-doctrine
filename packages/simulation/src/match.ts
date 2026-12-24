@@ -232,8 +232,8 @@ export interface RoundSlices {
  * `roundWinner` set to the round's winner. `intro` and `round-end` count ticks: after
  * `introFrames` the phase is `fight`; after `roundEndFrames` it is `match-end` if the match is
  * decided, else the next round's `intro` with the round reset (`roundWinner` dropped): fighters
- * at their start positions (`initialMovement`), combat reset with resources carried (`resetCombat`), the input history
- * emptied and every charge counter back at its initial value. `match-end` changes nothing. Pure.
+ * at their start positions (`initialMovement`), combat reset with resources carried
+ * (`resetCombat`), the input history emptied and every charge counter back at its initial value. `match-end` changes nothing. Pure.
  */
 export function updateMatch(
   match: MatchSlice,
@@ -262,6 +262,7 @@ export function updateMatch(
     const [p0, p1] = slices.fighters;
     const { capacity } = slices.input;
     return {
+      // Listed field by field, so the reset drops `roundWinner` (and `result`, absent here).
       match: {
         rules,
         round: round + 1,

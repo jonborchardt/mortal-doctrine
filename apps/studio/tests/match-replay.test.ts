@@ -235,6 +235,52 @@ describe.each(['p1', 'trade'] as const)('the match lab, script %s', (script) => 
       live.frames.map(({ announcement }) => announcement),
     );
   });
+
+  it('re-simulates a presented ko and round-start after a seek back: one cue each, effects again', () => {
+    // Played to 260 (round 2's fight), then a restore to 10 frames before round 1's KO, so the
+    // KO and round 2's round-start are presented twice. Audio plays each event identity once;
+    // the backwards frame clears the effects, so each is drawn again.
+    const liveEvents = live.frames
+      .flatMap(({ events }) => events)
+      .filter(({ type }) => MATCH_TYPES.includes(type));
+    const firstKo = liveEvents.find(({ type }) => type === 'ko')!.frame;
+    const player = createReplayPlayer(replay);
+    const playback = createHeadless(player.state);
+    playback.present(player.state, []);
+    while (player.frame < 260) playback.present(player.state, [player.stepOnce()!]);
+    player.seek(firstKo - 10);
+    playback.present(player.state, []);
+    for (let tick = player.stepOnce(); tick; tick = player.stepOnce()) {
+      playback.present(player.state, [tick]);
+    }
+    expect(player.desync).toBeNull();
+    const key = ({ type, frame }: { type: string; frame: number }) => `${type} ${frame}`;
+    const events = playback.frames
+      .flatMap(({ events: all }) => all)
+      .filter(({ type }) => MATCH_TYPES.includes(type));
+    const twice = (frame: number) => frame >= firstKo - 10 && frame < 260;
+    expect(liveEvents.some(({ type, frame }) => type === 'round-start' && twice(frame))).toBe(true);
+    expect(tally(events.map(key))).toEqual(
+      new Map(
+        [...tally(liveEvents.map(key))].map(([k, n]) => [
+          k,
+          twice(Number(k.split(' ')[1])) ? 2 * n : n,
+        ]),
+      ),
+    );
+    const cues = playback.frames
+      .flatMap(({ cues: all }) => all)
+      .filter(({ type }) => MATCH_TYPES.includes(type));
+    expect(tally(cues.map(key))).toEqual(tally(liveEvents.map(key)));
+    const effects = playback.frames.flatMap(({ spawned }) => spawned);
+    for (const type of MATCH_TYPES as (keyof typeof EFFECT_OF)[]) {
+      const own = effects.filter((effect) => effect.startsWith(`${EFFECT_OF[type]} `));
+      expect(own, type).toHaveLength(events.filter((event) => event.type === type).length);
+      expect(new Set(own).size, type).toBe(
+        liveEvents.filter((event) => event.type === type).length,
+      );
+    }
+  });
 });
 
 it('keeps both pushboxes in the presented view through the intro, the round reset and round end', () => {

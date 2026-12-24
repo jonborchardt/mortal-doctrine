@@ -287,6 +287,7 @@ export function MatchLab() {
           <select
             className="rounded bg-neutral-800 px-2 py-1"
             value={timer}
+            disabled={!ready}
             aria-describedby="match-script-hint"
             onChange={(event) => chooseTimer(event.target.value as MatchLabTimer)}
           >
@@ -331,7 +332,7 @@ export function MatchLab() {
         <dd data-testid="match-result" data-readout="result" />
         <dt>HUD timer</dt>
         <dd data-testid="match-hud-timer" data-readout="hud-timer" />
-        <dt>HUD round markers</dt>
+        <dt>HUD round markers (lit of total)</dt>
         <dd data-testid="match-hud-markers" data-readout="hud-markers" />
         <dt>Rules</dt>
         <dd data-testid="match-rules">

@@ -165,26 +165,42 @@ export function poseFor(table: ClipTable, state: SimulationState, player: 0 | 1)
  * move outside `moves` is not a problem.
  */
 export function clipCoverage(moves: readonly Move[], table: ClipTable): string[] {
-  const problems: string[] = [];
+  return coverageProblems(moves, table).map(({ problem }) => problem);
+}
+
+/**
+ * `clipCoverage`'s problems, each with the clip table key it is about (`moves.<moveId>`,
+ * `throws.<moveId>` or the match clip's key), for `loadCharacter`'s definition paths.
+ */
+export function coverageProblems(
+  moves: readonly Move[],
+  table: ClipTable,
+): { readonly key: string; readonly problem: string }[] {
+  const problems: { key: string; problem: string }[] = [];
   for (const move of moves) {
+    const key = `moves.${move.id}`;
     const clip = table.moves.get(move.id);
     if (!clip) {
-      problems.push(`No clip for move "${move.id}"`);
+      problems.push({ key, problem: `No clip for move "${move.id}"` });
       continue;
     }
     const frames = moveFrames(move);
     if (clip.duration !== frames)
-      problems.push(
-        `Clip for move "${move.id}" is ${clip.duration} frames long; the move is ${frames}`,
-      );
+      problems.push({
+        key,
+        problem: `Clip for move "${move.id}" is ${clip.duration} frames long; the move is ${frames}`,
+      });
     if (!move.throw) continue;
+    const throwKey = `throws.${move.id}`;
     const sequence = table.throws.get(move.id);
-    if (!sequence) problems.push(`No throw clip for move "${move.id}"`);
+    if (!sequence) problems.push({ key: throwKey, problem: `No throw clip for move "${move.id}"` });
     else if (sequence.duration !== move.throw.frames)
-      problems.push(
-        `Throw clip for move "${move.id}" is ${sequence.duration} frames long; the throw is ${move.throw.frames}`,
-      );
+      problems.push({
+        key: throwKey,
+        problem: `Throw clip for move "${move.id}" is ${sequence.duration} frames long; the throw is ${move.throw.frames}`,
+      });
   }
-  for (const key of MATCH_CLIPS) if (!table[key]) problems.push(`No match clip "${key}"`);
+  for (const key of MATCH_CLIPS)
+    if (!table[key]) problems.push({ key, problem: `No match clip "${key}"` });
   return problems;
 }

@@ -495,10 +495,10 @@ const INTRO: ClipData = defineClip('intro', 30, {
   },
   attachments: STAFF,
 });
-/** The round's winner: 20 frames, the staff raised high in front and held there. */
+/** The round's winner: 20 frames, the staff raised in front, its tip under the HUD bars. */
 const WIN: ClipData = defineClip('win', 20, {
   bones: {
-    'upper-arm-right': { rotation: [key(0, -90, SMOOTH), key(20, -40)] },
+    'upper-arm-right': { rotation: [key(0, -90, SMOOTH), key(20, -80)] },
     'forearm-right': { rotation: [key(0, 0, SMOOTH), key(20, 30)] },
     head: { rotation: [key(0, 0, SMOOTH), key(20, 10)] },
   },

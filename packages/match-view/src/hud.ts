@@ -16,6 +16,11 @@ const COMBO_Y = 48;
 const NAME_Y = 2;
 const MARKER = { y: 48, radius: 5, step: 14 } as const;
 const ANNOUNCEMENT_Y = 120;
+// A dark plate behind the timer and the announcement, so their fill reads at least 4.5:1 over
+// any arena (a light fixture behind the stage centre too). Sized from the monospace text without
+// measuring it (headless runs have no canvas): `advance` em per character, `line` em high, plus
+// the casing stroke and this padding. ponytail: an estimate; a font wider than 0.62 em overhangs.
+const PLATE = { alpha: 0.9, advance: 0.62, line: 1.25, padX: 6, padY: 2 } as const;
 const COLOURS = { back: '#1c1a22', trail: '#d9534f', health: '#e8c547', frame: '#f2efe6' } as const;
 /** Resource fills by data position, repeating: a light and a dark hue. */
 const RESOURCE_COLOURS = ['#8fe0ff', '#9b5de5'] as const;
@@ -37,7 +42,7 @@ const ANNOUNCEMENT_STYLE = {
   ...TIMER_STYLE,
   fontSize: 48,
   stroke: { color: COLOURS.back, width: 8 },
-};
+} as const;
 const COMBO_STYLE = {
   fontFamily: 'monospace',
   fontSize: 20,
@@ -60,7 +65,8 @@ export interface Hud extends Renderable {
  * end) and each attacker's combo readout below them, from the drawn snapshot and events through
  * `hudStep`; with `names` (player 1's, player 2's), each name above its bar; with a `match` slice
  * (`matchHud`), the round timer between the bars, the round-win markers under each bar's inner
- * end and the announcement centred on the stage. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
+ * end and the announcement centred on the stage, the timer and the announcement each on a dark
+ * plate. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
  * draws on top); the renderer's destroy destroys it. `viewportWidth` is the canvas width in
  * logical pixels (the stage's `viewport.width`).
  */
@@ -88,17 +94,20 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
       container.addChild(text);
     });
   }
-  // The timer and the announcement, created on the first draw of a match and reused.
-  let matchTexts: { readonly timer: Text; readonly announcement: Text } | undefined;
+  // The timer and the announcement on their plates, created on the first draw of a match and
+  // reused.
+  let matchTexts:
+    { readonly plates: Graphics; readonly timer: Text; readonly announcement: Text } | undefined;
   const createMatchTexts = () => {
+    const plates = new Graphics({ label: 'match-plates' });
     const timer = new Text({ text: '', style: TIMER_STYLE, label: 'timer' });
     timer.anchor.set(0.5, 0.5);
     timer.position.set(centreX, BAR.y + BAR.height / 2);
     const announcement = new Text({ text: '', style: ANNOUNCEMENT_STYLE, label: 'announcement' });
     announcement.anchor.set(0.5, 0.5);
     announcement.position.set(centreX, ANNOUNCEMENT_Y);
-    container.addChild(timer, announcement);
-    return { timer, announcement };
+    container.addChild(plates, timer, announcement);
+    return { plates, timer, announcement };
   };
   // Resource labels per player, created on first need (after the combo readouts) and reused.
   const labels: Text[][] = [[], []];
@@ -194,6 +203,24 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
       matchTexts.timer.visible = match.timer !== null;
       matchTexts.announcement.text = match.announcement ?? '';
       matchTexts.announcement.visible = match.announcement !== null;
+      const { plates } = matchTexts;
+      plates.clear();
+      for (const [text, { fontSize, stroke }] of [
+        [matchTexts.timer, TIMER_STYLE],
+        [matchTexts.announcement, ANNOUNCEMENT_STYLE],
+      ] as const) {
+        if (!text.visible) continue;
+        const width = text.text.length * fontSize * PLATE.advance + stroke.width;
+        const height = fontSize * PLATE.line + stroke.width;
+        plates
+          .rect(
+            text.x - width / 2 - PLATE.padX,
+            text.y - height / 2 - PLATE.padY,
+            width + 2 * PLATE.padX,
+            height + 2 * PLATE.padY,
+          )
+          .fill({ color: COLOURS.back, alpha: PLATE.alpha });
+      }
     },
     destroy() {
       if (container.destroyed) return;

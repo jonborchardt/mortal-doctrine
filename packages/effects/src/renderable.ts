@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { worldToScreen, type Renderable, type View } from '@mortal-doctrine/renderer';
+import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 import {
   parseEffectDefinitions,
   parseEffectMapping,
@@ -49,12 +50,9 @@ interface Effect {
 }
 
 /**
- * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter (a `hit` or `block` at its contact point; an event with
- * neither a `player` nor a contact point, such as `round-start`, at the midpoint of the two
- * fighters). Effects age only by
- * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
- * definitions or mapping.
+ * Spawns placeholder effects for the mapped events of each drawn frame, once per event identity,
+ * at `anchorOf` the event. Effects age only by `advance`. Mount it with
+ * `ArenaRenderer.register`. Throws naming the field for invalid definitions or mapping.
  */
 export function createEffectsRenderable(options: EffectsRenderableOptions): EffectsRenderable {
   const definitions = parseEffectDefinitions(options.definitions);
@@ -143,15 +141,7 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        // `hit` and `block` anchor to their contact point, an event with a `player` to that
-        // fighter, any other to the midpoint of the two fighters.
-        const [one, two] = state.fighters;
-        const anchor =
-          event.type === 'hit' || event.type === 'block'
-            ? event.contact
-            : 'player' in event
-              ? state.fighters[event.player]
-              : { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 };
+        const anchor = anchorOf(event, state);
         const definition = byId.get(target.effect)!;
         spawn(
           definition,
@@ -190,6 +180,17 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       container.destroy({ children: true });
     },
   };
+}
+
+/**
+ * Where an event's effect spawns: a `hit` or `block` at its contact point, an event with a
+ * `player` at that fighter, any other (such as `round-start`) at the midpoint of the two fighters.
+ */
+function anchorOf(event: SimulationEvent, state: SimulationState): { x: number; y: number } {
+  if (event.type === 'hit' || event.type === 'block') return event.contact;
+  if ('player' in event) return state.fighters[event.player];
+  const [one, two] = state.fighters;
+  return { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 };
 }
 
 // FNV-1a with a final avalanche, as in `@mortal-doctrine/audio`.

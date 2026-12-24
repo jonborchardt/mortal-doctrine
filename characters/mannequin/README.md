@@ -54,7 +54,7 @@ engine's reference test skeleton (this rig without the drawn limbs). They may di
 character; no test compares them, and engine packages may not import this package.
 
 The match clips (M4.04): `intro` (30 frames, a bow with the staff, back upright at the end),
-`win` (20 frames, the staff raised high in front), `timeOutLoss` (`time-out-loss`, 20 frames,
+`win` (20 frames, the staff raised in front), `timeOutLoss` (`time-out-loss`, 20 frames,
 slumping forward with the arms hanging) and `ko` (one held pose lying on the back on the floor,
 as `down`, the face blank). `match-view`'s `clipFor` shows them in `intro`, `round-end` and
 `match-end`.

@@ -236,8 +236,11 @@ alone (the same after a restore or a seek):
 
 The names, timer and announcement are written in the frame colour (`#f2efe6`) with a casing
 stroke in the back colour (`#1c1a22`), 14.97:1, judged against the casing whatever is behind.
-Without names and a match (free play) nothing of this is drawn; the timer and announcement texts
-are created on the first draw with a match.
+The timer and the announcement also sit on a plate of the back colour at 90% alpha, sized to the
+text from its monospace character count and redrawn when it changes, so their fill is at least
+11.16:1 even over a white light fixture behind the stage centre. Without names and a match (free
+play) nothing of this is drawn; the plates, timer and announcement are created on the first draw
+with a match.
 
 ## Character definition
 
@@ -356,7 +359,8 @@ mount.dispose();
   its linger, equal view models for one tick per draw and several batchings, the reset and the
   redraw; and the renderable's rectangles and texts, the same under two views, and its release;
   the names, timer, markers and announcement, their positions, nothing of them in free play,
-  the 4.5:1 contrast of their text against its casing, and their release. With the real
+  the 4.5:1 contrast of their text against its casing and of the timer and announcement against
+  their plate (also composited over white), the plates following the text, and their release. With the real
   renderer it runs in `e2e/studio-integration.spec.ts` and `e2e/studio-match.spec.ts`.
 - `tests/match-hud.test.ts` runs a scripted three-round match (a KO, a time-out, the final round
   deciding it) through `matchHud`: the timer, markers and announcement on listed frames, the

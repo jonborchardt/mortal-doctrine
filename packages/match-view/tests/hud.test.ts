@@ -688,7 +688,7 @@ describe('createHud: names and the match (M4.04)', () => {
     free.destroy();
   });
 
-  it('writes names, the timer and the announcement at least 4.5:1 against their casing', () => {
+  it('writes names, the timer and the announcement at least 4.5:1 against their casing and plate', () => {
     const hud = createHud(960, ['Mannequin', 'Tailed']);
     hud.update(drawFrame(MATCH));
     // WCAG 2.x contrast, as the overlay test measures its casing.
@@ -710,10 +710,75 @@ describe('createHud: names and the match (M4.04)', () => {
       expect([fill, casing], label).toEqual(['#f2efe6', '#1c1a22']);
       expect(contrast(fill, casing), label).toBeGreaterThanOrEqual(4.5);
     }
+    // The timer and the announcement sit on a dark plate covering their bounds; the fill reads
+    // at least 4.5:1 against the plate even composited over white (an arena's light fixture).
+    const plates = text(hud, 'match-plates') as unknown as Graphics;
+    const drawn = plates.context.instructions.map((instruction) => {
+      const { style, path } = instruction.data as {
+        style: { color: number; alpha: number };
+        path: { instructions: { action: string; data: number[] }[] };
+      };
+      const [x, y, w, h] = path.instructions.find(({ action }) => action === 'rect')!.data as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      return { action: instruction.action, color: style.color, alpha: style.alpha, x, y, w, h };
+    });
+    expect(drawn).toHaveLength(2);
+    ['timer', 'announcement'].forEach((label, index) => {
+      const shown = text(hud, label)!;
+      const plate = drawn[index]!;
+      expect([plate.action, plate.color, plate.alpha], label).toEqual(['fill', BACK, 0.9]);
+      // Centred on the text and wider than a 0.6 em monospace advance per character.
+      expect([plate.x + plate.w / 2, plate.y + plate.h / 2], label).toEqual([shown.x, shown.y]);
+      expect(plate.w, label).toBeGreaterThan(shown.text.length * shown.style.fontSize * 0.6);
+      expect(plate.h, label).toBeGreaterThan(shown.style.fontSize);
+      const overWhite = `#${[0x1c, 0x1a, 0x22]
+        .map((channel) =>
+          Math.round(channel * plate.alpha + 255 * (1 - plate.alpha))
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')}`;
+      const fill = shown.style.fill as string;
+      expect(contrast(fill, '#1c1a22'), label).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fill, overWhite), label).toBeGreaterThanOrEqual(4.5);
+    });
     hud.destroy();
   });
 
-  it('destroy() destroys the names, the timer and the announcement too', () => {
+  it("sizes the plates to the text as it changes, and drops a hidden text's plate", () => {
+    const hud = createHud(960);
+    const widths = (state: SimulationState) => {
+      hud.update(drawFrame(state));
+      return (text(hud, 'match-plates') as unknown as Graphics).context.instructions.map(
+        (instruction) =>
+          (
+            instruction.data as { path: { instructions: { action: string; data: number[] }[] } }
+          ).path.instructions.find(({ action }) => action === 'rect')!.data[2],
+      );
+    };
+    const [, roundOne] = widths(MATCH);
+    const [, won] = widths(WON);
+    // 'Round 1' and 'P1 wins' are both seven characters; 'Fight' is shorter.
+    expect(won).toBe(roundOne);
+    const fight = simulationStateSchema.parse({
+      ...MATCH,
+      match: { ...MATCH.match, phase: 'fight', elapsed: 0 },
+    });
+    const [, shorter] = widths(fight);
+    expect(shorter).toBeLessThan(roundOne!);
+    const quiet = simulationStateSchema.parse({
+      ...MATCH,
+      match: { ...MATCH.match, phase: 'fight', elapsed: 200 },
+    });
+    expect(widths(quiet)).toHaveLength(1);
+    hud.destroy();
+  });
+
+  it('destroy() destroys the names, the timer, the announcement and its plates too', () => {
     const hud = createHud(960, ['A', 'B']);
     hud.update(drawFrame(WON));
     const children = [...hud.container.children];
@@ -723,6 +788,7 @@ describe('createHud: names and the match (M4.04)', () => {
       'combo-p2',
       'name-p1',
       'name-p2',
+      'match-plates',
       'timer',
       'announcement',
     ]);
