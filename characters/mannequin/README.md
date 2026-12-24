@@ -69,10 +69,11 @@ the game, the Combat Sandbox and the Integration Lab play.
 ## Assets
 
 `assets/manifest.json` (`schemaVersion: 1`) maps each of the 15 rig attachment ids to
-`textures/<id>@2x.png`. All but `body-robe` are written by `scripts/mannequin-art.ts` into this
-package ([docs/development.md](../../docs/development.md#placeholder-mannequin-art)); `body-robe`
-is a byte copy of the Studio skeleton fixture's. The PNGs are committed; no build step runs the
-script.
+`textures/<id>@2x.png`. All but `body-robe` are rasterized from the SVG sources in `art/` by
+`node scripts/content-art.ts characters/mannequin`, as `art/parts.json` maps them
+([docs/development.md](../../docs/development.md#content-art)); `body-robe` is a byte copy of the
+Studio skeleton fixture's, declared in `parts.json` as committed by hand (`"source": null`). The
+PNGs are committed; no build step runs the script.
 
 ## Tests
 

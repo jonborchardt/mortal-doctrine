@@ -493,17 +493,18 @@ function drawBox(
   box: WorldBox,
   kind: BoxKind,
   player: 0 | 1,
-  labelAt: 'above' | 'inside' | 'below',
+  labelAt: 'above' | 'inside' | 'below' | 'right',
 ): [rect: SVGElement, label: SVGElement] {
   const style = BOX_STYLES[kind];
   const x = box.x / SUBUNITS_PER_UNIT;
   const top = -(box.y + box.height) / SUBUNITS_PER_UNIT;
+  const width = box.width / SUBUNITS_PER_UNIT;
   const rect = svg('rect', {
     'data-kind': kind,
     'data-player': player + 1,
     x,
     y: top,
-    width: box.width / SUBUNITS_PER_UNIT,
+    width,
     height: box.height / SUBUNITS_PER_UNIT,
     fill: style.color,
     'fill-opacity': style.fill,
@@ -512,8 +513,13 @@ function drawBox(
     ...(style.dash ? { 'stroke-dasharray': style.dash } : {}),
   });
   const label = svg('text', {
-    x: labelAt === 'inside' ? x + 2 : x,
-    y: { above: top - 2, inside: top + 8, below: -box.y / SUBUNITS_PER_UNIT + 8 }[labelAt],
+    x: { above: x, inside: x + 2, below: x, right: x + width + 2 }[labelAt],
+    y: {
+      above: top - 2,
+      inside: top + 8,
+      below: -box.y / SUBUNITS_PER_UNIT + 8,
+      right: top + 8,
+    }[labelAt],
     fill: style.color,
     stroke: VIEW_BACKGROUND,
     'stroke-width': 3,
@@ -667,12 +673,14 @@ function drawBoxes(
     const pushbox = { x: fighter.x - width / 2, y: fighter.y, width, height };
     return [
       // Pushbox label under the box, hurtbox label inside its own top edge, hitbox label above:
-      // a hitbox stacked on a hurtbox then leaves both labels clear of the other rectangle.
+      // a hitbox stacked on a hurtbox then leaves both labels clear of the other rectangle. The
+      // grab label sits past the throw box's right edge: the box overlaps its thrower's pushbox
+      // and hurtbox, whose outlines would cross a label above or inside it.
       drawBox(pushbox, 'pushbox', player, 'below'),
       ...boxes[player].hurtboxes.map((box) => drawBox(box, 'hurtbox', player, 'inside')),
       ...boxes[player].hitboxes.map((box) => drawBox(box, 'hitbox', player, 'above')),
       ...projectiles[player].map((box) => drawBox(box, 'hitbox', player, 'above')),
-      ...(boxes[player].throw ? [drawBox(boxes[player].throw, 'throw', player, 'above')] : []),
+      ...(boxes[player].throw ? [drawBox(boxes[player].throw, 'throw', player, 'right')] : []),
     ];
   });
   drawn.push(...contacts.map(drawContact));

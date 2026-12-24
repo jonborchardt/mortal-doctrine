@@ -10,8 +10,7 @@ browser APIs.
 
 **Non-goals:** gameplay bounds (`movement` owns them) and checking visual geometry against them,
 stage hazards, production arenas or art, foreground layers (in front of fighters), vertical
-parallax, tiling, image scaling, tint, animated layers, migrations, camera behaviour (`camera`),
-wiring into `apps/game`.
+parallax, tiling, image scaling, tint, animated layers, migrations, camera behaviour (`camera`).
 
 ## API
 

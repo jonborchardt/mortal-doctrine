@@ -346,44 +346,43 @@ export function IntegrationLab() {
       <h2 id="integration-diagnostics" className="text-sm text-neutral-400">
         Diagnostics (world values in sub-units, 100 per world unit)
       </h2>
-      <dl
-        role="group"
-        aria-labelledby="integration-diagnostics"
-        className="grid w-fit grid-cols-[auto_auto_auto_auto] gap-x-4 font-mono text-xs text-neutral-400"
-      >
-        {readout('P1 x', 'p1-x')}
-        {readout('P2 x', 'p2-x')}
-        {readout('P1 y', 'p1-y')}
-        {readout('P2 y', 'p2-y')}
-        {readout('P1 state', 'p1-state')}
-        {readout('P2 state', 'p2-state')}
-        {readout('P1 clip', 'p1-clip')}
-        {readout('P1 clip frame', 'p1-clip-frame')}
-        {readout('P2 clip', 'p2-clip')}
-        {readout('P2 clip frame', 'p2-clip-frame')}
-        {readout('HUD P1 health', 'hud-p1-health')}
-        {readout('HUD P2 health', 'hud-p2-health')}
-        {readout('HUD P1 trail', 'hud-p1-trail')}
-        {readout('HUD P2 trail', 'hud-p2-trail')}
-        {readout('HUD P1 combo hits', 'hud-p1-combo-hits')}
-        {readout('HUD P2 combo hits', 'hud-p2-combo-hits')}
-        {readout('HUD P1 combo damage', 'hud-p1-combo-damage')}
-        {readout('HUD P2 combo damage', 'hud-p2-combo-damage')}
-        {readout('Active effects', 'effects-active')}
-        {readout('Effects spawned', 'effects-spawned')}
-        {readout('Last effect', 'effects-last')}
-        {readout('Audio', 'audio-state')}
-        {readout('Visible left', 'camera-left')}
-        {readout('Visible right', 'camera-right')}
-        {readout('Recorded final frame', 'recorded-frame')}
-        {readout('Recorded final hash', 'recorded-hash')}
-        {readout('Playback final frame', 'played-frame')}
-        {readout('Playback final hash', 'played-hash')}
-        {readout('Render FPS', 'fps')}
-        {readout('Ticks / s', 'tps')}
-        {readout('Frame CPU (ms)', 'frame-ms')}
-        {readout('Simulation update (ms)', 'sim-ms')}
-      </dl>
+      {/* The group names the list; a role on the dl itself would hide its items from it. */}
+      <div role="group" aria-labelledby="integration-diagnostics">
+        <dl className="grid w-fit grid-cols-[auto_auto_auto_auto] gap-x-4 font-mono text-xs text-neutral-400">
+          {readout('P1 x', 'p1-x')}
+          {readout('P2 x', 'p2-x')}
+          {readout('P1 y', 'p1-y')}
+          {readout('P2 y', 'p2-y')}
+          {readout('P1 state', 'p1-state')}
+          {readout('P2 state', 'p2-state')}
+          {readout('P1 clip', 'p1-clip')}
+          {readout('P1 clip frame', 'p1-clip-frame')}
+          {readout('P2 clip', 'p2-clip')}
+          {readout('P2 clip frame', 'p2-clip-frame')}
+          {readout('HUD P1 health', 'hud-p1-health')}
+          {readout('HUD P2 health', 'hud-p2-health')}
+          {readout('HUD P1 trail', 'hud-p1-trail')}
+          {readout('HUD P2 trail', 'hud-p2-trail')}
+          {readout('HUD P1 combo hits', 'hud-p1-combo-hits')}
+          {readout('HUD P2 combo hits', 'hud-p2-combo-hits')}
+          {readout('HUD P1 combo damage', 'hud-p1-combo-damage')}
+          {readout('HUD P2 combo damage', 'hud-p2-combo-damage')}
+          {readout('Active effects', 'effects-active')}
+          {readout('Effects spawned', 'effects-spawned')}
+          {readout('Last effect', 'effects-last')}
+          {readout('Audio', 'audio-state')}
+          {readout('Visible left', 'camera-left')}
+          {readout('Visible right', 'camera-right')}
+          {readout('Recorded final frame', 'recorded-frame')}
+          {readout('Recorded final hash', 'recorded-hash')}
+          {readout('Playback final frame', 'played-frame')}
+          {readout('Playback final hash', 'played-hash')}
+          {readout('Render FPS', 'fps')}
+          {readout('Ticks / s', 'tps')}
+          {readout('Frame CPU (ms)', 'frame-ms')}
+          {readout('Simulation update (ms)', 'sim-ms')}
+        </dl>
+      </div>
       <h2 id="integration-cues" className="text-sm text-neutral-400">
         Triggered audio cues: <span data-testid="integration-cues" data-readout="cues" /> (the
         player keeps 64; newest {CUE_LINES} shown)

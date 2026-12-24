@@ -136,3 +136,33 @@ test('arrow keys keep driving player 1 when focus returns to the source select',
   await expect(page.getByTestId('command-frame')).toHaveText('1');
   await expect(page.getByTestId('command-timeline').getByRole('row').nth(1)).toHaveText('P1↑');
 });
+
+test('live input: the opened source select is changed with the arrows and Enter, as the help says', async ({
+  page,
+}) => {
+  await openLab(page, COMMAND_LAB, 'Command Lab');
+  const source = page.getByRole('combobox', { name: 'Input source' });
+  await source.selectOption({ label: 'Live input (keyboard / gamepad)' });
+  await expect(source).toHaveValue('live');
+  // The help is the select's accessible description, so it is heard at the control it explains.
+  const help =
+    /While live, those keys do not change a focused Input source list: open it with Alt\+↓ or Space, then choose with the arrows and Enter\./;
+  await expect(page.getByText(help)).toBeVisible();
+  await expect(page.locator('p#command-help')).toHaveCount(1);
+  await expect(page.locator('[id="command-help"]')).toHaveCount(1);
+  await expect(source).toHaveAttribute('aria-describedby', 'command-help');
+  await expect(source).toHaveAccessibleDescription(help);
+
+  // `live` is the last option: ArrowUp in the open list moves to the last fixture.
+  const lastFixture = await source
+    .locator('option:not([value="live"])')
+    .last()
+    .getAttribute('value');
+  expect(lastFixture).toBeTruthy();
+  await source.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(source).toHaveValue(lastFixture ?? '');
+  await expect(source).toBeFocused();
+});

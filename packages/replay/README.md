@@ -22,7 +22,7 @@ inputs hash matching. Old replays are not migrated
 ```ts
 {
   replayVersion: 1,
-  options: { seed, historyCapacity, commands, movement, arena, combat }, // createInitialState options, always explicit
+  options: { seed, historyCapacity, commands, movement, arena, combat }, // createInitialState options, always explicit (plus `match` for a session with match rules)
   characters: ['mannequin', 'mannequin'],       // optional: player 0's and player 1's character ids
   checksumInterval: 60,                         // ticks between checksums
   inputs: [[p1, p2], ...],                      // inputs[f] is what tick f was stepped with
@@ -57,6 +57,14 @@ naming a path under `replay.options.combat`, and a move whose `command` is not t
 never reported under `options.arena`. Other combinations only `createInitialState` rejects are
 still reported under `replay.options.arena`, so a future cross-slice rule needs its own check
 here.
+
+`options.match` (optional) is the session's match rules (`MatchRules`, `@mortal-doctrine/simulation`:
+`{ roundsToWin, introFrames, roundEndFrames, timerFrames? }`, `timerFrames` the round timer since
+M4.03 #579). The recorder writes it, as a validated copy, only
+for a session created with match rules, and playback passes it to `createInitialState`; a replay
+without it (every replay recorded before match flow, and every free-play session) plays as free
+play. `replayVersion` is still 1. Import rejects invalid rules naming a path under
+`replay.options.match`.
 
 `characters` (optional) names player 0's and player 1's characters by their character
 definition `id` (kebab-case, the character id rule). The recorder writes it only when
@@ -100,7 +108,8 @@ const replay = recorder.finish();
 Call protocol:
 
 - `createReplayRecorder` throws unless `getState()` is currently `createInitialState(options)`.
-  Missing options are stored as explicit defaults, `movement`, `arena` and `combat` included.
+  Missing options are stored as explicit defaults, `movement`, `arena` and `combat` included;
+  `match` is written only when given.
 - The wrapped provider must be called once per tick, in order, with the frame the state is at
   (which is what the runner does). For frame `f` it throws "non-contiguous" unless
   `f === recorder.length === getState().frame`; calls `inner(f)` once and validates the result;

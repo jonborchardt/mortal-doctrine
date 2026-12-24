@@ -300,6 +300,7 @@ describe('mirror symmetry, determinism and restore', { timeout: 60_000 }, () => 
       };
     }
     if (event.type === 'projectile-spawn') throw new Error('the session has no projectile');
+    if (!('player' in event)) throw new Error('free play has no match event');
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
   const noContact = (event: SimulationEvent): SimulationEvent =>

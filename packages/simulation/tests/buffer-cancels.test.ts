@@ -74,6 +74,7 @@ const names = (events: readonly SimulationEvent[]) =>
       'reason' in event ? event.reason : '',
       'kind' in event ? event.kind : '',
     ].filter(Boolean);
+    if (!('player' in event)) throw new Error('free play has no match event');
     return [[event.frame, event.type, `P${event.player + 1}`, ...detail].join(' ')];
   });
 const allNames = (ticks: readonly Tick[]) => ticks.flatMap((tick) => names(tick.events));
@@ -377,6 +378,7 @@ describe('mirror symmetry', () => {
         defender: swapPlayer(event.defender),
       };
     }
+    if (!('player' in event)) throw new Error('free play has no match event');
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
 

@@ -488,6 +488,7 @@ describe('move-set frame tables (combat README)', () => {
           defender: swapPlayer(event.defender),
         };
       }
+      if (!('player' in event)) throw new Error('free play has no match event');
       return { ...mirrorEvent(event), player: swapPlayer(event.player) };
     };
     const noContact = (event: SimulationEvent): SimulationEvent =>
@@ -588,11 +589,11 @@ describe('determinism and restore', () => {
     },
   );
 
-  it('writes the current schemaVersion (9) and rejects version-2 input', () => {
+  it('writes the current schemaVersion (11) and rejects version-2 input', () => {
     const json = serializeState(ticks[50]!.state);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 9 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 11 });
     expect(() =>
       deserializeState(JSON.stringify({ schemaVersion: 2, state: ticks[50]!.state })),
-    ).toThrow('Unsupported simulation state schemaVersion 2; supported: 9');
+    ).toThrow('Unsupported simulation state schemaVersion 2; supported: 11');
   });
 });

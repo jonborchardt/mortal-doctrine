@@ -117,7 +117,7 @@ Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 
 M3.05 as built ([character-mannequin README](../characters/mannequin/README.md)):
 `characters/mannequin` exports `MANNEQUIN`, at first the match-view fixture `MANNEQUIN_CHARACTER`
 re-exported (one copy of the data; engine fixtures unchanged), and `assets/` with a manifest of
-one texture per rig attachment (15), written by `scripts/mannequin-art.ts` alongside the Studio
+one texture per rig attachment (15), written by `scripts/content-art.ts` alongside the Studio
 skeleton fixture. Its tests load the definition, find no clip gap, check the manifest against
 the rig and start all 17 moves in a scripted run. Since ticket 0558 the package owns the data:
 its commands, moves, rig and clips are plain data files in `characters/mannequin/src`, the
@@ -191,6 +191,56 @@ and is posed by `poseFor` and `createPresenter` over every bone, with no engine 
 frame budget with package-loaded fighters is in
 [development.md](development.md#m3-integration-2026-12-22-combat-sandbox).
 
+## M4 backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1 to M3. This table only maps planning ids to tickets.
+
+#593 (Mosque arena, the Muslim fighter's home) follows M4 and is not part of its acceptance.
+
+| ID    | orch | Ticket                                                             | Priority | Depends on     | Layer(s)                 |
+| ----- | ---- | ------------------------------------------------------------------ | -------- | -------------- | ------------------------ |
+| M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter              | P1       | —              | docs                     |
+| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)        | P1       | —              | simulation               |
+| M4.03 | #579 | Round timer and time-out (built)                                   | P1       | 02             | simulation               |
+| M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses    | P1       | 02, 03         | presentation             |
+| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art        | P1       | —              | presentation (+ content) |
+| M4.06 | #582 | Content art script for any character or arena (built)              | P1       | —              | tooling                  |
+| M4.07 | #583 | Game flow: title, character select, match, result, rematch         | P1       | 04             | application              |
+| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence  | P1       | 01             | content                  |
+| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips              | P1       | 08, 06         | content                  |
+| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art | P1       | 09, 05, 04     | content                  |
+| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence     | P1       | 01             | content                  |
+| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                 | P1       | 11, 06         | content                  |
+| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art    | P1       | 12, 05, 04     | content                  |
+| M4.14 | #590 | Church arena: the Christian fighter's home                         | P1       | —              | content                  |
+| M4.15 | #591 | The game plays the two fighters in the church                      | P1       | 07, 10, 13, 14 | application              |
+| M4.16 | #592 | M4 integration and acceptance                                      | P1       | 01–15          | application              |
+
+Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
+Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
+must land before 10 and 13.
+
+M4.02 as built (#578; [simulation README](../packages/simulation/README.md), Match flow): match
+flow is optional in the simulation. `createInitialState({ match })` adds a `match` slice
+(`roundsToWin`, `introFrames`, `roundEndFrames`; default rules 2, 90, 180) with the phases
+`intro`, `fight`, `round-end` and `match-end`; a fighter at 0 health in `fight` is knocked out on
+that tick, a double KO is a win for each player, the round reset keeps only resources, wins, the
+RNG and the frame, and `match-end` is terminal. Without `match` a session is free play as before.
+Five events (`round-start`, `fight`, `ko`, `round-end`, `match-end`); `SCHEMA_VERSION` is 10; a
+replay carries the rules as an optional `options.match`. The Match Flow Lab (`/labs/match`) plays
+scripted rounds.
+
+M4.03 as built (#579; [simulation README](../packages/simulation/README.md), Match flow): the
+rules gain an optional `timerFrames` (default rules: 5940, 99 s; none: no time limit) and the
+slice an optional `timer`, the frames left. It counts down on every `fight` tick, hitstop
+included, and holds in `intro`, `round-end` and `match-end`. With nobody knocked out, the tick it
+reaches 0 ends the round by time-out (`time-up`, then `round-end`): the larger health share wins,
+compared exactly as `health × opponent's maxHealth`, and equal shares are a drawn round scored
+like a double KO; a KO on that tick is a KO. `SCHEMA_VERSION` is 11; replays carry the timer in
+`options.match` with no format change. The Match Flow Lab shows the timer and can set a 20-frame
+one.
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the
@@ -257,7 +307,7 @@ combat engine runs as one system. M2b is done: the extended mechanics run togeth
 | Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                                                                                                                                                                                                                                                                                                                                                      |
 | Animation authoring view                 | done   | The Animation Lab draws its pose with `skeleton-renderer` beside the bone view (#219); `e2e/studio-animation.spec.ts`                                                                                                                                                                                                                                                                                                                                                                          |
-| Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `scripts/mannequin-art/` #319                                                                                                                                                                                                                                                                                                                                                                        |
+| Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `characters/mannequin/art/` #319                                                                                                                                                                                                                                                                                                                                                                     |
 | Extended combat mechanics                | done   | Lunges #321, knockdown #322, throws #323, counter-hit and bounces #324, air block and proximity guard #325, resources #326, actions out of stun #339, projectiles #327, together in the sandbox #328: `sandbox-m2b-scenarios.test.ts` (combined scenarios, each deterministic, restorable mid-mechanic and replayed), `sandbox-counterplay.test.ts` (counterplay for each core option), `sandbox-coverage.test.ts` (every action and stun kind through the sandbox, HUD, overlay and readouts) |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
@@ -331,7 +381,7 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 
 Intent recorded for M3 planning. The binding convention is
 [Character art](content-conventions.md#character-art) in the content conventions; the placeholder
-part textures in `scripts/mannequin-art/` (#319) are its worked example. The intent below informs
+part textures in `characters/mannequin/art/` (#319) are its worked example. The intent below informs
 the art production of the M3 fighters.
 
 Character artwork is designed for modular 2D skeletal animation and ragdoll movement: texture
@@ -389,6 +439,12 @@ are requirements on the character format and the Character Lab, not a backlog.
   section. Each initial fighter needs evidence of at least two
   meaningfully different, potentially competitive playstyles. Actual competitive viability is a
   playtesting question; automated tests cannot establish it.
+- **M4, owner decisions of 2026-12-23.** The two M4 fighters are a Christian and a Muslim
+  fighter, designed in [bishop.md](characters/bishop.md) and [dervish.md](characters/dervish.md)
+  (M4.01). The M4 arena is a church, the Christian fighter's home. Every character has a home
+  arena; the Muslim fighter's, a mosque (#593), comes after M4. Match rules are the genre's
+  standard set: first to two rounds, a 99-second timer. The content rules for the satire are
+  [Content rules](content-conventions.md#content-rules).
 - **M5 and later balance tooling** includes combo graph exploration, resource efficiency, move
   utilization, strategy diversity, replay analysis and scripted opponent comparisons. Automated
   analysis identifies potential dominant strategies and balance problems; it does not claim to

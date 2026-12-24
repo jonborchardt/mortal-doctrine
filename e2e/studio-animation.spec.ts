@@ -3,6 +3,7 @@ import {
   arenaCanvas,
   COLOUR_POLL_TIMEOUT_MS,
   countPixels,
+  expectCaptionedViews,
   expectColours,
   type Point,
   type Rgb,
@@ -480,3 +481,17 @@ for (const { name, file, edit, problem } of [
     expect(pageErrors).toEqual([]);
   });
 }
+
+test('a caption sits above each view, and the canvas host keeps its height without the canvas', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  // Review evidence: both captions at 1280 px wide.
+  await expectColours(page, [{ point: BODY, colour: BODY_PLAIN }]);
+  await page.screenshot({
+    path: testInfo.outputPath('animation-lab-captions.png'),
+    fullPage: true,
+  });
+  await expectCaptionedViews(page, 'animation-view');
+});

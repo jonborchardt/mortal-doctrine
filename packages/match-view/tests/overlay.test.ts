@@ -330,9 +330,10 @@ describe('createBoxOverlay', () => {
     overlay.update(frame);
     expect(container.visible).toBe(true);
     // From the leftmost box (player 0's pushbox, x 520) to the rightmost edge (player 1's
-    // pushbox, 1480 + 120), widened by half the stroke on each side.
-    expect(bounds(overlay).minX).toBeCloseTo(520 - 1.5, 6);
-    expect(bounds(overlay).maxX).toBeCloseTo(1600 + 1.5, 6);
+    // pushbox, 1480 + 120), widened by half the 7 px casing on each side: every box is cased, so
+    // the casing of the outermost boxes is the outermost thing drawn.
+    expect(bounds(overlay).minX).toBeCloseTo(520 - 3.5, 6);
+    expect(bounds(overlay).maxX).toBeCloseTo(1600 + 3.5, 6);
 
     overlay.visible = false;
     overlay.update(frame);
@@ -343,7 +344,7 @@ describe('createBoxOverlay', () => {
     expect(container.visible).toBe(true);
   });
 
-  it('draws each throw box as a dark casing stroke under its pink stroke; other kinds once', () => {
+  it('draws a dark casing stroke for every box, then every coloured stroke on top', () => {
     // Both players on the move set's throw, move frame 3 (its first active frame).
     let state = createInitialState({
       commands: COMMANDS,
@@ -373,28 +374,34 @@ describe('createBoxOverlay', () => {
     };
     const rect = ({ x, y, width, height }: ScreenBox) => ({ x, y, width, height });
 
+    /** N casings in `screenBoxes` order, then the N coloured strokes of the same rectangles. */
+    const expected = (drawn: SimulationState) => {
+      const boxes = screenBoxes(drawn, VIEW);
+      return [
+        ...boxes.map((screen) => ({ rect: rect(screen), width: 7, colour: '#15131c' })),
+        ...boxes.map((screen) => ({
+          rect: rect(screen),
+          width: 3,
+          colour: BOX_COLOURS[screen.kind],
+        })),
+      ];
+    };
+
     const drawn = strokes(state);
-    const expected = screenBoxes(state, VIEW).flatMap((screen) => [
-      ...(screen.kind === 'throw' ? [{ rect: rect(screen), width: 7, colour: '#15131c' }] : []),
-      { rect: rect(screen), width: 3, colour: BOX_COLOURS[screen.kind] },
-    ]);
-    expect(drawn).toEqual(expected);
-    // Two throw boxes, so two casings, each directly before the pink stroke of the same rectangle.
+    expect(drawn).toEqual(expected(state));
+    // Six boxes (two of them throw boxes): six casings, then six coloured strokes.
+    expect(screenBoxes(state, VIEW)).toHaveLength(6);
+    expect(drawn).toHaveLength(12);
     const casings = drawn.filter(({ colour }) => colour === '#15131c');
-    expect(casings).toHaveLength(2);
+    expect(casings).toEqual(drawn.slice(0, 6));
     expect(drawn.filter(({ colour }) => colour === BOX_COLOURS.throw)).toHaveLength(2);
-    expect(drawn).toHaveLength(screenBoxes(state, VIEW).length + 2);
 
-    // A frame without a throw box: one stroke per box, nothing else.
-    expect(strokes(TWO_HIT)).toEqual(
-      screenBoxes(TWO_HIT, VIEW).map((screen) => ({
-        rect: rect(screen),
-        width: 3,
-        colour: BOX_COLOURS[screen.kind],
-      })),
-    );
+    // A frame without a throw box: the same two passes.
+    expect(screenBoxes(TWO_HIT, VIEW).map(({ kind }) => kind)).not.toContain('throw');
+    expect(strokes(TWO_HIT)).toEqual(expected(TWO_HIT));
+    expect(strokes(TWO_HIT)).toHaveLength(2 * screenBoxes(TWO_HIT, VIEW).length);
 
-    // WCAG 2.x contrast of the casing against the pink line and against the mid-block prop.
+    // WCAG 2.x contrast of the casing against every line colour and against the mid-block prop.
     const luminance = (colour: string) => {
       const [r, g, b] = [1, 3, 5].map((at) => {
         const channel = parseInt(colour.slice(at, at + 2), 16) / 255;
@@ -407,10 +414,14 @@ describe('createBoxOverlay', () => {
       return (high! + 0.05) / (low! + 0.05);
     };
     const casing = casings[0]!.colour;
-    expect(contrast(casing, BOX_COLOURS.throw)).toBeGreaterThanOrEqual(3);
     expect(contrast(casing, '#3c966e')).toBeGreaterThanOrEqual(3);
-    // The defect this casing answers: the pink line alone on the mid-block.
-    expect(contrast(BOX_COLOURS.throw, '#3c966e')).toBeLessThan(3);
+    const kinds = Object.keys(BOX_COLOURS) as ScreenBox['kind'][];
+    expect(kinds).toEqual(['pushbox', 'proximity', 'hurtbox', 'hitbox', 'throw']);
+    for (const kind of kinds) {
+      expect(contrast(casing, BOX_COLOURS[kind]), kind).toBeGreaterThanOrEqual(3);
+      // The defect the casing answers: each line alone on the mid-block.
+      expect(contrast(BOX_COLOURS[kind], '#3c966e'), kind).toBeLessThan(3);
+    }
   });
 
   it('destroy() destroys its container, the only Pixi object it creates; again is a no-op', () => {
