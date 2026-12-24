@@ -117,7 +117,7 @@ Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 
 M3.05 as built ([character-mannequin README](../characters/mannequin/README.md)):
 `characters/mannequin` exports `MANNEQUIN`, at first the match-view fixture `MANNEQUIN_CHARACTER`
 re-exported (one copy of the data; engine fixtures unchanged), and `assets/` with a manifest of
-one texture per rig attachment (15), written by `scripts/mannequin-art.ts` alongside the Studio
+one texture per rig attachment (15), written by `scripts/content-art.ts` alongside the Studio
 skeleton fixture. Its tests load the definition, find no clip gap, check the manifest against
 the rig and start all 17 moves in a scripted run. Since ticket 0558 the package owns the data:
 its commands, moves, rig and clips are plain data files in `characters/mannequin/src`, the
@@ -268,7 +268,7 @@ combat engine runs as one system. M2b is done: the extended mechanics run togeth
 | Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                                                                                                                                                                                                                                                                                                                                                      |
 | Animation authoring view                 | done   | The Animation Lab draws its pose with `skeleton-renderer` beside the bone view (#219); `e2e/studio-animation.spec.ts`                                                                                                                                                                                                                                                                                                                                                                          |
-| Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `scripts/mannequin-art/` #319                                                                                                                                                                                                                                                                                                                                                                        |
+| Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `characters/mannequin/art/` #319                                                                                                                                                                                                                                                                                                                                                                     |
 | Extended combat mechanics                | done   | Lunges #321, knockdown #322, throws #323, counter-hit and bounces #324, air block and proximity guard #325, resources #326, actions out of stun #339, projectiles #327, together in the sandbox #328: `sandbox-m2b-scenarios.test.ts` (combined scenarios, each deterministic, restorable mid-mechanic and replayed), `sandbox-counterplay.test.ts` (counterplay for each core option), `sandbox-coverage.test.ts` (every action and stun kind through the sandbox, HUD, overlay and readouts) |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
@@ -342,7 +342,7 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 
 Intent recorded for M3 planning. The binding convention is
 [Character art](content-conventions.md#character-art) in the content conventions; the placeholder
-part textures in `scripts/mannequin-art/` (#319) are its worked example. The intent below informs
+part textures in `characters/mannequin/art/` (#319) are its worked example. The intent below informs
 the art production of the M3 fighters.
 
 Character artwork is designed for modular 2D skeletal animation and ragdoll movement: texture
