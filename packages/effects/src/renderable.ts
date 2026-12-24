@@ -63,7 +63,8 @@ interface Effect {
 
 /**
  * Spawns placeholder effects for the mapped (or `select`ed) events of each drawn frame, once
- * per event identity, at `anchorOf` the event. Effects age only by `advance`. Mount it with
+ * per event identity, at its anchor: a hit's or block's contact point, a projectile's spawn
+ * point, its fighter, or the fighters' midpoint. Effects age only by `advance`. Mount it with
  * `ArenaRenderer.register`. Throws naming the field for invalid definitions or mapping.
  */
 export function createEffectsRenderable(options: EffectsRenderableOptions): EffectsRenderable {

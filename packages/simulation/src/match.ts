@@ -233,7 +233,8 @@ export interface RoundSlices {
  * `introFrames` the phase is `fight`; after `roundEndFrames` it is `match-end` if the match is
  * decided, else the next round's `intro` with the round reset (`roundWinner` dropped): fighters
  * at their start positions (`initialMovement`), combat reset with resources carried
- * (`resetCombat`), the input history emptied and every charge counter back at its initial value. `match-end` changes nothing. Pure.
+ * (`resetCombat`), the input history emptied and every charge counter back at its initial value.
+ * `match-end` changes nothing. Pure.
  */
 export function updateMatch(
   match: MatchSlice,

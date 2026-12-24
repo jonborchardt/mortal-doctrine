@@ -372,7 +372,9 @@ export function MatchLab() {
         larger health share wins; equal shares are a drawn round), resets the round after{' '}
         <code>round-end</code> and stops at <code>match-end</code>. A KO and a round&apos;s start
         each play a tone (after the first key or pointer press) and show an effect. Reset starts the
-        match again.
+        match again. Both HUD names read Mannequin (a mirror match; the announcements say P1 and
+        P2), and the short phases show each announcement for about half a second (the game&apos;s
+        phases are longer).
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-400">

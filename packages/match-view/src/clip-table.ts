@@ -53,7 +53,8 @@ export interface ClipTable {
 
 /** The match clips of a `ClipTable`: optional in the type, reported by `clipCoverage`. */
 const MATCH_CLIPS = ['intro', 'win', 'timeOutLoss', 'ko'] as const;
-type MatchClip = (typeof MATCH_CLIPS)[number];
+/** The optional match clips' keys (M4.04), shared with `loadCharacter` inside the package. */
+export type MatchClip = (typeof MATCH_CLIPS)[number];
 
 function matchClip(table: ClipTable, key: MatchClip): Clip {
   const clip = table[key];

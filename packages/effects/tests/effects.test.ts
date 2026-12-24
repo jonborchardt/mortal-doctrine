@@ -165,7 +165,8 @@ describe('hit effects', () => {
   });
 
   it('spawns a mapped event with neither a player nor a contact point at the fighters midpoint', () => {
-    // `round-start` has no player and no contact point. Player one at (30000, 2500), player two at its start position.
+    // `round-start` has no player and no contact point. Player one at (30000, 2500), player two
+    // at its start position.
     const offset = { x: 0, y: 22_000 };
     const effects = createEffectsRenderable({
       definitions: CORE_EFFECTS,

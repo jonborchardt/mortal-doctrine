@@ -251,9 +251,9 @@ winner). `createHud` draws it, with optional display names (`LoadedCharacter.nam
 table gains the optional `intro`, `win`, `timeOutLoss` and `ko` clips, reported by `clipCoverage`
 and mapped by `clipFor`; the mannequin has them. The match's core defaults (`EFFECTS`,
 `EFFECT_MAPPING`, `CUES`) have one effect and one tone cue each for `ko` and `round-start` (the
-`round-start` effect spawned at the fighters' midpoint, a new `effects` rule). The Match Flow Lab draws the production stage: the mannequin with 60 health in the
-Training Hall, with the camera, effects, audio, HUD and an `aria-live` announcement; its short
-timer is 60 frames.
+`round-start` effect spawned at the fighters' midpoint, a new `effects` rule). The Match Flow
+Lab draws the production stage: the mannequin with 60 health in the Training Hall, with the
+camera, effects, audio, HUD and an `aria-live` announcement; its short timer is 60 frames.
 
 M4.05 as built (#581; [match-view README](../packages/match-view/README.md), Per-character
 presentation and Production defaults): a character definition's `presentation` may carry its own

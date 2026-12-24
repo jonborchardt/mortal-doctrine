@@ -16,7 +16,7 @@ import {
   type InitialStateOptions,
 } from '@mortal-doctrine/simulation';
 import { z } from 'zod';
-import { coverageProblems, type ClipTable, type StanceClips } from './clip-table';
+import { coverageProblems, type ClipTable, type MatchClip, type StanceClips } from './clip-table';
 
 const stanceClipsSchema = z
   .strictObject({ standing: clipDataSchema, crouching: clipDataSchema })
@@ -192,7 +192,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     new Map(
       Object.entries(authored[kind]).map(([move, clip]) => [move, load(`${kind}.${move}`, clip)]),
     );
-  const optional = (key: 'intro' | 'win' | 'timeOutLoss' | 'ko') => {
+  const optional = (key: MatchClip) => {
     const clip = authored[key];
     return clip ? { [key]: load(key, clip) } : {};
   };

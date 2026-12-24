@@ -85,15 +85,15 @@ caller's `ClipTable`, not an animation state machine:
 - in a connected throw (`throw` action), `table.throws.get(move id)` at the sequence `frame`; a
   throw without one throws `No throw clip for move "<id>"`;
 - stunned: an `air` stun is `table.airStun` at frame 0, `falling`, `down` and `thrown` are
-  `table.falling`, `table.down` and `table.thrown` at frame 0 (held poses); `landing` and `wakeup` are `table.landing` and
-  `table.wakeup`; `hitstun`
-  and `blockstun` are that entry's `crouching` clip when the fighter's `crouching` flag is set,
-  else its `standing` clip (an airborne fighter too); `air-blockstun` is `table.blockstun.standing`;
+  `table.falling`, `table.down` and `table.thrown` at frame 0 (held poses); `landing` and
+  `wakeup` are `table.landing` and `table.wakeup`; `hitstun` and `blockstun` are that entry's
+  `crouching` clip when the fighter's `crouching` flag is set, else its `standing` clip (an
+  airborne fighter too); `air-blockstun` is `table.blockstun.standing`;
   all six at `max(0, clip.duration − frames left)`;
 - `guarding` (combat's proximity guard flag): `table.blockstun` by the `crouching` flag, held at
   frame 0, also while the fighter still slides;
-- otherwise neutral, the movement state: `table.walk` at `state.frame % duration`, `table.air` at its last
-  frame (`duration`), `table.crouch` or `table.idle` at frame 0.
+- otherwise neutral, the movement state: `table.walk` at `state.frame % duration`, `table.air`
+  at its last frame (`duration`), `table.crouch` or `table.idle` at frame 0.
 
 With a `match` slice (M4.04), before the rules above:
 
@@ -212,15 +212,21 @@ hidden its container is invisible and `update` draws nothing; toggling reuses th
 The renderer's destroy destroys it (idempotent). The **Combat boxes** button of the Integration
 Lab, the Combat Sandbox and the game toggles it.
 
-**Combat HUD.** `createHud(viewportWidth)` draws, on the `overlay` layer and in screen space (it ignores
-`frame.view`, so pan and zoom do not move it), a health bar per player with a trailing "recent
-damage" segment behind it, and a combo readout (`P1 · 3 hits · 220 damage`) under the attacker's bar. It reads
-the drawn snapshot and the frame's events only, through `hudStep`, and writes nothing back. The
+**Combat HUD.** `createHud(viewportWidth, names?)` draws, on the `overlay` layer and in screen
+space (it ignores `frame.view`, so pan and zoom do not move it), a health bar per player with a
+trailing "recent damage" segment behind it, each player's resource bars under its health bar, and
+a combo readout (`P1 · 3 hits · 220 damage`) under the attacker's bar. With `names` (player 1's,
+player 2's) it writes each name above its bar's outer end. With a `match` slice it also draws the
+round timer between the bars, the round-win markers under each bar's inner end and the
+announcement centred on the stage, the timer and the announcement each on a dark plate (see
+**Names and match** below); `hud.match` is the last `matchHud` view it drew. In free play (no
+`match` slice) it draws no timer, markers, announcement or plates. It reads the drawn snapshot
+and the frame's events only, through `hudStep` and `matchHud`, and writes nothing back. The
 caller registers it, after the box overlay so it draws on top; `mountMatchStage` does not. The
-bars span `viewportWidth` (the stage's `viewport.width`, logical pixels), less a margin and a gap at the centre. The renderer's destroy destroys its container
-and everything in it (idempotent). The Integration Lab registers it and shows `hud.view` in its
-`hud-*` readouts; the Combat Sandbox and the game register it too, and the sandbox's health and
-combo readouts are its `hud.view`.
+bars span `viewportWidth` (the stage's `viewport.width`, logical pixels), less a margin and a gap
+at the centre. The renderer's destroy destroys its container and everything in it (idempotent).
+The Integration Lab registers it and shows `hud.view` in its `hud-*` readouts; the Combat Sandbox
+and the game register it too, and the sandbox's health and combo readouts are its `hud.view`.
 
 All HUD timing comes from the events' `frame` (the frame the tick started from) and the drawn
 `state.frame`, never from the number of draws, so any split of the same ticks into draws shows the
@@ -263,8 +269,9 @@ alone (the same after a restore or a seek):
 - **Markers**: `roundsToWin` circles per player under each bar's inner end, from the centre
   outward, the first `wins[p]` filled in the health colour, the rest in the bar's back colour,
   each outlined in the frame colour.
-- **Announcement**, 48 px, centred horizontally at y 120: in `intro` `Round N`, or `Final round`
-  when both players have `roundsToWin − 1` wins; `Fight` for the first 60 frames of `fight`;
+- **Announcement**, 48 px, centred horizontally at y 104 (its plate clears the fighters'
+  heads): in `intro` `Round N`, or `Final round` when both players have `roundsToWin − 1` wins;
+  `Fight` for the first 60 frames of `fight`;
   in the first half of `round-end` (`elapsed < roundEndFrames / 2`) `Double KO` (both fighters
   `ko`), `KO` or `Time up` (`timer` 0, nobody `ko`); in its second half `P1 wins`, `P2 wins` or
   `Draw` from `match.roundWinner`, or, once `result` is set, `P1 wins the match`,
@@ -274,7 +281,7 @@ alone (the same after a restore or a seek):
 The names, timer and announcement are written in the frame colour (`#f2efe6`) with a casing
 stroke in the back colour (`#1c1a22`), 14.97:1, judged against the casing whatever is behind.
 The timer and the announcement also sit on a plate of the back colour at 90% alpha, sized to the
-text from its monospace character count and redrawn when it changes, so their fill is at least
+text from its monospace character count (1 em high plus the casing) and redrawn when it changes, so their fill is at least
 11.16:1 even over a white light fixture behind the stage centre. Without names and a match (free
 play) nothing of this is drawn; the plates, timer and announcement are created on the first draw
 with a match.
@@ -422,8 +429,9 @@ mount.dispose();
   redraw; and the renderable's rectangles and texts, the same under two views, and its release;
   the names, timer, markers and announcement, their positions, nothing of them in free play,
   the 4.5:1 contrast of their text against its casing and of the timer and announcement against
-  their plate (also composited over white), the plates following the text, and their release. With the real
-  renderer it runs in `e2e/studio-integration.spec.ts` and `e2e/studio-match.spec.ts`.
+  their plate (also composited over white), the plates following the text, and their release.
+  With the real renderer it runs in `e2e/studio-integration.spec.ts` and
+  `e2e/studio-match.spec.ts`.
 - `tests/match-hud.test.ts` runs a scripted three-round match (a KO, a time-out, the final round
   deciding it) through `matchHud`: the timer, markers and announcement on listed frames, the
   round winner equal to every `round-end` event's, the same after a state round trip and in a
