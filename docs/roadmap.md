@@ -191,6 +191,36 @@ and is posed by `poseFor` and `createPresenter` over every bone, with no engine 
 frame budget with package-loaded fighters is in
 [development.md](development.md#m3-integration-2026-12-22-combat-sandbox).
 
+## M4 backlog
+
+The individual specifications, acceptance criteria and status live in **orch** (the source of
+truth), as for M1 to M3. This table only maps planning ids to tickets.
+
+#593 (Mosque arena, the Muslim fighter's home) follows M4 and is not part of its acceptance.
+
+| ID    | orch | Ticket                                                             | Priority | Depends on     | Layer(s)                 |
+| ----- | ---- | ------------------------------------------------------------------ | -------- | -------------- | ------------------------ |
+| M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter              | P1       | —              | docs                     |
+| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)        | P1       | —              | simulation               |
+| M4.03 | #579 | Round timer and time-out                                           | P1       | 02             | simulation               |
+| M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses    | P1       | 02, 03         | presentation             |
+| M4.05 | #581 | Per-character presentation: effects, sounds, projectile art        | P1       | —              | presentation (+ content) |
+| M4.06 | #582 | Content art script for any character or arena (built)              | P1       | —              | tooling                  |
+| M4.07 | #583 | Game flow: title, character select, match, result, rematch         | P1       | 04             | application              |
+| M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence  | P1       | 01             | content                  |
+| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips              | P1       | 08, 06         | content                  |
+| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art | P1       | 09, 05, 04     | content                  |
+| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence     | P1       | 01             | content                  |
+| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                 | P1       | 11, 06         | content                  |
+| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art    | P1       | 12, 05, 04     | content                  |
+| M4.14 | #590 | Church arena: the Christian fighter's home                         | P1       | —              | content                  |
+| M4.15 | #591 | The game plays the two fighters in the church                      | P1       | 07, 10, 13, 14 | application              |
+| M4.16 | #592 | M4 integration and acceptance                                      | P1       | 01–15          | application              |
+
+Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
+Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
+must land before 10 and 13.
+
 M4.02 as built (#578; [simulation README](../packages/simulation/README.md), Match flow): match
 flow is optional in the simulation. `createInitialState({ match })` adds a `match` slice
 (`roundsToWin`, `introFrames`, `roundEndFrames`; default rules 2, 90, 180) with the phases
@@ -199,8 +229,7 @@ that tick, a double KO is a win for each player, the round reset keeps only reso
 RNG and the frame, and `match-end` is terminal. Without `match` a session is free play as before.
 Five events (`round-start`, `fight`, `ko`, `round-end`, `match-end`); `SCHEMA_VERSION` is 10; a
 replay carries the rules as an optional `options.match`. The Match Flow Lab (`/labs/match`) plays
-scripted rounds. The M4 backlog table is not on this branch yet (it comes with M4.01, #577), so
-its M4.02 row is to be marked "(built)" when the two meet.
+scripted rounds.
 
 ## M2 readiness
 
@@ -400,6 +429,12 @@ are requirements on the character format and the Character Lab, not a backlog.
   section. Each initial fighter needs evidence of at least two
   meaningfully different, potentially competitive playstyles. Actual competitive viability is a
   playtesting question; automated tests cannot establish it.
+- **M4, owner decisions of 2026-12-23.** The two M4 fighters are a Christian and a Muslim
+  fighter, designed in [bishop.md](characters/bishop.md) and [dervish.md](characters/dervish.md)
+  (M4.01). The M4 arena is a church, the Christian fighter's home. Every character has a home
+  arena; the Muslim fighter's, a mosque (#593), comes after M4. Match rules are the genre's
+  standard set: first to two rounds, a 99-second timer. The content rules for the satire are
+  [Content rules](content-conventions.md#content-rules).
 - **M5 and later balance tooling** includes combo graph exploration, resource efficiency, move
   utilization, strategy diversity, replay analysis and scripted opponent comparisons. Automated
   analysis identifies potential dominant strategies and balance problems; it does not claim to
