@@ -4,6 +4,7 @@
 // one of nine scripted answers; each plan loses a round to the counter-policy of its "Loses to"
 // line. What loses to nothing is a finding: listed in FINDINGS and in the README, logged as a
 // ticket, and never hidden by changing the data.
+import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import type { InputFrame } from '@mortal-doctrine/sim-core';
 import {
   DEFAULT_MATCH_RULES,
@@ -50,9 +51,7 @@ const FINDINGS: readonly string[] = [];
 
 /** A frame written facing right, for `player` as it faces now. */
 const facing = (state: SimulationState, player: 0 | 1, frame: InputFrame): InputFrame =>
-  state.fighters[player].facing === 1 || (frame & (LEFT | RIGHT)) === 0
-    ? frame
-    : frame ^ (LEFT | RIGHT);
+  state.fighters[player].facing === 1 ? frame : mirrorFrame(frame);
 
 const distance = (state: SimulationState) => Math.abs(state.fighters[0].x - state.fighters[1].x);
 const opponentOf = (player: 0 | 1) => (player === 0 ? 1 : 0);

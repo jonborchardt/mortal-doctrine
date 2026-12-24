@@ -37,7 +37,7 @@ him yet: see [Combat Sandbox](#combat-sandbox).
 | `SPECIAL_INPUTS`                          | The input frames of the four motion specials, facing right.                                                                                                    |
 | `playMatch(options, policies, maxTicks?)` | Plays a session with match rules to `match-end`; returns the last state and every event.                                                                       |
 | `planReport(events, player, moves)`       | One player's move starts by id, the `meter` he spent by use (guard cancel, Testament cancel, `final-appeal`) and his Testament switches.                       |
-| `coreMoves(report, share?)`               | The moves that make up 80% of a report's starts.                                                                                                               |
+| `coreMoves(report)`                       | The moves that make up 80% of a report's starts.                                                                                                               |
 
 ## The data
 

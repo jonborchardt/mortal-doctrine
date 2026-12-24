@@ -15,7 +15,7 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import { BISHOP } from '../src/index';
-import { SPECIAL_INPUTS, type Policy } from '../src/testing';
+import { guard, SPECIAL_INPUTS, view, type Policy } from '../src/testing';
 
 export const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
@@ -163,16 +163,9 @@ export const meterOf = (state: SimulationState, player: 0 | 1): number =>
 export const healthLost = (state: SimulationState, player: 0 | 1): number =>
   state.combat[player].data.maxHealth - state.combat[player].health;
 
-/** The guard against what the opponent is doing: back, crouching against a low. Facing right. */
-function guardFrame(state: SimulationState, player: 0 | 1): InputFrame {
-  const { action, data } = state.combat[player === 0 ? 1 : 0];
-  const move = action.kind === 'move' ? data.moves.find(({ id }) => id === action.move) : undefined;
-  return move?.hitboxes[0]?.boxes[0]?.level === 'low' ? DOWN | LEFT : LEFT;
-}
-
 /** Holds the right guard on every tick. */
 export const guarding: Policy = (state, player) => {
-  const frame = guardFrame(state, player);
+  const frame = guard(view(state, player));
   return state.fighters[player].facing === 1 ? frame : mirrorFrame(frame);
 };
 
@@ -227,7 +220,7 @@ export function route(steps: readonly string[]): Policy & { reached(): number } 
   };
   const policy: Policy = (state, player) => {
     if (queue.length === 0 && !over) decide(state, player);
-    const frame = queue.shift() ?? (over ? guardFrame(state, player) : 0);
+    const frame = queue.shift() ?? (over ? guard(view(state, player)) : 0);
     return state.fighters[player].facing === 1 ? frame : mirrorFrame(frame);
   };
   return Object.assign(policy, { reached: () => started });

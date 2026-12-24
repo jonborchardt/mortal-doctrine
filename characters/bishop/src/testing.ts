@@ -2,6 +2,7 @@
 // game plans (docs/characters/bishop.md, "Playstyles") and the match runner and report the
 // playstyle tests share. Policies that read the snapshot, for tests only: not an AI opponent.
 import type { Move } from '@mortal-doctrine/combat';
+import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -35,10 +36,6 @@ export interface View {
   /** The opponent is before the end of an attack's active frames within `reach`. */
   threatened(reach: number): boolean;
 }
-
-/** Swaps LEFT and RIGHT: a frame written facing right, for a fighter facing left. */
-const turned = (frame: InputFrame): InputFrame =>
-  (frame & ~(LEFT | RIGHT)) | (frame & LEFT ? RIGHT : 0) | (frame & RIGHT ? LEFT : 0);
 
 const moveOf = (combat: Combat): Move | undefined => {
   const { action } = combat;
@@ -147,7 +144,7 @@ export function planPolicy(create: () => Plan): () => Policy {
         }
       }
       const frame = queue.shift() ?? 0;
-      return v.me.facing === 1 ? frame : turned(frame);
+      return v.me.facing === 1 ? frame : mirror(frame);
     };
   };
 }
@@ -326,10 +323,10 @@ export function planReport(
 }
 
 /**
- * The moves that make up `share` of a plan's starts: the most started first (ties by id), until
+ * The moves that make up 80% of a plan's starts: the most started first (ties by id), until
  * their starts together reach that share of all of them.
  */
-export function coreMoves(report: PlanReport, share = 0.8): string[] {
+export function coreMoves(report: PlanReport): string[] {
   const ranked = Object.entries(report.starts).sort(
     ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b),
   );
@@ -337,7 +334,7 @@ export function coreMoves(report: PlanReport, share = 0.8): string[] {
   const core: string[] = [];
   let covered = 0;
   for (const [move, count] of ranked) {
-    if (covered >= share * all) break;
+    if (covered >= 0.8 * all) break;
     core.push(move);
     covered += count;
   }

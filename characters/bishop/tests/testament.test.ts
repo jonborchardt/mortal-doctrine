@@ -3,6 +3,7 @@
 import { moveAvailability } from '@mortal-doctrine/combat';
 import { createInitialState, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
+import { view } from '../src/testing';
 import {
   A1,
   A3,
@@ -24,8 +25,7 @@ import {
   type Run,
 } from './harness';
 
-const testament = (state: SimulationState, player: 0 | 1 = 0): Mode =>
-  state.combat[player].state?.testament === 1 ? 'old' : 'new';
+const testament = (state: SimulationState): Mode => view(state, 0).testament;
 
 /** Player 0's `meter` before and after the tick `move` started on. */
 function spent(result: Run, move: string, initial: SimulationState): [number, number] {

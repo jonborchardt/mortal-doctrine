@@ -248,14 +248,8 @@ export const cells = (row: FrameData): string[] => [
 /** The measured rows of every move, in move-list order. */
 export const measureAll = (): FrameData[] => MOVES.map(({ id }) => measure(id));
 
-/** The frame-data table as Markdown, the columns padded as Prettier pads them. */
-export function frameDataTable(rows: readonly FrameData[]): string {
-  const table = [[...HEADER], ...rows.map(cells)];
-  const widths = HEADER.map((_, column) =>
-    Math.max(3, ...table.map((row) => row[column]?.length ?? 0)),
-  );
-  const line = (row: readonly string[]) =>
-    `| ${row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join(' | ')} |`;
-  const [head = [], ...body] = table;
-  return [line(head), line(widths.map((width) => '-'.repeat(width))), ...body.map(line)].join('\n');
-}
+/** The frame-data table as Markdown, unpadded: Prettier aligns the README's columns. */
+export const frameDataTable = (rows: readonly FrameData[]): string =>
+  [[...HEADER], HEADER.map(() => '---'), ...rows.map(cells)]
+    .map((row) => `| ${row.join(' | ')} |`)
+    .join('\n');
