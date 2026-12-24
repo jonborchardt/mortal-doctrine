@@ -212,8 +212,12 @@ step 2), and steps 3 to 7 once it has a rig and clips.
    `node scripts/content-art.ts characters/<id>` ([Content art](#content-art)). The
    manifest URL is not authored: the loader derives `/content/character-<id>/manifest.json` from
    `id` (ADR 0008). `checkCharacterTextures` (`@mortal-doctrine/match-view`) checks that every
-   rig attachment has a texture; `mountMatchStage` runs it for each fighter, and
-   `characters/mannequin/tests/mannequin.test.ts` runs it against the files.
+   rig attachment has a texture, and that every projectile texture the definition names
+   (`presentation.projectiles`) is in the manifest; `mountMatchStage` runs it for each fighter,
+   and `characters/mannequin/tests/mannequin.test.ts` runs it against the files. A character's
+   own effects, cues and their mapping are optional definition data
+   ([content-conventions.md](content-conventions.md#character-definition)); the mannequin's are
+   in `characters/mannequin/src/presentation.ts`.
 
 4. **Register it in the Studio**, in three places:
    - `apps/studio/package.json`: the dependency `"@mortal-doctrine/character-<id>": "workspace:*"`
@@ -393,7 +397,12 @@ contract is missing something: raise a separate ticket.
   `cancels` entry: from, into, frames, on, requires, cost). One canvas, the production renderer
   with one skeletal renderable per pose and the box overlay, shows the selected move's key poses
   (the first frame of startup, active and recovery) side by side and its frame-steppable pose
-  with all five box kinds (Step back, Step, First active frame). Number inputs and selects set
+  with all five box kinds (Step back, Step, First active frame). The "Effect" and "Cue"
+  readouts name what the stepped frame shows and plays: on a move's first frame its `move-start`,
+  on its projectile's spawn frame its `projectile-spawn`, each resolved as in a match (the
+  character's own mapping, then the core defaults); the effect then plays on the canvas at the
+  stepped pose and the cue sounds, once audio is unlocked by a key or pointer press (M4.05).
+  Hits and blocks need an opponent and are not previewed. Number inputs and selects set
   player 1's named state (counters, modes) and resources; the availability table is
   `moveAvailability` at rest (neutral, standing, start position) with those values, each
   unavailable move with its failing condition or cost. The pose and boxes come from a

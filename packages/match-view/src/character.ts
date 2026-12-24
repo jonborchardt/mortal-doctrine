@@ -1,7 +1,13 @@
 // The full character definition (the simulation base format plus its presentation part) and its
-// loader: the runtime rig and clip table of a definition, cross-checked. Pure: no Pixi, no
-// browser APIs.
+// loader: the runtime rig, clip table and own presentation of a definition, cross-checked. Pure:
+// it draws nothing and uses no browser API.
 import { clipDataSchema, loadClip, type Clip } from '@mortal-doctrine/animation';
+import { AUDIO_BUSES, TONES, type CueDefinition } from '@mortal-doctrine/audio';
+import {
+  effectDefinitionSchema,
+  type EffectDefinition,
+  type EffectTarget,
+} from '@mortal-doctrine/effects';
 import { loadRig, rigDataSchema, type Rig } from '@mortal-doctrine/rig';
 import {
   characterDefinitionSchema,
@@ -37,19 +43,79 @@ const clipsSchema = z
   } satisfies Record<keyof ClipTable, z.ZodType>)
   .readonly();
 
+/** The event types a character can map to its own effects and cues. */
+const PRESENTATION_EVENTS = ['hit', 'block', 'move-start', 'projectile-spawn'] as const;
+type PresentationEvent = (typeof PRESENTATION_EVENTS)[number];
+
+/** What one event shows and plays: an effect (with its offset, in sub-units) and a cue, by id. */
+const targetSchema = z
+  .strictObject({
+    effect: z.string().min(1).optional(),
+    offset: z.strictObject({ x: z.int(), y: z.int() }).readonly().optional(),
+    cue: z.string().min(1).optional(),
+  })
+  .readonly();
+const targetsSchema = z.partialRecord(z.enum(PRESENTATION_EVENTS), targetSchema).readonly();
+/** A character's targets by event type. */
+type PresentationTargets = z.infer<typeof targetsSchema>;
+
 /**
- * The full character definition: the simulation base schema with `presentation` required as
- * `{ rig, clips }`, both in their authored form (degrees). Strict at every level it adds.
+ * The full character definition: the simulation base schema with `presentation` required: `rig`
+ * and `clips` in their authored form (degrees) and, optionally, the character's own `effects`
+ * and `cues` (ids `<character>/<name>`; a cue's `variations` are sound ids of the audio
+ * package's `TONES`), the `mapping` of its events (and, under `moves`, of one move's events) to
+ * them, and under `projectiles` the manifest texture id a projectile-spawning move's projectile
+ * is drawn with. Strict at every level it adds.
  */
 export const fullCharacterDefinitionSchema = characterDefinitionSchema
   .unwrap()
   .extend({
-    presentation: z.strictObject({ rig: rigDataSchema, clips: clipsSchema }).readonly(),
+    presentation: z
+      .strictObject({
+        rig: rigDataSchema,
+        clips: clipsSchema,
+        effects: z.array(effectDefinitionSchema).readonly().optional(),
+        cues: z
+          .array(
+            z
+              .strictObject({
+                id: z.string().min(1),
+                bus: z.enum(AUDIO_BUSES),
+                variations: z.array(z.string().min(1)).min(1).readonly(),
+              })
+              .readonly(),
+          )
+          .readonly()
+          .optional(),
+        mapping: z
+          .strictObject({
+            events: targetsSchema.optional(),
+            moves: z.record(z.string(), targetsSchema).readonly().optional(),
+          })
+          .readonly()
+          .optional(),
+        projectiles: z.record(z.string(), z.string().min(1)).readonly().optional(),
+      })
+      .readonly(),
   })
   .readonly();
 
 /** What a character package writes. */
 export type FullCharacterDefinitionData = z.input<typeof fullCharacterDefinitionSchema>;
+
+/** A loaded character's own presentation: every part present, empty when not authored. */
+export interface CharacterPresentation {
+  readonly effects: readonly EffectDefinition[];
+  /** The character's cues; no event type triggers them (`events` is empty), the mapping does. */
+  readonly cues: readonly CueDefinition[];
+  readonly mapping: {
+    readonly events: PresentationTargets;
+    /** Move id → that move's targets, which come before `events`. */
+    readonly moves: Readonly<Record<string, PresentationTargets>>;
+  };
+  /** Projectile-spawning move id → the manifest texture id its projectile is drawn with. */
+  readonly projectiles: Readonly<Record<string, string>>;
+}
 
 /** What `loadCharacter` returns: the runtime values a match is built from. */
 export interface LoadedCharacter {
@@ -61,6 +127,8 @@ export interface LoadedCharacter {
   readonly rig: Rig;
   /** The runtime clips (radians), for `poseFor`. */
   readonly clips: ClipTable;
+  /** The character's own effects, cues, event mapping and projectile textures. */
+  readonly presentation: CharacterPresentation;
   /** `/content/character-<id>/manifest.json` (ADR 0008), derived from the definition's `id`. */
   readonly manifestUrl: string;
 }
@@ -72,7 +140,10 @@ const message = (cause: unknown): string =>
  * Loads a character definition: the gameplay parse (`parseCharacterDefinition`), the full
  * schema, `loadRig` and `loadClip` for every clip (the one degrees-to-radians conversion), then
  * the cross-checks: every clip's bone channels name bones of the rig, and `clipCoverage` reports
- * no gap for the definition's moves. Throws one error listing every problem of the first stage
+ * no gap for the definition's moves; then the presentation data: own effect and cue ids start
+ * with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the mapping names moves
+ * of the definition and effects and cues of its own, and `projectiles` names moves that spawn a
+ * projectile. Throws one error listing every problem of the first stage
  * that fails, each with its definition path (`character.presentation.clips.moves.<moveId>: ...`).
  */
 export function loadCharacter(data: unknown): LoadedCharacter {
@@ -144,23 +215,123 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     }
   }
 
+  const at = 'character.presentation';
+  const effects = presentation.effects ?? [];
+  const cues = (presentation.cues ?? []).map((cue): CueDefinition => ({
+    ...cue,
+    variations: [...cue.variations],
+    events: [],
+  }));
+  const mapping = {
+    events: presentation.mapping?.events ?? {},
+    moves: presentation.mapping?.moves ?? {},
+  };
+  const projectiles = presentation.projectiles ?? {};
+  const own = (kind: 'effect' | 'cue', list: readonly { readonly id: string }[]): Set<string> => {
+    const ids = new Set<string>();
+    list.forEach((entry, index) => {
+      const path = `${at}.${kind}s.${index}.id`;
+      if (!OWN_ID.test(entry.id) || !entry.id.startsWith(`${id}/`)) {
+        problems.push(`${path}: ${kind} id "${entry.id}" must be "${id}/<name>" in kebab-case`);
+      }
+      if (ids.has(entry.id)) problems.push(`${path}: duplicate ${kind} id "${entry.id}"`);
+      ids.add(entry.id);
+    });
+    return ids;
+  };
+  const known = { effect: own('effect', effects), cue: own('cue', cues) };
+  cues.forEach((cue, index) =>
+    cue.variations.forEach((sound, variation) => {
+      if (!Object.hasOwn(TONES, sound)) {
+        problems.push(`${at}.cues.${index}.variations.${variation}: unknown sound "${sound}"`);
+      }
+    }),
+  );
+  const checkTargets = (path: string, targets: PresentationTargets) => {
+    for (const [type, target] of Object.entries(targets)) {
+      for (const kind of ['effect', 'cue'] as const) {
+        const named = target[kind];
+        if (named !== undefined && !known[kind].has(named)) {
+          problems.push(`${path}.${type}.${kind}: unknown ${kind} "${named}"`);
+        }
+      }
+    }
+  };
+  const moves = new Map(gameplay.combat.moves.map((move) => [move.id, move]));
+  checkTargets(`${at}.mapping.events`, mapping.events);
+  for (const [move, targets] of Object.entries(mapping.moves)) {
+    const path = `${at}.mapping.moves.${move}`;
+    if (!moves.has(move)) problems.push(`${path}: unknown move "${move}"`);
+    checkTargets(path, targets);
+  }
+  for (const move of Object.keys(projectiles)) {
+    const data = moves.get(move);
+    if (!data) problems.push(`${at}.projectiles.${move}: unknown move "${move}"`);
+    else if (!data.projectile) {
+      problems.push(`${at}.projectiles.${move}: move "${move}" spawns no projectile`);
+    }
+  }
+
   if (!rig || problems.length > 0) {
     throw new Error(`Invalid character definition: ${problems.join('; ')}`);
   }
-  return { id, gameplay, rig, clips, manifestUrl: `/content/character-${id}/manifest.json` };
+  return {
+    id,
+    gameplay,
+    rig,
+    clips,
+    presentation: { effects, cues, mapping, projectiles },
+    manifestUrl: `/content/character-${id}/manifest.json`,
+  };
+}
+
+/** `<owner>/<name>`, both kebab-case: the form of an effect id, used for cue ids too. */
+const OWN_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * What `character` itself maps an event of `type` (of its move `move`, when the event has one)
+ * to: the move's entry first, then the character's entry for the type, each of `effect` and
+ * `cue` on its own. A part it maps nowhere is absent: the core defaults apply.
+ */
+export function ownPresentation(
+  character: LoadedCharacter,
+  type: string,
+  move?: string,
+): { readonly effect?: EffectTarget; readonly cue?: string } {
+  const { events, moves } = character.presentation.mapping;
+  if (!(PRESENTATION_EVENTS as readonly string[]).includes(type)) return {};
+  const event = type as PresentationEvent;
+  const layers = [
+    move !== undefined && Object.hasOwn(moves, move) ? moves[move]?.[event] : undefined,
+    events[event],
+  ];
+  const effect = layers.find((layer) => layer?.effect !== undefined);
+  const cue = layers.find((layer) => layer?.cue !== undefined)?.cue;
+  return {
+    ...(effect?.effect !== undefined && {
+      effect: { effect: effect.effect, ...(effect.offset && { offset: effect.offset }) },
+    }),
+    ...(cue !== undefined && { cue }),
+  };
 }
 
 /**
  * Checks a loaded character against its parsed asset manifest (`parseTextureManifest`'s record):
- * every rig attachment needs a texture of its id. Throws naming each attachment without one.
+ * every rig attachment needs a texture of its id, and every projectile texture must be in the
+ * manifest. Throws naming each attachment without one and each missing projectile texture.
  */
 export function checkCharacterTextures(
   character: LoadedCharacter,
   textures: Readonly<Record<string, string>>,
 ): void {
-  const problems = character.rig.attachments
-    .filter(({ id }) => !Object.hasOwn(textures, id))
-    .map(({ id }) => `rig attachment "${id}" has no texture "${id}"`);
+  const problems = [
+    ...character.rig.attachments
+      .filter(({ id }) => !Object.hasOwn(textures, id))
+      .map(({ id }) => `rig attachment "${id}" has no texture "${id}"`),
+    ...Object.entries(character.presentation.projectiles)
+      .filter(([, id]) => !Object.hasOwn(textures, id))
+      .map(([move, id]) => `projectile of move "${move}" has no texture "${id}"`),
+  ];
   if (problems.length > 0) {
     throw new Error(
       `Invalid character textures (${character.manifestUrl}): ${problems.join('; ')}`,

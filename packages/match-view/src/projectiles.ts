@@ -1,50 +1,79 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { projectileBoxes } from '@mortal-doctrine/combat';
 import { worldToScreen, type Renderable } from '@mortal-doctrine/renderer';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 
 /**
- * Each owner's placeholder tint: player 1 warm, player 2 cool. Colour is the only owner cue on
- * the stage until the art lands.
+ * Each owner's tint for a projectile without art: player 1 warm, player 2 cool.
  */
 const TINTS = [0xffa040, 0x60c0ff] as const;
 
+/** A player's projectile art: spawning move id → texture, drawn facing right. */
+export type ProjectileTextures = ReadonlyMap<string, Texture>;
+
 /**
- * The placeholder projectiles on the `fighters` layer: one disc per projectile in the drawn
- * snapshot, centred on its hitbox and as wide as it, tinted by its owner, read from the snapshot
- * through its view (no interpolation). Discs are kept for reuse and hidden when unused. The
- * caller registers it; the renderer's destroy destroys it and every disc.
+ * The projectiles on the `fighters` layer, read from the drawn snapshot through its view (no
+ * interpolation), each centred on its hitbox and as wide as it. A projectile whose owner
+ * (`textures[player]`) has a texture for its spawning move is that texture, mirrored when the
+ * projectile faces left; any other is a disc tinted by its owner. Sprites and discs are kept for
+ * reuse and hidden when unused. The textures stay the caller's: it registers the renderable, and
+ * the renderer's destroy destroys it with every sprite and disc, not the textures.
  */
-export function createProjectileRenderable(): Renderable {
+export function createProjectileRenderable(
+  textures: readonly (ProjectileTextures | undefined)[] = [],
+): Renderable {
   const container = new Container({ label: 'projectiles' });
   const discs: Graphics[] = [];
+  const sprites: Sprite[] = [];
   return {
     layer: 'fighters',
     container,
     update({ state, view }) {
       if (container.destroyed) return;
-      const boxes = projectileBoxes(state.combat).flatMap((list, player) =>
-        list.map((box) => ({ box, tint: TINTS[player] ?? TINTS[0] })),
-      );
-      boxes.forEach(({ box, tint }, index) => {
-        let disc = discs[index];
-        if (!disc) {
-          // A unit disc, white so the tint gives its colour, with a dark rim so it reads against
-          // any backdrop (the tint keeps the rim dark); scaled to the box below.
-          disc = new Graphics({ label: 'projectile' })
-            .circle(0, 0, 1)
-            .fill(0xffffff)
-            .stroke({ width: 0.15, color: 0x101018 });
-          discs.push(disc);
-          container.addChild(disc);
-        }
-        const centre = worldToScreen(view, box.x + box.width / 2, box.y + box.height / 2);
-        disc.position.set(centre.x, centre.y);
-        disc.scale.set(((box.width / 2) * view.scale) / SUBUNITS_PER_UNIT);
-        disc.tint = tint;
-        disc.visible = true;
+      let usedDiscs = 0;
+      let usedSprites = 0;
+      projectileBoxes(state.combat).forEach((boxes, player) => {
+        const projectiles = state.combat[player]?.projectiles ?? [];
+        boxes.forEach((box, index) => {
+          const projectile = projectiles[index];
+          const texture = projectile && textures[player]?.get(projectile.move);
+          const centre = worldToScreen(view, box.x + box.width / 2, box.y + box.height / 2);
+          const width = (box.width * view.scale) / SUBUNITS_PER_UNIT;
+          if (texture) {
+            let sprite = sprites[usedSprites];
+            if (!sprite) {
+              sprite = new Sprite({ label: 'projectile', anchor: 0.5 });
+              sprites.push(sprite);
+              container.addChild(sprite);
+            }
+            usedSprites += 1;
+            sprite.texture = texture;
+            sprite.position.set(centre.x, centre.y);
+            const scale = width / texture.width;
+            sprite.scale.set(projectile.facing * scale, scale);
+            sprite.visible = true;
+            return;
+          }
+          let disc = discs[usedDiscs];
+          if (!disc) {
+            // A unit disc, white so the tint gives its colour, with a dark rim so it reads against
+            // any backdrop (the tint keeps the rim dark); scaled to the box below.
+            disc = new Graphics({ label: 'projectile' })
+              .circle(0, 0, 1)
+              .fill(0xffffff)
+              .stroke({ width: 0.15, color: 0x101018 });
+            discs.push(disc);
+            container.addChild(disc);
+          }
+          usedDiscs += 1;
+          disc.position.set(centre.x, centre.y);
+          disc.scale.set(width / 2);
+          disc.tint = TINTS[player] ?? TINTS[0];
+          disc.visible = true;
+        });
       });
-      for (const disc of discs.slice(boxes.length)) disc.visible = false;
+      for (const disc of discs.slice(usedDiscs)) disc.visible = false;
+      for (const sprite of sprites.slice(usedSprites)) sprite.visible = false;
     },
     destroy() {
       if (container.destroyed) return;

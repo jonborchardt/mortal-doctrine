@@ -338,3 +338,55 @@ describe('validation', () => {
     );
   });
 });
+
+describe('select', () => {
+  const OWN = { id: 'monk/chi-burst', kind: 'sprite', lifetimeMs: 300, colour: 0x40ff80, size: 30 };
+  const spawn: SimulationEvent = {
+    type: 'projectile-spawn',
+    frame: 10,
+    player: 0,
+    id: 10,
+    move: 'fireball',
+    x: 36_000,
+    y: 10_000,
+  };
+  const createSelecting = () =>
+    createEffectsRenderable({
+      definitions: [...CORE_EFFECTS, OWN as (typeof CORE_EFFECTS)[number]],
+      mapping: CORE_MAPPING,
+      // Player 0's hits and projectile spawns are its own; a land names an undefined effect.
+      select: (event) =>
+        (event.type === 'hit' && event.attacker === 0) || event.type === 'projectile-spawn'
+          ? { effect: OWN.id, offset: { x: 0, y: 1000 } }
+          : event.type === 'land'
+            ? { effect: 'monk/missing' }
+            : undefined,
+    });
+
+  it('spawns the selected effect instead of the mapped one, once per event', () => {
+    const effects = createSelecting();
+    const { hit, jump } = FIXTURE_EVENTS;
+    const other = { ...hit, attacker: 1, defender: 0 } as const;
+    feed(effects, 11, [hit, other, jump]);
+    feed(effects, 11, [hit, other, jump]);
+    expect(ids(effects)).toEqual([OWN.id, 'core/command-flash', 'core/dust-burst']);
+    expect(effects.container.children[0]!.position).toMatchObject(
+      worldToScreen(VIEW, hit.contact.x, hit.contact.y + 1000),
+    );
+  });
+
+  it('spawns an effect for a projectile-spawn where the projectile appears', () => {
+    const effects = createSelecting();
+    feed(effects, 11, [spawn]);
+    expect(ids(effects)).toEqual([OWN.id]);
+    expect(effects.container.children[0]!.position).toMatchObject(
+      worldToScreen(VIEW, spawn.x, spawn.y + 1000),
+    );
+  });
+
+  it('throws naming a selected effect that is not defined', () => {
+    expect(() => feed(createSelecting(), 11, [FIXTURE_EVENTS.land])).toThrow(
+      'Effect "monk/missing" is not defined',
+    );
+  });
+});
