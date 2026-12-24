@@ -157,6 +157,7 @@ export function CommandLab() {
           Input source{' '}
           <select
             aria-label="Input source"
+            aria-describedby="command-help"
             className="rounded bg-neutral-800 px-2 py-1 text-sm text-neutral-100"
             value={source}
             onChange={(event) => choose(event.target.value)}
@@ -213,10 +214,12 @@ export function CommandLab() {
         <summary>Command definitions (priority order)</summary>
         <pre>{GENERIC_COMMANDS.map((definition) => JSON.stringify(definition)).join('\n')}</pre>
       </details>
-      <p className="text-sm text-neutral-400">
+      <p id="command-help" className="text-sm text-neutral-400">
         Fixtures play player 1's input and its mirror for player 2 (who faces left). Live input:
         player 1 ← → ↑ ↓ or W A S D, buttons U I O J K L (A1–A6); player 2 numpad 4 6 8 5, buttons
-        1–6. Pause, hold keys, then Step to enter a motion frame by frame.
+        1–6. Pause, hold keys, then Step to enter a motion frame by frame. While live, those keys do
+        not change a focused Input source list: open it with Alt+↓ or Space, then choose with the
+        arrows and Enter.
       </p>
     </section>
   );
