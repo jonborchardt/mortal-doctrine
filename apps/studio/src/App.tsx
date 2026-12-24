@@ -11,8 +11,11 @@ export function App() {
   const Lab = lab?.component;
 
   return (
-    <div className="flex min-h-screen bg-neutral-950 text-neutral-100">
-      <nav className="w-56 shrink-0 border-r border-neutral-800 p-4" aria-label="Labs">
+    <div className="flex min-h-screen flex-col bg-neutral-950 text-neutral-100 sm:flex-row">
+      <nav
+        className="border-b border-neutral-800 p-4 sm:w-56 sm:shrink-0 sm:border-r sm:border-b-0"
+        aria-label="Labs"
+      >
         <a href="/" className="mb-4 block text-lg font-bold">
           Mortal Doctrine Studio
         </a>
