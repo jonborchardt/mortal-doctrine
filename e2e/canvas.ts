@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 // Canvas colour sampling shared by the Studio lab specs. The sampled canvas is the one inside
 // the element with test id `arena`.
@@ -108,4 +108,59 @@ export async function expectColours(
       { timeout: COLOUR_POLL_TIMEOUT_MS },
     )
     .toEqual(checks.map(() => true));
+}
+
+/** Top edge of the element, in page pixels. */
+const top = async (locator: Locator) => (await locator.boundingBox())?.y ?? Number.NaN;
+
+/**
+ * The bone view (test id `boneView`) and the rendered view each sit in a figure whose caption
+ * ("Bone view …", "Rendered view …") is above the panel; the canvas fills the arena host's
+ * content box (padding-free), and the host keeps that height without its canvas. Removes the canvas: call last.
+ */
+export async function expectCaptionedViews(page: Page, boneView: string) {
+  const main = page.getByRole('main');
+  const views = [
+    { caption: /^Bone view/, panel: page.getByTestId(boneView) },
+    { caption: /^Rendered view/, panel: page.getByTestId('arena') },
+  ];
+  for (const { caption, panel } of views) {
+    const figure = main.getByRole('figure', { name: caption });
+    await expect(figure.locator('figcaption')).toBeVisible();
+    await expect(figure.locator(panel)).toBeVisible();
+    expect(await top(figure.locator('figcaption'))).toBeLessThan(await top(panel));
+  }
+
+  const arena = page.getByTestId('arena');
+  await expect(arenaCanvas(page)).toBeVisible();
+  // Border box less the borders: the content-box height, unrounded (`clientHeight` is whole).
+  const sizes = async () => {
+    const [host, canvas, borders] = await Promise.all([
+      arena.boundingBox(),
+      arenaCanvas(page).count(),
+      arena.evaluate((element: unknown) => {
+        const style = (
+          globalThis as unknown as {
+            getComputedStyle(element: unknown): {
+              borderTopWidth: string;
+              borderBottomWidth: string;
+            };
+          }
+        ).getComputedStyle(element);
+        return parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+      }),
+    ]);
+    return {
+      host: (host?.height ?? Number.NaN) - borders,
+      canvas: canvas === 0 ? null : ((await arenaCanvas(page).boundingBox())?.height ?? null),
+    };
+  };
+  const attached = await sizes();
+  expect(attached.canvas).not.toBeNull();
+  expect(Math.abs((attached.canvas ?? 0) - attached.host)).toBeLessThanOrEqual(0.5);
+
+  await arenaCanvas(page).evaluate((canvas: unknown) => (canvas as { remove(): void }).remove());
+  const detached = await sizes();
+  expect(detached.canvas).toBeNull();
+  expect(Math.abs(detached.host - attached.host)).toBeLessThanOrEqual(1);
 }
