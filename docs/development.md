@@ -16,23 +16,53 @@ Commands are listed in the [README](../README.md#commands). This page covers wor
   Orch's checks never run `pnpm dev`, and agents doing browser verification use Playwright specs
   rather than background dev servers.
 
-## Placeholder mannequin art
+## Content art
 
-The mannequin's part textures are rasterized from the SVG sources in
-`scripts/mannequin-art/`. After editing a source, regenerate the PNGs and commit them with it:
+A content package's (character's or arena's) textures are rasterized from SVG sources in the
+package itself. After editing a source, regenerate the PNGs and commit them with it:
 
 ```sh
 pnpm exec playwright install chromium   # once
-node scripts/mannequin-art.ts
+node scripts/content-art.ts <package folder>   # e.g. characters/mannequin
 ```
 
-It writes each PNG to the mannequin character package (`characters/mannequin/assets`), at the
-path the package's manifest names; `scripts/mannequin-art.test.ts` checks each committed PNG has
-the size its source declares. No build or CI step runs the generator: both apps serve the
-package's files at `/content/character-mannequin/` for the fighters (M3.06). The Studio skeleton
-fixture (`apps/studio/public/fixtures/skeleton`) keeps its own `body-plain`, `body-robe`,
-`face-*` and `staff` PNGs for the Skeleton Lab's rig fixtures; the generator does not write
-them, and the limb textures only the mannequin uses are in the package alone. Chromium's
+The package keeps its sources in `art/`, beside `assets/` (which `contentAssets` serves, so the
+sources never ship):
+
+```text
+<package>/
+  art/
+    parts.json       the part list: one entry per texture id of assets/manifest.json
+    *.svg            the sources, each with integer pixel width and height on <svg>
+  assets/
+    manifest.json    texture id -> PNG path under assets/
+    textures/...     the committed PNGs
+```
+
+`art/parts.json` maps each manifest texture id to its SVG file in `art/`; `"flip": true` draws the
+source mirrored top to bottom (the mannequin's left arm is its right arm's source flipped). A
+texture committed by hand, with no source, is declared with `"source": null`; the script neither
+writes nor checks it (the mannequin's `body-robe`):
+
+```json
+{
+  "upper-arm-right-plain": { "source": "upper-arm.svg" },
+  "upper-arm-left-plain": { "source": "upper-arm.svg", "flip": true },
+  "body-robe": { "source": null }
+}
+```
+
+The script writes each PNG at `assets/<path>` for the path the manifest gives the texture id,
+rendered by Chromium at device scale 1 on a transparent background. Before it starts the browser
+it checks the package and stops, writing nothing, on a manifest texture with no part-list entry or
+a part-list entry whose SVG does not exist (missing source), on a part-list id not in the
+manifest or an SVG in `art/` no entry uses (unlisted source), and on a missing
+`assets/manifest.json` or `art/parts.json`; each error names the texture id or file.
+`scripts/content-art.test.ts` checks each committed mannequin PNG has the size its source
+declares. No build or CI step runs the script: both apps serve the package's files at
+`/content/character-<id>/` or `/content/arena-<id>/` (M3.06). The Studio skeleton fixture
+(`apps/studio/public/fixtures/skeleton`) keeps its own `body-plain`, `body-robe`, `face-*` and
+`staff` PNGs for the Skeleton Lab's rig fixtures; the script does not write them. Chromium's
 antialiasing differs between machines, so a re-run elsewhere can change bytes without changing
 the art; commit regenerated PNGs only with a source change.
 
@@ -133,6 +163,7 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
      src/index.ts     the character definition (the mannequin splits its data into
                       commands.ts, moves.ts, rig.ts and clips.ts beside it)
      tests/           *.test.ts
+     art/             parts.json and the SVG sources of the textures
      assets/          manifest.json and textures/
    ```
 
@@ -164,7 +195,9 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
 
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
-   and the texture files ([content-conventions.md](content-conventions.md#asset-manifests)). The
+   and the texture files ([content-conventions.md](content-conventions.md#asset-manifests)). Put
+   the textures' SVG sources and `parts.json` in `art/` and write the PNGs with
+   `node scripts/content-art.ts characters/<id>` ([Content art](#content-art)). The
    manifest URL is not authored: the loader derives `/content/character-<id>/manifest.json` from
    `id` (ADR 0008). `checkCharacterTextures` (`@mortal-doctrine/match-view`) checks that every
    rig attachment has a texture; `mountMatchStage` runs it for each fighter, and
@@ -298,6 +331,14 @@ contract is missing something: raise a separate ticket.
   `@mortal-doctrine/match-view/testing`, textures from the Studio fixture
   `/content/character-tailed/`) as player 0 next to the mannequin, at frame 0 of their mixed
   session. Static: no input, stepping or controls.
+- The Match Flow Lab (`/labs/match`) runs the production simulation runner under match rules
+  (`createInitialState({ match })`) with lab-local short phases (30 ticks of intro, 60 of round
+  end) and 100 health, drawn by the Simulation Lab's loop and placeholder renderer. A script
+  presses the jab on every 20th frame (for player 1 every round, or for both for double KOs).
+  Pause/Resume, Step, Advance 10 and Reset; readouts
+  show the frame, phase, round, round wins, health and result, and a log lists the match events
+  and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless in
+  `apps/studio/tests/match-session.test.ts`.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, with both fighters from

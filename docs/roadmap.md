@@ -117,7 +117,7 @@ Order: {01, 02, 04} → {03, 05} → 06 → 07 → 08 → 09. Critical path: 01 
 M3.05 as built ([character-mannequin README](../characters/mannequin/README.md)):
 `characters/mannequin` exports `MANNEQUIN`, at first the match-view fixture `MANNEQUIN_CHARACTER`
 re-exported (one copy of the data; engine fixtures unchanged), and `assets/` with a manifest of
-one texture per rig attachment (15), written by `scripts/mannequin-art.ts` alongside the Studio
+one texture per rig attachment (15), written by `scripts/content-art.ts` alongside the Studio
 skeleton fixture. Its tests load the definition, find no clip gap, check the manifest against
 the rig and start all 17 moves in a scripted run. Since ticket 0558 the package owns the data:
 its commands, moves, rig and clips are plain data files in `characters/mannequin/src`, the
@@ -201,11 +201,11 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | ID    | orch | Ticket                                                             | Priority | Depends on     | Layer(s)                 |
 | ----- | ---- | ------------------------------------------------------------------ | -------- | -------------- | ------------------------ |
 | M4.01 | #577 | Fighter designs: the Christian and the Muslim fighter              | P1       | —              | docs                     |
-| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match                | P1       | —              | simulation               |
+| M4.02 | #578 | Match flow: KO, rounds, round reset, end of a match (built)        | P1       | —              | simulation               |
 | M4.03 | #579 | Round timer and time-out                                           | P1       | 02             | simulation               |
 | M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses    | P1       | 02, 03         | presentation             |
 | M4.05 | #581 | Per-character presentation: effects, sounds, projectile art        | P1       | —              | presentation (+ content) |
-| M4.06 | #582 | Content art script for any character or arena                      | P1       | —              | tooling                  |
+| M4.06 | #582 | Content art script for any character or arena (built)              | P1       | —              | tooling                  |
 | M4.07 | #583 | Game flow: title, character select, match, result, rematch         | P1       | 04             | application              |
 | M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence  | P1       | 01             | content                  |
 | M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips              | P1       | 08, 06         | content                  |
@@ -220,6 +220,16 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
 Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
 must land before 10 and 13.
+
+M4.02 as built (#578; [simulation README](../packages/simulation/README.md), Match flow): match
+flow is optional in the simulation. `createInitialState({ match })` adds a `match` slice
+(`roundsToWin`, `introFrames`, `roundEndFrames`; default rules 2, 90, 180) with the phases
+`intro`, `fight`, `round-end` and `match-end`; a fighter at 0 health in `fight` is knocked out on
+that tick, a double KO is a win for each player, the round reset keeps only resources, wins, the
+RNG and the frame, and `match-end` is terminal. Without `match` a session is free play as before.
+Five events (`round-start`, `fight`, `ko`, `round-end`, `match-end`); `SCHEMA_VERSION` is 10; a
+replay carries the rules as an optional `options.match`. The Match Flow Lab (`/labs/match`) plays
+scripted rounds.
 
 ## M2 readiness
 
@@ -287,7 +297,7 @@ combat engine runs as one system. M2b is done: the extended mechanics run togeth
 | Character package layout and boundaries  | done   | `characters/README.md`; layer `content` enforced by `pnpm check:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Pose mapping for a character's clips     | done   | `ClipTable`, `clipFor`, `poseFor`, `clipCoverage` of `match-view`; `tests/clip-table.test.ts`, `clip-table.types.test.ts`                                                                                                                                                                                                                                                                                                                                                                      |
 | Animation authoring view                 | done   | The Animation Lab draws its pose with `skeleton-renderer` beside the bone view (#219); `e2e/studio-animation.spec.ts`                                                                                                                                                                                                                                                                                                                                                                          |
-| Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `scripts/mannequin-art/` #319                                                                                                                                                                                                                                                                                                                                                                        |
+| Character art                            | done   | [content-conventions.md](content-conventions.md#character-art); placeholder part textures `characters/mannequin/art/` #319                                                                                                                                                                                                                                                                                                                                                                     |
 | Extended combat mechanics                | done   | Lunges #321, knockdown #322, throws #323, counter-hit and bounces #324, air block and proximity guard #325, resources #326, actions out of stun #339, projectiles #327, together in the sandbox #328: `sandbox-m2b-scenarios.test.ts` (combined scenarios, each deterministic, restorable mid-mechanic and replayed), `sandbox-counterplay.test.ts` (counterplay for each core option), `sandbox-coverage.test.ts` (every action and stun kind through the sandbox, HUD, overlay and readouts) |
 
 Gaps, as orch tickets (`orch ticket show <id>`):
@@ -361,7 +371,7 @@ Gaps, as orch tickets (`orch ticket show <id>`):
 
 Intent recorded for M3 planning. The binding convention is
 [Character art](content-conventions.md#character-art) in the content conventions; the placeholder
-part textures in `scripts/mannequin-art/` (#319) are its worked example. The intent below informs
+part textures in `characters/mannequin/art/` (#319) are its worked example. The intent below informs
 the art production of the M3 fighters.
 
 Character artwork is designed for modular 2D skeletal animation and ragdoll movement: texture

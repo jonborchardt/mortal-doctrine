@@ -678,7 +678,7 @@ describe('combat validation', () => {
     expect(
       ticks[0]?.events.map((event) => [
         event.type,
-        'attacker' in event ? event.attacker : event.player,
+        'attacker' in event ? event.attacker : 'player' in event ? event.player : null,
       ]),
     ).toEqual([
       ['command', 0],
