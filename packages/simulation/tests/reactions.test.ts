@@ -98,6 +98,7 @@ const names = (events: readonly SimulationEvent[]) =>
     }
     if (event.type === 'throw') return [event.type];
     const detail = 'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
+    if (!('player' in event)) throw new Error('free play has no match event');
     return [`${event.type} P${event.player + 1}${detail}`];
   });
 /** The action as short text: `neutral`, `jab 3`, `hitstun 8`, `air`, `landing 6`. */
@@ -610,6 +611,7 @@ describe('mirror symmetry', () => {
         defender: swapPlayer(event.defender),
       };
     }
+    if (!('player' in event)) throw new Error('free play has no match event');
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
 

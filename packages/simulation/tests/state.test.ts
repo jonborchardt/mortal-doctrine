@@ -142,17 +142,17 @@ describe('the state', () => {
     expect('state' in createInitialState().combat[0]).toBe(false);
   });
 
-  it('round-trips at version 9, mid-timer, and refuses version 8', () => {
+  it('round-trips at version 10, mid-timer, and refuses version 8', () => {
     const state = trace(apart(), solo(press(A2)), 10)[9]!.state;
     expect(state.combat[0].state).toEqual({ ...START, stance: 1 });
     expect(state.combat[0].stateTimers).toEqual({ stance: FURY - 9 });
     const json = serializeState(state);
-    expect(SCHEMA_VERSION).toBe(9);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 9 });
+    expect(SCHEMA_VERSION).toBe(10);
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 10 });
     expect(deserializeState(json)).toEqual(state);
     expect(serializeState(deserializeState(json))).toBe(json);
     expect(() => deserializeState(JSON.stringify({ schemaVersion: 8, state }))).toThrow(
-      'Unsupported simulation state schemaVersion 8; supported: 9',
+      'Unsupported simulation state schemaVersion 8; supported: 10',
     );
   });
 
@@ -176,7 +176,7 @@ describe('the state', () => {
     const slice = (patch: object) => () =>
       deserializeState(
         JSON.stringify({
-          schemaVersion: 9,
+          schemaVersion: 10,
           state: { ...state, combat: [{ ...c0, ...patch }, c1] },
         }),
       );
@@ -481,6 +481,7 @@ describe('mirror symmetry, determinism and restore', () => {
     if (event.type === 'projectile-spawn') {
       return { ...event, player: swapPlayer(event.player), x: WIDTH - event.x };
     }
+    if (!('player' in event)) throw new Error('free play has no match event');
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
   const noContact = (event: SimulationEvent): SimulationEvent =>

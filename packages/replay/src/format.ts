@@ -14,6 +14,7 @@ import { frameInputsSchema } from '@mortal-doctrine/sim-core';
 import {
   characterDefinitionSchema,
   createInitialState,
+  matchRulesSchema,
   MAX_HISTORY_CAPACITY,
 } from '@mortal-doctrine/simulation';
 import { z } from 'zod';
@@ -72,6 +73,8 @@ export const replaySchema = z
         movement: movementPairSchema.default(DEFAULT_MOVEMENT_PAIR),
         arena: arenaRulesSchema.default(DEFAULT_ARENA_RULES),
         combat: combatPairSchema.default(DEFAULT_COMBAT_PAIR),
+        /** Match rules, present only for a session recorded with them; absent: free play. */
+        match: matchRulesSchema.optional(),
       })
       .readonly(),
     characters: replayCharactersSchema.optional(),

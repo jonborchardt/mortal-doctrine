@@ -10,6 +10,18 @@ export {
   type InitialStateOptions,
   type SimulationState,
 } from './state';
+export {
+  DEFAULT_MATCH_RULES,
+  matchRulesSchema,
+  type FightEvent,
+  type KoEvent,
+  type MatchEndEvent,
+  type MatchEvent,
+  type MatchRules,
+  type MatchSlice,
+  type RoundEndEvent,
+  type RoundStartEvent,
+} from './match';
 export { playerFacing, step, type SimulationEvent, type StepResult } from './step';
 export {
   createSimulationRunner,
