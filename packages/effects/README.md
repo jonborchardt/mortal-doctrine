@@ -47,8 +47,10 @@ units: logical pixels at view scale 1).
 
 **Position.** An effect spawns at the event's `player` fighter position in the snapshot drawn
 with it, plus the mapping's `offset` (sub-units). A combat `hit` or `block` spawns at its
-`contact` point plus the `offset`, whatever the fighters' positions. Other events without a
-`player` (`combo`, `combo-end`) spawn nothing.
+`contact` point plus the `offset`, whatever the fighters' positions. A mapped event with neither
+a `player` nor a `contact` (`round-start`, `fight`, `combo`, ...) spawns at the midpoint of the
+two fighters, `((x₀ + x₁) / 2, (y₀ + y₁) / 2)`, plus the `offset` (M4.04, ticket 0580; until
+then it spawned nothing).
 It stays at that world position and follows the view (camera) on every drawn frame. In a
 multi-tick batch, an earlier tick's event uses the latest snapshot position.
 
@@ -82,8 +84,15 @@ renderer.onFrame((elapsedMs) => {
 
 ## Integration points
 
-- **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit`
-  and `block`, `view`) from `@mortal-doctrine/renderer`, and display time from the host.
+- **Consumes** `RenderFrame` (`state.fighters`: the event's `player`, or both for the midpoint;
+  `events` including the `contact` of `hit` and `block`; `view`) from
+  `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
 - **Used by** the Studio Effects Lab (`/labs/effects`) and `@mortal-doctrine/match-view`,
   through which `apps/game` and the Studio labs draw the match.
+
+## Testing
+
+`tests/effects.test.ts` covers the definitions and mapping parse, the position rules (a fighter
+plus offset, a `hit` or `block` contact point, and the fighters' midpoint for a mapped event with
+neither, such as `round-start`), event identity, restore and seek, display time and release.

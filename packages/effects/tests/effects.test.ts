@@ -164,16 +164,38 @@ describe('hit effects', () => {
     expect(at(effects)?.position).toMatchObject(expected);
   });
 
-  it('spawns nothing for a mapped event with neither a player nor a contact point', () => {
+  it('spawns a mapped event with neither a player nor a contact point at the fighters midpoint', () => {
+    // M4.04 (ticket 0580): `round-start` has no player and no contact; until then it spawned
+    // nothing. Player one at (30000, 2500), player two at its start position.
+    const offset = { x: 0, y: 22_000 };
     const effects = createEffectsRenderable({
       definitions: CORE_EFFECTS,
-      mapping: { ...CORE_MAPPING, combo: { effect: 'core/dust-burst' } },
+      mapping: {
+        ...CORE_MAPPING,
+        'round-start': { effect: 'core/land-ring', offset },
+        combo: { effect: 'core/dust-burst' },
+      },
     });
-    feed(effects, 11, [
-      { type: 'combo', frame: 10, attacker: 0, defender: 1, hits: 2, damage: 70 },
+    const [, two] = INITIAL.fighters;
+    const middle = { x: (30_000 + two.x) / 2, y: (2500 + two.y) / 2 };
+    expect(middle.x).not.toBe(30_000);
+    feed(effects, 11, [{ type: 'round-start', frame: 10, round: 1 }]);
+    feed(effects, 12, [
+      { type: 'combo', frame: 11, attacker: 0, defender: 1, hits: 2, damage: 70 },
     ]);
-    expect(effects.active).toEqual([]);
-    expect(effects.container.children).toHaveLength(0);
+    expect(ids(effects)).toEqual(['core/land-ring', 'core/dust-burst']);
+    const [round, combo] = effects.container.children;
+    expect(round?.position).toMatchObject(
+      worldToScreen(VIEW, middle.x + offset.x, middle.y + offset.y),
+    );
+    expect(combo?.position).toMatchObject(worldToScreen(VIEW, middle.x, middle.y));
+    // Once per event identity, as any other event.
+    feed(effects, 13, [{ type: 'round-start', frame: 10, round: 1 }]);
+    expect(effects.active).toHaveLength(2);
+    // Unmapped, it spawns nothing.
+    const unmapped = create();
+    feed(unmapped, 11, [{ type: 'round-start', frame: 10, round: 1 }]);
+    expect(unmapped.active).toEqual([]);
   });
 });
 

@@ -1,6 +1,7 @@
 // The combat HUD: the view model's health, trail and combo rules on the scripted chain, its
 // independence of how ticks are batched into draws, each player's resources, and the
-// renderable's screen-space drawing and release.
+// renderable's screen-space drawing and release; the names, timer, round markers and
+// announcement (M4.04) and their contrast.
 import { setResource } from '@mortal-doctrine/combat';
 import {
   CHAIN_COMBAT_DATA,
@@ -10,7 +11,12 @@ import {
 } from '@mortal-doctrine/combat/testing';
 import type { RenderFrame, View } from '@mortal-doctrine/renderer';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
-import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
+import {
+  createInitialState,
+  simulationStateSchema,
+  step,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
 import { Container, type Graphics, type Text } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import {
@@ -19,6 +25,7 @@ import {
   HUD_TRAIL_DRAIN_FRAMES as DRAIN,
   HUD_TRAIL_HOLD_FRAMES as H,
   hudStep,
+  matchHud,
   type Hud,
   type HudView,
   type Tick,
@@ -535,5 +542,191 @@ describe('createHud', () => {
     expect(layer.children).toEqual([]);
     expect(objects.map((object) => object.destroyed)).toEqual([true, true, true, true]);
     layer.destroy({ children: true });
+  });
+});
+
+describe('createHud: names and the match (M4.04)', () => {
+  const VIEW: View = { scale: 1, originX: 0, originY: 500 };
+  const RULES = { roundsToWin: 2, introFrames: 30, roundEndFrames: 60, timerFrames: 5940 };
+  const MATCH = createInitialState({
+    commands: CHAIN_COMMANDS,
+    combat: [CHAIN_COMBAT_DATA, CHAIN_COMBAT_DATA],
+    arena: COMBAT_LAB_ARENA,
+    match: RULES,
+  });
+  /** `MATCH` in the second half of round 1's end, won by player 1, with 3721 frames left. */
+  const WON = simulationStateSchema.parse({
+    ...MATCH,
+    frame: 500,
+    match: {
+      ...MATCH.match,
+      phase: 'round-end',
+      elapsed: 40,
+      wins: [1, 0],
+      timer: 3721,
+      roundWinner: 0,
+    },
+  });
+  const drawFrame = (state: SimulationState): RenderFrame => ({
+    state,
+    previous: undefined,
+    alpha: 0,
+    events: [],
+    view: VIEW,
+  });
+  const text = (hud: Hud, label: string) =>
+    hud.container.children.find((child) => child.label === label) as Text | undefined;
+  /** The markers: each circle `[x, y, radius, fill colour]` the HUD's graphics drew. */
+  const circles = (hud: Hud) =>
+    (hud.container.children[0] as Graphics).context.instructions.flatMap((instruction) =>
+      instruction.action !== 'fill'
+        ? []
+        : (
+            instruction.data as {
+              style: { color: number };
+              path: { instructions: { action: string; data: number[] }[] };
+            }
+          ).path.instructions
+            .filter(({ action }) => action === 'circle')
+            .map(({ data }) => [...data.slice(0, 3), instruction.data.style.color]),
+    );
+  const HEALTH = 0xe8c547;
+  const BACK = 0x1c1a22;
+
+  it('draws each name above its bar, the timer between the bars and the announcement', () => {
+    const hud = createHud(960, ['Mannequin', 'Tailed']);
+    hud.update(drawFrame(MATCH));
+    expect(hud.match).toEqual(matchHud(MATCH));
+    const placed = (label: string) => {
+      const found = text(hud, label)!;
+      return {
+        text: found.text,
+        visible: found.visible,
+        x: found.x,
+        y: found.y,
+        anchor: [found.anchor.x, found.anchor.y],
+      };
+    };
+    expect(placed('name-p1')).toEqual({
+      text: 'Mannequin',
+      visible: true,
+      x: 60,
+      y: 2,
+      anchor: [0, 0],
+    });
+    expect(placed('name-p2')).toEqual({
+      text: 'Tailed',
+      visible: true,
+      x: 900,
+      y: 2,
+      anchor: [1, 0],
+    });
+    // Centred in the 40 px gap between the bars (460..500), on the bars' middle line.
+    expect(placed('timer')).toEqual({
+      text: '99',
+      visible: true,
+      x: 480,
+      y: 29,
+      anchor: [0.5, 0.5],
+    });
+    expect(placed('announcement')).toEqual({
+      text: 'Round 1',
+      visible: true,
+      x: 480,
+      y: 150,
+      anchor: [0.5, 0.5],
+    });
+    hud.destroy();
+  });
+
+  it('draws roundsToWin markers per player from the inner bar ends outward, the won ones lit', () => {
+    const hud = createHud(960);
+    hud.update(drawFrame(MATCH));
+    expect(circles(hud)).toEqual([
+      [454, 48, 5, BACK],
+      [440, 48, 5, BACK],
+      [506, 48, 5, BACK],
+      [520, 48, 5, BACK],
+    ]);
+    hud.update(drawFrame(WON));
+    expect(hud.match).toEqual({
+      timer: '63',
+      markers: [
+        [true, false],
+        [false, false],
+      ],
+      announcement: 'P1 wins',
+    });
+    expect(circles(hud)).toEqual([
+      [454, 48, 5, HEALTH],
+      [440, 48, 5, BACK],
+      [506, 48, 5, BACK],
+      [520, 48, 5, BACK],
+    ]);
+    expect(text(hud, 'timer')?.text).toBe('63');
+    expect(text(hud, 'announcement')?.text).toBe('P1 wins');
+    hud.destroy();
+  });
+
+  it('hides the announcement when there is none, and draws nothing of a match in free play', () => {
+    const hud = createHud(960);
+    const quiet = simulationStateSchema.parse({
+      ...MATCH,
+      match: { ...MATCH.match, phase: 'fight', elapsed: 200 },
+    });
+    hud.update(drawFrame(quiet));
+    expect(text(hud, 'announcement')?.visible).toBe(false);
+    expect(text(hud, 'timer')?.visible).toBe(true);
+    hud.destroy();
+
+    const free = createHud(960);
+    free.update(drawFrame(INITIAL));
+    expect(free.match).toEqual({ timer: null, markers: [[], []], announcement: null });
+    expect(circles(free)).toEqual([]);
+    // The bars and the two combo readouts, as before M4.04: no name, timer or announcement.
+    expect(free.container.children).toHaveLength(3);
+    free.destroy();
+  });
+
+  it('writes names, the timer and the announcement at least 4.5:1 against their casing', () => {
+    const hud = createHud(960, ['Mannequin', 'Tailed']);
+    hud.update(drawFrame(MATCH));
+    // WCAG 2.x contrast, as the overlay test measures its casing.
+    const luminance = (colour: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const channel = parseInt(colour.slice(at, at + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const contrast = (a: string, b: string) => {
+      const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+      return (high! + 0.05) / (low! + 0.05);
+    };
+    for (const label of ['name-p1', 'name-p2', 'timer', 'announcement']) {
+      const { style } = text(hud, label)!;
+      const fill = style.fill as string;
+      const casing = (style.stroke as { color: string }).color;
+      expect([fill, casing], label).toEqual(['#f2efe6', '#1c1a22']);
+      expect(contrast(fill, casing), label).toBeGreaterThanOrEqual(4.5);
+    }
+    hud.destroy();
+  });
+
+  it('destroy() destroys the names, the timer and the announcement too', () => {
+    const hud = createHud(960, ['A', 'B']);
+    hud.update(drawFrame(WON));
+    const children = [...hud.container.children];
+    expect(children.map((child) => child.label)).toEqual([
+      'health-bars',
+      'combo-p1',
+      'combo-p2',
+      'name-p1',
+      'name-p2',
+      'timer',
+      'announcement',
+    ]);
+    hud.destroy();
+    expect(children.every((child) => child.destroyed)).toBe(true);
   });
 });

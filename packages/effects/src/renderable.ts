@@ -50,7 +50,9 @@ interface Effect {
 
 /**
  * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter (a `hit` or `block` at its contact point). Effects age only by
+ * identity, at the event's fighter (a `hit` or `block` at its contact point; an event with
+ * neither a `player` nor a contact point, such as `round-start`, at the midpoint of the two
+ * fighters). Effects age only by
  * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
  * definitions or mapping.
  */
@@ -129,10 +131,7 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       const occurrences = new Map<string, number>();
       for (const event of events) {
         const target = mapping[event.type];
-        // `hit` and `block` anchor to their contact point; other events without a `player`
-        // spawn nothing.
-        const atContact = event.type === 'hit' || event.type === 'block';
-        if (!target || (!atContact && !('player' in event))) continue;
+        if (!target) continue;
         const fields = event as unknown as Readonly<Record<string, unknown>>;
         const base = JSON.stringify(
           Object.keys(fields)
@@ -144,7 +143,15 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        const anchor = atContact ? event.contact : state.fighters[event.player];
+        // `hit` and `block` anchor to their contact point, an event with a `player` to that
+        // fighter, any other to the midpoint of the two fighters.
+        const [one, two] = state.fighters;
+        const anchor =
+          event.type === 'hit' || event.type === 'block'
+            ? event.contact
+            : 'player' in event
+              ? state.fighters[event.player]
+              : { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 };
         const definition = byId.get(target.effect)!;
         spawn(
           definition,

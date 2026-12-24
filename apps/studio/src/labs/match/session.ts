@@ -1,6 +1,10 @@
-// The Match Flow Lab's session, headless: its options, its scripted inputs and its readouts.
-// The lab component and `apps/studio/tests/match-session.test.ts` run the same module.
-import { FIXTURE_COMBAT_DATA, FIXTURE_COMMANDS } from '@mortal-doctrine/combat/testing';
+// The Match Flow Lab's session, headless: its options, its scripted inputs, its presentation
+// options and its readouts. The lab component and the Node tests (`match-session.test.ts`,
+// `match-replay.test.ts` in `apps/studio/tests`) run the same module.
+import { TRAINING_HALL } from '@mortal-doctrine/arena-training-hall';
+import type { CameraConfig } from '@mortal-doctrine/camera';
+import type { MatchHudView, MatchStageOptions } from '@mortal-doctrine/match-view';
+import { CAMERA_CONFIG, STAGE } from '@mortal-doctrine/match-view/testing';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import type {
   InitialStateOptions,
@@ -8,31 +12,53 @@ import type {
   SimulationEvent,
   SimulationState,
 } from '@mortal-doctrine/simulation';
-import { MATCH_ARENA } from '@mortal-doctrine/simulation/testing';
+import { CHARACTERS, SESSION } from '../fighters';
 
 /** Short phases, so a round is watchable in seconds: half a second of intro, one of round end. */
 export const MATCH_LAB_RULES: MatchRules = { roundsToWin: 2, introFrames: 30, roundEndFrames: 60 };
 
+/** Lab-local health for short rounds: two 30-damage lights are a KO. */
+export const MATCH_LAB_HEALTH = 60;
+
 /**
- * The fixture fighters with 100 health (two 50-damage jabs are a KO), 7000 apart, under
- * `MATCH_LAB_RULES`. The lab starts from this state and Reset returns to it.
+ * The mannequin for both players (`../fighters`) with `MATCH_LAB_HEALTH`, in the Training Hall,
+ * under `MATCH_LAB_RULES`. The lab starts from this state and Reset returns to it.
  */
 export const MATCH_LAB_OPTIONS = {
   seed: 578,
-  commands: FIXTURE_COMMANDS,
+  commands: SESSION.commands,
+  movement: SESSION.movement,
   combat: [
-    { ...FIXTURE_COMBAT_DATA, maxHealth: 100 },
-    { ...FIXTURE_COMBAT_DATA, maxHealth: 100 },
+    { ...SESSION.combat[0], maxHealth: MATCH_LAB_HEALTH },
+    { ...SESSION.combat[1], maxHealth: MATCH_LAB_HEALTH },
   ],
-  arena: MATCH_ARENA,
+  arena: TRAINING_HALL.rules,
   match: MATCH_LAB_RULES,
 } satisfies InitialStateOptions;
 
-/** The lab's round timers: none, the default 99 s, and 20 frames to reach a time-out quickly. */
+/**
+ * The production stage as `apps/game` builds it: the Training Hall (its manifest served by the
+ * Studio's Vite config) and the mannequin for both players; the effects are the placeholder's.
+ */
+export const MATCH_LAB_STAGE: MatchStageOptions = {
+  ...STAGE,
+  arena: TRAINING_HALL.arena,
+  arenaManifest: '/content/arena-training-hall/manifest.json',
+  characters: CHARACTERS,
+};
+/** The placeholder camera, bounded by the Training Hall. */
+export const MATCH_LAB_CAMERA: CameraConfig = {
+  ...CAMERA_CONFIG,
+  bounds: TRAINING_HALL.arena.visualBounds,
+};
+/** The HUD's names: each player's character's display name. */
+export const MATCH_LAB_NAMES = [CHARACTERS[0].name, CHARACTERS[1].name] as const;
+
+/** The lab's round timers: none, the default 99 s, and 60 frames to reach a time-out quickly. */
 export const MATCH_LAB_TIMERS = {
   none: { label: 'No timer', frames: undefined },
   full: { label: '99 s', frames: 5940 },
-  short: { label: '20 frames', frames: 20 },
+  short: { label: '60 frames', frames: 60 },
 } as const;
 export type MatchLabTimer = keyof typeof MATCH_LAB_TIMERS;
 
@@ -42,7 +68,7 @@ export function matchLabRules(timer: MatchLabTimer): MatchRules {
   return frames === undefined ? MATCH_LAB_RULES : { ...MATCH_LAB_RULES, timerFrames: frames };
 }
 
-/** Who jabs: player 1, or both. */
+/** Who attacks: player 1, or both. */
 export const MATCH_LAB_SCRIPTS = {
   p1: 'P1 wins every round',
   trade: 'Both attack: double KOs',
@@ -50,12 +76,17 @@ export const MATCH_LAB_SCRIPTS = {
 export type MatchLabScript = keyof typeof MATCH_LAB_SCRIPTS;
 
 const JAB_EVERY = 20;
+/** Player 2's x minus player 1's (sub-units) at which both stop walking in: the light reaches. */
+const REACH = 9000;
 
 /**
- * The scripted inputs for the tick `state` is about to run: the attacker presses the jab (A1) on
- * every 20th frame. The simulation ignores it outside `fight`.
+ * The scripted inputs for the tick `state` is about to run: while the fighters are farther apart
+ * than the light reaches, both walk toward each other; then the attacker presses the light (A1)
+ * on every 20th frame. The simulation ignores them outside `fight`.
  */
 export function matchLabInputs(script: MatchLabScript, state: SimulationState): FrameInputs {
+  const [one, two] = state.fighters;
+  if (two.x - one.x > REACH) return [InputBit.RIGHT, InputBit.LEFT];
   if (state.frame % JAB_EVERY !== 0) return [0, 0];
   return [InputBit.A1, script === 'trade' ? InputBit.A1 : 0];
 }
@@ -88,6 +119,21 @@ export function matchReadout(state: SimulationState): MatchReadout {
 export function timerReadout(state: SimulationState): string {
   const timer = state.match?.timer;
   return timer === undefined ? '–' : `${Math.ceil(timer / 60)} (${timer} frames)`;
+}
+
+/** The HUD's match view as the lab's readouts: the timer, the markers (lit ●, unlit ○). */
+export function hudReadout(view: MatchHudView | undefined): {
+  readonly timer: string;
+  readonly markers: string;
+  readonly announcement: string;
+} {
+  if (!view) return { timer: '–', markers: '–', announcement: '' };
+  const [one, two] = view.markers.map((lit) => lit.map((on) => (on ? '●' : '○')).join(''));
+  return {
+    timer: view.timer ?? '–',
+    markers: one ? `P1 ${one} · P2 ${two}` : '–',
+    announcement: view.announcement ?? '',
+  };
 }
 
 const LOGGED = new Set(['round-start', 'fight', 'hit', 'ko', 'time-up', 'round-end', 'match-end']);

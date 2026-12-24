@@ -34,6 +34,10 @@ const clipsSchema = z
     walk: clipDataSchema,
     crouch: clipDataSchema,
     air: clipDataSchema,
+    intro: clipDataSchema.optional(),
+    win: clipDataSchema.optional(),
+    timeOutLoss: clipDataSchema.optional(),
+    ko: clipDataSchema.optional(),
   } satisfies Record<keyof ClipTable, z.ZodType>)
   .readonly();
 
@@ -55,6 +59,8 @@ export type FullCharacterDefinitionData = z.input<typeof fullCharacterDefinition
 export interface LoadedCharacter {
   /** The definition's `id`. */
   readonly id: string;
+  /** The definition's display `name` (the HUD's, `createHud`'s `names`). */
+  readonly name: string;
   /** The parsed gameplay part, for `createInitialState` options. */
   readonly gameplay: CharacterGameplay;
   /** The runtime rig (radians), drawn by `mountMatchStage` (`characters`). */
@@ -84,7 +90,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     );
     throw new Error(`Invalid character definition: ${problems.join('; ')}`);
   }
-  const { id, gameplay, presentation } = result.data;
+  const { id, name, gameplay, presentation } = result.data;
   const problems: string[] = [];
 
   let rig: Rig | undefined;
@@ -115,6 +121,10 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     new Map(
       Object.entries(authored[kind]).map(([move, clip]) => [move, load(`${kind}.${move}`, clip)]),
     );
+  const optional = (key: 'intro' | 'win' | 'timeOutLoss' | 'ko') => {
+    const clip = authored[key];
+    return clip ? { [key]: load(key, clip) } : {};
+  };
   const stances = (kind: 'hitstun' | 'blockstun'): StanceClips => ({
     standing: load(`${kind}.standing`, authored[kind].standing),
     crouching: load(`${kind}.crouching`, authored[kind].crouching),
@@ -134,20 +144,32 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     walk: load('walk', authored.walk),
     crouch: load('crouch', authored.crouch),
     air: load('air', authored.air),
+    ...optional('intro'),
+    ...optional('win'),
+    ...optional('timeOutLoss'),
+    ...optional('ko'),
   };
 
-  for (const move of gameplay.combat.moves) {
-    for (const problem of clipCoverage([move], clips)) {
-      // `clipCoverage`'s two throw-sequence messages start "No throw clip" and "Throw clip".
-      const kind = /^(No throw|Throw) clip/.test(problem) ? 'throws' : 'moves';
-      problems.push(`character.presentation.clips.${kind}.${move.id}: ${problem}`);
-    }
+  for (const problem of clipCoverage(gameplay.combat.moves, clips)) {
+    // `clipCoverage` names the match clip, or the move: its two throw-sequence messages start
+    // "No throw clip" and "Throw clip".
+    const key = /^No match clip "(.+)"$/.exec(problem)?.[1];
+    const move = /for move "(.+?)"/.exec(problem)?.[1];
+    const kind = /^(No throw|Throw) clip/.test(problem) ? 'throws' : 'moves';
+    problems.push(`character.presentation.clips.${key ?? `${kind}.${move}`}: ${problem}`);
   }
 
   if (!rig || problems.length > 0) {
     throw new Error(`Invalid character definition: ${problems.join('; ')}`);
   }
-  return { id, gameplay, rig, clips, manifestUrl: `/content/character-${id}/manifest.json` };
+  return {
+    id,
+    name,
+    gameplay,
+    rig,
+    clips,
+    manifestUrl: `/content/character-${id}/manifest.json`,
+  };
 }
 
 /**

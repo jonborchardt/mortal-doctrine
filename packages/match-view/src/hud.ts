@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Renderable } from '@mortal-doctrine/renderer';
 import { hudStep, type HudMemory, type HudView } from './hud-model';
+import { matchHud, type MatchHudView } from './match-hud';
 
 // Screen-space layout in logical pixels: a 60 px margin at each side and a 40 px gap around the
 // centre line between the bars; each bar's fill is anchored at its outer end.
@@ -10,6 +11,11 @@ const BAR = { gap: 20, y: 20, height: 18 } as const;
 // beside its inner end; the combo readout moves down one row per resource.
 const RESOURCE = { y: 44, height: 6, row: 12, labelGap: 6 } as const;
 const COMBO_Y = 48;
+// The match part (M4.04): each name above its bar's outer end, the timer in the gap between the
+// bars, the round-win markers under each bar's inner end and the announcement centred.
+const NAME_Y = 2;
+const MARKER = { y: 48, radius: 5, step: 14 } as const;
+const ANNOUNCEMENT_Y = 150;
 const COLOURS = { back: '#1c1a22', trail: '#d9534f', health: '#e8c547', frame: '#f2efe6' } as const;
 /** Resource fills by data position, repeating: a light and a dark hue. */
 const RESOURCE_COLOURS = ['#8fe0ff', '#9b5de5'] as const;
@@ -19,6 +25,19 @@ const LABEL_STYLE = {
   fill: COLOURS.frame,
   stroke: { color: COLOURS.back, width: 3 },
 } as const;
+const NAME_STYLE = { ...LABEL_STYLE, fontSize: 13, fontWeight: 'bold' } as const;
+const TIMER_STYLE = {
+  fontFamily: 'monospace',
+  fontSize: 18,
+  fontWeight: 'bold',
+  fill: COLOURS.frame,
+  stroke: { color: COLOURS.back, width: 4 },
+} as const;
+const ANNOUNCEMENT_STYLE = {
+  ...TIMER_STYLE,
+  fontSize: 48,
+  stroke: { color: COLOURS.back, width: 8 },
+};
 const COMBO_STYLE = {
   fontFamily: 'monospace',
   fontSize: 20,
@@ -30,6 +49,8 @@ const COMBO_STYLE = {
 export interface Hud extends Renderable {
   /** What the last `update` showed (the test hook); `undefined` before the first. */
   readonly view: HudView | undefined;
+  /** The match part the last `update` showed (`matchHud`); `undefined` before the first. */
+  readonly match: MatchHudView | undefined;
 }
 
 /**
@@ -37,11 +58,13 @@ export interface Hud extends Renderable {
  * bars with their trailing segment, each player's resources as thin outlined bars under its
  * health bar (filled `amount / max` from the outer end, labelled with the resource id at the inner
  * end) and each attacker's combo readout below them, from the drawn snapshot and events through
- * `hudStep`. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
+ * `hudStep`; with `names` (player 1's, player 2's), each name above its bar; with a `match` slice
+ * (`matchHud`), the round timer between the bars, the round-win markers under each bar's inner
+ * end and the announcement centred on the stage. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
  * draws on top); the renderer's destroy destroys it. `viewportWidth` is the canvas width in
  * logical pixels (the stage's `viewport.width`).
  */
-export function createHud(viewportWidth: number): Hud {
+export function createHud(viewportWidth: number, names?: readonly [string, string]): Hud {
   const centreX = viewportWidth / 2;
   const barWidth = centreX - MARGIN - BAR.gap;
   const container = new Container({ label: 'combat-hud' });
@@ -57,6 +80,26 @@ export function createHud(viewportWidth: number): Hud {
     return text;
   });
   container.addChild(bars, ...combos);
+  if (names) {
+    names.forEach((name, player) => {
+      const text = new Text({ text: name, style: NAME_STYLE, label: `name-p${player + 1}` });
+      text.anchor.set(player, 0);
+      text.position.set(outers[player], NAME_Y);
+      container.addChild(text);
+    });
+  }
+  // The timer and the announcement, created on the first draw of a match and reused.
+  let matchTexts: { readonly timer: Text; readonly announcement: Text } | undefined;
+  const createMatchTexts = () => {
+    const timer = new Text({ text: '', style: TIMER_STYLE, label: 'timer' });
+    timer.anchor.set(0.5, 0.5);
+    timer.position.set(centreX, BAR.y + BAR.height / 2);
+    const announcement = new Text({ text: '', style: ANNOUNCEMENT_STYLE, label: 'announcement' });
+    announcement.anchor.set(0.5, 0.5);
+    announcement.position.set(centreX, ANNOUNCEMENT_Y);
+    container.addChild(timer, announcement);
+    return { timer, announcement };
+  };
   // Resource labels per player, created on first need (after the combo readouts) and reused.
   const labels: Text[][] = [[], []];
   const labelOf = (player: number, index: number): Text => {
@@ -75,11 +118,15 @@ export function createHud(viewportWidth: number): Hud {
   };
   let memory: HudMemory | undefined;
   let view: HudView | undefined;
+  let match: MatchHudView | undefined;
   return {
     layer: 'overlay',
     container,
     get view() {
       return view;
+    },
+    get match() {
+      return match;
     },
     update({ state, events }) {
       if (container.destroyed) return;
@@ -127,6 +174,26 @@ export function createHud(viewportWidth: number): Hud {
         if (combo)
           text.text = `P${player + 1} · ${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'} · ${combo.damage} damage`;
       });
+      match = matchHud(state);
+      // Lit markers filled like health, unlit like the bar's back; each outlined in the frame
+      // colour, from the bar's inner end outward.
+      match.markers.forEach((lit, player) => {
+        const inner = player === 0 ? centreX - BAR.gap : centreX + BAR.gap;
+        const outward = player === 0 ? -1 : 1;
+        lit.forEach((on, index) => {
+          const x = inner + outward * (MARKER.radius + 1 + index * MARKER.step);
+          bars
+            .circle(x, MARKER.y, MARKER.radius)
+            .fill(on ? COLOURS.health : COLOURS.back)
+            .stroke({ width: 1.5, color: COLOURS.frame });
+        });
+      });
+      if (match.timer === null && match.announcement === null && !matchTexts) return;
+      matchTexts ??= createMatchTexts();
+      matchTexts.timer.text = match.timer ?? '';
+      matchTexts.timer.visible = match.timer !== null;
+      matchTexts.announcement.text = match.announcement ?? '';
+      matchTexts.announcement.visible = match.announcement !== null;
     },
     destroy() {
       if (container.destroyed) return;

@@ -133,7 +133,8 @@ const still = (id: string): ClipData => defineClip(id, 1, {});
 
 /**
  * The second character's full definition (`loadCharacter` accepts it): three moves on two
- * commands of its own, a 12-bone rig with a tail, and a clip for every `ClipTable` key (no throw
+ * commands of its own, a 12-bone rig with a tail, and a clip for every `ClipTable` key, the match
+ * clips included (no throw
  * move, so `throws` is empty; `thrown`, `down` and `wakeup` are still required).
  */
 export const SECOND_CHARACTER = {
@@ -197,6 +198,10 @@ export const SECOND_CHARACTER = {
         bones: { root: { scale: [key(0, { x: 1, y: 0.65 })] } },
       }),
       air: still('air'),
+      intro: swing('intro', 20, TAIL_BONES, 30),
+      win: swing('win', 20, ['arm-front', 'claw-front'], -60),
+      timeOutLoss: swing('time-out-loss', 20, ['spine'], 25),
+      ko: still('ko'),
     },
   },
 } as const satisfies FullCharacterDefinitionData;

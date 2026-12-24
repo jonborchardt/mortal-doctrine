@@ -485,8 +485,51 @@ const WAKE_UP: ClipData = defineClip('wakeup', 12, {
 });
 
 /**
+ * The match clips (M4.04). The intro: 30 frames, a bow with the staff in hand, back upright by
+ * frame 30 (sampled at the intro's elapsed frame, held at its end).
+ */
+const INTRO: ClipData = defineClip('intro', 30, {
+  bones: {
+    spine: { rotation: [key(0, 0, SMOOTH), key(15, -25, SMOOTH), key(30, 0)] },
+    head: { rotation: [key(0, 0, SMOOTH), key(15, -15, SMOOTH), key(30, 0)] },
+  },
+  attachments: STAFF,
+});
+/** The round's winner: 20 frames, the staff raised overhead and held there. */
+const WIN: ClipData = defineClip('win', 20, {
+  bones: {
+    'upper-arm-right': { rotation: [key(0, -90, SMOOTH), key(20, 0)] },
+    'forearm-right': { rotation: [key(0, 0, SMOOTH), key(20, 20)] },
+    head: { rotation: [key(0, 0, SMOOTH), key(20, 10)] },
+  },
+  attachments: STAFF,
+});
+/** A loser still standing after a time-out: 20 frames, slumping forward, arms hanging. */
+const TIME_OUT_LOSS: ClipData = defineClip('time-out-loss', 20, {
+  bones: {
+    spine: { rotation: [key(0, 0, SMOOTH), key(20, -20)] },
+    head: { rotation: [key(0, 0, SMOOTH), key(20, -30)] },
+    'upper-arm-left': { rotation: [key(0, 90, SMOOTH), key(20, 170)] },
+    'upper-arm-right': { rotation: [key(0, -90, SMOOTH), key(20, -170)] },
+  },
+});
+/** One held pose: knocked out (`down` with `ko`), lying on the back as `down` does, face blank. */
+const KNOCKED_OUT: ClipData = defineClip('ko', 1, {
+  bones: {
+    hips: {
+      translation: [key(0, LYING.hips.translation)],
+      rotation: [key(0, LYING.hips.rotation)],
+    },
+    head: { rotation: [key(0, 20)] },
+    'upper-arm-left': { rotation: [key(0, LYING['upper-arm-left'])] },
+    'upper-arm-right': { rotation: [key(0, LYING['upper-arm-right'])] },
+  },
+});
+
+/**
  * The mannequin's clip table, as authored data: a clip per move and per throw sequence by move
- * id, the stun clips, and the neutral clips. The `fury-jab` shares the light's clip.
+ * id, the stun clips, the neutral clips and the match clips. The `fury-jab` shares the light's
+ * clip.
  */
 export const CLIPS = {
   moves: { ...MOVES, 'fury-jab': MOVES.light! } as Record<string, ClipData>,
@@ -503,4 +546,8 @@ export const CLIPS = {
   walk: WALK_CYCLE,
   crouch: defineClip('crouch', 1, { bones: { root: CROUCHED } }),
   air: RAISE_STAFF,
+  intro: INTRO,
+  win: WIN,
+  timeOutLoss: TIME_OUT_LOSS,
+  ko: KNOCKED_OUT,
 };
