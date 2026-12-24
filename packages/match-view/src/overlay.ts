@@ -5,11 +5,12 @@ import { BOX_COLOURS, screenBoxes } from './boxes';
 /** Opaque and wide enough to survive the canvas's CSS scaling. */
 const STROKE_WIDTH = 3;
 /**
- * The throw box's pink is below 3:1 on light arena props, so a dark casing (the stage colour) is
- * stroked under it and shows this many px on each side of the pink line.
+ * The box colours are below 3:1 on some arena surfaces (all of them on the mid-block prop), so a
+ * dark casing (the stage colour) is stroked under every outline and shows this many px on each
+ * side of the coloured line.
  */
-const THROW_CASING_SIDE = 2;
-const THROW_CASING_COLOUR = '#15131c';
+const CASING_SIDE = 2;
+const CASING_COLOUR = '#15131c';
 
 export interface BoxOverlay extends Renderable {
   /** Hidden by default. While hidden, `update` draws nothing. */
@@ -36,12 +37,15 @@ export function createBoxOverlay(): BoxOverlay {
     update({ state, view }) {
       if (graphics.destroyed || !graphics.visible) return;
       graphics.clear();
-      for (const box of screenBoxes(state, view)) {
-        if (box.kind === 'throw') {
-          graphics
-            .rect(box.x, box.y, box.width, box.height)
-            .stroke({ width: STROKE_WIDTH + 2 * THROW_CASING_SIDE, color: THROW_CASING_COLOUR });
-        }
+      const boxes = screenBoxes(state, view);
+      // Every casing first: a casing drawn later would cover the coloured line of a box whose
+      // edge is a few px away (a pushbox and its hurtbox share edges).
+      for (const box of boxes) {
+        graphics
+          .rect(box.x, box.y, box.width, box.height)
+          .stroke({ width: STROKE_WIDTH + 2 * CASING_SIDE, color: CASING_COLOUR });
+      }
+      for (const box of boxes) {
         graphics
           .rect(box.x, box.y, box.width, box.height)
           .stroke({ width: STROKE_WIDTH, color: BOX_COLOURS[box.kind] });
