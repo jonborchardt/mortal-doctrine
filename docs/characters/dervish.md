@@ -318,23 +318,22 @@ point.
 
 ## Matchup
 
-**The Dervish against the Bishop.** The ranges are close: the streamer and the Bishop's appeal
-pole reach about the same distance, and the closest pair of pokes is nearly even: `pole-jab` is a
-little faster (startup 7 to 9 and recovery 12 to 14 frames, against 9 to 11 and 14 to 16 for
-`streamer-snap`) and does about the same damage (45 to 55 against 50 to 60). The difference at
-range is the coin purse: the Dervish has no projectile, so against the Bishop's Pulpit the
-Dervish is the one who must move. That suits his advancing spins and jump-ins, and a spin that
-arrives next to an Old-Testament Bishop meets nothing faster than 7 frames. So Pulpit must stop
-the approach before it arrives (`banner-swing` against the advancing `reel`, `hoist` against the
-jump), and Whirlwind must get in without eating a `hoist`. Caravan against Mission turns it
-around: the long streamer pokes keep a New-Testament Bishop out, and every spin the Dervish
-starts or lands banks whirl toward a trance, so the Bishop cannot wait. He has to take a risk
-with `outreach` or a jump before the trance comes, and should hold 50 `meter` for the guard
-cancel while it lasts (6 to 8 seconds). Up close both have a 4 to 5 frame light, a low, an
-overhead and a throw; the Bishop's conversions cost `meter`, the Dervish's cost whirl. Neither
-has an invulnerable reversal: `updraft` only avoids high attacks and the Bishop has none at all,
-so a knockdown matters to both. The matchup is intended to be even, decided by who makes the
-other play at the wrong range.
+**The Dervish against the Bishop.** The ranges are close: the streamer and the Bishop's appeal pole
+reach about the same distance, and the closest pair of pokes is nearly even: `pole-jab` is a little
+faster than `streamer-snap` and does about the same damage (the figures are in each document's move
+list). The difference at range is the coin purse: the Dervish has no projectile, so against the
+Bishop's Pulpit the Dervish is the one who must move. That suits his advancing spins and jump-ins,
+and a spin that arrives next to an Old-Testament Bishop meets nothing faster than 7 frames. So
+Pulpit must stop the approach before it arrives (`banner-swing` against the advancing `reel`,
+`hoist` against the jump), and Whirlwind must get in without eating a `hoist`. Caravan against
+Mission turns it around: the long streamer pokes keep a New-Testament Bishop out, and every spin the
+Dervish starts or lands banks whirl toward a trance, so the Bishop cannot wait. He has to take a
+risk with `outreach` or a jump before the trance comes, and should hold 50 `meter` for the guard
+cancel while it lasts (6 to 8 seconds). Up close both have a 4 to 5 frame light, a low, an overhead
+and a throw; the Bishop's conversions cost `meter`, the Dervish's cost whirl. Neither has an
+invulnerable reversal: `updraft` only avoids high attacks and the Bishop has none at all, so a
+knockdown matters to both. The matchup is intended to be even, decided by who makes the other play
+at the wrong range.
 
 The same paragraph from the other side is in [the Bishop's document](bishop.md#matchup); the two
 were written together and state the same facts.
