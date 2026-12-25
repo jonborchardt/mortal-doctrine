@@ -43,13 +43,7 @@ async function expectFocusRing(control: Locator) {
 async function expectPressedCue(pick: Locator) {
   await expect(pick).toHaveAttribute('aria-pressed', 'true');
   await expect(pick).toContainText('✓');
-  const ring = await pick.evaluate(
-    (element) =>
-      (
-        globalThis as unknown as { getComputedStyle(element: unknown): { boxShadow: string } }
-      ).getComputedStyle(element).boxShadow,
-  );
-  expect(ring).not.toBe('none');
+  await expect(pick).not.toHaveCSS('box-shadow', 'none');
 }
 
 /** Full-page screenshots at 1280 and at 375 px wide; at 375 the page does not scroll across. */
