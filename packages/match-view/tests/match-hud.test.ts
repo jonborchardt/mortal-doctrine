@@ -167,8 +167,8 @@ describe('matchHud over a three-round match', () => {
   });
 
   it('follows roundWinner when the health share after a time-out favours the other player', () => {
-    // Frame 136: round 2's time-out, won by player 2 (index 1). A hit after the time-out can
-    // change health; here the share favours player 1, then ties.
+    // Frame 136: round 2's time-out, won by player 2 (index 1). Health is patched by hand (nothing
+    // connects after a time-out): here the share favours player 1, then ties.
     const timedOut = at(run, 136);
     expect(timedOut.match).toMatchObject({ phase: 'round-end', roundWinner: 1 });
     for (const health of [

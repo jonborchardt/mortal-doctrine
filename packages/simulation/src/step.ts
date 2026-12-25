@@ -50,6 +50,9 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   //    first tick of their phase.
   const gate = state.match && matchGate(state.match, frame);
   const validInputs = gate && !gate.live ? NEUTRAL_INPUTS : parsedInputs;
+  // The round is decided (by a KO or a time-out) from the tick after: nothing connects any more,
+  // and a throw already in progress deals no damage (phases 3 and 6).
+  const decided = state.match?.phase === 'round-end' || state.match?.phase === 'match-end';
   // 1. Input history: append this tick's raw frames before anything else runs.
   const input = updateInput(state.input, { frame, inputs: validInputs });
   // 2. Commands: recognize definitions from the history with start-of-tick facing.
@@ -65,11 +68,13 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   //    tick's commands plus the buffered ones select a move for the start-of-tick stance: any
   //    move for a neutral fighter, a cancel target for a fighter in an open cancel window.
   //    A fighter that starts no move (in a move or stun, or neutral with no move for its stance)
-  //    buffers this tick's commands.
+  //    buffers this tick's commands. Once the round is decided a throw's damage tick deals
+  //    nothing.
   const actions = updateCombatActions(state.combat, {
     frame,
     fighters: state.fighters,
     commands: commands.events,
+    decided,
   });
   // 3b. Proximity guard: a grounded, neutral fighter holding back (without up) with a hurtbox
   //    inside the proximity box of the opponent's move (after phase 3, start-of-tick positions)
@@ -123,11 +128,13 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   //    order-independent). Unblocked hits extend the attacker's combo (scaled damage, juggle
   //    limit); phase 3 ends a combo when the defender's stun ends. Then the projectiles against
   //    the opponent's hurtboxes, after their owner's strikes: a hit holds only its defender and
-  //    itself for its hitstop (counted down here), never the shared hitstop.
+  //    itself for its hitstop (counted down here), never the shared hitstop. Once the round is
+  //    decided (or a fighter is knocked out) nothing connects.
   const combat = updateCombatHits(projectiles.slice, {
     frame,
     fighters: fighters.slice,
     inputs: validInputs,
+    decided,
   });
   // 7. Match (only with a `match` slice): in `fight` the round timer counts down, a fighter at
   //    0 health is knocked out or, with nobody out, a timer at 0 ends the round by time-out

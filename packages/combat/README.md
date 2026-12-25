@@ -1737,6 +1737,19 @@ While a fighter has `ko`:
   still count down, hitstop still counts down, projectiles still fly and expire). A projectile
   that reaches a fighter after the knock-out does nothing.
 
+**The `decided` flag** (#613). `updateCombatHits` and `updateCombatActions` take an optional
+`decided` in their context (default `false`: everything as described elsewhere). The caller sets
+it once the round is decided, whoever decides it (the match flow: after a KO or a time-out); this
+package does not decide when a round ends. With it set:
+
+- phase 6 finds nothing for either fighter, exactly as while a fighter has `ko` (holds and
+  hitstop still count down);
+- phase 3 skips a throw's damage tick: no `hit`, `combo` or `combo-end`, no health change and no
+  `gainOnBeingHit`. The sequence still advances and its last tick still releases the defender
+  into `down`.
+
+Fighters are not frozen: moves, stuns, movement and projectiles run as usual.
+
 **`resetCombat(slice)`** is the slice for a new round: `initialCombat` of the same data with each
 fighter's `resources` carried over. Everything else is as at the start of a session: action,
 health, hitstop, buffer, combo, `stunUses`, projectiles, named state and its timers, throw
@@ -1804,11 +1817,11 @@ Both messages contain the unknown command id.
 | `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop, no combo       |
 | `knockOut(slice, { frame, player, grounded })`                                             | The fighter gets `ko` and is put down (#578). Pure               |
 | `resetCombat(slice)`                                                                       | `initialCombat` of the same data, resources carried (#578). Pure |
-| `updateCombatActions(slice, { frame, fighters, commands })`                                | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
+| `updateCombatActions(slice, { frame, fighters, commands, decided? })`                      | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
 | `updateProximityGuard(slice, { fighters, inputs })`                                        | Between phases 3 and 4: the `guarding` flags (#325). Pure        |
 | `updateCombatLanding(slice, { frame, fighters, walls })`                                   | Phase 5: rebounds, end airborne moves, landing recovery. Pure    |
 | `updateProjectiles(slice, { frame, fighters, width })`                                     | Between phases 5 and 6: travel, spawn, clash (#327). Pure        |
-| `updateCombatHits(slice, { frame, fighters, inputs })`                                     | Phase 6: hits, blocks, damage, reactions, hitstop (D8–D10). Pure |
+| `updateCombatHits(slice, { frame, fighters, inputs, decided? })`                           | Phase 6: hits, blocks, damage, reactions, hitstop (D8–D10). Pure |
 | `heldFighters(slice)`                                                                      | `[boolean, boolean]` for `MovementContext.held` (#327)           |
 | `projectileBoxes(slice)`, `Projectile`                                                     | Each fighter's projectile hitboxes (D6); the state type (#327)   |
 | `ProjectileSpawnEvent`, `ProjectileRemoveEvent`                                            | Event types (D5, #327)                                           |
@@ -2198,7 +2211,9 @@ restore on every tick, the runner's `setResource`) are in
 `packages/simulation/tests/resources.test.ts`, and that session restored mid-sequence and
 replayed in `packages/replay/tests/resources.test.ts`.
 The knock-out and the round reset (`tests/knockout.test.ts`: `knockOut` per stance and stun, the
-`ko` schema rules, no wake-up, no refill, no contact for either fighter, `resetCombat`); rounds
+`ko` schema rules, no wake-up, no refill, no contact for either fighter, the `decided` flag: no
+strike, throw or projectile, holds and hitstop counting, a throw's damage tick skipped and its
+release kept, the same results without it, `resetCombat`); rounds
 and the match through `step` are in `packages/simulation/tests/match.test.ts`, and a recorded
 match replayed in `packages/replay/tests/match.test.ts`.
 Actions out of stun through `step` (the burst and the guard cancel from a press during hitstop,

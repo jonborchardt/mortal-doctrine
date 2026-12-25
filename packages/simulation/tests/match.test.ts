@@ -2,7 +2,8 @@
 // `round-end` and `match-end`, the KO tick, the round reset against a fresh state, double KOs,
 // the end of a match, the edge cases (hitstop, throw, projectile, combo, inputs from before the
 // reset), the events and their order, mirror symmetry, determinism and restore in every phase,
-// and the round timer and time-out (M4.03, ticket 0579), and the round winner (M4.04, ticket 0580).
+// and the round timer and time-out (M4.03, ticket 0579), the round winner (M4.04, ticket 0580),
+// and nothing connecting once a round is decided, a time-out included (ticket 0613).
 // The combat-side rules (`knockOut`, `resetCombat`) are also tested in
 // packages/combat/tests/knockout.test.ts; replay equivalence is in packages/replay/tests.
 import { combatBoxes, projectileBoxes, type FighterCombatData } from '@mortal-doctrine/combat';
@@ -1163,8 +1164,8 @@ describe('round timer (M4.03)', () => {
 });
 
 // The last round's winner in the snapshot (M4.04, ticket 0580): `roundWinner` agrees with every
-// `round-end` event, lives exactly in `round-end` and `match-end`, and a hit after a time-out
-// does not change it.
+// `round-end` event, lives exactly in `round-end` and `match-end`, and a strike still running
+// after a time-out does not change it (nor health: nothing connects once the round is decided).
 describe('round winner (M4.04)', () => {
   const N = 12;
   const TIMED = { ...SHORT_MATCH_RULES, timerFrames: N };
@@ -1212,40 +1213,61 @@ describe('round winner (M4.04)', () => {
     expect(matchOf(last(ticks)).result).toEqual({ winner: 0 });
   });
 
-  describe('a hit landing in round-end after a time-out', () => {
-    // From 1-1 in round 3, player 0 jabs on the tick before the time-up: the round is a drawn
-    // time-out (a drawn match), then the jab lands during round-end.
+  describe('a strike whose active frames fall in round-end after a time-out', () => {
+    // Player 0 jabs on the tick before the time-up: its active frames fall in round-end. From 1-1
+    // in round 3 the drawn time-out decides the match (into match-end); in round 1 the round
+    // resets.
     const script = byFrame({ [UP_AT - 1]: A1 });
-    const start = () => timed({ round: 3, wins: [1, 1] });
-    const ticks = play(start(), script, UP_AT + E + 5);
-    const up = tickAt(ticks, UP_AT);
+    const runs = [
+      { name: 'into match-end', start: () => timed({ round: 3, wins: [1, 1] }) },
+      { name: 'to the round reset', start: () => timed() },
+    ];
+    const played = runs.map(({ start }) => play(start(), script, UP_AT + E + 5));
 
-    it('changes health but not roundWinner, wins or result', () => {
+    it('control: without the time-up the same jab hits on the tick its active frames begin', () => {
+      const untimed = createInitialState({ ...OPTIONS, combat: [STURDY, STURDY] });
+      const hit = tickAt(play(untimed, script, UP_AT + JAB_TICKS), UP_AT + JAB_TICKS - 1);
+      expect(typesOf(hit)).toContain('hit');
+    });
+
+    it('connects not at all, and health holds from the time-up tick to the reset or match-end', () => {
+      const [deciding, first] = played as [Tick[], Tick[]];
+      const up = tickAt(deciding, UP_AT);
       expect(matchEvents([up]).map((event) => event.type)).toEqual([
         'time-up',
         'round-end',
         'match-end',
       ]);
-      expect(health(up.state)).toEqual([100, 100]);
       const fixed = { roundWinner: null, wins: [2, 2], result: { winner: null } };
       expect(matchOf(up.state)).toMatchObject(fixed);
-      const hit = tickAt(ticks, UP_AT + JAB_TICKS - 1);
-      expect(typesOf(hit)).toContain('hit');
-      expect(matchOf(hit.state).phase).toBe('round-end');
-      expect(health(hit.state)).toEqual([100, 50]);
-      for (const tick of ticks.filter(({ before }) => before.frame >= UP_AT)) {
+      expect(typesOf(tickAt(deciding, UP_AT - 1))).toContain('move-start');
+      for (const tick of deciding.filter(({ before }) => before.frame >= UP_AT)) {
         expect(matchOf(tick.state)).toMatchObject(fixed);
       }
-      expect(matchOf(last(ticks)).phase).toBe('match-end');
+      expect(matchOf(last(deciding)).phase).toBe('match-end');
+      expect(matchOf(tickAt(first, UP_AT + E).state)).toMatchObject({ phase: 'intro', round: 2 });
+      for (const ticks of played) {
+        const after = ticks.filter(({ before }) => before.frame >= UP_AT);
+        expect(health(tickAt(ticks, UP_AT).state)).toEqual([100, 100]);
+        for (const tick of after) {
+          expect(health(tick.state), `frame ${tick.before.frame}`).toEqual([100, 100]);
+          expect(typesOf(tick), `frame ${tick.before.frame}`).not.toContain('hit');
+          expect(typesOf(tick), `frame ${tick.before.frame}`).not.toContain('block');
+        }
+      }
     });
 
     it('replays identically and continues identically after a restore on every tick', () => {
-      const again = play(start(), script, ticks.length);
-      expect(again.map((tick) => serializeState(tick.state))).toEqual(
-        ticks.map((tick) => serializeState(tick.state)),
-      );
-      expect(again.map((tick) => tick.events)).toEqual(ticks.map((tick) => tick.events));
-      expectRestorable(ticks, script);
+      runs.forEach(({ name, start }, index) => {
+        const ticks = played[index]!;
+        const again = play(start(), script, ticks.length);
+        expect(
+          again.map((tick) => serializeState(tick.state)),
+          name,
+        ).toEqual(ticks.map((tick) => serializeState(tick.state)));
+        expect(again.map((tick) => tick.events)).toEqual(ticks.map((tick) => tick.events));
+        expectRestorable(ticks, script);
+      });
     });
   });
 
@@ -1280,5 +1302,192 @@ describe('round winner (M4.04)', () => {
       const state = inPhase(phase);
       expect(deserializeState(serializeState(state))).toEqual(state);
     }
+  });
+});
+
+// Nothing connects once a round is decided (ticket 0613): from the tick after a time-out, as after
+// a KO, no strike, throw or projectile connects for either fighter and a throw in progress deals no
+// damage; fighters are not frozen. Hits on the time-up tick itself still count.
+describe('after a time-out nothing connects (ticket 0613)', () => {
+  /** `rules`' fresh state for `combat`, with match fields patched by hand (state is plain data). */
+  const begin = (
+    options: Omit<InitialStateOptions, 'match'>,
+    rules: MatchRules,
+    match: object = {},
+  ): SimulationState => {
+    const state = createInitialState({ ...options, match: rules });
+    return simulationStateSchema.parse({ ...state, match: { ...state.match, ...match } });
+  };
+  /** The tick the timer of `rules` runs out in round 1. */
+  const upAt = (rules: MatchRules) => I + rules.timerFrames! - 1;
+  const contacts = (ticks: readonly Tick[]) =>
+    ticks.flatMap((tick) => tick.events).filter((e) => e.type === 'hit' || e.type === 'block');
+
+  it('a hit on the time-up tick itself still counts: hit before time-up, winner by its damage', () => {
+    const STURDY: FighterCombatData = { ...FIXTURE_COMBAT_DATA, maxHealth: 100 };
+    const rules = { ...SHORT_MATCH_RULES, timerFrames: JAB_TICKS + 1 };
+    const ticks = play(
+      begin({ ...OPTIONS, combat: [STURDY, STURDY] }, rules),
+      byFrame({ [I]: A1 }),
+      upAt(rules) + 1,
+    );
+    const up = tickAt(ticks, upAt(rules));
+    const types = typesOf(up)!;
+    expect(types).toContain('hit');
+    expect(types.indexOf('hit')).toBeLessThan(types.indexOf('time-up'));
+    expect(health(up.state)).toEqual([100, 50]);
+    expect(up.events).toContainEqual({
+      type: 'round-end',
+      frame: up.before.frame,
+      round: 1,
+      winner: 0,
+    });
+    expect(matchOf(up.state)).toMatchObject({ roundWinner: 0, wins: [1, 0] });
+  });
+
+  describe('a projectile in flight on the time-up tick', () => {
+    const p0 = moveSetFighter(MOVE_SET_FIREBALL);
+    const options = {
+      commands: moveSetCommands(p0),
+      combat: [p0, p0] as const,
+      arena: { width: 96_000, maxSeparation: 30_000 },
+    };
+    const script = byFrame({ [I]: DOWN, [I + 1]: DOWN | RIGHT, [I + 2]: RIGHT | A3 });
+    // Control: with no timer the fireball hits player 1 on tick `hitAt`.
+    const free = play(begin(options, SHORT_MATCH_RULES), script, I + 120);
+    const hitAt = free.find((tick) => typesOf(tick)?.includes('hit'))!.before.frame;
+    // The timer runs out 3 ticks before that.
+    const timerFrames = hitAt - 3 - I + 1;
+    /** Player 1's hurtbox overlaps player 0's projectile at the end of the tick. */
+    const overlapping = ({ state: { combat, fighters } }: Tick) => {
+      const [hurt] = combatBoxes(combat, fighters)[1].hurtboxes;
+      const [shot] = projectileBoxes(combat)[0];
+      return (
+        hurt !== undefined &&
+        shot !== undefined &&
+        shot.x < hurt.x + hurt.width &&
+        hurt.x < shot.x + shot.width &&
+        shot.y < hurt.y + hurt.height &&
+        hurt.y < shot.y + shot.height
+      );
+    };
+    const runs = [
+      {
+        phase: 'round-end',
+        start: () => begin(options, { ...SHORT_MATCH_RULES, roundEndFrames: 200, timerFrames }),
+      },
+      {
+        phase: 'match-end',
+        start: () =>
+          begin(
+            options,
+            { ...SHORT_MATCH_RULES, roundEndFrames: 1, timerFrames },
+            { round: 3, wins: [1, 1] },
+          ),
+      },
+    ] as const;
+
+    it.each(runs)(
+      'overlaps player 1 in $phase, connects not at all, and still flies and is removed',
+      ({ phase, start }) => {
+        expect(typesOf(tickAt(free, hitAt))).toContain('hit');
+        const ticks = play(start(), script, hitAt + 200);
+        const up = tickAt(ticks, hitAt - 3);
+        expect(typesOf(up)).toContain('time-up');
+        expect(up.state.combat[0].projectiles).toHaveLength(1);
+        const after = ticks.filter(({ before }) => before.frame >= hitAt - 3);
+        const overlaps = after.filter(overlapping);
+        expect(overlaps.length).toBeGreaterThan(0);
+        expect(overlaps.every((tick) => matchOf(tick.state).phase === phase)).toBe(true);
+        expect(contacts(after)).toEqual([]);
+        expect(after.every((tick) => tick.state.combat[1].health === 1000)).toBe(true);
+        // It travels on and goes by lifetime or the arena edge.
+        const xs = after.flatMap((tick) => tick.state.combat[0].projectiles?.map((p) => p.x) ?? []);
+        expect(xs.length).toBeGreaterThan(1);
+        expect(xs.every((x, i) => i === 0 || x > xs[i - 1]!)).toBe(true);
+        const removed = after
+          .flatMap((tick) => tick.events)
+          .filter((event) => event.type === 'projectile-remove');
+        expect(removed).toEqual([expect.objectContaining({ player: 0 })]);
+        expect(['expired', 'off-screen']).toContain(
+          (removed[0] as { reason: string } | undefined)?.reason,
+        );
+        expect(last(ticks).combat[0].projectiles ?? []).toEqual([]);
+        const again = play(start(), script, ticks.length);
+        expect(again.map((tick) => tick.events)).toEqual(ticks.map((tick) => tick.events));
+        expectRestorable(ticks, script);
+      },
+    );
+  });
+
+  describe('throws', () => {
+    const thrower = moveSetFighter(MOVE_SET_THROW);
+    const options = {
+      commands: moveSetCommands(thrower),
+      combat: [thrower, thrower] as const,
+      arena: MATCH_ARENA,
+    };
+    const script = byFrame({ [I]: A5 });
+    // A5 on the first fight tick: the throw box is active from tick `connect`.
+    const connect = I + MOVE_SET_THROW.startup;
+    const damageAt = connect + MOVE_SET_THROW_DATA.damageFrame;
+    const release = connect + MOVE_SET_THROW_DATA.frames;
+
+    it('a throw that connected before the time-up deals no damage; the defender is still released', () => {
+      // The timer runs out on the tick after the throw connects.
+      const rules = {
+        ...SHORT_MATCH_RULES,
+        roundEndFrames: 120,
+        timerFrames: MOVE_SET_THROW.startup + 2,
+      };
+      expect(upAt(rules)).toBe(connect + 1);
+      const ticks = play(begin(options, rules), script, release + 5);
+      expect(typesOf(tickAt(ticks, connect))).toContain('throw');
+      expect(typesOf(tickAt(ticks, connect + 1))).toContain('time-up');
+      const after = ticks.filter(({ before }) => before.frame > connect);
+      const types = after.flatMap((tick) => typesOf(tick)!);
+      for (const type of ['hit', 'combo', 'combo-end']) expect(types).not.toContain(type);
+      expect(matchOf(tickAt(ticks, damageAt).before).phase).toBe('round-end');
+      expect(tickAt(ticks, damageAt).state.combat[1].action).toMatchObject({ stun: 'thrown' });
+      for (const tick of after) expect(health(tick.state)).toEqual([1000, 1000]);
+      expect(last(ticks).combat[1].resources).toEqual(ticks[0]!.state.combat[1].resources);
+      expect(tickAt(ticks, release).events).toContainEqual({
+        type: 'stun-start',
+        frame: release,
+        player: 1,
+        kind: 'down',
+      });
+      expect(matchOf(last(ticks))).toMatchObject({ phase: 'round-end', roundWinner: null });
+      const again = play(begin(options, rules), script, ticks.length);
+      expect(again.map((tick) => tick.events)).toEqual(ticks.map((tick) => tick.events));
+      expectRestorable(ticks, script);
+    });
+
+    it('a throw box active only after the time-up connects not at all', () => {
+      // The timer runs out on the tick before the throw box is active.
+      const rules = {
+        ...SHORT_MATCH_RULES,
+        roundEndFrames: 40,
+        timerFrames: MOVE_SET_THROW.startup,
+      };
+      expect(upAt(rules)).toBe(connect - 1);
+      const ticks = play(begin(options, rules), script, connect + 30);
+      expect(typesOf(tickAt(ticks, I))).toContain('move-start');
+      const types = ticks.flatMap((tick) => typesOf(tick)!);
+      expect(types).not.toContain('throw');
+      expect(contacts(ticks)).toEqual([]);
+      expect(ticks.every((tick) => tick.state.combat[1].action.kind === 'neutral')).toBe(true);
+      expect(ticks.flatMap((tick) => tick.events)).toContainEqual(
+        expect.objectContaining({
+          type: 'move-end',
+          player: 0,
+          move: 'throw',
+          reason: 'completed',
+        }),
+      );
+      const again = play(begin(options, rules), script, ticks.length);
+      expect(again.map((tick) => tick.events)).toEqual(ticks.map((tick) => tick.events));
+      expectRestorable(ticks, script);
+    });
   });
 });

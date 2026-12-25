@@ -1960,7 +1960,9 @@ function cancelHolds(
  * (not a buffered one), on sequence frame `1..tech.window`, breaks the throw (`techApart`:
  * `throw-tech`, `move-end` `interrupted` for the thrower and `stun-start` `blockstun` for both);
  * otherwise a throw on its `damageFrame` deals its damage (`throwDamage`: `hit`, `combo`,
- * `combo-end`; the defender gains its `gainOnBeingHit`). A fighter held by a projectile's
+ * `combo-end`; the defender gains its `gainOnBeingHit`), unless `decided` is set: the round is
+ * already decided, so the damage tick deals nothing (the sequence and the release still run).
+ * A fighter held by a projectile's
  * hitstop (its stun's `hold`) has a frozen tick of its own: its commands only enter its buffer,
  * and its stun, `elapsed` and throw protection do not count. Named state (#542): before anything
  * else of a fighter on an unfrozen tick (a held fighter included), its timed modes' timers count
@@ -1976,9 +1978,11 @@ export function updateCombatActions(
     readonly fighters: Fighters;
     /** This tick's `command` events. */
     readonly commands: readonly { readonly player: 0 | 1; readonly command: string }[];
+    /** The round is already decided: a throw's damage tick deals nothing. Default `false`. */
+    readonly decided?: boolean;
   },
 ): CombatUpdate {
-  const { frame, fighters, commands } = context;
+  const { frame, fighters, commands, decided = false } = context;
   const firedBy = (player: 0 | 1) =>
     commands.filter((fired) => fired.player === player).map((fired) => fired.command);
   if (slice[0].hitstop > 0) {
@@ -2153,7 +2157,9 @@ export function updateCombatActions(
   const stepped = [advance(0), advance(1)] as const;
   const advanced = breaker
     ? techApart(stepped, frame, [breaker.player], breaker.techs, events)
-    : throwDamage(stepped, frame, fighters, events);
+    : decided
+      ? stepped
+      : throwDamage(stepped, frame, fighters, events);
   /** Whether `attacker`'s combo ends on this tick: its opponent's stun did. */
   const comboEnds = (attacker: 0 | 1) =>
     advanced[attacker].combo !== null && advanced[attacker === 0 ? 1 : 0].action.kind !== 'stun';
@@ -2825,7 +2831,8 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * is removed (`projectile-remove` `hit` or `block`, after the other events, by owner). Named
  * state (#542): last, each attacker's groups that hit or were blocked apply their `onHit` or
  * `onBlock` effects to it, in event order (`state-change` per changed value, after every other
- * event, by attacker). Pure.
+ * event, by attacker). Once the round is decided (`decided` is set, or either fighter is `ko`)
+ * nothing is tested: only the holds count down. Pure.
  */
 export function updateCombatHits(
   start: CombatSlice,
@@ -2835,9 +2842,11 @@ export function updateCombatHits(
     readonly fighters: Fighters;
     /** This tick's raw input frames, for the guard. */
     readonly inputs: FrameInputs;
+    /** The round is already decided: nothing connects. Default `false`. */
+    readonly decided?: boolean;
   },
 ): CombatUpdate {
-  const { frame, fighters, inputs } = context;
+  const { frame, fighters, inputs, decided = false } = context;
   if (start[0].hitstop > 0) {
     const hitstop = start[0].hitstop - 1;
     return {
@@ -2850,8 +2859,9 @@ export function updateCombatHits(
   }
   // The projectiles' hitstop counts down; a projectile held at the start of the tick does not hit.
   const slice: CombatSlice = [releaseHolds(start[0]), releaseHolds(start[1])];
-  // A knocked-out fighter decides the round: nothing connects for either fighter any more.
-  if (slice[0].ko || slice[1].ko) return { slice, events: [] };
+  // Once the round is decided (the caller's `decided`, or a knocked-out fighter) nothing connects
+  // for either fighter any more.
+  if (decided || slice[0].ko || slice[1].ko) return { slice, events: [] };
   const boxes = combatBoxes(slice, fighters);
   /**
    * The groups that hit or were blocked, then the projectiles that hit or were blocked, their
