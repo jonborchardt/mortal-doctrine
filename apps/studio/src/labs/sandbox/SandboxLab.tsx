@@ -17,7 +17,7 @@ import {
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
 import { TICK_MS, type InputFrame } from '@mortal-doctrine/sim-core';
-import { createSimulationRunner, type SimulationState } from '@mortal-doctrine/simulation';
+import { createSimulationRunner } from '@mortal-doctrine/simulation';
 import { LAB_ARENA_IDS, LAB_ARENAS, type LabArenaId } from '../arenas';
 import { createDummy, walkToCorner, type DummyBehaviour } from './dummy';
 import { DEFAULT_FIGHTERS, fightersLabel, playground, SANDBOX_FIGHTERS } from './fighters';
@@ -90,10 +90,6 @@ export function SandboxLab() {
       arenaManifest,
       characters,
     });
-    /** Fighter `player`'s pose in a snapshot, from its own character's clips. */
-    const characterPose = (state: SimulationState, player: 0 | 1) =>
-      poseFor(characters[player].clips, state, player);
-
     mount.ready
       .then((stage) => {
         // Disposed just after the stage was built: nothing may be created that outlives teardown.
@@ -147,7 +143,7 @@ export function SandboxLab() {
           presenter = createPresenter({
             camera: CAMERA_CONFIG,
             initial: runner.state,
-            pose: characterPose,
+            pose: (state, player) => poseFor(characters[player].clips, state, player),
             audio,
             draw: stage.draw,
           });

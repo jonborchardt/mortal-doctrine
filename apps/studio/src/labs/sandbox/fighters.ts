@@ -2,8 +2,8 @@
 // the mannequin by default. Headless (no React, Pixi or DOM), so the Node tests run the same
 // values. A gameplay-only character cannot be chosen: there is no stand-in drawing (#618).
 import { BISHOP } from '@mortal-doctrine/character-bishop';
-import { loadCharacter, sessionOptions } from '@mortal-doctrine/match-view';
-import { CHARACTERS, SESSION } from '../fighters';
+import { loadCharacter } from '@mortal-doctrine/match-view';
+import { CHARACTERS, playgroundSession } from '../fighters';
 
 /** The characters a player can pick, the default first. */
 export const SANDBOX_FIGHTERS = [CHARACTERS[0], loadCharacter(BISHOP)] as const;
@@ -14,22 +14,11 @@ const byId = (id: FighterId) => SANDBOX_FIGHTERS.find((fighter) => fighter.id ==
 
 /**
  * The sandbox's match for a choice of fighters: the loaded characters, per player, and their
- * free-play session (health refills when a combo ends, air blocking on: the Sandbox's rules, not
- * the characters'). Two mannequins give `PLAYGROUND_SESSION` of `../fighters`.
+ * free-play session (the Sandbox's rules, not the characters').
  */
 export function playground([one, two]: readonly [FighterId, FighterId]) {
   const characters = [byId(one), byId(two)] as const;
-  const session = { ...SESSION, ...sessionOptions(characters) };
-  return {
-    characters,
-    session: {
-      ...session,
-      combat: [
-        { ...session.combat[0], refillOnComboEnd: true, airBlock: true },
-        { ...session.combat[1], refillOnComboEnd: true, airBlock: true },
-      ],
-    } as const,
-  };
+  return { characters, session: playgroundSession(characters) };
 }
 
 /** What the canvas shows, for its label: `Two mannequin fighters`, `The Bishop and Mannequin`. */
