@@ -14,7 +14,7 @@ const byId = (id: FighterId) => SANDBOX_FIGHTERS.find((fighter) => fighter.id ==
 
 /**
  * The sandbox's match for a choice of fighters: the loaded characters, per player, and their
- * free-play session (the Sandbox's rules, not the characters').
+ * free-play session (`playgroundSession`, which says which fighter gets air blocking).
  */
 export function playground([one, two]: readonly [FighterId, FighterId]) {
   const characters = [byId(one), byId(two)] as const;
