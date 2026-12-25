@@ -55,5 +55,8 @@
   },
   "collection-box-belt": {
     "source": "collection-box-belt.svg"
+  },
+  "coin-purse": {
+    "source": "coin-purse.svg"
   }
 }

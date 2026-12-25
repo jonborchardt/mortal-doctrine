@@ -1,8 +1,9 @@
 # The Bishop
 
 Design of the Christian fighter of M4 (M4.01, #577). It is the input of the fighter tickets
-M4.08 to M4.10 (#584 to #586). Its gameplay is built (M4.08): the data and the measured frame
-data are in [`characters/bishop`](../../characters/bishop/README.md). Its counterpart is [the Dervish](dervish.md); the two were
+M4.08 to M4.10 (#584 to #586). It is built: the gameplay (M4.08), the rig, part art and
+blocked-in clips (M4.09) and the move animation, effects, sounds and coin purse art (M4.10); the
+data and the measured frame data are in [`characters/bishop`](../../characters/bishop/README.md). Its counterpart is [the Dervish](dervish.md); the two were
 designed together so that their matchup and the parity of their satire can be judged side by side.
 
 This is a design, not data. Frame numbers are ranges to tune inside (M4.08 and playtesting);

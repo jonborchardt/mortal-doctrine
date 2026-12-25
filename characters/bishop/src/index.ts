@@ -1,11 +1,12 @@
 // The Bishop, the Christian fighter of M4 (docs/characters/bishop.md): his character definition.
 // The package owns its data: commands (`commands.ts`), combat data (`moves.ts`), rig (`rig.ts`)
-// and clips (`clips.ts`, a blocked-in first pass: M4.09). Move animation, effects, sounds and
-// projectile art come with M4.10.
+// and clips (`clips.ts`, M4.09, animated in M4.10), and his effects, cues and projectile art
+// (`presentation.ts`, M4.10).
 import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
 import { CLIPS } from './clips';
 import { COMMANDS } from './commands';
 import { COMBAT } from './moves';
+import { PRESENTATION } from './presentation';
 import { RIG } from './rig';
 
 /**
@@ -35,5 +36,5 @@ export const BISHOP = {
       },
     },
   },
-  presentation: { rig: RIG, clips: CLIPS },
+  presentation: { rig: RIG, clips: CLIPS, ...PRESENTATION },
 } satisfies FullCharacterDefinitionData;

@@ -1,0 +1,36 @@
+<!-- The coin purse of `collection`, his projectile: a plain russet leather bag, tied at the neck
+     with a cord, two plain gold coins showing at its mouth, a dark outline and a pale outer rim,
+     flying toward +x with a short tumble line behind it. No symbol, lettering or figure. Centred on the origin, as wide as the
+     projectile's 30-unit hitbox. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="-15 -15 30 30">
+  <!-- tumble lines, behind the bag -->
+  <g stroke-linecap="round" fill="none" stroke-width="1.4">
+    <path d="M-10,4 C-12,3.5 -13.2,3 -14.2,2" stroke="#2a1a2e" stroke-width="2.4"/>
+    <path d="M-10,8 C-12,8 -13,7.6 -14,7" stroke="#2a1a2e" stroke-width="2.4"/>
+    <path d="M-10,4 C-12,3.5 -13.2,3 -14.2,2" stroke="#f6e08a"/>
+    <path d="M-10,8 C-12,8 -13,7.6 -14,7" stroke="#f6e08a"/>
+  </g>
+  <!-- a pale outer rim round the dark outline, so the purse keeps 3:1 against dark and light
+       backgrounds alike -->
+  <circle cx="-2.2" cy="-10.4" r="4.1" fill="#faf0c8"/>
+  <circle cx="2.6" cy="-11.2" r="4.1" fill="#faf0c8"/>
+  <path d="M-4.6,-7.4 C-6,-5.6 -11.6,-1.4 -11.6,5.2 C-11.6,11 -6.4,13.8 0,13.8 C6.4,13.8 11.6,11 11.6,5.2 C11.6,-1.4 6,-5.6 4.6,-7.4 Z" fill="#faf0c8" stroke="#faf0c8" stroke-width="3.8" stroke-linejoin="round"/>
+  <path d="M-5.4,-8.4 L5.4,-8.4 L4.4,-5.6 L-4.4,-5.6 Z" fill="#faf0c8" stroke="#faf0c8" stroke-width="2.8" stroke-linejoin="round"/>
+  <!-- coins at the mouth -->
+  <circle cx="-2.2" cy="-10.4" r="3.2" fill="#2a1a2e"/>
+  <circle cx="-2.2" cy="-10.4" r="2.5" fill="#d4a73a"/>
+  <circle cx="2.6" cy="-11.2" r="3.2" fill="#2a1a2e"/>
+  <circle cx="2.6" cy="-11.2" r="2.5" fill="#f6e08a"/>
+  <circle cx="2.6" cy="-11.2" r="1.4" fill="none" stroke="#d4a73a" stroke-width="0.6"/>
+  <!-- the bag: outline, body, shade, highlight -->
+  <path d="M-4.6,-7.4 C-6,-5.6 -11.6,-1.4 -11.6,5.2 C-11.6,11 -6.4,13.8 0,13.8 C6.4,13.8 11.6,11 11.6,5.2 C11.6,-1.4 6,-5.6 4.6,-7.4 Z" fill="#2a1a2e" stroke="#2a1a2e" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M-4.6,-7.4 C-6,-5.6 -11.6,-1.4 -11.6,5.2 C-11.6,11 -6.4,13.8 0,13.8 C6.4,13.8 11.6,11 11.6,5.2 C11.6,-1.4 6,-5.6 4.6,-7.4 Z" fill="#b5652a"/>
+  <path d="M-11.4,6.4 C-10.4,11 -6,13.8 0,13.8 C6,13.8 10.4,11 11.4,6.4 C8,10.4 -8,10.4 -11.4,6.4 Z" fill="#7a3e16"/>
+  <path d="M-7.4,-0.6 C-8.6,1.4 -9,3.6 -8.6,5.6" fill="none" stroke="#e3a06a" stroke-width="1.3" stroke-linecap="round"/>
+  <!-- gathered neck and the cord tie -->
+  <path d="M-5.4,-8.4 L5.4,-8.4 L4.4,-5.6 L-4.4,-5.6 Z" fill="#7a3e16" stroke="#2a1a2e" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M-4.8,-6.6 C-1.6,-5.4 1.6,-5.4 4.8,-6.6" fill="none" stroke="#2a1a2e" stroke-width="2" stroke-linecap="round"/>
+  <path d="M-4.8,-6.6 C-1.6,-5.4 1.6,-5.4 4.8,-6.6" fill="none" stroke="#d6ccb0" stroke-width="1" stroke-linecap="round"/>
+  <path d="M4.6,-6.4 C6.4,-5.4 7.4,-3.8 7.2,-2.2" fill="none" stroke="#2a1a2e" stroke-width="2" stroke-linecap="round"/>
+  <path d="M4.6,-6.4 C6.4,-5.4 7.4,-3.8 7.2,-2.2" fill="none" stroke="#d6ccb0" stroke-width="1" stroke-linecap="round"/>
+</svg>

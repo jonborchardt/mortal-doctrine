@@ -209,7 +209,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.07 | #583 | Game flow: title, character select, match, result, rematch (built)      | P1       | 04             | application              |
 | M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle (built)        | P1       | 01             | content                  |
 | M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips (built)           | P1       | 08, 06         | content                  |
-| M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art      | P1       | 09, 05, 04     | content                  |
+| M4.10 | #586 | Christian fighter: animation, effects, sounds, projectile art (built)   | P1       | 09, 05, 04     | content                  |
 | M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle (built)           | P1       | 01             | content                  |
 | M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips (built)              | P1       | 11, 06         | content                  |
 | M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art         | P1       | 12, 05, 04     | content                  |
@@ -306,6 +306,22 @@ mannequin (the mannequin stays the default; #618's stand-in drawing stays open).
 character choice is M4.07; in-betweens, effects, sounds and the coin purse's art are M4.10. The
 neutral clips always show the New Testament (#599). The silhouette comparison with the Dervish
 came with his rig (M4.12, below).
+
+M4.10 as built (#586; [character-bishop README](../characters/bishop/README.md)): the Bishop
+finished, as content only, on M4.08's unchanged frame data and with no engine change. Every move
+clip is animated around its key poses: an anticipation, a breakdown a frame before the strike, a
+follow-through to the last active frame and a recovery that settles fast first, and the later
+hits of `chain-swing` and `final-appeal` have poses of their own on their hit frames. The 20
+moves with a `requires` show their Testament on every frame (New: the pole in the crook, the box
+at the belt, the smug face; Old: the pole and the box in his hands, the stern face), and the two
+switches change face and pole inside their 15 frames; neutral, stun and the seven both-Testament
+moves still show the New set (#599). His own effects and tone cues are mapped for his hits, his
+six specials and the two switches, and the coin purse of `collection` is drawn with its own
+texture. Package tests hold the key frames, the in-betweens, the startups that are not one held
+pose, the props and face of each Testament on every frame, the one deliberate look-alike startup,
+and his effects and cues once per event live, on repeated presents and in a replay; the sandbox
+e2e test sees the purse's texture. The frame budget with two Bishops is in
+[Diagnostics and performance](development.md#m410-bishop-2026-12-25-combat-sandbox).
 
 M4.11 as built (#587; [character-dervish README](../characters/dervish/README.md)): the Dervish's
 gameplay as a character package without `presentation`. `DERVISH` holds the 26 moves, 13
