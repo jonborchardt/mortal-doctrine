@@ -1,8 +1,9 @@
 # The Dervish
 
 Design of the Muslim fighter of M4 (M4.01, #577). It is the input of the fighter tickets M4.11
-to M4.13 (#587 to #589). Its gameplay is built (M4.11), and so are its rig, part art and
-blocked-in clips (M4.12): the data, the measured frame data and the authoring notes are in
+to M4.13 (#587 to #589). It is built: the gameplay (M4.11), the rig, part art and blocked-in
+clips (M4.12) and the move animation, effects and sounds (M4.13; no projectile, so no projectile
+art): the data, the measured frame data and the authoring notes are in
 [`characters/dervish`](../../characters/dervish/README.md). Its counterpart is
 [the Bishop](bishop.md); the two were designed together so that their matchup and the parity of
 their satire can be judged side by side.

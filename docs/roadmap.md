@@ -212,7 +212,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.10 | #586 | Christian fighter: animation, effects, sounds, projectile art (built)   | P1       | 09, 05, 04     | content                  |
 | M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle (built)           | P1       | 01             | content                  |
 | M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips (built)              | P1       | 11, 06         | content                  |
-| M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art         | P1       | 12, 05, 04     | content                  |
+| M4.13 | #589 | Muslim fighter: move animation, effects, sounds (built)                 | P1       | 12, 05, 04     | content                  |
 | M4.14 | #590 | Church arena: the Christian fighter's home (built)                      | P1       | —              | content                  |
 | M4.15 | #591 | The game plays the two fighters in the church                           | P1       | 07, 10, 13, 14 | application              |
 | M4.16 | #592 | M4 integration and acceptance                                           | P1       | 01–15          | application              |
@@ -356,6 +356,21 @@ startup (`over-turn` and `under-turn`) is recorded in the README's authoring not
 proposes moving `air-spin`'s hitboxes up to the forearms. The game app's roster is M4.15;
 in-betweens, effects, sounds and the trance's marker are M4.13 (the neutral clips cannot show
 the trance: #599).
+
+M4.13 as built (#589; [character-dervish README](../characters/dervish/README.md)): the Dervish
+finished, as content only, on M4.11's unchanged frame data and with no engine change. Every move
+clip is animated around its key poses: an anticipation, a breakdown a frame before the strike, a
+follow-through to the last active frame and a recovery that settles fast first; the later hits
+of `reel`, `trance-spin`, `trance-reel` and `grand-finale` have poses of their own on their hit
+frames, and the turn the four follow-ups share for frames 0 to 6 is a motion, not a held pose.
+The four trance moves wear the face of the trance on every frame and `enter-trance` from frame 17. His own effects and tone cues are mapped for his hits, the start of a trance, a building
+move (on the one event that is its whirl gain), a follow-up's start and his specials. He has no
+projectile, so there is no projectile art. Package tests hold the key frames, the in-betweens,
+the startups that are not one held pose, the recorded look-alikes, the face on every frame, and
+his effects and cues once per event live, on repeated presents and in a replay. Not visible on
+the fighter: a running trance in neutral (#599) and the whirl count (#664). The frame budget
+with two Dervishes is in
+[Diagnostics and performance](development.md#m413-dervish-2026-12-25-combat-sandbox).
 
 M4.14 as built (#590; [arena-church README](../arenas/church/README.md)): the content package
 `@mortal-doctrine/arena-church` exports `CHURCH` (`{ rules, arena }`). Its rules equal the
