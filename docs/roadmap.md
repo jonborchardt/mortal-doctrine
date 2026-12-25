@@ -213,7 +213,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence          | P1       | 01             | content                  |
 | M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                      | P1       | 11, 06         | content                  |
 | M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art         | P1       | 12, 05, 04     | content                  |
-| M4.14 | #590 | Church arena: the Christian fighter's home                              | P1       | —              | content                  |
+| M4.14 | #590 | Church arena: the Christian fighter's home (built)                      | P1       | —              | content                  |
 | M4.15 | #591 | The game plays the two fighters in the church                           | P1       | 07, 10, 13, 14 | application              |
 | M4.16 | #592 | M4 integration and acceptance                                           | P1       | 01–15          | application              |
 
@@ -279,6 +279,17 @@ and route loses to something, and repeat, restore, replay and mirror equivalence
 match. No option without counterplay was found. He is not playable in the Combat Sandbox: that
 needs a `presentation` (M4.09, M4.10) or the stand-in drawing of #618. #619 records what the
 scripted plans showed for playtesting.
+
+M4.14 as built (#590; [arena-church README](../arenas/church/README.md)): the content package
+`@mortal-doctrine/arena-church` exports `CHURCH` (`{ rules, arena }`). Its rules equal the
+Training Hall's (width 96000, no separation limit, visual bounds −4000…100000), chosen from the
+fighter designs; M4.08 and M4.11 may retune them. Four layers: `wall` 0.25, `arcade` 0.5, `nave`
+0.75, `floor` 1, drawn dark so the debug overlay and HUD keep their contrast (measured in
+`e2e/studio-arena.spec.ts`). The art is SVG in `art/`, rasterized with `scripts/content-art.ts`.
+The Arena Lab and the Combat Sandbox have an Arena choice (Placeholder, the default; Church); the
+game and the Studio serve `/content/arena-church/`, and the game plays in it from M4.15. The
+"foreground" pillar edges and candle stands are gameplay-plane props outside the walls; a layer
+drawn over the fighters is ticket #612.
 
 ## M2 readiness
 

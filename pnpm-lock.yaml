@@ -279,6 +279,9 @@ importers:
       '@mortal-doctrine/arena':
         specifier: workspace:*
         version: link:../../packages/arena
+      '@mortal-doctrine/arena-church':
+        specifier: workspace:*
+        version: link:../../arenas/church
       '@mortal-doctrine/arena-training-hall':
         specifier: workspace:*
         version: link:../../arenas/training-hall
@@ -361,6 +364,31 @@ importers:
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@24.19.4)(jiti@2.7.0)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))
+
+  arenas/church:
+    dependencies:
+      '@mortal-doctrine/arena':
+        specifier: workspace:*
+        version: link:../../packages/arena
+      '@mortal-doctrine/movement':
+        specifier: workspace:*
+        version: link:../../packages/movement
+    devDependencies:
+      '@mortal-doctrine/camera':
+        specifier: workspace:*
+        version: link:../../packages/camera
+      '@mortal-doctrine/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
+      '@mortal-doctrine/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))
