@@ -21,7 +21,11 @@ export function playground([one, two]: readonly [FighterId, FighterId]) {
   return { characters, session: playgroundSession(characters) };
 }
 
-/** What the canvas shows, for its label: `Two mannequin fighters`, `The Bishop and Mannequin`. */
+/**
+ * What the canvas shows, for its label: `Two mannequin fighters` for the default pair, else the
+ * two display names (`The Bishop and Mannequin`, `The Bishop and The Bishop`).
+ */
 export function fightersLabel([one, two]: readonly [FighterId, FighterId]): string {
-  return one === two ? `Two ${one} fighters` : `${byId(one).name} and ${byId(two).name}`;
+  if (one === 'mannequin' && two === 'mannequin') return 'Two mannequin fighters';
+  return `${byId(one).name} and ${byId(two).name}`;
 }

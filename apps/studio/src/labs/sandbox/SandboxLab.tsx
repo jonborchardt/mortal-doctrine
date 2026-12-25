@@ -587,11 +587,11 @@ export function SandboxLab() {
           after the first key or pointer press.
         </p>
         <p>
-          The table and the paragraph above name the mannequin&apos;s moves. The Bishop on the same
-          buttons: light (U / 1), medium (I / 2), heavy (O / 3; forward + heavy is his overhead),
-          Testament switch (J / 4) and throw (K / 5). His New Testament strikes unarmed; his Old
-          Testament uses the appeal pole and the collection box. Motions, then the button: down,
-          down-forward, forward + medium (New: the advancing shoulder) or + light (Old: a coin
+          The table and the paragraph above name the mannequin&apos;s moves. The Bishop uses the
+          same buttons: light (U / 1), medium (I / 2), heavy (O / 3; forward + heavy is his
+          overhead), Testament switch (J / 4) and throw (K / 5). His New Testament strikes unarmed;
+          his Old Testament uses the appeal pole and the collection box. Motions, then the button:
+          down, down-forward, forward + medium (New: the advancing shoulder) or + light (Old: a coin
           purse); down, down-back, back + heavy (Old: the box on its chain); back, down-back, down,
           down-forward, forward + heavy (Old, 50 meter: the finishing move). Guard cancel: heavy +
           Testament together in blockstun, for 50 meter. His frame data is in the Character Lab.

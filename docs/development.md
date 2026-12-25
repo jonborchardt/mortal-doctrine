@@ -200,8 +200,7 @@ step 2), and steps 3 to 7 once it has a rig and clips.
 
    **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
    `presentation` out and declare the constant `satisfies CharacterDefinitionData`
-   (`@mortal-doctrine/simulation`), as `DERVISH` in `characters/dervish/src/index.ts` does
-   (and `BISHOP` did until M4.09 gave him his rig and clips).
+   (`@mortal-doctrine/simulation`), as `DERVISH` in `characters/dervish/src/index.ts` does.
    `parseCharacterDefinition` accepts it and its tests run headless through `step`;
    `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
    Sandbox (step 4) until the rig and clips exist. Its tests may not import another character

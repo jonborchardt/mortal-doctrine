@@ -33,7 +33,7 @@ describe('the sandbox fighter choice', () => {
   it.each([
     { ids: ['bishop', 'mannequin'], bishop: 0, label: 'The Bishop and Mannequin' },
     { ids: ['mannequin', 'bishop'], bishop: 1, label: 'Mannequin and The Bishop' },
-    { ids: ['bishop', 'bishop'], bishop: 0, label: 'Two bishop fighters' },
+    { ids: ['bishop', 'bishop'], bishop: 0, label: 'The Bishop and The Bishop' },
   ] as const)('mounts the Bishop as a player: $label', ({ ids, bishop, label }) => {
     const { characters, session } = playground(ids);
     expect(fightersLabel(ids)).toBe(label);

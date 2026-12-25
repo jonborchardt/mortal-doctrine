@@ -79,11 +79,11 @@ const round = (value: number) => Math.round(value * 1000) / 1000 + 0;
  * skirt's scale along its length (1 unless it would hang lower than `HEM`).
  */
 function grounded(draft: ClipData, airborne: boolean) {
-  const clip = loadClip(draft);
+  const loaded = loadClip(draft);
   const translation = [];
   const scale = [];
-  for (let frame = 0; frame <= clip.duration; frame++) {
-    const pose = sample(clip, frame);
+  for (let frame = 0; frame <= loaded.duration; frame++) {
+    const pose = sample(loaded, frame);
     const hips = pose.bones?.hips?.translation ?? { x: 0, y: 0 };
     if (airborne) {
       translation.push(key(frame, { x: round(hips.x), y: round(hips.y) }));
@@ -405,15 +405,23 @@ const NEW_MOVES: Record<string, ClipData> = {
     end: STAND,
   }),
   /**
-   * 15 frames, no hitbox: he takes the pole in both hands, plants it in front of him and stands
-   * square behind it, the face stern from the plant on.
+   * 15 frames, no hitbox: leaning in, he plants the pole out in front of him, tipped forward,
+   * with both hands on it, the left one above the right; then he pulls it upright and stands
+   * square behind it, the face stern from then on. The arms' angles put both hands on the shaft.
    */
   'turn-old': move(
     'turn-old',
     {
-      startup: pose(STAND, { armL: [-30, 40], grip: 80, pole: 90, armR: [-45, 25] }),
-      active: pose(STAND_OLD, { armL: [-50, 10], pole: 90, armR: [-40, 15] }),
-      recovery: pose(STAND_OLD, { armR: [-70, -30] }),
+      startup: pose(STAND, {
+        x: 6,
+        spine: 78,
+        armL: [-42, 32],
+        pole: 78,
+        grip: 125,
+        armR: [-53, -26],
+      }),
+      active: pose(STAND_OLD, { x: 4, spine: 87, armL: [-22, 46], grip: 140, armR: [-40, -11] }),
+      recovery: pose(STAND_OLD, { x: 4, spine: 89, armL: [-27, 39], grip: 134, armR: [-38, -12] }),
       end: STAND_OLD,
     },
     {
@@ -441,25 +449,21 @@ const BELT_REACH: Attachments = {
 };
 
 const OLD_MOVES: Record<string, ClipData> = {
-  /** 15 frames, no hitbox: the pole lifted, then tucked into the right arm, the left hand opened. */
+  /**
+   * 15 frames, no hitbox: the pole already tucked into the right arm and tipped back over his
+   * shoulder, the banner behind him, and the left hand opened low in front; then the pole comes
+   * upright and the open hand rises.
+   */
   'turn-new': move(
     'turn-new',
     {
-      startup: pose(STAND_OLD, { armL: [-40, 30], grip: 80, pole: 95 }),
+      startup: pose(STAND, { spine: 97, armL: [-55, -20], armR: [-110, 20], crook: 122 }),
       active: pose(STAND, { spine: 96, armL: [-30, 30] }),
-      recovery: pose(STAND, { spine: 94, armL: [-60, 0] }),
+      recovery: pose(STAND, { spine: 94, armL: [-50, 15] }),
       end: STAND,
     },
     {
       attachments: {
-        'pole-held': [
-          { frame: 0, attachment: 'appeal-pole' },
-          { frame: 7, attachment: null },
-        ],
-        'pole-crook': [
-          { frame: 0, attachment: null },
-          { frame: 7, attachment: 'appeal-pole-crook' },
-        ],
         head: [
           { frame: 0, attachment: 'head-stern' },
           { frame: 7, attachment: 'head' },
@@ -587,9 +591,9 @@ const OLD_MOVES: Record<string, ClipData> = {
     },
   ),
   /**
-   * 10 / 14 / 38: both props raised behind him, the pole chopped down to the front on the first hit, and
-   * after the last hit he stands bowed over the dropped box. The second pole hit and the box hit
-   * have no pose of their own yet (M4.10).
+   * 10 / 14 / 38: both props raised behind him, the pole chopped down to the front on the first
+   * hit, and after the last hit he stands bowed over the dropped box. The second pole hit and the
+   * box hit have no pose of their own yet (M4.10).
    */
   'final-appeal': move(
     'final-appeal',

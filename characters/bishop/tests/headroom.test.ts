@@ -86,7 +86,7 @@ describe('camera headroom over the Bishop', () => {
   });
 
   it('keeps the planted pole of the Old Testament below the viewport top', () => {
-    // A4 from neutral: `turn-old` lifts the pole in the left hand and plants it.
+    // A4 from neutral: `turn-old` plants the pole in front of him, in his hands from frame 0.
     const presenter = createPresenter({
       ...PRESENTATION,
       audio: { play: () => {} },

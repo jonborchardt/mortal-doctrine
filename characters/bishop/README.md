@@ -256,8 +256,8 @@ recorded here or it is a defect. The design allows one.
 | `leg-sweep`        | Crouched, left leg coiled high                                   | Left leg                      | none               |
 | `finger-wag`       | Left hand raised high above the mitre                            | Left hand (a chop)            | none               |
 | `outreach`         | Shoulder dropped, head down, knees bent                          | Shoulder                      | none               |
-| `turn-old`         | Pole lifted upright in front of him in the left hand             | Nothing (no hitbox)           | none               |
-| `turn-new`         | Planted pole lifted off the ground, leaning back                 | Nothing (no hitbox)           | none               |
+| `turn-old`         | Leaning in, pole planted in front, tipped forward, both hands on | Nothing (no hitbox)           | none               |
+| `turn-new`         | Pole in the right arm, tipped back; left hand open, low in front | Nothing (no hitbox)           | none               |
 | `pole-jab`         | Pole level at chest height, drawn back, butt end forward         | Appeal pole (butt end)        | none               |
 | `pole-skim`        | Crouched, pole drawn back low                                    | Appeal pole                   | none               |
 | `banner-swing`     | Pole level behind him, banner end back                           | Appeal pole (banner end)      | none               |
@@ -284,12 +284,13 @@ out behind him on its chain. Reason, from the design: the answer to the purse is
 answer to the swing is a guard, so jumping at the shared wind-up is a read. Both still have 8 or
 more frames of their own before they are active (16 and 18 frames of startup).
 
-**Kept distinct** (bishop.md, "Key poses to keep distinct"): `turn-old` (pole upright in front,
-then planted, both hands on it) against `turn-new` (pole lifted, then tucked behind the shoulder
-with the left hand opened); `finger-wag` (hand high) against `glad-hand` (hands back at chest
-height); `hoist` (tip dipped low) against `banner-swing` (pole level behind him); `box-drop`
-(box up behind the head) against `box-drag` (box on the floor); `outreach` (shoulder dropped,
-head down) against every New normal (upright). The three air moves start from the same airborne
+**Kept distinct** (bishop.md, "Key poses to keep distinct"): `turn-old` (pole planted in front
+of him from frame 0, both hands on the shaft, the banner in front) against `turn-new` (pole in
+the crook of the right arm from frame 0, tipped back with the banner behind him, the left hand
+open); `finger-wag` (hand high) against `glad-hand` (hands back at chest height); `hoist` (tip
+dipped low) against `banner-swing` (pole level behind him); `box-drop` (box up behind the head)
+against `box-drag` (box on the floor); `outreach` (shoulder dropped, head down) against every
+New normal (upright). The three air moves start from the same airborne
 stance and differ in their legs on frame 0; the guard cancels start from the guard, standing
 and crouching.
 
