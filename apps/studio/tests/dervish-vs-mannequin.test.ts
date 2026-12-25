@@ -5,12 +5,9 @@
 // hand (`sessionOptions` needs loaded characters).
 import { DERVISH } from '@mortal-doctrine/character-dervish';
 import {
-  coreMoves,
   createCaravan,
   createWhirlwind,
   planReport,
-  playMatch,
-  type Policy,
 } from '@mortal-doctrine/character-dervish/testing';
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { InputBit } from '@mortal-doctrine/sim-core';
@@ -19,6 +16,7 @@ import {
   parseCharacterDefinition,
   type InitialStateOptions,
 } from '@mortal-doctrine/simulation';
+import { coreMoves, playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 
 const dervish = parseCharacterDefinition(DERVISH).gameplay;
