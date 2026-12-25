@@ -181,6 +181,8 @@ test('the camera zooms out to keep a jumping fighter in frame', async ({ page },
 test('a recorded session replays to the same final frame, hash, effects and cues', async ({
   page,
 }) => {
+  // A live recording and two real-time playbacks of the whole composition.
+  test.slow();
   await openLab(page);
   // Held before Record, so the recording walks from its first tick.
   await page.keyboard.down('KeyD');
