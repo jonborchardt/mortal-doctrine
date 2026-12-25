@@ -25,10 +25,26 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
-  await page.goto('/');
+  // `?debug`: the match screen shows the readouts and the Combat boxes toggle.
+  await page.goto('/?debug');
 });
 
+/**
+ * From the title through character select to the match screen, on the keyboard: Enter on the
+ * focused Start, then player 1 confirms on U and player 2 on 1. Returns once the match screen is
+ * shown; the match module may still be loading.
+ */
+async function toMatch(page: Page) {
+  await expect(page.getByRole('button', { name: 'Start' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Character select' })).toBeVisible();
+  await page.keyboard.press('KeyU');
+  await page.keyboard.press('Digit1');
+  await expect(page.getByTestId('arena')).toBeAttached();
+}
+
 test('loads the game with a rendered canvas and advancing counters', async ({ page }) => {
+  await toMatch(page);
   await expect(page.getByRole('heading', { name: 'Mortal Doctrine' })).toBeVisible();
   await expect(page.getByTestId('arena').locator('canvas')).toBeVisible();
   // StrictMode mounts, unmounts and remounts in development: a leaked loop would leave two.
@@ -43,6 +59,7 @@ test('loads the game with a rendered canvas and advancing counters', async ({ pa
 });
 
 test('keyboard input moves player one', async ({ page }) => {
+  await toMatch(page);
   const x = page.getByTestId('p1-x');
   await expect(x).toHaveText(/\d+/);
   const start = Number(await x.textContent());
@@ -86,16 +103,19 @@ test('draws the arena and both mannequins with live textures, also after a reloa
 }, testInfo) => {
   // The dev server renders in StrictMode: this stage is the second mount, built after the first
   // one was disposed. Released or missing textures would not draw these colours.
+  await toMatch(page);
   await expectMatchAtRest(page);
   await expect(page.getByTestId('arena').locator('canvas')).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath('game-screen.png'), fullPage: true });
 
   await page.reload();
+  await toMatch(page);
   await expectMatchAtRest(page);
   await expect(page.getByTestId('arena').locator('canvas')).toHaveCount(1);
 });
 
 test('a jump spawns effects and triggers audio cues', async ({ page }) => {
+  await toMatch(page);
   const effects = page.getByTestId('effects-spawned');
   const cues = page.getByTestId('audio-cues');
   await expect(effects).toHaveText(/\d+/);
@@ -115,6 +135,7 @@ test('loads the Training Hall and its fixtures from its own origin without error
   baseURL,
 }) => {
   // The stage has loaded both manifests and every texture once it draws.
+  await toMatch(page);
   await expectMatchAtRest(page);
   const urls = requested.get(page) ?? [];
   const href = (path: string) => new URL(path, baseURL).href;
@@ -161,6 +182,7 @@ const EDGES = [
 ].map((point) => ({ point, colour: GROUND }));
 
 test('the ground covers the view at both camera extremes', async ({ page }, testInfo) => {
+  await toMatch(page);
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
   const p1 = page.getByTestId('p1-x');
   const p2 = page.getByTestId('p2-x');
@@ -193,6 +215,7 @@ test('the ground covers the view at both camera extremes', async ({ page }, test
 test('shows a hit: the hits, effects and cue counts rise when player one lands a light', async ({
   page,
 }) => {
+  await toMatch(page);
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
   const number = (id: string) => async () => Number(await page.getByTestId(id).textContent());
   const counts = ['hits', 'effects-spawned', 'audio-cues'] as const;
@@ -229,6 +252,7 @@ test('shows the bindings of both players and the gamepad', async ({ page }) => {
 test('the combat boxes toggle is off on load and draws the pushboxes when pressed', async ({
   page,
 }, testInfo) => {
+  await toMatch(page);
   await expectMatchAtRest(page);
   const toggle = page.getByRole('button', { name: 'Combat boxes' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -251,7 +275,8 @@ test('the combat boxes toggle is disabled until the match has loaded', async ({ 
     await held;
     await route.continue();
   });
-  await page.goto('/');
+  await page.goto('/?debug');
+  await toMatch(page);
   const toggle = page.getByRole('button', { name: 'Combat boxes' });
   await expect(toggle).toBeDisabled();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
@@ -266,13 +291,38 @@ test('the combat boxes toggle is disabled until the match has loaded', async ({ 
 
 test('arrow keys do not scroll the game screen', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 300 });
+  await toMatch(page);
   await expectArrowKeysDoNotScroll(page, page.getByTestId('sim-frame'));
 });
 
 test('the readout row wraps inside a 375px viewport', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 700 });
+  await toMatch(page);
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
   const row = page.getByTestId('readouts');
   await expectFitsAcross(row, () => ({ x: 0, width: 375 }));
   await page.screenshot({ path: testInfo.outputPath('game-375.png'), fullPage: true });
+});
+
+test('a real match: health does not refill after a combo ends', async ({ page }) => {
+  await toMatch(page);
+  await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
+  const number = (id: string) => async () => Number(await page.getByTestId(id).textContent());
+  await expect(page.getByTestId('p2-health')).toHaveText('1000');
+
+  // After the round's intro player one walks in and lands one heavy (O).
+  await page.keyboard.down('KeyD');
+  await expect
+    .poll(async () => (await number('p2-x')()) - (await number('p1-x')()), { timeout: 15_000 })
+    .toBeLessThan(70);
+  await page.keyboard.up('KeyD');
+  await page.keyboard.press('KeyO');
+  await expect(page.getByTestId('hits')).toHaveText('1');
+  await expect.poll(number('p2-health')).toBeLessThan(1000);
+  const health = await number('p2-health')();
+
+  // Two seconds on, long after the hitstun (and so the combo) has ended, it is still down.
+  const frame = await number('sim-frame')();
+  await expect.poll(number('sim-frame'), { timeout: 15_000 }).toBeGreaterThan(frame + 120);
+  expect(await number('p2-health')()).toBe(health);
 });

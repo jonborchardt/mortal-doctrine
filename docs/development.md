@@ -246,9 +246,10 @@ step 2), and steps 3 to 7 once it has a rig and clips.
    `character-<id>`. To put it in the game or the playable labs, `loadCharacter` it and pass the
    loaded value per player to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor`
    (`apps/game/src/match.ts` with `apps/game/vite.config.ts` and `apps/game/package.json`;
-   `apps/studio/src/labs/fighters.ts`). The Combat Sandbox offers each player the characters
-   of `SANDBOX_FIGHTERS` (`apps/studio/src/labs/sandbox/fighters.ts`): add the loaded character
-   there to make it playable in the lab.
+   `apps/studio/src/labs/fighters.ts`). The game's select screen lists the definitions in
+   `apps/game/src/roster.ts`; `match.ts` loads the two picks. The Combat Sandbox offers each
+   player the characters of `SANDBOX_FIGHTERS` (`apps/studio/src/labs/sandbox/fighters.ts`): add
+   the loaded character there to make it playable in the lab.
 
 5. **Run the Studio dev server**: `pnpm dev:studio` (port 5174), and open
    - the Character Lab, `http://localhost:5174/labs/character?character=mannequin`: validation,
@@ -306,10 +307,14 @@ contract is missing something: raise a separate ticket.
   rendering controls select the viewport (recreating the loop), toggle interpolation (with an
   alpha readout), register a lab-local fixture renderable in a chosen layer and pick its texture
   resolution; a readout lists every fixture's update count, destroy count and texture release. The game
-  is the combat playground in the Training Hall arena (the composition of the Combat Sandbox
-  below, with refilling health and the HUD on the canvas): it shows frame number, FPS, each
-  player's x in world units, counts of effects spawned, audio cues triggered, hits and blocks, a
-  Combat boxes toggle and both players' bindings.
+  is a versus game for two players on one machine: title (Start and both players' bindings) →
+  character select (each player picks with their own directions and confirms with an attack
+  button; the roster is `apps/game/src/roster.ts`) → a match under `DEFAULT_MATCH_RULES` in the
+  Training Hall with the HUD on the canvas → result (the winner or a draw, then Rematch or
+  Character select). Menus work on keyboard and gamepad (`apps/game/src/menu-input.ts`). With
+  `?debug` (`http://localhost:5173/?debug`) the match screen also shows frame number, FPS, each
+  player's x and health, counts of effects spawned, audio cues triggered, hits and blocks, and a
+  Combat boxes toggle.
 - The Input Lab (`/labs/input`) shows, per player, raw device state (held keys, gamepad buttons
   and stick), presses latched for the next tick, the frames sampled each tick, and a log of
   latched taps. Pause and Step make single ticks observable.

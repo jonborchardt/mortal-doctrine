@@ -193,12 +193,11 @@ neutral fighter). Each hitbox carries `damage` and the reaction to its hit: `hit
 `blockPushback` and `chip` (default 0). Each move's `cancels` name the moves it can be
 cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). The
 optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
-(free play: the Combat Sandbox's `PLAYGROUND_SESSION` in `apps/studio/src/labs/fighters.ts`
-and the game's free-play session). The optional `airBlock` is the
-air-blocking rule switch of that fighter (off when absent). The Combat Sandbox's free-play
-session turns it on for the mannequin only, as its playground rule; a character package keeps
-its own data's value there (the Bishop cannot block in the air). The game's free-play session,
-two mannequins, has it on.
+(free play: the Combat Sandbox's `PLAYGROUND_SESSION` in `apps/studio/src/labs/fighters.ts`;
+the game plays matches without it). The optional `airBlock` is the air-blocking rule switch of
+that fighter (off when absent). The Combat Sandbox's free-play session turns it on for the
+mannequin only, as its playground rule; a character package keeps its own data's value there
+(the Bishop cannot block in the air). The game leaves it to the character's data.
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -455,9 +454,9 @@ drawn round).
   the phase lengths. Carried, and nothing else: each fighter's `resources`, `wins`, `rng` and
   `frame`.
 
-**Intended (not built).** The extended mechanics are integrated by #328. The match HUD and
-announcements, and match rules in `apps/game` are later M4 tickets; overtime, sudden death and
-freezing the fighters after a time-out are not planned.
+**Intended (not built).** The extended mechanics are integrated by #328. Overtime, sudden death
+and freezing the fighters after a time-out are not planned. (`apps/game` plays matches under
+`DEFAULT_MATCH_RULES` since M4.07.)
 Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
 
@@ -791,8 +790,10 @@ through the camera's view; `mountMatchStage` builds the Pixi stage (renderer, ar
 skeletons, effects) and queues mounts so a teardown and the next build never interleave. It names no rig,
 arena, cue or effect: each fighter is a loaded character definition per player
 (`loadCharacter`, `sessionOptions`), and the placeholder match is its `./testing` fixture. The
-game loads the mannequin character package for both fighters, uses the fixture for the camera,
-effects and audio, and the Training Hall for the arena. Its combat debug
+game loads the two characters picked on its select screen (its roster is content data in
+`apps/game/src/roster.ts`; only the lazily loaded `apps/game/src/match.ts` imports `match-view`),
+uses the production defaults for the camera, effects and audio, and the Training Hall for the
+arena. Its combat debug
 overlay (`createBoxOverlay`, caller-registered on the `overlay` layer, hidden by default) draws each
 fighter's pushbox, hurtboxes and active hitboxes from the snapshot (`combatBoxes`, `pushboxOf`)
 through the camera's view; the Integration Lab toggles it. Its combat HUD (`createHud`,
