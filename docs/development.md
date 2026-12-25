@@ -603,6 +603,28 @@ is one display frame's value read once a second, not an average; GPU time is not
 processes on the machine were not controlled, and the spread between samples is larger than the
 difference between the arenas. One desktop's numbers say nothing about lower-end hardware.
 
+### M4.10 Bishop (2026-12-25, Combat Sandbox)
+
+Ticket 0586, on its branch at `ec38b68` plus its later clip and doc commits (only one startup pose
+changed after the measurement). Same machine as the baseline: Intel Core i7-4930K, Windows 10
+Pro 10.0.19045, Node v24.19.0, Playwright 1.65.1 Chromium, headed dev build of the Studio with
+vsync. The Combat Sandbox with both players the Bishop (`P1 The Bishop`, `P2 The Bishop`) on the
+placeholder arena: his animated clips, his own effects and cues, and the purse texture.
+
+| Measurement                                                      | Result                                    |
+| ---------------------------------------------------------------- | ----------------------------------------- |
+| Combat Sandbox, live play, both Bishops walking in and attacking | 60 FPS in eight of ten samples, 61 and 59 |
+| Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart   | 1.2 to 2.7 ms, median 1.6 ms              |
+
+Frame CPU is within the range of the M4.14 placeholder-arena run (0.9 to 2.4 ms, median 1.35 ms)
+but for one sample, and every sample is under 17% of the 16.7 ms frame budget. The samples came
+from a script that held both players' forward keys for 4 s, then pressed lights, mediums,
+heavies, A4 (both switched their Testament, and back) and jumps for both about four times a
+second (8 hits and 100 effects in the 10 s sampled). Caveats as in M3: each sample is one display
+frame's value read once a second, not an average; GPU time is not included; other processes on
+the machine were not controlled. One desktop's numbers say nothing about lower-end hardware. No
+CI job checks these numbers.
+
 ### Bench re-baseline (2026-12-23, ticket 0561)
 
 `pnpm bench` at `83df93b` (current `main` integrated into the ticket branch). Same machine as the
