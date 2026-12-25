@@ -6,7 +6,7 @@ import { moveAvailability, type Move } from '@mortal-doctrine/combat';
 import { mirrorEvent, mirrorFrame } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import { createInitialState, type InitialStateOptions, type SimulationState } from './state';
-import { step, type SimulationEvent } from './step';
+import { step, type SimulationEvent, type StepResult } from './step';
 
 /** One player's input for the tick about to run, read from the state before it. */
 export type Policy = (state: SimulationState, player: 0 | 1) => InputFrame;
@@ -185,13 +185,8 @@ export function coreMoves(report: { readonly starts: Readonly<Record<string, num
   return core;
 }
 
-interface Tick {
-  readonly state: SimulationState;
-  readonly events: readonly SimulationEvent[];
-}
-
 /** Steps recorded `inputs` from `from` (from its frame on), returning every tick's result. */
-export function play(inputs: readonly FrameInputs[], from: SimulationState): Tick[] {
+export function play(inputs: readonly FrameInputs[], from: SimulationState): StepResult[] {
   let state = from;
   return inputs.slice(state.frame).map((frame) => {
     const result = step(state, frame);
