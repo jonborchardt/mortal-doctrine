@@ -149,8 +149,11 @@ the same id in `labs/index.ts`.
 ## Adding a character
 
 A character is authored by hand: schema-validated data files in its package, reviewed live in
-the Studio labs. There is no in-lab editor and no scaffold generator. One package exists,
-[`characters/mannequin`](../characters/mannequin/README.md); every step below names what it does.
+the Studio labs. There is no in-lab editor and no scaffold generator.
+[`characters/mannequin`](../characters/mannequin/README.md) is the complete package; every step
+below names what it does. [`characters/dervish`](../characters/dervish/README.md) (M4.11) is
+gameplay only so far: steps 1, 2 and 8 without the `presentation` part (see the note after
+step 2), and steps 3 to 7 once it has a rig and clips.
 
 1. **Create the package** `characters/<id>/` (`pnpm-workspace.yaml` already includes
    `characters/*`), with the mannequin's layout:
@@ -194,6 +197,15 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    The package is the one home of the mannequin's data: an edit there changes what the game and
    the labs play and the package's own tests, and no engine test. The engine's test fixtures
    (`packages/*/src/testing.ts`) are separate data.
+
+   **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
+   `presentation` out and declare the constant `satisfies CharacterDefinitionData`
+   (`@mortal-doctrine/simulation`), as `DERVISH` in `characters/dervish/src/index.ts` does.
+   `parseCharacterDefinition` accepts it and its tests run headless through `step`;
+   `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
+   Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
+   (`pnpm check:boundaries`): a test that plays two characters against each other lives in an
+   app, as `apps/studio/tests/dervish-vs-mannequin.test.ts` does.
 
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)

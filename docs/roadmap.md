@@ -210,7 +210,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle evidence  | P1       | 01             | content                  |
 | M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips              | P1       | 08, 06         | content                  |
 | M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art | P1       | 09, 05, 04     | content                  |
-| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle evidence     | P1       | 01             | content                  |
+| M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle (built)      | P1       | 01             | content                  |
 | M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                 | P1       | 11, 06         | content                  |
 | M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art    | P1       | 12, 05, 04     | content                  |
 | M4.14 | #590 | Church arena: the Christian fighter's home                         | P1       | —              | content                  |
@@ -240,6 +240,22 @@ compared exactly as `health × opponent's maxHealth`, and equal shares are a dra
 like a double KO; a KO on that tick is a KO. `SCHEMA_VERSION` is 11; replays carry the timer in
 `options.match` with no format change. The Match Flow Lab shows the timer and can set a 20-frame
 one.
+
+M4.11 as built (#587; [character-dervish README](../characters/dervish/README.md)): the Dervish's
+gameplay as a character package without `presentation`. `DERVISH` holds the 26 moves, 13
+commands, the `whirl` counter and the timed `trance` mode on A4 and `meter` of
+[the design](characters/dervish.md), with first-pass numbers inside its ranges and no engine
+change. The README's frame-data table is measured by a test. Headless tests show the mechanic
+through `moveAvailability`, the three uses of `meter`, every one of the 31 cancel entries, two
+scripted playstyles (also against the mannequin, in `apps/studio/tests`), counterplay to the
+eleven core options, an answer matrix in which every move and route loses to something, and
+repeat, restore, replay and mirror equivalence over one long match. No option without
+counterplay was found, and no scripted plan reached 3 whirl inside a trance (the design's watch
+item), so the design's remedy for that is not applied. `updraft`'s motion ends on a crouch, so
+its button has to come one standing tick later (#633). He is not playable in the Combat Sandbox:
+that needs a `presentation` (M4.12, M4.13) or the stand-in drawing of #618. #634 records what
+the scripted plans showed for playtesting; #632 proposes one home for the test helpers the two
+fighters repeat.
 
 ## M2 readiness
 
