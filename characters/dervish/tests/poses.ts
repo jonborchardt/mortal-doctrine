@@ -1,0 +1,71 @@
+// Shared by the Dervish's pose tests: the loaded character, its clips by clip table key, and the
+// span of what a pose draws.
+import type { Clip } from '@mortal-doctrine/animation';
+import { loadCharacter } from '@mortal-doctrine/match-view';
+import { evaluate, type Pose } from '@mortal-doctrine/rig';
+import { DERVISH } from '../src/index';
+
+export const LOADED = loadCharacter(DERVISH);
+export const { rig: RIG, clips: CLIPS } = LOADED;
+
+const { moves } = DERVISH.gameplay.combat;
+const stanceOf = (id: string) => moves.find((move) => move.id === id)?.stance;
+
+/** Every clip of the clip table, by its table key (`moves.palm`, `hitstun.standing`, `idle`). */
+export const ALL_CLIPS: readonly (readonly [key: string, clip: Clip])[] = [
+  ...[...CLIPS.moves].map(([id, clip]) => [`moves.${id}`, clip] as const),
+  ...[...CLIPS.throws].map(([id, clip]) => [`throws.${id}`, clip] as const),
+  ['hitstun.standing', CLIPS.hitstun.standing],
+  ['hitstun.crouching', CLIPS.hitstun.crouching],
+  ['blockstun.standing', CLIPS.blockstun.standing],
+  ['blockstun.crouching', CLIPS.blockstun.crouching],
+  ...(
+    [
+      'airStun',
+      'landing',
+      'falling',
+      'down',
+      'wakeup',
+      'thrown',
+      'idle',
+      'walk',
+      'crouch',
+      'air',
+      'intro',
+      'win',
+      'timeOutLoss',
+      'ko',
+    ] as const
+  ).map((key) => [key, CLIPS[key]!] as const),
+];
+
+/** The clips shown off the ground or on the way up from the floor: not held to the ground line. */
+const OFF_THE_GROUND = ['airStun', 'falling', 'thrown', 'air', 'down', 'ko', 'wakeup'];
+/** The clips of a fighter standing or crouching on the ground: neutral, stuns, grounded moves,
+ *  throw sequences and match clips. */
+export const GROUNDED_CLIPS = ALL_CLIPS.filter(([key]) => {
+  const [table, id] = key.split('.');
+  if (table === 'moves' && id !== undefined) return stanceOf(id) !== 'airborne';
+  return !OFF_THE_GROUND.includes(key);
+});
+
+/** The frames a clip can be sampled on: 0 to its duration. */
+export const framesOf = (clip: Clip) =>
+  Array.from({ length: clip.duration + 1 }, (_, frame) => frame);
+
+/**
+ * The lowest and highest y, rig space, of the bone segments under the drawn slots (a slot with
+ * an attachment), and the ids of those slots.
+ */
+export function drawnSpan(pose: Pose) {
+  const drawn = evaluate(RIG, pose).slots.filter((slot) => slot.attachment !== null);
+  const ys = drawn.flatMap(({ bone, transform: { b, ty } }) => {
+    const length = RIG.bones.find((candidate) => candidate.id === bone)?.length ?? 0;
+    return [ty, ty + b * length];
+  });
+  return {
+    lowest: Math.min(...ys),
+    highest: Math.max(...ys),
+    slots: drawn.map(({ id }) => id),
+  };
+}

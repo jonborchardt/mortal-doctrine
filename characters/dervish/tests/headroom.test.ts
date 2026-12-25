@@ -1,0 +1,139 @@
+// The production camera's headroom (`CAMERA_CONFIG`, the framing the game and the labs use)
+// against the Dervish: the hat, the wand and the ribbon stay below the viewport top standing,
+// through a full jump, in his four air moves, and in the two grounded moves that reach highest
+// (`updraft`, which rises, and `streamer-lash`, which draws the wand back over his shoulder).
+import { visibleSpan } from '@mortal-doctrine/camera';
+import { moveFrames } from '@mortal-doctrine/combat';
+import { createPresenter, poseFor, sessionOptions } from '@mortal-doctrine/match-view';
+import { CAMERA_CONFIG } from '@mortal-doctrine/match-view/testing';
+import { worldToScreen } from '@mortal-doctrine/renderer';
+import { evaluate } from '@mortal-doctrine/rig';
+import {
+  InputBit,
+  SUBUNITS_PER_UNIT,
+  type FrameInputs,
+  type InputFrame,
+} from '@mortal-doctrine/sim-core';
+import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
+import { describe, expect, it } from 'vitest';
+import { SPECIAL_INPUTS } from '../src/testing';
+import { CLIPS, LOADED, RIG } from './poses';
+
+const fighterPose = (state: SimulationState, player: 0 | 1) => poseFor(CLIPS, state, player);
+const PRESENTATION = {
+  camera: CAMERA_CONFIG,
+  initial: createInitialState(sessionOptions([LOADED, LOADED])),
+  pose: fighterPose,
+};
+const presenter = () =>
+  createPresenter({ ...PRESENTATION, audio: { play: () => {} }, draw: () => {} });
+
+const { LEFT, RIGHT, UP, A1, A2, A3, A4 } = InputBit;
+// Floating-point slack, in pixels.
+const SLACK = 1e-6;
+const { bounds, maxVisibleWidth, viewport } = CAMERA_CONFIG;
+/** The tops that must stay in view: the hat and every bone of the streamer, at both ends. */
+const TOPS = [
+  'hat',
+  'streamer-wand',
+  'streamer-ribbon',
+  'streamer-ribbon-mid',
+  'streamer-ribbon-tip',
+];
+type Camera = ReturnType<ReturnType<typeof presenter>['present']>['steady'];
+
+/** Expects every top of `player`'s drawn pose inside the view, and returns the ids measured. */
+function expectBelowTop(state: SimulationState, steady: Camera, player: 0 | 1): string[] {
+  const fighter = state.fighters[player];
+  const measured: string[] = [];
+  for (const { id, bone, attachment, transform } of evaluate(RIG, fighterPose(state, player))
+    .slots) {
+    if (attachment === null || !TOPS.includes(id)) continue;
+    measured.push(id);
+    const length = RIG.bones.find((candidate) => candidate.id === bone)?.length ?? 0;
+    const top = Math.max(transform.ty, transform.ty + transform.b * length);
+    const y = worldToScreen(steady, 0, fighter.y + top * SUBUNITS_PER_UNIT).y;
+    expect(y, `${id} on frame ${state.frame}`).toBeGreaterThanOrEqual(-SLACK);
+  }
+  return measured;
+}
+
+describe('camera headroom over the Dervish', () => {
+  it.each<{ name: string; inputs: FrameInputs; attack?: FrameInputs; move?: string }>([
+    { name: 'standing', inputs: [0, 0] },
+    { name: 'neutral jumps', inputs: [UP, UP] },
+    // Toward each other: the closest framing a jump is seen at.
+    { name: 'forward jumps', inputs: [UP | RIGHT, UP | LEFT] },
+    { name: 'one neutral jump', inputs: [UP, 0] },
+    { name: 'the air knee', inputs: [UP, 0], attack: [A1, 0], move: 'air-knee' },
+    { name: 'the air heel', inputs: [UP, 0], attack: [A2, 0], move: 'air-heel' },
+    { name: 'the air lash', inputs: [UP, 0], attack: [A3, 0], move: 'air-lash' },
+    { name: 'the air spin', inputs: [UP, 0], attack: [A4, 0], move: 'air-spin' },
+  ])('keeps the hat and the streamer below the viewport top: $name', ({ inputs, attack, move }) => {
+    const view = presenter();
+    let state = PRESENTATION.initial;
+    let highest = 0;
+    let widest = 0;
+    const started = new Set<string>();
+    const checked = new Set<string>();
+    // Walk together first, so the jump starts from the closest zoom.
+    for (let frame = 0; frame < 200; frame++) {
+      const jumping = frame >= 120;
+      const airborne = (frame === 132 && attack) || [0, 0];
+      const tick = step(state, jumping ? (frame === 120 ? inputs : airborne) : [RIGHT, LEFT]);
+      state = tick.state;
+      const { steady } = view.present(state, [tick]);
+      const visible = visibleSpan(steady, viewport.width);
+      widest = Math.max(widest, visible.right - visible.left);
+      const { action } = state.combat[0];
+      if (action.kind === 'move') started.add(action.move);
+      for (const player of [0, 1] as const) {
+        highest = Math.max(highest, state.fighters[player].y);
+        for (const id of expectBelowTop(state, steady, player)) checked.add(id);
+      }
+    }
+    // The hat and the whole streamer were measured; the run did what its name says.
+    expect([...checked].sort()).toEqual([...TOPS].sort());
+    expect([...started]).toEqual(move ? [move] : []);
+    if (inputs[0] === 0) {
+      // Standing: nobody left the ground, at the closest framing the headroom allows.
+      expect(highest).toBe(0);
+      return;
+    }
+    // The run did jump, the view did widen for it, and the fit was not cut short by the limits.
+    expect(highest).toBeGreaterThan(15_000);
+    expect(widest).toBeGreaterThan(CAMERA_CONFIG.minVisibleWidth);
+    expect(widest).toBeLessThan(Math.min(maxVisibleWidth, bounds.right - bounds.left));
+  });
+
+  it.each<{ move: string; inputs: readonly InputFrame[]; rises: boolean }>([
+    // Forward, down, down-forward + A3: its `motion` lifts him off the ground.
+    { move: 'updraft', inputs: SPECIAL_INPUTS.updraft, rises: true },
+    { move: 'streamer-lash', inputs: [A3], rises: false },
+  ])('keeps the hat and the streamer below the viewport top: $move', ({ move, inputs, rises }) => {
+    const view = presenter();
+    let state = PRESENTATION.initial;
+    const shown = new Set<number>();
+    let highest = 0;
+    for (let frame = 0; frame < 240; frame++) {
+      // Walk together to the closest zoom, stand, then the move's input.
+      const input = frame < 120 ? RIGHT : (inputs[frame - 125] ?? 0);
+      const tick = step(state, [input, frame < 120 ? LEFT : 0]);
+      state = tick.state;
+      const { steady } = view.present(state, [tick]);
+      const { action } = state.combat[0];
+      if (action.kind === 'move') {
+        expect(action.move).toBe(move);
+        shown.add(action.frame);
+      }
+      highest = Math.max(highest, state.fighters[0].y);
+      expect(expectBelowTop(state, steady, 0).sort()).toEqual([...TOPS].sort());
+    }
+    // Every frame of the move was shown (hitstop repeats some: he is at point blank), and
+    // only `updraft` left the ground.
+    const data = LOADED.gameplay.combat.moves.find(({ id }) => id === move)!;
+    expect(shown.size).toBe(moveFrames(data));
+    if (rises) expect(highest).toBeGreaterThan(0);
+    else expect(highest).toBe(0);
+  });
+});

@@ -1,0 +1,1147 @@
+// The Dervish's clips, for his rig (`rig.ts`), facing right (+x): a first, blocked-in pass (M4.12).
+// Every clip is a list of key poses; a move's key poses sit on the key frames of its data (its
+// first startup, first active and first recovery frame). In-betweens and polish are M4.13.
+//
+// A pose is written in world angles, in degrees: 0 points forward (+x), 90 up, -90 down. `clip`
+// turns them into the local bone rotations of the rig and bakes three things a frame at a time
+// (`grounded`): the hips' height, so the lowest part of the body stays on the ground line; the
+// skirt's length, so its hem stays above the feet in a crouch; and the streamer's angles, so the
+// wand and the ribbon lie on the floor instead of passing through it.
+import { defineClip, key, loadClip, sample, type ClipData } from '@mortal-doctrine/animation';
+import { evaluate, loadRig } from '@mortal-doctrine/rig';
+import { COMBAT } from './moves';
+import { LENGTHS, RIG, SLOT_ORDER, STREAMER } from './rig';
+
+/** Two world angles: a limb's upper and lower bone, or the skirt's front and back panel. */
+type Pair = readonly [first: number, second: number];
+
+interface Pose {
+  /** The hips' x, in front of (+) or behind the origin. */
+  readonly x: number;
+  /** How far the lowest body part is above the ground line: 0 standing, the body's own
+   *  thickness lying down. In an `airborne` clip: the hips' height above the fighter's origin. */
+  readonly lift: number;
+  readonly hips: number;
+  /** The torso: 90 upright, less leans forward. */
+  readonly spine: number;
+  /** The head, relative to the torso: negative nods forward. */
+  readonly nod: number;
+  /** The hat, relative to the head. */
+  readonly tilt: number;
+  /** The skirt's front (`skirt-left`) and back (`skirt-right`) panel: -90 hangs straight down. */
+  readonly skirt: Pair;
+  readonly armL: Pair;
+  readonly armR: Pair;
+  readonly legL: Pair;
+  readonly legR: Pair;
+  /** The wand in the right hand, grip to tip. */
+  readonly wand: number;
+  /** The ribbon's three bones, from the wand's tip to its free end. */
+  readonly ribbon: readonly [number, number, number];
+}
+
+type Attachments = NonNullable<ClipData['attachments']>;
+interface ClipOptions {
+  readonly loop?: boolean;
+  /** Off the ground: the hips stay at each pose's `lift` and nothing is put on the ground line. */
+  readonly airborne?: boolean;
+  readonly attachments?: Attachments;
+  readonly drawOrder?: readonly string[];
+  /** The frame `drawOrder` starts on: before it, the rig's own order. */
+  readonly drawOrderFrom?: number;
+}
+
+const LOADED_RIG = loadRig(RIG);
+/** The bones that stand or lie on the ground: the body, without the skirt and the streamer. */
+const BODY = [
+  ['torso', LENGTHS.spine],
+  ['head', LENGTHS.head],
+  ['hat', LENGTHS.hat],
+  ['upper-arm-left', LENGTHS.upperArm],
+  ['forearm-left', LENGTHS.forearm],
+  ['upper-arm-right', LENGTHS.upperArm],
+  ['forearm-right', LENGTHS.forearm],
+  ['thigh-left', LENGTHS.thigh],
+  ['shin-left', LENGTHS.shin],
+  ['thigh-right', LENGTHS.thigh],
+  ['shin-right', LENGTHS.shin],
+] as const;
+/** The skirt: its panels and the waist's drape between them, each shortened to stay off the floor. */
+const SKIRT = [
+  ['pelvis', LENGTHS.pelvis],
+  ['skirt-left', LENGTHS.skirt],
+  ['skirt-right', LENGTHS.skirt],
+] as const;
+const SKIRT_IDS = SKIRT.map(([id]) => id);
+const STREAMER_LENGTHS = [LENGTHS.wand, LENGTHS.ribbon, LENGTHS.ribbon, LENGTHS.ribbon];
+/** The skirt's hem stays this far above the ground line. */
+const HEM = 10;
+/** The streamer's bones end no lower than this: the ribbon lies on the floor, not in it. */
+const FLOOR = 2;
+/** To a thousandth; `+ 0` turns a negative zero, which JSON would not keep, into zero. */
+const round = (value: number) => Math.round(value * 1000) / 1000 + 0;
+const DEGREES = 180 / Math.PI;
+/** An angle in degrees, as the same direction in (-180, 180]. */
+const turn = (degrees: number) => degrees - 360 * Math.ceil((degrees - 180) / 360);
+
+/**
+ * The baked channels of `draft` (whose hips carry `x` and `lift`), one key per frame: the hips'
+ * translation that puts the lowest body bone `lift` above the ground line; each skirt part's
+ * scale along its length (1 unless it would hang lower than `HEM`); and, on the ground, the
+ * streamer's local rotations, each bone turned level where it would end below `FLOOR`.
+ */
+function grounded(draft: ClipData, airborne: boolean) {
+  const loaded = loadClip(draft);
+  const translation = [];
+  const scale = SKIRT.map(() => [] as ReturnType<typeof key<{ x: number; y: number }>>[]);
+  const streamer = STREAMER.map(() => [] as ReturnType<typeof key<number>>[]);
+  for (let frame = 0; frame <= loaded.duration; frame++) {
+    const pose = sample(loaded, frame);
+    const hips = pose.bones?.hips?.translation ?? { x: 0, y: 0 };
+    if (airborne) {
+      translation.push(key(frame, { x: round(hips.x), y: round(hips.y) }));
+      continue;
+    }
+    const { bones } = evaluate(LOADED_RIG, pose);
+    const at = (id: string) => bones.find((entry) => entry.id === id)!.transform;
+    const angle = (id: string) => Math.atan2(at(id).b, at(id).a) * DEGREES;
+    const lowest = Math.min(
+      ...BODY.flatMap(([id, length]) => {
+        const { b, ty } = at(id);
+        return [ty, ty + b * length];
+      }),
+    );
+    // The hips were drawn `lift` up: the lowest bone should be there too.
+    const shift = hips.y - lowest;
+    translation.push(key(frame, { x: round(hips.x), y: round(hips.y + shift) }));
+    SKIRT.forEach(([id, length], index) => {
+      const { b, ty } = at(id);
+      const fit = b < -0.2 ? (ty + shift - HEM) / (-b * length) : 1;
+      scale[index]!.push(key(frame, { x: round(Math.min(1, Math.max(0.35, fit))), y: 1 }));
+    });
+    // Down the streamer from the hand: a bone that would end under the floor is turned up to
+    // end on it, still pointing the way (forward or back) it was.
+    let y = at(STREAMER[0]).ty + shift;
+    let parent = angle('forearm-right');
+    STREAMER.forEach((id, index) => {
+      const length = STREAMER_LENGTHS[index]!;
+      let world = angle(id);
+      if (y + length * Math.sin(world / DEGREES) < FLOOR) {
+        const level = Math.asin(Math.min(1, Math.max(-1, (FLOOR - y) / length))) * DEGREES;
+        world = Math.abs(world) <= 90 ? level : 180 - level;
+      }
+      streamer[index]!.push(key(frame, round(turn(world - parent))));
+      y += length * Math.sin(world / DEGREES);
+      parent = world;
+    });
+  }
+  return { translation, scale, streamer };
+}
+
+/** A clip of `duration` frames through `keys`: one key per bone rotation on each key frame. */
+function clip(
+  id: string,
+  duration: number,
+  keys: readonly (readonly [frame: number, pose: Pose])[],
+  { loop, airborne = false, attachments, drawOrder, drawOrderFrom = 0 }: ClipOptions = {},
+): ClipData {
+  const rotation = (of: (pose: Pose) => number) => ({
+    rotation: keys.map(([frame, pose]) => key(frame, of(pose))),
+  });
+  const bones = {
+    torso: rotation((p) => p.spine - p.hips),
+    head: rotation((p) => p.nod),
+    hat: rotation((p) => p.tilt),
+    'upper-arm-left': rotation((p) => p.armL[0] - p.spine),
+    'forearm-left': rotation((p) => p.armL[1] - p.armL[0]),
+    'upper-arm-right': rotation((p) => p.armR[0] - p.spine),
+    'forearm-right': rotation((p) => p.armR[1] - p.armR[0]),
+    'thigh-left': rotation((p) => p.legL[0] - p.hips),
+    'shin-left': rotation((p) => p.legL[1] - p.legL[0]),
+    'thigh-right': rotation((p) => p.legR[0] - p.hips),
+    'shin-right': rotation((p) => p.legR[1] - p.legR[0]),
+  };
+  const hips = rotation((p) => p.hips);
+  const skirt = [
+    rotation((p) => (p.skirt[0] + p.skirt[1]) / 2 - p.hips),
+    rotation((p) => p.skirt[0] - p.hips),
+    rotation((p) => p.skirt[1] - p.hips),
+  ];
+  const streamer = [
+    rotation((p) => p.wand - p.armR[1]),
+    rotation((p) => p.ribbon[0] - p.wand),
+    rotation((p) => p.ribbon[1] - p.ribbon[0]),
+    rotation((p) => p.ribbon[2] - p.ribbon[1]),
+  ];
+  const named = <T>(ids: readonly string[], values: readonly T[]) =>
+    Object.fromEntries(ids.map((id, index) => [id, values[index]!]));
+  const content = {
+    ...(loop && { loop }),
+    ...(attachments && { attachments }),
+    ...(drawOrder && { drawOrder: [{ frame: drawOrderFrom, slots: drawOrder }] }),
+  };
+  const baked = grounded(
+    defineClip(id, duration, {
+      ...content,
+      bones: {
+        ...bones,
+        hips: {
+          ...hips,
+          translation: keys.map(([frame, p]) => key(frame, { x: p.x, y: p.lift })),
+        },
+        ...named(SKIRT_IDS, skirt),
+        ...named(STREAMER, streamer),
+      },
+    }),
+    airborne,
+  );
+  return defineClip(id, duration, {
+    ...content,
+    bones: {
+      ...bones,
+      hips: { ...hips, translation: baked.translation },
+      ...named(
+        SKIRT_IDS,
+        skirt.map((channel, index) =>
+          airborne ? channel : { ...channel, scale: baked.scale[index]! },
+        ),
+      ),
+      ...named(
+        STREAMER,
+        airborne ? streamer : baked.streamer.map((channel) => ({ rotation: channel })),
+      ),
+    },
+  });
+}
+
+// The stances every pose is written against.
+
+/**
+ * Standing: slim and upright, chin up, the left hand on his sash; the right hand holds the wand
+ * out in front, the ribbon curling down from its tip.
+ */
+const STAND: Pose = {
+  x: 0,
+  lift: 0,
+  hips: 90,
+  spine: 91,
+  nod: 6,
+  tilt: 0,
+  skirt: [-84, -96],
+  armL: [-112, -40],
+  armR: [-75, -15],
+  legL: [-85, -90],
+  legR: [-95, -90],
+  wand: 35,
+  ribbon: [-50, -95, -130],
+};
+/** A deep crouch: sitting on his heels, the skirt over his knees, the wand low in front. */
+const CROUCH: Pose = {
+  ...STAND,
+  x: -30,
+  hips: 75,
+  spine: 66,
+  nod: 16,
+  tilt: -4,
+  skirt: [-18, -118],
+  armL: [-80, -25],
+  armR: [-55, -10],
+  legL: [0, -105],
+  legR: [-3, -107],
+  wand: 20,
+  ribbon: [-40, -80, -110],
+};
+/** Airborne: knees drawn up, the skirt billowing, the ribbon trailing above the hand. */
+const AIR: Pose = {
+  ...STAND,
+  lift: 72,
+  spine: 87,
+  tilt: 5,
+  skirt: [-62, -122],
+  armL: [-125, -50],
+  legL: [-50, -115],
+  legR: [-75, -125],
+  wand: 60,
+  ribbon: [110, 140, 120],
+};
+/** Lying on his back, head away from the opponent, everything along the floor. */
+const LYING: Pose = {
+  ...STAND,
+  x: -20,
+  lift: 9,
+  hips: 180,
+  spine: 180,
+  nod: -8,
+  tilt: 4,
+  skirt: [22, 16],
+  armL: [-4, 6],
+  armR: [6, -2],
+  legL: [4, -2],
+  legR: [-2, 3],
+  wand: 4,
+  ribbon: [0, 6, -4],
+};
+
+const pose = (base: Pose, over: Partial<Pose>): Pose => ({ ...base, ...over });
+
+/** The skirt in a turn: a wide bell. */
+const FLARE: Pair = [-56, -124];
+/** The skirt settling: between the bell and the hang. */
+const SWAY: Pair = [-70, -110];
+
+const show = (attachment: string | null) => [{ frame: 0, attachment }];
+/** The face of the trance: eyes shut, smiling. */
+const TRANCE: Attachments = { head: show('head-trance') };
+/** The streamer hand drawn back behind him, out of the way of an unarmed strike. */
+const STREAMER_BACK: Partial<Pose> = {
+  armR: [-112, -132],
+  wand: -152,
+  ribbon: [-172, 170, 150],
+};
+
+/** The left leg in front of the skirt, for a kick: every slot, the leg after the panels. */
+const LEG_OVER_SKIRT = [
+  ...SLOT_ORDER.filter((slot) => slot !== 'thigh-left' && slot !== 'shin-left').flatMap((slot) =>
+    slot === 'skirt-left' ? [slot, 'thigh-left', 'shin-left'] : [slot],
+  ),
+];
+
+/** A move's key poses. `mid` is a second startup pose, for a startup that changes on the way. */
+interface MovePoses {
+  /** Frame 0: the anticipation, held for most of the startup. */
+  readonly startup: Pose;
+  readonly mid?: readonly [frame: number, pose: Pose];
+  /** The first active frame, held through the active frames. */
+  readonly active: Pose;
+  /** The first recovery frame. Unused by a move with no recovery. */
+  readonly recovery: Pose;
+  /** The stance the move ends in. */
+  readonly end: Pose;
+}
+
+/**
+ * The clip of move `id`, as long as the move: `startup` on frame 0, `active` on the first active
+ * frame and `recovery` on the first recovery frame, read from the move's data. The startup pose
+ * is held until three frames before the strike (four before a `mid` pose), the active pose
+ * through the active frames; a move with no recovery ends on its active pose.
+ */
+function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
+  const data = COMBAT.moves.find((entry) => entry.id === id);
+  if (!data) throw new Error(`No move "${id}"`);
+  const { startup, active, recovery } = data;
+  const keys: [number, Pose][] = [[0, poses.startup]];
+  let held = poses.startup;
+  let from = 0;
+  if (poses.mid) {
+    const [frame, mid] = poses.mid;
+    if (frame - 4 > 0) keys.push([frame - 4, held]);
+    keys.push([frame, mid]);
+    held = mid;
+    from = frame;
+  }
+  if (startup - 3 > from) keys.push([startup - 3, held]);
+  keys.push([startup, poses.active]);
+  if (active > 1) keys.push([startup + active - 1, poses.active]);
+  const total = startup + active + recovery;
+  if (recovery > 0) keys.push([startup + active, poses.recovery], [total, poses.end]);
+  else keys.push([total, poses.active]);
+  return clip(id, total, keys, options);
+}
+
+// The normals. Unarmed strikes use his left side, the near one; the right hand holds the streamer.
+
+const NORMALS: Record<string, ClipData> = {
+  /** 4 / 2 / 7: the left palm drawn back to the hip, then pushed straight out at chest height. */
+  palm: move('palm', {
+    startup: pose(STAND, { armL: [-125, -15] }),
+    active: pose(STAND, { x: 2, spine: 84, armL: [-32, -22], ...STREAMER_BACK }),
+    recovery: pose(STAND, { spine: 87, armL: [-62, -30] }),
+    end: STAND,
+  }),
+  /** 5 / 2 / 8, crouched: the left knee lifted, then the toes tapped out along the floor. */
+  'toe-tap': move(
+    'toe-tap',
+    {
+      startup: pose(CROUCH, { legL: [25, -120] }),
+      active: pose(CROUCH, {
+        spine: 72,
+        legL: [-22, -12],
+        armR: [-50, 10],
+        wand: 50,
+        ribbon: [0, -50, -100],
+      }),
+      recovery: pose(CROUCH, { legL: [-10, -80] }),
+      end: CROUCH,
+    },
+    { drawOrder: LEG_OVER_SKIRT },
+  ),
+  /** 5, then active until he lands: both legs tucked under him, then the left knee driven down
+   *  and forward. */
+  'air-knee': move(
+    'air-knee',
+    {
+      startup: pose(AIR, { legL: [-85, -130], legR: [-95, -140] }),
+      active: pose(AIR, { spine: 82, legL: [-40, -115], legR: [-100, -165] }),
+      recovery: AIR,
+      end: AIR,
+    },
+    { airborne: true, drawOrder: LEG_OVER_SKIRT },
+  ),
+  /** 10 / 3 / 15: the wand drawn back level at the hip, the ribbon behind him, then thrust
+   *  level and the ribbon snapped straight out. */
+  'streamer-snap': move('streamer-snap', {
+    startup: pose(STAND, {
+      x: -4,
+      spine: 95,
+      armR: [-130, -20],
+      wand: 0,
+      ribbon: [-170, -190, -165],
+    }),
+    active: pose(STAND, { x: 4, spine: 84, armR: [-60, -8], wand: 0, ribbon: [8, -10, 6] }),
+    recovery: pose(STAND, {
+      x: 2,
+      spine: 87,
+      armR: [-70, -20],
+      wand: -15,
+      ribbon: [-30, -55, -75],
+    }),
+    end: STAND,
+  }),
+  /** 11 / 3 / 17, crouched: the wand drawn back low, the ribbon on the floor behind him, then
+   *  skimmed out along the floor. */
+  'streamer-skim': move('streamer-skim', {
+    startup: pose(CROUCH, { armR: [-125, -60], wand: -30, ribbon: [-175, -185, -175] }),
+    active: pose(CROUCH, { x: -22, spine: 60, armR: [-60, -25], wand: -40, ribbon: [-30, -5, 0] }),
+    recovery: pose(CROUCH, { armR: [-70, -30], wand: -30, ribbon: [-60, -20, 0] }),
+    end: CROUCH,
+  }),
+  /** 8 / 7 / 25: the left knee chambered high, then the heel driven out forward and down. */
+  'air-heel': move(
+    'air-heel',
+    {
+      startup: pose(AIR, { legL: [20, -110] }),
+      active: pose(AIR, { x: -6, spine: 97, legL: [-45, -40], legR: [-80, -155] }),
+      recovery: pose(AIR, { legL: [-70, -100], legR: [-90, -110] }),
+      end: AIR,
+    },
+    { airborne: true, drawOrder: LEG_OVER_SKIRT },
+  ),
+  /** 15 / 4 / 24: the wand drawn far back over the shoulder, the ribbon hanging behind him,
+   *  then lashed over the top and out level. */
+  'streamer-lash': move('streamer-lash', {
+    startup: pose(STAND, {
+      x: -6,
+      spine: 100,
+      nod: 2,
+      armL: [-60, -20],
+      armR: [110, 150],
+      wand: 170,
+      ribbon: [-160, -130, -110],
+    }),
+    active: pose(STAND, {
+      x: 10,
+      spine: 75,
+      armR: [-40, -15],
+      wand: -8,
+      ribbon: [-12, 5, -8],
+      skirt: SWAY,
+    }),
+    recovery: pose(STAND, {
+      x: 8,
+      spine: 78,
+      armR: [-60, -40],
+      wand: -50,
+      ribbon: [-70, -30, -10],
+    }),
+    end: STAND,
+  }),
+  /** 10 / 3 / 24, crouched: the left leg coiled under him, then the heel swept flat along the
+   *  floor, his left hand planted behind. */
+  'heel-sweep': move(
+    'heel-sweep',
+    {
+      startup: pose(CROUCH, { x: -20, legL: [30, -130] }),
+      active: pose(CROUCH, {
+        x: -6,
+        hips: 100,
+        spine: 82,
+        nod: 6,
+        skirt: [-12, -150],
+        legL: [-12, -12],
+        legR: [15, -125],
+        armL: [-110, -80],
+        armR: [-60, 30],
+        wand: 60,
+        ribbon: [100, 140, 170],
+      }),
+      recovery: pose(CROUCH, { x: -14, legL: [-15, -60] }),
+      end: CROUCH,
+    },
+    { drawOrder: LEG_OVER_SKIRT },
+  ),
+  /** 13 / 5 / 25: the wand raised behind his head, then lashed down the forward diagonal. */
+  'air-lash': move(
+    'air-lash',
+    {
+      startup: pose(AIR, { armR: [100, 140], wand: 160, ribbon: [-170, -140, -120] }),
+      active: pose(AIR, {
+        spine: 80,
+        armR: [-40, -45],
+        wand: -50,
+        ribbon: [-55, -60, -65],
+      }),
+      recovery: pose(AIR, { armR: [-80, -70], wand: -80, ribbon: [-100, -120, -140] }),
+      end: AIR,
+    },
+    { airborne: true },
+  ),
+};
+
+// The spins. A turn cannot be drawn in a side view: the skirt's bell, the hat's lag and the
+// ribbon circling behind him show it.
+
+/** `spin`: the left arm wound across his chest, then swung out level, a backhand. */
+const SPIN: MovePoses = {
+  startup: pose(STAND, {
+    spine: 97,
+    tilt: 6,
+    skirt: SWAY,
+    armL: [-65, 150],
+    armR: [-100, -120],
+    wand: -150,
+    ribbon: [-140, -110, -80],
+  }),
+  active: pose(STAND, {
+    x: 4,
+    spine: 84,
+    tilt: -8,
+    skirt: FLARE,
+    armL: [-38, -10],
+    armR: [-140, -160],
+    wand: 200,
+    ribbon: [170, 140, 110],
+    legL: [-72, -98],
+    legR: [-108, -84],
+  }),
+  recovery: pose(STAND, {
+    x: 2,
+    spine: 88,
+    skirt: SWAY,
+    armL: [-60, -40],
+    armR: [-110, -100],
+    wand: -120,
+    ribbon: [-150, -160, -140],
+  }),
+  end: STAND,
+};
+/** `reel`: leaning into a run with both arms opening, then both arms out, front and back. */
+const REEL: MovePoses = {
+  startup: pose(STAND, {
+    spine: 68,
+    nod: 14,
+    skirt: SWAY,
+    armL: [-50, -35],
+    armR: [-130, -145],
+    wand: -160,
+    ribbon: [-170, -150, -160],
+    legL: [-62, -95],
+    legR: [-115, -98],
+  }),
+  active: pose(STAND, {
+    x: 6,
+    spine: 62,
+    nod: 18,
+    tilt: -8,
+    skirt: FLARE,
+    armL: [-25, -10],
+    armR: [-160, -172],
+    wand: 185,
+    ribbon: [165, 150, 170],
+    legL: [-70, -100],
+    legR: [-112, -90],
+  }),
+  recovery: pose(STAND, {
+    x: 4,
+    spine: 80,
+    skirt: SWAY,
+    armL: [-55, -40],
+    armR: [-120, -110],
+    wand: -130,
+    ribbon: [-150, -160, -140],
+  }),
+  end: STAND,
+};
+/** The turn on the spot that the two follow-ups share: upright, legs crossed, arms low and
+ *  open, the skirt a full bell. The one deliberate look-alike startup of the design. */
+const TURN: Pose = pose(STAND, {
+  spine: 95,
+  tilt: 8,
+  skirt: FLARE,
+  armL: [-72, -52],
+  armR: [-108, -128],
+  wand: -140,
+  ribbon: [-160, 170, 140],
+  legL: [-97, -90],
+  legR: [-83, -90],
+});
+/** `over-turn`: from the turn, the left leg rises high for a long beat, then the heel drops. */
+const OVER_TURN: MovePoses = {
+  startup: TURN,
+  mid: [
+    10,
+    pose(STAND, {
+      x: -4,
+      spine: 104,
+      tilt: 6,
+      skirt: SWAY,
+      armL: [-60, -30],
+      armR: [-125, -150],
+      wand: -170,
+      ribbon: [170, 150, 160],
+      legL: [70, 82],
+    }),
+  ],
+  active: pose(STAND, {
+    x: 4,
+    spine: 100,
+    armL: [-70, -40],
+    armR: [-130, -155],
+    wand: 175,
+    ribbon: [150, 130, 150],
+    legL: [38, 16],
+  }),
+  recovery: pose(STAND, { x: 4, spine: 92, armL: [-110, -70], legL: [-30, -60] }),
+  end: STAND,
+};
+/** `under-turn`: from the turn, the body drops over the right knee, then the left shin sweeps. */
+const UNDER_TURN: MovePoses = {
+  startup: TURN,
+  mid: [
+    10,
+    pose(CROUCH, {
+      x: -16,
+      spine: 62,
+      skirt: [-30, -140],
+      armL: [-95, -80],
+      legL: [-40, -125],
+      legR: [-15, -112],
+    }),
+  ],
+  active: pose(CROUCH, {
+    x: -6,
+    hips: 96,
+    spine: 78,
+    nod: 8,
+    skirt: [-12, -150],
+    armL: [-112, -84],
+    armR: [-150, -165],
+    wand: 190,
+    ribbon: [170, 150, 130],
+    legL: [-15, -10],
+    legR: [12, -124],
+  }),
+  recovery: pose(CROUCH, { x: -12, skirt: SWAY, legL: [-20, -70] }),
+  end: STAND,
+};
+
+/** The follow-ups' leg is drawn over the skirt from the frame they part on. */
+const FOLLOW_UP: ClipOptions = { drawOrder: LEG_OVER_SKIRT, drawOrderFrom: 7 };
+
+const SPINS: Record<string, ClipData> = {
+  spin: move('spin', SPIN),
+  /** The same poses on the trance's faster frames, with the face of the trance. */
+  'trance-spin': move('trance-spin', SPIN, { attachments: TRANCE }),
+  /** 12 / 4 / 20, crouched: folded low over his knees, arms wrapped in, then the left heel
+   *  swung out in a turning sweep, the skirt flat. */
+  'low-spin': move(
+    'low-spin',
+    {
+      startup: pose(CROUCH, {
+        spine: 42,
+        nod: 24,
+        tilt: -10,
+        armL: [-95, 20],
+        armR: [-70, 40],
+        wand: 150,
+        ribbon: [170, -170, -150],
+      }),
+      active: pose(CROUCH, {
+        x: -8,
+        hips: 95,
+        spine: 74,
+        nod: 8,
+        tilt: 8,
+        skirt: [-6, -172],
+        armL: [-125, -95],
+        armR: [-150, -165],
+        wand: 190,
+        ribbon: [170, 150, 130],
+        legL: [-10, -8],
+        legR: [14, -124],
+      }),
+      recovery: pose(CROUCH, { x: -16, skirt: [-14, -140], legL: [-12, -55] }),
+      end: CROUCH,
+    },
+    { drawOrder: LEG_OVER_SKIRT },
+  ),
+  /** 9 / 7 / 25: arms folded across his chest, then both swung out and down, one to each side. */
+  'air-spin': move(
+    'air-spin',
+    {
+      startup: pose(AIR, {
+        armL: [-70, 120],
+        armR: [-110, 60],
+        wand: 70,
+        ribbon: [100, 130, 110],
+      }),
+      active: pose(AIR, {
+        lift: 60,
+        tilt: -8,
+        skirt: [-40, -140],
+        armL: [-62, -56],
+        armR: [-118, -124],
+        wand: -130,
+        ribbon: [-160, 170, 140],
+        legL: [-70, -120],
+        legR: [-95, -130],
+      }),
+      recovery: pose(AIR, { skirt: [-50, -130], armL: [-90, -60], armR: [-95, -80] }),
+      end: AIR,
+    },
+    { airborne: true },
+  ),
+  reel: move('reel', REEL),
+  'trance-reel': move('trance-reel', REEL, { attachments: TRANCE }),
+  /** 6 / 9 / 32: coiled low, head tucked and arms drawn in, then risen tall on his toes, the
+   *  left forearm upright in front of him. */
+  updraft: move('updraft', {
+    startup: pose(STAND, {
+      x: -10,
+      spine: 62,
+      nod: -18,
+      tilt: -6,
+      skirt: [-40, -125],
+      armL: [-85, 70],
+      armR: [-95, -75],
+      wand: -100,
+      ribbon: [-120, -150, -170],
+      legL: [-25, -112],
+      legR: [-32, -116],
+    }),
+    active: pose(STAND, {
+      spine: 93,
+      nod: 10,
+      tilt: -8,
+      skirt: FLARE,
+      armL: [-58, 82],
+      armR: [-112, -84],
+      wand: -120,
+      ribbon: [-150, 165, 115],
+      legL: [-88, -90],
+      legR: [-93, -91],
+    }),
+    recovery: pose(STAND, {
+      spine: 90,
+      skirt: SWAY,
+      armL: [-70, 20],
+      armR: [-105, -95],
+      wand: -110,
+      ribbon: [-140, -160, 170],
+      legL: [-72, -100],
+      legR: [-100, -88],
+    }),
+    end: STAND,
+  }),
+  'over-turn': move('over-turn', OVER_TURN, FOLLOW_UP),
+  'trance-over-turn': move('trance-over-turn', OVER_TURN, { ...FOLLOW_UP, attachments: TRANCE }),
+  'under-turn': move('under-turn', UNDER_TURN, FOLLOW_UP),
+  'trance-under-turn': move('trance-under-turn', UNDER_TURN, { ...FOLLOW_UP, attachments: TRANCE }),
+  /**
+   * 35 frames, no hitbox: he stops with his arms crossed on his chest, a long still beat, then
+   * tilts his head back with his eyes shut. From frame 17 he wears the face of the trance.
+   */
+  'enter-trance': move(
+    'enter-trance',
+    {
+      startup: pose(STAND, {
+        spine: 90,
+        nod: 0,
+        armL: [-82, 112],
+        armR: [-98, 66],
+        wand: 80,
+        ribbon: [-100, -85, -95],
+      }),
+      active: pose(STAND, {
+        spine: 93,
+        nod: 14,
+        tilt: 6,
+        armL: [-82, 116],
+        armR: [-98, 68],
+        wand: 84,
+        ribbon: [-95, -90, -85],
+      }),
+      recovery: pose(STAND, {
+        spine: 94,
+        nod: 18,
+        tilt: 8,
+        armL: [-82, 116],
+        armR: [-98, 68],
+        wand: 84,
+        ribbon: [-92, -88, -92],
+      }),
+      end: STAND,
+    },
+    {
+      attachments: {
+        head: [
+          { frame: 0, attachment: 'head' },
+          { frame: 17, attachment: 'head-trance' },
+        ],
+      },
+    },
+  ),
+  /**
+   * 10 / 16 / 36: both arms flung up and wide, a showman's flourish; both arms out on the first
+   * hit; and after the last he ends in a deep bow. The later forearm hits and the heel have no
+   * pose of their own yet (M4.13).
+   */
+  'grand-finale': move('grand-finale', {
+    startup: pose(STAND, {
+      x: -4,
+      spine: 98,
+      nod: 10,
+      armL: [45, 75],
+      armR: [135, 105],
+      wand: 110,
+      ribbon: [130, 160, -170],
+    }),
+    active: pose(STAND, {
+      x: 6,
+      spine: 80,
+      tilt: -8,
+      skirt: FLARE,
+      armL: [-28, -8],
+      armR: [-155, -172],
+      wand: 190,
+      ribbon: [160, 130, 100],
+      legL: [-68, -100],
+      legR: [-114, -88],
+    }),
+    recovery: pose(STAND, {
+      x: 4,
+      spine: 50,
+      nod: -14,
+      tilt: -6,
+      skirt: SWAY,
+      armL: [-100, -60],
+      armR: [-150, -165],
+      wand: 175,
+      ribbon: [150, -170, -150],
+      legL: [-78, -92],
+      legR: [-102, -90],
+    }),
+    end: STAND,
+  }),
+};
+
+// The throws and the guard cancels.
+
+/** Both hands closed on the grab in front of him. */
+const HOLD: Pose = pose(STAND, {
+  x: 5,
+  spine: 80,
+  armL: [-40, -10],
+  armR: [-45, -5],
+  wand: 60,
+  ribbon: [120, 160, -160],
+});
+/** The guard: both forearms up in front of his chest, the wand upright. */
+const GUARD: Partial<Pose> = {
+  armL: [-60, 70],
+  armR: [-55, 75],
+  wand: 85,
+  ribbon: [-100, -85, -95],
+};
+
+const OTHER_MOVES: Record<string, ClipData> = {
+  /** 5 / 2 / 22, the whiff: both hands raised open in front of him, then closed on the grab. */
+  throw: move('throw', {
+    startup: pose(STAND, { spine: 94, armL: [-20, 35], armR: [-30, 45], wand: 80 }),
+    active: HOLD,
+    recovery: pose(STAND, { x: 3, spine: 85, armL: [-60, -30], armR: [-65, -20] }),
+    end: STAND,
+  }),
+  /** 5 / 2 / 22, the whiff: his weight on the back foot and the left arm drawn back, then the
+   *  grab, leaning away. */
+  'back-throw': move('back-throw', {
+    startup: pose(STAND, { x: -8, spine: 102, armL: [-150, -60], armR: [-40, 0] }),
+    active: pose(HOLD, { x: -2, spine: 96 }),
+    recovery: pose(STAND, { x: -6, spine: 104, armL: [-70, -20], armR: [-70, -10] }),
+    end: STAND,
+  }),
+  /** 4 / 3 / 20: out of the guard, forearms up, into a shove with the left forearm leading. */
+  'guard-cancel': move('guard-cancel', {
+    startup: pose(STAND, { spine: 96, ...GUARD }),
+    active: pose(STAND, { x: 14, spine: 74, armL: [-60, -15], ...STREAMER_BACK }),
+    recovery: pose(STAND, { x: 6, spine: 82, armL: [-70, -35], armR: [-65, -15] }),
+    end: STAND,
+  }),
+  /** 4 / 3 / 20, crouched: the same shove out of the crouching guard. */
+  'guard-cancel-low': move('guard-cancel-low', {
+    startup: pose(CROUCH, { spine: 70, ...GUARD }),
+    active: pose(CROUCH, { x: -10, spine: 52, armL: [-28, -6], ...STREAMER_BACK }),
+    recovery: pose(CROUCH, { x: -22, armL: [-55, -25], armR: [-50, -5] }),
+    end: CROUCH,
+  }),
+};
+
+/**
+ * The paired sequence of each throw, by move id, each as long as the throw's `frames` (40): from
+ * the hold he turns with the opponent until the damage frame (20), lets go, and is back in his
+ * stance on frame 40. The forward throw flings it away in front; the back throw swings it round
+ * behind him.
+ */
+const THROWS: Record<string, ClipData> = {
+  throw: clip('throw-sequence', 40, [
+    [0, HOLD],
+    [20, pose(STAND, { spine: 99, skirt: FLARE, tilt: 8, armL: [-15, 25], armR: [-20, 30] })],
+    [26, pose(STAND, { x: 12, spine: 72, skirt: SWAY, armL: [-22, -12], armR: [-28, -6] })],
+    [40, STAND],
+  ]),
+  'back-throw': clip('back-throw-sequence', 40, [
+    [0, pose(HOLD, { x: -2, spine: 96 })],
+    [20, pose(STAND, { x: -6, spine: 106, skirt: FLARE, armL: [30, 60], armR: [-20, 30] })],
+    [
+      26,
+      pose(STAND, {
+        x: -10,
+        spine: 116,
+        nod: 8,
+        tilt: 8,
+        skirt: SWAY,
+        armL: [125, 150],
+        armR: [-40, 10],
+      }),
+    ],
+    [40, STAND],
+  ]),
+};
+
+// Stuns. A stun counts down, so each is sampled at `duration - frames left`: it starts at the
+// reaction pose and ends at the stance, and a short stun shows only its end.
+
+const RECOIL: Partial<Pose> = {
+  x: -6,
+  spine: 112,
+  nod: 14,
+  tilt: 10,
+  skirt: [-78, -104],
+  armL: [-60, 10],
+  wand: 70,
+  ribbon: [20, -30, -70],
+};
+
+/** 12 frames, as long as the wake-up (`WAKE_UP_FRAMES` in combat): up from the floor. */
+const WAKE_UP = clip('wakeup', 12, [
+  [0, LYING],
+  [
+    4,
+    pose(CROUCH, {
+      x: -24,
+      lift: 4,
+      hips: 140,
+      spine: 120,
+      nod: -20,
+      skirt: [-30, -60],
+      legL: [10, -50],
+      legR: [5, -45],
+      armL: [-120, -100],
+      armR: [-150, -90],
+      wand: -20,
+      ribbon: [0, 10, 0],
+    }),
+  ],
+  [8, CROUCH],
+  [12, STAND],
+]);
+
+/**
+ * The Dervish's clip table, as authored data: a clip per move and per throw sequence by move id,
+ * the stun clips, the neutral clips and the match clips. One `walk` serves both directions. The
+ * neutral and stun clips show his everyday face whatever the trance: the clip table has one set
+ * (#599).
+ */
+export const CLIPS = {
+  moves: { ...NORMALS, ...SPINS, ...OTHER_MOVES },
+  hitstun: {
+    standing: clip('hitstun-standing', 20, [
+      [0, pose(STAND, RECOIL)],
+      [20, STAND],
+    ]),
+    crouching: clip('hitstun-crouching', 20, [
+      [0, pose(CROUCH, { x: -36, spine: 88, nod: 14, tilt: 10, armL: [-40, 20] })],
+      [20, CROUCH],
+    ]),
+  },
+  blockstun: {
+    standing: clip('blockstun-standing', 12, [
+      [0, pose(STAND, { x: -4, spine: 97, nod: -4, ...GUARD })],
+      [12, pose(STAND, GUARD)],
+    ]),
+    crouching: clip('blockstun-crouching', 12, [
+      [0, pose(CROUCH, { x: -34, spine: 72, ...GUARD })],
+      [12, pose(CROUCH, { spine: 70, ...GUARD })],
+    ]),
+  },
+  /** One held pose: an air stun has no frame count and ends by landing. */
+  airStun: clip(
+    'hitstun-air',
+    1,
+    [
+      [
+        0,
+        pose(AIR, { hips: 105, spine: 122, nod: 12, tilt: 10, armL: [-30, 30], legL: [-40, -80] }),
+      ],
+    ],
+    { airborne: true },
+  ),
+  /** 6 frames, as long as the landing recovery (`LANDING_RECOVERY` in combat): up from a squat,
+   *  the skirt still spread. */
+  landing: clip('landing', 6, [
+    [
+      0,
+      pose(STAND, {
+        spine: 80,
+        tilt: -5,
+        skirt: [-50, -130],
+        legL: [-45, -105],
+        legR: [-50, -110],
+      }),
+    ],
+    [6, STAND],
+  ]),
+  /** One held pose: falling with a knockdown pending, tipped back further than the air stun. */
+  falling: clip(
+    'falling',
+    1,
+    [
+      [
+        0,
+        pose(AIR, {
+          lift: 60,
+          hips: 140,
+          spine: 155,
+          nod: 10,
+          tilt: 10,
+          skirt: [-30, -80],
+          armL: [20, 50],
+          armR: [10, 60],
+          wand: 80,
+          ribbon: [70, 50, 80],
+          legL: [-10, -60],
+          legR: [-25, -70],
+        }),
+      ],
+    ],
+    { airborne: true },
+  ),
+  /** One held pose: knocked down, lying on his back. */
+  down: clip('down', 1, [[0, LYING]]),
+  wakeup: WAKE_UP,
+  throws: THROWS,
+  /** One held pose: held in the opponent's throw, lifted off his feet and tipped back. */
+  thrown: clip(
+    'thrown',
+    1,
+    [
+      [
+        0,
+        pose(AIR, {
+          lift: 85,
+          hips: 110,
+          spine: 122,
+          nod: 12,
+          tilt: 8,
+          armL: [30, 60],
+          armR: [20, 70],
+          wand: 90,
+          ribbon: [-100, -90, -100],
+          legL: [-70, -100],
+          legR: [-95, -115],
+        }),
+      ],
+    ],
+    { airborne: true },
+  ),
+  idle: clip('idle', 1, [[0, STAND]]),
+  /** A looping 32-frame walk: the legs swing in opposition, the skirt and the ribbon sway. */
+  walk: clip(
+    'walk',
+    32,
+    [
+      [0, pose(STAND, { legL: [-64, -86], legR: [-112, -100], skirt: [-78, -102] })],
+      [8, pose(STAND, { legL: [-86, -95], legR: [-88, -125], ribbon: [-60, -100, -125] })],
+      [16, pose(STAND, { legL: [-112, -100], legR: [-64, -86], skirt: [-78, -102] })],
+      [24, pose(STAND, { legL: [-88, -125], legR: [-86, -95], ribbon: [-45, -90, -135] })],
+      [32, pose(STAND, { legL: [-64, -86], legR: [-112, -100], skirt: [-78, -102] })],
+    ],
+    { loop: true },
+  ),
+  crouch: clip('crouch', 1, [[0, CROUCH]]),
+  /** One held pose: the match view samples the air clip at its last frame. */
+  air: clip('air', 1, [[0, AIR]], { airborne: true }),
+  /**
+   * The match clips (M4.04). The intro: 30 frames, a deep stage bow to an audience that is not
+   * there, the left arm swept out behind him, upright again by frame 30.
+   */
+  intro: clip('intro', 30, [
+    [0, STAND],
+    [
+      15,
+      pose(STAND, {
+        spine: 48,
+        nod: -10,
+        tilt: -4,
+        armL: [-150, -170],
+        armR: [-70, -40],
+        wand: -20,
+        ribbon: [-50, -20, 0],
+      }),
+    ],
+    [30, STAND],
+  ]),
+  /** The round's winner: 20 frames, both arms raised to the applause, the ribbon held high. */
+  win: clip('win', 20, [
+    [0, STAND],
+    [
+      20,
+      pose(STAND, {
+        spine: 95,
+        nod: 12,
+        armL: [50, 75],
+        armR: [125, 100],
+        wand: 105,
+        ribbon: [150, -160, -120],
+      }),
+    ],
+  ]),
+  /** A loser still standing after a time-out: 20 frames, slumping, the hat tipped forward and
+   *  the ribbon on the floor. */
+  timeOutLoss: clip('time-out-loss', 20, [
+    [0, STAND],
+    [
+      20,
+      pose(STAND, {
+        spine: 74,
+        nod: -26,
+        tilt: -10,
+        armL: [-92, -88],
+        armR: [-88, -92],
+        wand: -90,
+        ribbon: [-90, -60, -20],
+      }),
+    ],
+  ]),
+  /** One held pose: knocked out, lying on his back as in `down`, the left arm flung out. */
+  ko: clip('ko', 1, [[0, pose(LYING, { nod: -2, armL: [176, 184] })]]),
+};
