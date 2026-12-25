@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { planContentArt, type PlannedTexture } from './content-art';
+import { planContentArt, writeTexture, type PlannedTexture } from './content-art';
 
 const MANNEQUIN = join(import.meta.dirname, '../characters/mannequin');
 
@@ -168,5 +168,33 @@ describe('planContentArt on fixture packages', () => {
     rmSync(join(tmp, 'assets'), { recursive: true });
     rmSync(join(tmp, 'art'), { recursive: true });
     expect(() => planContentArt(fixture(ARENA, undefined, []))).toThrow(/Missing .*parts\.json/);
+  });
+
+  it('6: a part-list entry without a source names the texture id and parts.json', () => {
+    const dir = fixture(ARENA, { 'backdrop-far': { source: 'far.svg' }, floor: {} }, ['far.svg']);
+    expect(() => planContentArt(dir)).toThrow(/"floor".*parts\.json/);
+    expect(() => planContentArt(dir)).not.toThrow(/The "path" argument/);
+  });
+
+  it('7: invalid JSON in the part list or manifest names the file', () => {
+    const dir = fixture(ARENA, undefined, []);
+    writeFileSync(join(dir, 'art/parts.json'), '{ "floor": { "source": null }, }');
+    expect(() => planContentArt(dir)).toThrow(/^Invalid JSON in .*parts\.json: .+/);
+    writeFileSync(join(dir, 'assets/manifest.json'), '{ "textures": {}, }');
+    expect(() => planContentArt(dir)).toThrow(/^Invalid JSON in .*manifest\.json: .+/);
+  });
+});
+
+describe('writeTexture', () => {
+  it('creates missing parent folders and writes the bytes', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'content-art-'));
+    try {
+      const output = join(tmp, 'assets/textures/parts/x.png');
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+      writeTexture(output, png);
+      expect(readFileSync(output)).toEqual(png);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
