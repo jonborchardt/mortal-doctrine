@@ -347,10 +347,9 @@ function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
     throw new Error(`Move "${id}" has ${later.length} later hits`);
   }
   const keys: [number, Pose][] = [[0, poses.startup]];
-  const [midFrame, mid] = poses.mid ?? [];
-  const windup = poses.windup ?? mix(poses.startup, mid ?? poses.active, -ANTICIPATION);
-  keys.push([midFrame === undefined ? startup - Math.ceil(startup / 3) : midFrame - 4, windup]);
-  if (midFrame !== undefined && mid) keys.push([midFrame, mid]);
+  const windup = poses.windup ?? mix(poses.startup, poses.mid?.[1] ?? poses.active, -ANTICIPATION);
+  keys.push(poses.mid ? [poses.mid[0] - 4, windup] : [startup - Math.ceil(startup / 3), windup]);
+  if (poses.mid) keys.push([...poses.mid]);
   const [drawn, back] = keys.at(-1)!;
   if (startup - 1 > drawn) keys.push([startup - 1, mix(back, poses.active, BREAKDOWN)]);
   keys.push([startup, poses.active]);
