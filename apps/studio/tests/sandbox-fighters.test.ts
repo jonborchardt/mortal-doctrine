@@ -1,12 +1,12 @@
 // The Combat Sandbox's fighter choice (ticket 0585): each player picks a loaded character
 // package. Two mannequins, the default, are the playground the lab always ran; the Bishop mounts
 // as either player, starts his own moves and is posed from his own clips.
+import { BISHOP } from '@mortal-doctrine/character-bishop';
 import { clipFor, poseFor } from '@mortal-doctrine/match-view';
 import { InputBit, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createInitialState, step } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_PACKAGES, loadPackage } from '../src/labs/character/review';
-import { BISHOP } from '@mortal-doctrine/character-bishop';
 import { CHARACTERS, PLAYGROUND_SESSION } from '../src/labs/fighters';
 import {
   DEFAULT_FIGHTERS,
@@ -75,13 +75,25 @@ describe('air blocking in a Bishop and mannequin match', () => {
    * frame 0 and holds back in the air, and the other presses its A3 strike on `press` so that it
    * reaches the jumper in the air. Returns the first contact (its event and whether the jumper
    * was then grounded), the jumper's stuns and the last state.
+   *
+   * The numbers follow the current mannequin and Bishop move data: a change to a jump arc, a walk
+   * speed or a strike's startup can move them.
    */
+  // Enough ticks of the Bishop walking right for the pushboxes to meet from the start positions.
+  const WALK_IN_TICKS = 105;
+  // Longer than a jump plus the strike and its hitstun or blockstun, so the contact is recorded.
+  const EXCHANGE_FRAMES = 70;
+  // The frame, counted from the jump, on which the attacker presses A3 so that the strike's
+  // active frames meet the jumper while it is still in the air.
+  const MANNEQUIN_HEAVY_PRESS = 30;
+  const BISHOP_GLAD_HAND_PRESS = 21;
+
   const jumpAndGuard = (defender: 0 | 1, press: number) => {
     let state = createInitialState(playground(['bishop', 'mannequin']).session);
-    for (let tick = 0; tick < 105; tick++) state = step(state, [RIGHT, 0]).state;
+    for (let tick = 0; tick < WALK_IN_TICKS; tick++) state = step(state, [RIGHT, 0]).state;
     let contact;
     const stuns: string[] = [];
-    for (let frame = 0; frame < 70; frame++) {
+    for (let frame = 0; frame < EXCHANGE_FRAMES; frame++) {
       const guard = frame === 0 ? UP : defender === 0 ? LEFT : RIGHT;
       const strike = frame === press ? A3 : 0;
       const result = step(state, defender === 0 ? [guard, strike] : [strike, guard]);
@@ -95,15 +107,15 @@ describe('air blocking in a Bishop and mannequin match', () => {
   };
 
   it('a jumping Bishop holding back is hit by the mannequin heavy: he keeps his own data', () => {
-    const { contact, stuns, state } = jumpAndGuard(0, 30);
+    const { contact, stuns, state } = jumpAndGuard(0, MANNEQUIN_HEAVY_PRESS);
     expect(contact?.event).toMatchObject({ type: 'hit', attacker: 1, defender: 0, move: 'heavy' });
     expect(contact?.grounded).toBe(false);
     expect(stuns).not.toContain('air-blockstun');
-    expect(jumpAndGuard(0, 30).state).toEqual(state);
+    expect(jumpAndGuard(0, MANNEQUIN_HEAVY_PRESS).state).toEqual(state);
   });
 
   it('a jumping mannequin holding back blocks the Bishop glad-hand', () => {
-    const { contact, stuns, state } = jumpAndGuard(1, 21);
+    const { contact, stuns, state } = jumpAndGuard(1, BISHOP_GLAD_HAND_PRESS);
     expect(contact?.event).toMatchObject({
       type: 'block',
       attacker: 0,
@@ -112,7 +124,7 @@ describe('air blocking in a Bishop and mannequin match', () => {
     });
     expect(contact?.grounded).toBe(false);
     expect(stuns).toContain('air-blockstun');
-    expect(jumpAndGuard(1, 21).state).toEqual(state);
+    expect(jumpAndGuard(1, BISHOP_GLAD_HAND_PRESS).state).toEqual(state);
   });
 });
 

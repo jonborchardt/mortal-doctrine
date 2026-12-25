@@ -316,8 +316,9 @@ each player's character among the loaded packages (`apps/studio/src/labs/sandbox
 the mannequin being the default. The Sandbox's free-play health refill applies to him too (health
 refills when a combo ends): it is the Sandbox's rule, not his data's. Air blocking is the
 mannequin's playground rule only; he keeps his own data's `airBlock` (absent, so off), so he
-cannot block in the air there either. His controls are listed under the lab's bindings. Ticket #618 (a stand-in drawing for a gameplay-only character)
-stays open for characters without a `presentation`.
+cannot block in the air there either. His controls are listed under the lab's bindings. Ticket
+#618 (a stand-in drawing for a gameplay-only character) stays open for characters without a
+`presentation`.
 
 ## Tests
 

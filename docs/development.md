@@ -387,14 +387,14 @@ contract is missing something: raise a separate ticket.
   `apps/studio/tests/sandbox-fighters.test.ts`). Two mannequins run
   `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts` (`sessionOptions` over the loaded
   characters plus the free-play flags), and any other choice the same session over its
-  characters, so a fighter's health refills on the tick the combo
-  against it ends. Air blocking is the mannequin's playground rule: `playgroundSession` turns it
-  on for a player whose character is the mannequin (a jumping mannequin holding back blocks
-  everything but the air-unblockable overhead; the box overlay shows the overhead's proximity
-  guard box in yellow), and a character package keeps its own data's `airBlock` (the Bishop
-  cannot block in the air). Pause/Play, Step (one tick with the keys held at that moment), Advance 10 (ten such
-  ticks through the same path, paused only), Reset (start
-  positions, full health, cleared effects and audio) and a Combat boxes toggle; readouts show
+  characters, so a fighter's health refills on the tick the combo against it ends. Air blocking
+  is the mannequin's playground rule: `playgroundSession` turns it on for a player whose
+  character is the mannequin (a jumping mannequin holding back blocks everything but the
+  air-unblockable overhead; the box overlay shows the overhead's proximity guard box in yellow),
+  and a character package keeps its own data's `airBlock` (the Bishop cannot block in the air).
+  Pause/Play, Step (one tick with the keys held at that moment), Advance 10 (ten such ticks
+  through the same path, paused only), Reset (start positions, full health, cleared effects and
+  audio) and a Combat boxes toggle; readouts show
   the frame, each fighter's x, y, state, health and combo (the HUD's own view model), counts of
   hits, blocks, effects spawned and audio cues, render FPS and frame CPU time. Both players'
   bindings are on screen. Its composition also runs headless in
