@@ -399,25 +399,28 @@ function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   if (hits.length !== later.length) throw new Error(`Move "${id}" has ${later.length} later hits`);
   const keys: [number, Pose][] = [[0, poses.startup]];
   const windup = poses.windup ?? mix(poses.startup, poses.mid?.[1] ?? poses.active, -ANTICIPATION);
-  keys.push(poses.mid ? [poses.mid[0] - 4, windup] : [startup - Math.ceil(startup / 3), windup]);
   if (poses.mid) {
     const [frame, mid] = poses.mid;
-    keys.push([frame, mid]);
+    keys.push([frame - 4, windup], [frame, mid]);
     if (startup - 3 > frame) keys.push([startup - 3, mix(mid, poses.active, -ANTICIPATION)]);
+  } else {
+    keys.push([startup - Math.ceil(startup / 3), windup]);
   }
-  const [drawn, back] = keys.at(-1)!;
-  if (startup - 1 > drawn) keys.push([startup - 1, mix(back, poses.active, BREAKDOWN)]);
+  const [lastFrame, lastPose] = keys.at(-1)!;
+  if (startup - 1 > lastFrame) keys.push([startup - 1, mix(lastPose, poses.active, BREAKDOWN)]);
   keys.push([startup, poses.active]);
-  let from = back;
-  let strike = poses.active;
+  let previousStrike = lastPose;
+  let lastStrike = poses.active;
   hits.forEach((hit, index) => {
     keys.push([later[index]!, hit]);
-    from = strike;
-    strike = hit;
+    previousStrike = lastStrike;
+    lastStrike = hit;
   });
   const last = startup + active - 1;
-  if (last > keys.at(-1)![0]) keys.push([last, mix(from, strike, 1 + FOLLOW_THROUGH)]);
-  if (recovery === 0) return clip(id, total, [...keys, [total, strike]], options);
+  if (last > keys.at(-1)![0]) {
+    keys.push([last, mix(previousStrike, lastStrike, 1 + FOLLOW_THROUGH)]);
+  }
+  if (recovery === 0) return clip(id, total, [...keys, [total, lastStrike]], options);
   keys.push([startup + active, poses.recovery]);
   const settled = startup + active + Math.ceil(recovery / 2);
   if (settled < total) keys.push([settled, mix(poses.recovery, poses.end, SETTLE)]);
@@ -1046,6 +1049,8 @@ const SPINS: Record<string, ClipData> = {
       }),
       end: STAND,
     },
+    // The left leg is behind the skirt until the heel kick (the last hit, frame 22), then over it,
+    // so the thrust heel shows.
     { drawOrder: LEG_OVER_SKIRT, drawOrderFrom: 22 },
   ),
 };
@@ -1176,10 +1181,37 @@ const WAKE_UP = clip('wakeup', 12, [
 ]);
 
 /**
+ * The four clips of a neutral fighter, with `options` (the face) on each. One `walk` serves both
+ * directions.
+ */
+function neutral(suffix = '', options: ClipOptions = {}) {
+  return {
+    idle: clip(`idle${suffix}`, 1, [[0, STAND]], options),
+    /** A looping 32-frame walk: the legs swing in opposition, the skirt and the ribbon sway. */
+    walk: clip(
+      `walk${suffix}`,
+      32,
+      [
+        [0, pose(STAND, { legL: [-64, -86], legR: [-112, -100], skirt: [-78, -102] })],
+        [8, pose(STAND, { legL: [-86, -95], legR: [-88, -125], ribbon: [-60, -100, -125] })],
+        [16, pose(STAND, { legL: [-112, -100], legR: [-64, -86], skirt: [-78, -102] })],
+        [24, pose(STAND, { legL: [-88, -125], legR: [-86, -95], ribbon: [-45, -90, -135] })],
+        [32, pose(STAND, { legL: [-64, -86], legR: [-112, -100], skirt: [-78, -102] })],
+      ],
+      { loop: true, ...options },
+    ),
+    crouch: clip(`crouch${suffix}`, 1, [[0, CROUCH]], { ...CROUCHED, ...options }),
+    /** One held pose: the match view samples the air clip at its last frame. */
+    air: clip(`air${suffix}`, 1, [[0, AIR]], { airborne: true, ...options }),
+  };
+}
+
+/**
  * The Dervish's clip table, as authored data: a clip per move and per throw sequence by move id,
- * the stun clips, the neutral clips and the match clips. One `walk` serves both directions. The
- * neutral and stun clips show his everyday face whatever the trance: the clip table has one set
- * (#599).
+ * the stun clips, the neutral clips and the match clips. `neutral` picks the neutral clips by the
+ * trance (#599): with it on, the same four with the face of the trance. The stun clips, the
+ * match clips and every move without a trance version have one clip each, so they show his
+ * everyday face whatever the trance.
  */
 export const CLIPS = {
   moves: { ...NORMALS, ...SPINS, ...OTHER_MOVES },
@@ -1293,23 +1325,8 @@ export const CLIPS = {
     ],
     { airborne: true },
   ),
-  idle: clip('idle', 1, [[0, STAND]]),
-  /** A looping 32-frame walk: the legs swing in opposition, the skirt and the ribbon sway. */
-  walk: clip(
-    'walk',
-    32,
-    [
-      [0, pose(STAND, { legL: [-64, -86], legR: [-112, -100], skirt: [-78, -102] })],
-      [8, pose(STAND, { legL: [-86, -95], legR: [-88, -125], ribbon: [-60, -100, -125] })],
-      [16, pose(STAND, { legL: [-112, -100], legR: [-64, -86], skirt: [-78, -102] })],
-      [24, pose(STAND, { legL: [-88, -125], legR: [-86, -95], ribbon: [-45, -90, -135] })],
-      [32, pose(STAND, { legL: [-64, -86], legR: [-112, -100], skirt: [-78, -102] })],
-    ],
-    { loop: true },
-  ),
-  crouch: clip('crouch', 1, [[0, CROUCH]], CROUCHED),
-  /** One held pose: the match view samples the air clip at its last frame. */
-  air: clip('air', 1, [[0, AIR]], { airborne: true }),
+  ...neutral(),
+  neutral: { state: 'trance', values: { on: neutral('-trance', { attachments: TRANCE }) } },
   /**
    * The match clips (M4.04). The intro: 30 frames, a deep stage bow to an audience that is not
    * there, the left arm swept out behind him, upright again by frame 30.

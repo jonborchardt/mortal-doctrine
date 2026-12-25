@@ -358,7 +358,7 @@ startup (`over-turn` and `under-turn`) is recorded in the README's authoring not
 proposes moving `air-spin`'s hitboxes up to the forearms. The game app's roster is M4.15;
 in-betweens, effects, sounds and the trance's marker are M4.13 (the HUD shows the whirl count
 and the trance's time left, and the clip table can pick neutral clips by the trance,
-`clips.neutral`, since #599; authoring those clips is M4.13).
+`clips.neutral`, since #599; M4.13 authored those clips, below).
 
 M4.13 as built (#589; [character-dervish README](../characters/dervish/README.md)): the Dervish
 finished, as content only, on M4.11's unchanged frame data and with no engine change. Every move
@@ -366,12 +366,16 @@ clip is animated around its key poses: an anticipation, a breakdown a frame befo
 follow-through to the last active frame and a recovery that settles fast first; the later hits
 of `reel`, `trance-spin`, `trance-reel` and `grand-finale` have poses of their own on their hit
 frames, and the turn the four follow-ups share for frames 0 to 6 is a motion, not a held pose.
-The four trance moves wear the face of the trance on every frame and `enter-trance` from frame 17. His own effects and tone cues are mapped for his hits, the start of a trance, a building
+The four trance moves wear the face of the trance on every frame and `enter-trance` from frame
+17, and a neutral Dervish wears it for as long as the trance runs (`clips.neutral`: his idle,
+walk, crouch and air clips with the other face). His own effects and tone cues are mapped for his hits, the start of a trance, a building
 move (on the one event that is its whirl gain), a follow-up's start and his specials. He has no
 projectile, so there is no projectile art. Package tests hold the key frames, the in-betweens,
-the startups that are not one held pose, the recorded look-alikes, the face on every frame, and
-his effects and cues once per event live, on repeated presents and in a replay. Not visible on
-the fighter: a running trance in neutral (#599) and the whirl count (#664). The frame budget
+the startups that are not one held pose, the recorded look-alikes, the face on every frame and
+in a session with the trance off, on and run out, and his effects and cues once per event live,
+on repeated presents and in a replay. Not visible on the fighter: the trance in the stun clips,
+the guard pose, the match clips and the moves without a trance version (#666), and the whirl
+count (#664). The frame budget
 with two Dervishes is in
 [Diagnostics and performance](development.md#m413-dervish-2026-12-25-combat-sandbox).
 

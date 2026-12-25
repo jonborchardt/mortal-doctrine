@@ -132,18 +132,18 @@ function createHeadless() {
   return { presenter, summary, release: () => effects.destroy() };
 }
 
-type Event = (typeof EVENTS)[number];
+type SimEvent = (typeof EVENTS)[number];
 const BUILD = 'dervish/whirl-build';
 
 /** The events of the script whose look and sound are his own, `count` of each. */
 function ownEvents() {
-  const find = (what: string, count: number, where: (event: Event) => boolean) => {
+  const find = (what: string, count: number, where: (event: SimEvent) => boolean) => {
     const found = EVENTS.filter(where);
     expect(found, what).toHaveLength(count);
     return found;
   };
-  const start = (move: string) => (e: Event) => e.type === 'move-start' && e.move === move;
-  const hit = (move: string) => (e: Event) => e.type === 'hit' && e.move === move;
+  const start = (move: string) => (e: SimEvent) => e.type === 'move-start' && e.move === move;
+  const hit = (move: string) => (e: SimEvent) => e.type === 'hit' && e.move === move;
   return [
     {
       events: find('enter-trance start', 1, start('enter-trance')),

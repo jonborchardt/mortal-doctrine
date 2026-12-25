@@ -328,28 +328,44 @@ character definition carries no constraints or meshes, so the poses are forward 
   panels swing apart), the hat's lag (it tips one way, then the other on the next hit) and the
   ribbon circling behind him and over the top.
 - **Trance.** The four trance moves wear `head-trance` on every frame; `enter-trance` changes to
-  it on frame 17, its one active frame; every other move wears
-  `head` on every frame (`tests/attachments.test.ts`).
+  it on frame 17, its one active frame; every other move wears `head` on every frame. In
+  neutral he wears it for as long as the trance runs: `clips.neutral` (state `trance`, value
+  `on`) lists a second `idle`, `walk`, `crouch` and `air` (`neutral.on.idle` and so on in the
+  Animation Lab), the plain four with `head-trance` on every frame: the same poses, lengths and
+  loop, so the face is the only difference (`tests/attachments.test.ts`).
 - **Other clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
   `walk`), `crouch`, `air`, `landing`, hitstun and blockstun (standing, crouching), `airStun`,
   `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
-  `intro` (a stage bow to an audience that is not there), `win`, `timeOutLoss` and `ko`.
-- **Known limit.** What of whirl and the trance is not visible on the fighter:
-  - **A running trance in neutral.** The clip table has one set of neutral and stun clips, and
-    every move that is not a trance move has one clip, so they always show his everyday
-    face: the face of the trance is worn only inside the four trance moves and from frame 17 of
-    `enter-trance`, and pops back when the move ends. The gold flash on `enter-trance` marks the
-    start of a trance, not that one is running: an effect does not follow the fighter or the
-    trance's timer. Since #599 the HUD shows a running trance with its seconds left, and the
-    clip table can pick the neutral clips by the trance (`clips.neutral`); authoring those
-    clips is M4.13.
-  - **The whirl count (0 to 3).** Nothing on the standing fighter shows it; the HUD shows it
-    as pips (#599), and the Sandbox's named-state readout as a number. The marks (Effects and sounds) name a kind of move, a "building
-    move" and a "follow-up", not a count: the build mark also shows when the counter is already
-    at 3, and `reel`'s gain (its first hit group only, on hit) has no mark, because a mapping
-    cannot single out one hit group. Ticket #664.
+  `intro` (a stage bow to an audience that is not there), `win`, `timeOutLoss` and `ko`; and
+  the four neutral clips of the trance (`neutral.on.idle`, `.walk`, `.crouch`, `.air`, above).
+- **Known limit.** Since #599 the HUD shows the whirl count as pips and a running trance with
+  its seconds left, and the clip table picks the neutral clips by the trance (`clips.neutral`):
+  a Dervish in a trance wears its face standing, walking, crouching and in the air, in the four
+  trance moves and from frame 17 of `enter-trance`. What of whirl and the trance is still not
+  visible on the fighter:
+  - **The trance outside neutral and the trance moves.** The clip table has one clip per stun,
+    per match clip and per move, so inside a running trance he wears his everyday face in the
+    stun clips (hitstun, blockstun, the air stun, `landing`, `falling`, `down`, `wakeup`,
+    `thrown`), in the proximity-guard pose (the blockstun clip), in the throw sequences, in the
+    match clips and in every move without a trance version (the normals, `low-spin`,
+    `air-spin`, `updraft`, `grand-finale`, the throws and the guard cancels); the face of the
+    trance returns when he is neutral again. Showing it there needs an engine change: ticket
+    #666. After a round ends a neutral fighter shows `win` or `timeOutLoss`, not the neutral
+    clips, and the round reset returns the trance to `off`. The gold flash on `enter-trance`
+    marks the start of a trance, not that one is running: an effect does not follow the
+    fighter or the trance's timer.
+  - **The whirl count (0 to 3).** Nothing on the standing fighter shows it (`clips.neutral`
+    takes a mode, not a counter); the HUD's pips and the Sandbox's named-state readout do. The
+    marks (Effects and sounds) name a kind of move, a "building move" and a "follow-up", not a
+    count: the build mark also shows when the counter is already at 3, and `reel`'s gain (its
+    first hit group only, on hit) has no mark, because a mapping cannot single out one hit
+    group. Ticket #664.
 - **Non-move clips** are M4.12's: the review of the played round's frame strips (walk, crouch,
-  jump, hitstun, blockstun, down, wake-up) found no defect in them, so none was changed.
+  jump, hitstun, blockstun, down, wake-up) found no defect in them, so none was changed; the
+  neutral clips of the trance are the same four with the other face. The match samples one
+  clip per fighter as before, so the frame budget measured with two Dervishes
+  ([Diagnostics and performance](../../docs/development.md#m413-dervish-2026-12-25-combat-sandbox))
+  stands.
 
 ### Authoring notes: startups
 
@@ -472,6 +488,15 @@ made again the same way:
   `palm` (U), walking in (D) between them; the canvas every second tick.
 - **The trance off and on:** the same run's canvas on `spin`'s first active frame (off), on
   move frame 19 of `enter-trance` and on `trance-spin`'s first active frame (on).
+- **The trance in neutral** (`evidence.mjs neutral`): `/labs/sandbox`, "P1 The Dervish" and "P2
+  The Dervish", Pause, Reset, then Step with the keys held; the canvas and a close-up of P1 on
+  each named tick. Standing, trance off (tick 1). Then three whiffed `spin`s for 3 whirl (J,
+  then 44 ticks, three times: tick 136), `enter-trance` (S, S+A, A, A+J: tick 140) and 45 ticks
+  until he is free (tick 185): standing, trance on. Walking back (A for 8 ticks: tick 193),
+  crouching (S for 4: tick 197), and in the air (2 ticks, W, then 12: tick 212), all with the
+  trance on. P2 never moves and keeps the everyday face. The clips alone are in the Animation
+  Lab: `/labs/animation?rig=character-dervish&clip=neutral.on.idle&frame=0` (and
+  `neutral.on.walk`, `neutral.on.crouch`, `neutral.on.air`).
 - **The marks:** the same run's canvas eight ticks after `spin` starts and after `updraft` hits
   (the building move's teal burst) and eight ticks after `under-turn` starts (the follow-up's
   crimson burst). An effect ages with the stepped ticks, so it is still spreading there.
@@ -535,14 +560,19 @@ The game app's roster is M4.15.
   with `dervish/` ids, the build mark is mapped on exactly its four events and no projectile
   texture is named; the manifest has exactly the rig's 19 attachments and every file exists.
 - `tests/attachments.test.ts`: on every frame of every move clip the `head` slot shows
-  `head-trance` exactly in the four trance moves and from frame 17 of `enter-trance`.
+  `head-trance` exactly in the four trance moves and from frame 17 of `enter-trance`;
+  `clips.neutral` is keyed by `trance` for `on` only, and each of its four clips is the plain
+  clip (same length and bone transforms on every frame) with `head-trance`; in a session a
+  Dervish shows `head` before `enter-trance`, the `on` clips with `head-trance` standing,
+  walking, crouching and in the air while the trance runs, and `head` again once its timer has
+  run out, while the opponent shows `head` throughout.
 - `tests/effects.test.ts`: a headless Dervish-against-Dervish run through `matchEffects`,
   `toneAudio` (fake audio context) and `createPresenter`: the start of `enter-trance`, of two
   `spin`s, a `low-spin` and an `under-turn`, an `updraft` hit and a `palm` hit each spawn his
   effect and play his cue once, and a blocked `updraft` shows none of his; presenting a frame
   again adds none; the recording played back with `@mortal-doctrine/replay` gives the same.
-- `tests/grounded.test.ts`: on every frame of every grounded clip the lowest drawn point is on
-  the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
+- `tests/grounded.test.ts`: on every frame of every grounded clip (the trance's `idle`, `walk`
+  and `crouch` included) the lowest drawn point is on the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
 - `tests/headroom.test.ts`: under the production camera the hat, the wand and the ribbon stay
   below the viewport top standing, through full jumps, in the four air moves, in `updraft` and
   in `streamer-lash`.

@@ -169,17 +169,17 @@ describe('the Dervish move animation', () => {
   );
 
   const TURNS = ['over-turn', 'under-turn', 'trance-over-turn', 'trance-under-turn'];
-  const TRANCE_PAIRS = [
+  const TRANCE_PAIRS: ReadonlyArray<readonly [string, string]> = [
     ['spin', 'trance-spin'],
     ['reel', 'trance-reel'],
     ['over-turn', 'trance-over-turn'],
     ['under-turn', 'trance-under-turn'],
-  ] as const;
+  ];
 
   it('starts every move in a pose of its own, but for the recorded look-alikes', () => {
     const recorded = (a: string, b: string) =>
       (TURNS.includes(a) && TURNS.includes(b)) ||
-      TRANCE_PAIRS.some((pair) => pair.includes(a as never) && pair.includes(b as never));
+      TRANCE_PAIRS.some((pair) => pair.includes(a) && pair.includes(b));
     for (const [index, a] of MOVES.entries()) {
       for (const b of MOVES.slice(index + 1)) {
         if (recorded(a.id, b.id)) expect(bonesOn(a.id), `${a.id} / ${b.id}`).toBe(bonesOn(b.id));
