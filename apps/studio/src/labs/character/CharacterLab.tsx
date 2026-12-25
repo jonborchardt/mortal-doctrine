@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createAudioPlayer } from '@mortal-doctrine/audio';
 import { moveFrames, movePhase } from '@mortal-doctrine/combat';
+import { createEffectsRenderable } from '@mortal-doctrine/effects';
 import {
   BOX_COLOURS,
   createBoxOverlay,
+  createProjectileRenderable,
+  matchEffects,
   poseFor,
   screenBoxes,
+  STAGE_DEFAULTS,
+  toneAudio,
   type BoxKind,
   type LoadedCharacter,
 } from '@mortal-doctrine/match-view';
 import { createArenaRenderer, loadTextureManifest } from '@mortal-doctrine/renderer';
-import type { SimulationState } from '@mortal-doctrine/simulation';
+import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 import {
   createSkeletonRenderable,
   type SkeletonRenderable,
@@ -22,6 +28,7 @@ import {
   keyPoses,
   loadPackage,
   moveRows,
+  presentedEvents,
   snapshot,
   startValues,
   type FighterValues,
@@ -232,6 +239,14 @@ function Review({
     screenBoxes(preview, VIEW).flatMap((box) => (box.player === 0 ? [box.kind] : [])),
   );
   const kinds = BOX_LEGEND.flatMap(([kind, name]) => (drawn.has(kind) ? [name] : []));
+  const presented = presentedEvents(character, move, frame, preview);
+  /** `move-start: core/x, projectile-spawn: monk/y`, per event of the frame. */
+  const presentedText = (named: (entry: (typeof presented)[number]) => readonly string[]) =>
+    presented.length === 0
+      ? 'no event on this frame'
+      : presented
+          .map((entry) => `${entry.event.type}: ${named(entry).join(' + ') || 'none'}`)
+          .join(', ');
   const poses = [
     ...keys.map(({ frame: at }) =>
       at === null
@@ -307,8 +322,22 @@ function Review({
           <dt className="text-neutral-400">Phase</dt>
           <dd data-testid="character-phase">{movePhase(move, frame)}</dd>
         </dl>
+        {/* Outside the live region: Step announces the frame and phase, not these each time. */}
+        <dl className="grid w-fit grid-cols-[auto_auto] gap-x-4 font-mono text-sm">
+          <dt className="text-neutral-400">Effect</dt>
+          <dd data-testid="character-effect">
+            {presentedText(({ effect }) => (effect === null ? [] : [effect]))}
+          </dd>
+          <dt className="text-neutral-400">Cue</dt>
+          <dd data-testid="character-cue">{presentedText(({ cues }) => cues)}</dd>
+        </dl>
         <figure data-testid="character-poses" className="w-fit space-y-1">
-          <PoseCanvas character={character} state={preview} poses={poses} />
+          <PoseCanvas
+            character={character}
+            state={preview}
+            poses={poses}
+            events={presented.map(({ event }) => event)}
+          />
           <figcaption id="character-poses-caption" className="text-sm text-neutral-400">
             Left to right: key poses{' '}
             {keys
@@ -317,8 +346,14 @@ function Review({
               )
               .join(', ')}
             ; then the stepped pose on frame {frame} with its combat boxes (boxes on frame {frame}:{' '}
-            {kinds.join(', ')}).
-            <ul aria-label="Combat box colours" className="mt-1 flex flex-wrap gap-x-4">
+            {kinds.join(', ')}) and, from its spawn frame on, its projectile. On a move's first
+            frame and on its projectile's spawn frame, any effect named above plays there and any
+            cue named above sounds (after the first key or pointer press on the page).
+            <ul
+              aria-label="Combat box colours"
+              data-testid="character-box-legend"
+              className="mt-1 flex flex-wrap gap-x-4"
+            >
               {BOX_LEGEND.map(([kind, name]) => (
                 <li key={kind} className="flex items-center gap-1">
                   <span
@@ -492,21 +527,33 @@ function applyPoses(
 
 /**
  * One production renderer for `character`: three key-pose skeletons and the stepped skeleton
- * (each with its own texture handle) and the combat box overlay, drawing `state` and `poses`.
+ * (each with its own texture handle), the match's projectiles (player 1's textures borrowed from
+ * the stepped skeleton's handle), the combat box overlay and the match's effects, drawing
+ * `state` and `poses`. Each new list of `events` (the stepped frame's) is played once, as a new
+ * timeline: its effects spawn on the canvas and its cues play on this canvas's audio player.
  */
 function PoseCanvas({
   character,
   state,
   poses,
+  events,
 }: {
   readonly character: LoadedCharacter;
   readonly state: SimulationState;
   readonly poses: readonly (Pose | null)[];
+  readonly events: readonly SimulationEvent[];
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const skeletons = useRef<SkeletonRenderable[]>([]);
   const latest = useRef({ state, poses });
+  /** The events not played yet: taken by the next display frame. */
+  const pending = useRef<readonly SimulationEvent[]>([]);
+  // By value: a re-render on the same frame (a resource edit) does not play them again.
+  const eventsKey = JSON.stringify(events);
+  useEffect(() => {
+    pending.current = JSON.parse(eventsKey) as SimulationEvent[];
+  }, [eventsKey]);
 
   useEffect(() => {
     latest.current = { state, poses };
@@ -518,6 +565,11 @@ function PoseCanvas({
     if (!host) return;
     let disposed = false;
     let destroy = () => {};
+    // Locked until the first key or pointer press on the page (a Step press is one).
+    const audio = createAudioPlayer({
+      ...toneAudio(new AudioContext(), [character, character]),
+      gestureTarget: window,
+    });
     const setup = async () => {
       const renderer = await createArenaRenderer(host, {
         width: WIDTH,
@@ -531,6 +583,10 @@ function PoseCanvas({
       const overlay = createBoxOverlay();
       overlay.visible = true;
       renderer.register(overlay);
+      const effects = createEffectsRenderable(
+        matchEffects(STAGE_DEFAULTS.effects, [character, character]),
+      );
+      renderer.register(effects);
       // One texture handle per skeleton, loaded one after another.
       for (let index = 0; index < SKELETONS; index++) {
         const textures = await loadTextureManifest(character.manifestUrl);
@@ -542,9 +598,32 @@ function PoseCanvas({
         });
         renderer.register(skeleton);
         skeletons.current.push(skeleton);
+        // The stepped skeleton's (the last) handle lends player 1 its projectile textures, as
+        // `mountMatchStage` borrows them; it outlives every drawn frame.
+        if (index === SKELETONS - 1) {
+          const projectileTextures = new Map(
+            Object.entries(character.presentation.projectiles).flatMap(([move, id]) => {
+              const texture = textures.textures[id];
+              return texture ? [[move, texture] as const] : [];
+            }),
+          );
+          // After the skeletons: the projectile is drawn over the fighters.
+          renderer.register(createProjectileRenderable([projectileTextures]));
+        }
       }
       applyPoses(skeletons.current, latest.current);
-      const unsubscribe = renderer.onFrame(() => renderer.render(latest.current.state));
+      const unsubscribe = renderer.onFrame((elapsedMs) => {
+        effects.advance(elapsedMs);
+        const played = pending.current;
+        pending.current = [];
+        if (played.length > 0) {
+          // A new timeline each time: stepping back onto the frame plays it again.
+          effects.clear();
+          audio.clear();
+          audio.play(played);
+        }
+        renderer.render(latest.current.state, { events: played });
+      });
       destroy = () => {
         unsubscribe();
         renderer.destroy();
@@ -557,6 +636,7 @@ function PoseCanvas({
     return () => {
       disposed = true;
       skeletons.current = [];
+      audio.dispose();
       destroy();
     };
   }, [character]);

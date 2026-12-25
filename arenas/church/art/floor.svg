@@ -1,0 +1,19 @@
+<!-- Stone floor strip, 1080x100 world units; its top edge is the ground line. Three courses of
+     slabs, deeper towards the viewer. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="200" viewBox="0 0 1080 100">
+  <defs>
+    <pattern id="a" width="120" height="20" patternUnits="userSpaceOnUse">
+      <rect width="60" height="20" fill="#3a3540"/><rect x="60" width="60" height="20" fill="#343039"/>
+    </pattern>
+    <pattern id="b" width="160" height="30" patternUnits="userSpaceOnUse" x="40">
+      <rect width="80" height="30" fill="#3a3540"/><rect x="80" width="80" height="30" fill="#343039"/>
+    </pattern>
+    <pattern id="c" width="240" height="50" patternUnits="userSpaceOnUse">
+      <rect width="120" height="50" fill="#3a3540"/><rect x="120" width="120" height="50" fill="#343039"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="20" fill="url(#a)"/>
+  <rect y="20" width="1080" height="30" fill="url(#b)"/>
+  <rect y="50" width="1080" height="50" fill="url(#c)"/>
+  <rect width="1080" height="3" fill="#4a4452"/>
+</svg>

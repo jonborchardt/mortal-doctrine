@@ -1,0 +1,107 @@
+<!-- Pelvis, crouching: the skirt bunched up over the knees, wider than pelvis.svg. The crouch
+     clips shorten it along +x (the bone's scale), so its folds are drawn stretched. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="112" viewBox="0 -28 84 56">
+  <defs>
+    <path id="s0" d="M0,-21 L0,21 C12,27 30,28 46,26 C60,25 72,24 80,22 L82,20 Q84,10 82,0 Q84,-10 82,-20 L80,-22 C72,-24 60,-25 46,-26 C30,-28 12,-27 0,-21Z"/>
+    <clipPath id="c0"><use href="#s0"/></clipPath>
+  </defs>
+  <use href="#s0" fill="#6b2f6f"/>
+  <g clip-path="url(#c0)">
+    <path d="M0,-28 L84,-28 L84,-17.36 C60,-16.8 30,-20.16 0,-18.48Z" fill="#8a4a8e"/>
+    <path d="M0,28 L84,28 L84,14 C60,14.56 30,17.36 0,15.680000000000001Z" fill="#4e2152"/>
+    <path d="M2,-25.2 C30,-26.88 56,-22.400000000000002 70,-21.28" fill="none" stroke="#a868ab" stroke-width="0.5" stroke-linecap="round"/>
+    <path d="M8,-18.05 Q39.08,-17.38 70,-14.24" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M8.5,-17.55 Q39.58,-16.88 70.5,-13.74" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M11,-11.75 Q37.45,-9.44 64,-9.26" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M11.5,-11.25 Q37.95,-8.94 64.5,-8.76" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M14,-5.44 Q42.02,-5.98 70,-4.29" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M14.5,-4.94 Q42.52,-5.48 70.5,-3.79" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M8,0.87 Q36,1.9 64,0.69" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M8.5,1.37 Q36.5,2.4 64.5,1.19" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M11,7.18 Q40.47,5.24 70,5.66" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M11.5,7.68 Q40.97,5.74 70.5,6.16" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M14,13.49 Q39.06,13.07 64,10.64" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M14.5,13.99 Q39.56,13.57 64.5,11.14" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M8,19.8 Q38.92,16.47 70,15.61" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M8.5,20.3 Q39.42,16.97 70.5,16.11" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M12,-19.6 Q8.12,-2.32 15,14" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M12.5,-19.1 Q8.62,-1.82 15.5,14.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M22,-15.6 Q19.24,-1.82 25,11" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M22.5,-15.1 Q19.74,-1.32 25.5,11.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M32,-19.6 Q29.08,-5.32 35,8" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M32.5,-19.1 Q29.58,-4.82 35.5,8.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M42,-15.6 Q38.76,-0.32 45,14" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M42.5,-15.1 Q39.26,0.18 45.5,14.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M52,-19.6 Q48.6,-3.82 55,11" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M52.5,-19.1 Q49.1,-3.32 55.5,11.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M62,-15.6 Q59.72,-3.32 65,8" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M62.5,-15.1 Q60.22,-2.82 65.5,8.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M0,-14 L24,-12.88 L25,-8.4 L0,-8.4Z" fill="#a5323a"/>
+    <path d="M0,-7.840000000000001 L19,-7.28 L20,-2.8000000000000003 L0,-2.8000000000000003Z" fill="#74212a"/>
+    <line x1="0" y1="-14" x2="24" y2="-12.88" stroke="#d4a73a" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="24" y1="-12.6" x2="26.2" y2="-12.6" stroke="#d4a73a" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="24" y1="-11.7" x2="26.2" y2="-11.7" stroke="#d4a73a" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="24" y1="-10.8" x2="26.2" y2="-10.8" stroke="#d4a73a" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="24" y1="-9.9" x2="26.2" y2="-9.9" stroke="#d4a73a" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="19.2" y1="-7" x2="21.2" y2="-7" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="19.2" y1="-6.1" x2="21.2" y2="-6.1" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="19.2" y1="-5.2" x2="21.2" y2="-5.2" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="19.2" y1="-4.3" x2="21.2" y2="-4.3" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <path d="M28.9,-22.4 L30,-23.5 L31.1,-22.4 L30,-21.3Z" fill="#d4a73a"/>
+    <path d="M29.6,-22.4 L30,-22.8 L30.4,-22.4 L30,-22Z" fill="#f6e08a"/>
+    <path d="M33.9,-21.9 L35,-23 L36.1,-21.9 L35,-20.8Z" fill="#d4a73a"/>
+    <path d="M34.6,-21.9 L35,-22.3 L35.4,-21.9 L35,-21.5Z" fill="#f6e08a"/>
+    <path d="M38.9,-21.4 L40,-22.5 L41.1,-21.4 L40,-20.3Z" fill="#d4a73a"/>
+    <path d="M39.6,-21.4 L40,-21.8 L40.4,-21.4 L40,-21Z" fill="#f6e08a"/>
+    <path d="M43.9,-20.9 L45,-22 L46.1,-20.9 L45,-19.8Z" fill="#d4a73a"/>
+    <path d="M44.6,-20.9 L45,-21.3 L45.4,-20.9 L45,-20.5Z" fill="#f6e08a"/>
+    <path d="M48.9,-20.4 L50,-21.5 L51.1,-20.4 L50,-19.3Z" fill="#d4a73a"/>
+    <path d="M49.6,-20.4 L50,-20.8 L50.4,-20.4 L50,-20Z" fill="#f6e08a"/>
+    <path d="M53.9,-19.9 L55,-21 L56.1,-19.9 L55,-18.8Z" fill="#d4a73a"/>
+    <path d="M54.6,-19.9 L55,-20.3 L55.4,-19.9 L55,-19.5Z" fill="#f6e08a"/>
+    <path d="M58.9,-19.4 L60,-20.5 L61.1,-19.4 L60,-18.3Z" fill="#d4a73a"/>
+    <path d="M59.6,-19.4 L60,-19.8 L60.4,-19.4 L60,-19Z" fill="#f6e08a"/>
+    <path d="M63.9,-18.9 L65,-20 L66.1,-18.9 L65,-17.8Z" fill="#d4a73a"/>
+    <path d="M64.6,-18.9 L65,-19.3 L65.4,-18.9 L65,-18.5Z" fill="#f6e08a"/>
+    <rect x="70" y="-28" width="6" height="56" fill="#d4a73a"/>
+    <line x1="70" y1="-28" x2="70" y2="28" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="76" y1="-28" x2="76" y2="28" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="71.8" y1="-28" x2="71.8" y2="28" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M71.5,-28 L74.5,-26.5 L71.5,-25 L74.5,-23.5 L71.5,-22 L74.5,-20.5 L71.5,-19 L74.5,-17.5 L71.5,-16 L74.5,-14.5 L71.5,-13 L74.5,-11.5 L71.5,-10 L74.5,-8.5 L71.5,-7 L74.5,-5.5 L71.5,-4 L74.5,-2.5 L71.5,-1 L74.5,0.5 L71.5,2 L74.5,3.5 L71.5,5 L74.5,6.5 L71.5,8 L74.5,9.5 L71.5,11 L74.5,12.5 L71.5,14 L74.5,15.5 L71.5,17 L74.5,18.5 L71.5,20 L74.5,21.5 L71.5,23 L74.5,24.5 L71.5,26 L74.5,27.5 L71.5,29" fill="none" stroke="#9a7420" stroke-width="0.35" stroke-linecap="round"/>
+    <circle cx="73" cy="-26" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="-22" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="-18" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="-14" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="-10" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="-6" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="-2" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="2" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="6" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="10" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="14" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="18" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="22" r="0.5" fill="#a5323a"/>
+    <circle cx="73" cy="26" r="0.5" fill="#a5323a"/>
+    <path d="M77.5,-28 L84,-28 L84,28 L77.5,28Z" fill="#f7f4ee"/>
+    <line x1="77.5" y1="-28" x2="77.5" y2="28" stroke="#cdbd93" stroke-width="0.5" stroke-linecap="round"/>
+    <line x1="78.6" y1="-26.5" x2="81.4" y2="-26.5" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-23.3" x2="81.4" y2="-23.3" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-20.1" x2="81.4" y2="-20.1" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-16.9" x2="81.4" y2="-16.9" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-13.7" x2="81.4" y2="-13.7" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-10.5" x2="81.4" y2="-10.5" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-7.3" x2="81.4" y2="-7.3" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-4.1" x2="81.4" y2="-4.1" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="-0.9" x2="81.4" y2="-0.9" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="2.3" x2="81.4" y2="2.3" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="5.5" x2="81.4" y2="5.5" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="8.7" x2="81.4" y2="8.7" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="11.9" x2="81.4" y2="11.9" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="15.1" x2="81.4" y2="15.1" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="18.3" x2="81.4" y2="18.3" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="21.5" x2="81.4" y2="21.5" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="78.6" y1="24.7" x2="81.4" y2="24.7" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s0" fill="none" stroke="#2a1a2e" stroke-width="1.4" stroke-linejoin="round"/>
+</svg>
