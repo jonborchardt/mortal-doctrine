@@ -340,9 +340,11 @@ character definition carries no constraints or meshes, so the poses are forward 
     face: the face of the trance is worn only inside the four trance moves and from frame 17 of
     `enter-trance`, and pops back when the move ends. The gold flash on `enter-trance` marks the
     start of a trance, not that one is running: an effect does not follow the fighter or the
-    trance's timer. Ticket #599.
-  - **The whirl count (0 to 3).** Nothing on the standing fighter shows it; the Sandbox's
-    named-state readout does. The marks (Effects and sounds) name a kind of move, a "building
+    trance's timer. Since #599 the HUD shows a running trance with its seconds left, and the
+    clip table can pick the neutral clips by the trance (`clips.neutral`); authoring those
+    clips is M4.13.
+  - **The whirl count (0 to 3).** Nothing on the standing fighter shows it; the HUD shows it
+    as pips (#599), and the Sandbox's named-state readout as a number. The marks (Effects and sounds) name a kind of move, a "building
     move" and a "follow-up", not a count: the build mark also shows when the counter is already
     at 3, and `reel`'s gain (its first hit group only, on hit) has no mark, because a mapping
     cannot single out one hit group. Ticket #664.

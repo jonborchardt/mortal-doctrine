@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Renderable } from '@mortal-doctrine/renderer';
-import { hudStep, type HudMemory, type HudView } from './hud-model';
+import { hudStep, type HudMemory, type HudState, type HudView } from './hud-model';
 import { matchHud, type MatchHudView } from './match-hud';
 
 // Screen-space layout in logical pixels: a 60 px margin at each side and a 40 px gap around the
@@ -8,8 +8,12 @@ import { matchHud, type MatchHudView } from './match-hud';
 const MARGIN = 60;
 const BAR = { gap: 20, y: 20, height: 18 } as const;
 // Each resource a thin outlined bar, half the health bar's length, in rows under it, with its id
-// beside its inner end; the combo readout moves down one row per resource.
+// beside its inner end; the combo readout moves down one row per resource and per named-state
+// row (see `STATE`).
 const RESOURCE = { y: 44, height: 6, row: 12, labelGap: 6 } as const;
+// Each named state on its own row under the resources, from the bar's outer end: a counter as
+// square pips with its id beside them, a mode (and a counter of more than `maxPips`) as text.
+const STATE = { pip: 6, step: 9, maxPips: 10 } as const;
 const COMBO_Y = 48;
 // The match part (M4.04): each name above its bar's outer end, the timer in the gap between the
 // bars, the round-win markers under each bar's inner end and the announcement centred.
@@ -51,6 +55,16 @@ const COMBO_STYLE = {
   stroke: { color: COLOURS.back, width: 4 },
 } as const;
 
+/**
+ * A named state's text: a mode's id and value name, with its whole seconds left while timed; a
+ * counter's id beside its pips, or `<id> <value>/<max>` when it has none.
+ */
+function stateText(entry: HudState, pips: boolean): string {
+  if (entry.kind === 'counter') return pips ? entry.id : `${entry.id} ${entry.value}/${entry.max}`;
+  const seconds = entry.framesLeft === undefined ? '' : ` ${Math.ceil(entry.framesLeft / 60)}`;
+  return `${entry.id} ${entry.value}${seconds}`;
+}
+
 export interface Hud extends Renderable {
   /** What the last `update` showed (the test hook); `undefined` before the first. */
   readonly view: HudView | undefined;
@@ -62,8 +76,10 @@ export interface Hud extends Renderable {
  * The combat HUD on the `overlay` layer, in screen space (it ignores `frame.view`): both health
  * bars with their trailing segment, each player's resources as thin outlined bars under its
  * health bar (filled `amount / max` from the outer end, labelled with the resource id at the inner
- * end) and each attacker's combo readout below them, from the drawn snapshot and events through
- * `hudStep`; with `names` (player 1's, player 2's), each name above its bar; with a `match` slice
+ * end), its named state in rows under those (a counter as pips, a mode as its value's name, a
+ * timed mode with its whole seconds left) and each attacker's combo readout below them, from the
+ * drawn snapshot and events through `hudStep`; with `names` (player 1's, player 2's), each name
+ * above its bar; with a `match` slice
  * (`matchHud`), the round timer between the bars, the round-win markers under each bar's inner
  * end and the announcement centred on the stage, the timer and the announcement each on a dark
  * plate. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
@@ -109,16 +125,17 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
     container.addChild(plates, timer, announcement);
     return { plates, timer, announcement };
   };
-  // Resource labels per player, created on first need (after the combo readouts) and reused.
-  const labels: Text[][] = [[], []];
-  const labelOf = (player: number, index: number): Text => {
-    const own = labels[player]!;
+  // Resource and named-state texts per player, created on first need (after the combo readouts)
+  // and reused.
+  const texts: Record<'resource' | 'state', Text[][]> = { resource: [[], []], state: [[], []] };
+  const textOf = (kind: 'resource' | 'state', player: number, index: number): Text => {
+    const own = texts[kind][player]!;
     const existing = own[index];
     if (existing) return existing;
     const text = new Text({
       text: '',
       style: LABEL_STYLE,
-      label: `resource-p${player + 1}-${index}`,
+      label: `${kind}-p${player + 1}-${index}`,
     });
     text.anchor.set(player === 0 ? 0 : 1, 0.5);
     own[index] = text;
@@ -141,7 +158,7 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
       if (container.destroyed) return;
       ({ memory, view } = hudStep(memory, state, events));
       bars.clear();
-      view.forEach(({ health, trail, combo, resources }, player) => {
+      view.forEach(({ health, trail, combo, resources, state: named }, player) => {
         const outer = outers[player]!;
         // From the outer end inward.
         const rect = (
@@ -166,7 +183,7 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
           );
           // The light frame outlines the track, so an empty gauge still shows its extent.
           rect(1, length, y, RESOURCE.height).stroke({ width: 1, color: COLOURS.frame });
-          const label = labelOf(player, index);
+          const label = textOf('resource', player, index);
           label.text = id;
           label.visible = true;
           const inner = player === 0 ? outer + length : outer - length;
@@ -175,9 +192,38 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
             y + RESOURCE.height / 2,
           );
         });
-        for (const unused of labels[player]!.slice(resources.length)) unused.visible = false;
+        for (const unused of texts.resource[player]!.slice(resources.length))
+          unused.visible = false;
+        const inward = player === 0 ? 1 : -1;
+        named.forEach((entry, index) => {
+          const y = RESOURCE.y + (resources.length + index) * RESOURCE.row;
+          const label = textOf('state', player, index);
+          label.visible = true;
+          // Pips only for a small range, so data never asks for unbounded drawing.
+          const [pips, lit] =
+            entry.kind === 'counter' && entry.max - entry.min <= STATE.maxPips
+              ? [entry.max - entry.min, entry.value - entry.min]
+              : [0, 0];
+          // A rectangle is given by its left edge: player 2's pips run leftward from the outer
+          // end, so each starts one pip width further left.
+          const left = player === 0 ? 0 : STATE.pip;
+          for (let pip = 0; pip < pips; pip++) {
+            // Lit like health, unlit like the bar's back, each outlined in the frame colour.
+            bars
+              .rect(outer + inward * pip * STATE.step - left, y, STATE.pip, STATE.pip)
+              .fill(pip < lit ? COLOURS.health : COLOURS.back)
+              .stroke({ width: 1, color: COLOURS.frame });
+          }
+          label.text = stateText(entry, pips > 0);
+          // Beside the last pip's far edge (the pips' steps less the gap after the last one), or
+          // at the outer end without pips.
+          const offset =
+            pips > 0 ? pips * STATE.step - (STATE.step - STATE.pip) + RESOURCE.labelGap : 0;
+          label.position.set(outer + inward * offset, y + STATE.pip / 2);
+        });
+        for (const unused of texts.state[player]!.slice(named.length)) unused.visible = false;
         const text = combos[player]!;
-        text.y = COMBO_Y + resources.length * RESOURCE.row;
+        text.y = COMBO_Y + (resources.length + named.length) * RESOURCE.row;
         text.visible = combo !== null;
         // Labelled with the attacker, so the readout says whose combo it is.
         if (combo)

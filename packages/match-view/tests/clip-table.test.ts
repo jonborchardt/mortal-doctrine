@@ -1,8 +1,8 @@
 // The public pose mapping and coverage check over a clip table that is not the placeholder's:
 // its own move id and its own clips, each of a different length; the match clips (M4.04) too.
 import { defineClip, key, loadClip, sample, type Clip } from '@mortal-doctrine/animation';
-import type { CombatAction, Move } from '@mortal-doctrine/combat';
-import { CHAIN_LIGHT, MOVE_SET_THROW } from '@mortal-doctrine/combat/testing';
+import type { CombatAction, FighterCombatData, Move } from '@mortal-doctrine/combat';
+import { CHAIN_LIGHT, MOVE_SET_STATE, MOVE_SET_THROW } from '@mortal-doctrine/combat/testing';
 import { createInitialState, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { clipCoverage, clipFor, poseFor, type ClipTable } from '../src/index';
@@ -49,6 +49,7 @@ const without = (...keys: string[]): ClipTable =>
   ) as unknown as ClipTable;
 
 const INITIAL = createInitialState();
+const RULES = { roundsToWin: 2, introFrames: 30, roundEndFrames: 40 };
 const STANCES = {
   standing: { grounded: true, crouching: false },
   crouching: { grounded: true, crouching: true },
@@ -208,8 +209,116 @@ describe('clipFor', () => {
   });
 });
 
+describe('clipFor with neutral clips per mode value (#599)', () => {
+  /** `TABLE` with its own neutral clips while the mode `stance` is at `fury`. */
+  const BY_STANCE: ClipTable = {
+    ...TABLE,
+    neutral: {
+      state: 'stance',
+      values: {
+        fury: {
+          idle: clip('fury-idle', 6),
+          walk: clip('fury-walk', 5),
+          crouch: clip('fury-crouch', 8),
+          air: clip('fury-air', 9),
+        },
+      },
+    },
+  };
+  /** `state` with player 1's combat data declaring `named` and its values `values`. */
+  const withState = (
+    state: SimulationState,
+    values: Record<string, number> | undefined,
+    named: FighterCombatData['state'] = MOVE_SET_STATE,
+  ): SimulationState => {
+    const [c0, c1] = state.combat;
+    const data = { ...c1.data, state: named };
+    return { ...state, combat: [c0, { ...c1, data, ...(values && { state: values }) }] };
+  };
+  const FURY = { marked: 0, streak: 0, stance: 1 };
+  const CALM = { marked: 0, streak: 0, stance: 0 };
+  const by = (table: ClipTable, state: SimulationState) => {
+    const { clip: found, frame } = clipFor(table, state, 1);
+    return [found.id, frame];
+  };
+  const walking = { ...posed(NEUTRAL, 'standing', { vx: -400 }), frame: 16 };
+
+  it("shows a neutral fighter in the listed value's clips, sampled as the plain ones", () => {
+    expect(by(BY_STANCE, withState(posed(NEUTRAL, 'standing'), FURY))).toEqual(['fury-idle', 0]);
+    // The walk clip on the simulation frame modulo its own duration (5), held during hitstop.
+    expect(by(BY_STANCE, withState(walking, FURY))).toEqual(['fury-walk', 1]);
+    const [c0, c1] = withState(walking, FURY).combat;
+    expect(by(BY_STANCE, { ...walking, combat: [c0, { ...c1, hitstop: 3 }] })).toEqual([
+      'fury-walk',
+      0,
+    ]);
+    expect(by(BY_STANCE, withState(posed(NEUTRAL, 'crouching'), FURY))).toEqual(['fury-crouch', 0]);
+    expect(by(BY_STANCE, withState(posed(NEUTRAL, 'airborne'), FURY))).toEqual(['fury-air', 9]);
+    // The other player, whose data has no such state, keeps the plain clips.
+    expect(clipFor(BY_STANCE, withState(posed(NEUTRAL, 'standing'), FURY), 0).clip.id).toBe(
+      'my-idle',
+    );
+  });
+
+  it('uses the plain clips for an unlisted value, no neutral entry, or no such mode', () => {
+    expect(by(BY_STANCE, withState(posed(NEUTRAL, 'standing'), CALM))).toEqual(['my-idle', 0]);
+    expect(by(BY_STANCE, withState(walking, CALM))).toEqual(['my-walk', 2]);
+    expect(by(TABLE, withState(posed(NEUTRAL, 'standing'), FURY))).toEqual(['my-idle', 0]);
+    // The fighter's data lacks the state, or has it as a counter.
+    expect(by(BY_STANCE, posed(NEUTRAL, 'airborne'))).toEqual(['my-air', 19]);
+    const counter = [{ kind: 'counter', id: 'stance', min: 0, max: 3, start: 0 }] as const;
+    expect(by(BY_STANCE, withState(posed(NEUTRAL, 'crouching'), { stance: 1 }, counter))).toEqual([
+      'my-crouch',
+      0,
+    ]);
+    // A value name that is an inherited property name is not a listed value.
+    const odd = [{ kind: 'mode', id: 'stance', values: ['constructor', 'fury'] }] as const;
+    expect(by(BY_STANCE, withState(posed(NEUTRAL, 'standing'), { stance: 0 }, odd))).toEqual([
+      'my-idle',
+      0,
+    ]);
+    expect(by(BY_STANCE, withState(posed(NEUTRAL, 'standing'), { stance: 1 }, odd))).toEqual([
+      'fury-idle',
+      0,
+    ]);
+  });
+
+  it('leaves moves, stuns, the guard and the match phases unchanged', () => {
+    /** `state` with player 2 in the proximity guard. */
+    const guarding = (state: SimulationState): SimulationState => ({
+      ...state,
+      combat: [state.combat[0], { ...state.combat[1], guarding: true }],
+    });
+    const cases: SimulationState[] = [
+      posed(move('poke', 5), 'standing'),
+      posed(stun('hitstun', 4), 'crouching'),
+      posed(stun('landing', 4), 'standing'),
+      posed(stun('down', 0), 'standing'),
+      posed({ kind: 'throw', move: 'test-throw', frame: 3 }, 'standing'),
+      guarding(posed(NEUTRAL, 'standing')),
+      { ...posed(NEUTRAL, 'standing'), match: createInitialState({ match: RULES }).match! },
+      {
+        ...posed(NEUTRAL, 'standing'),
+        match: {
+          ...createInitialState({ match: RULES }).match!,
+          phase: 'round-end',
+          elapsed: 4,
+          roundWinner: 1,
+        },
+      },
+    ];
+    for (const state of cases) {
+      const fury = withState(state, FURY);
+      expect(by(BY_STANCE, fury)).toEqual(by(TABLE, fury));
+      expect(by(BY_STANCE, fury)[0]).not.toMatch(/^fury-/);
+    }
+    expect(poseFor(BY_STANCE, withState(walking, FURY), 1)).toEqual(
+      sample(BY_STANCE.neutral!.values.fury!.walk, 1),
+    );
+  });
+});
+
 describe('clipFor in a match (M4.04)', () => {
-  const RULES = { roundsToWin: 2, introFrames: 30, roundEndFrames: 40 };
   const MATCH = createInitialState({ match: RULES }).match!;
   /** `posed` with a match slice patched by `match`, and `ko` on player 1 when asked. */
   const inMatch = (state: SimulationState, match: object, ko = false): SimulationState => ({
