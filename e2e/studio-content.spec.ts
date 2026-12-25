@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const MANIFESTS = [
   ['the Training Hall', '/content/arena-training-hall/manifest.json'],
+  ['the church', '/content/arena-church/manifest.json'],
   ['the mannequin', '/content/character-mannequin/manifest.json'],
 ] as const;
 

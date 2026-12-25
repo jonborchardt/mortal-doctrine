@@ -57,7 +57,8 @@ export function clipEntries(table: ClipTable): ClipEntry[] {
     ...group('hitstun', Object.entries(hitstun)),
     ...group('blockstun', Object.entries(blockstun)),
     ...group('throws', throws),
-    ...Object.entries(single).map(([id, clip]) => clipEntry(id, clip)),
+    // The match clips are optional in the type; a loaded character has them all.
+    ...Object.entries(single).flatMap(([id, clip]) => (clip ? [clipEntry(id, clip)] : [])),
   ];
 }
 
