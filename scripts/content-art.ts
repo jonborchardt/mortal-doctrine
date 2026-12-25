@@ -5,8 +5,8 @@
 //
 // Usage: node scripts/content-art.ts <package folder>   e.g. characters/<id>
 // (needs Playwright's Chromium: pnpm exec playwright install chromium)
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 /** One manifest texture: its SVG source and output PNG, or both `null` when committed by hand. */
 export interface PlannedTexture {
@@ -20,7 +20,17 @@ type PartList = Record<string, { source: string | null; flip?: boolean }>;
 
 function readJson(path: string): unknown {
   if (!existsSync(path)) throw new Error(`Missing ${path}`);
-  return JSON.parse(readFileSync(path, 'utf8'));
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    throw new Error(`Invalid JSON in ${path}: ${(error as Error).message}`, { cause: error });
+  }
+}
+
+/** Writes one PNG, creating its parent folders first. */
+export function writeTexture(output: string, png: Uint8Array): void {
+  mkdirSync(dirname(output), { recursive: true });
+  writeFileSync(output, png);
 }
 
 /**
@@ -41,6 +51,9 @@ export function planContentArt(packageDir: string): PlannedTexture[] {
     const part = parts[id];
     if (part === undefined) {
       throw new Error(`Texture "${id}" of ${manifestPath} has no entry in ${partsPath}`);
+    }
+    if (typeof part.source !== 'string' && part.source !== null) {
+      throw new Error(`Texture "${id}" in ${partsPath}: source must be a file name or null`);
     }
     if (part.source === null) {
       plan.push({ id, source: null, output: null, flip: false });
@@ -84,7 +97,7 @@ if (import.meta.main) {
       const drawn = flip ? svg.replace('<svg ', '<svg style="transform:scaleY(-1)" ') : svg;
       await page.setContent(`<body style="margin:0">${drawn}</body>`);
       const png = await page.locator('svg').screenshot({ omitBackground: true, type: 'png' });
-      writeFileSync(output, png);
+      writeTexture(output, png);
       console.log(`${source} -> ${output}`);
     }
   } finally {

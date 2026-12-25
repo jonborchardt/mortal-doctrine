@@ -56,8 +56,10 @@ The script writes each PNG at `assets/<path>` for the path the manifest gives th
 rendered by Chromium at device scale 1 on a transparent background. Before it starts the browser
 it checks the package and stops, writing nothing, on a manifest texture with no part-list entry or
 a part-list entry whose SVG does not exist (missing source), on a part-list id not in the
-manifest or an SVG in `art/` no entry uses (unlisted source), and on a missing
-`assets/manifest.json` or `art/parts.json`; each error names the texture id or file.
+manifest or an SVG in `art/` no entry uses (unlisted source), on a part-list entry whose `source`
+is not a file name or `null`, on a missing `assets/manifest.json` or `art/parts.json`, and on
+invalid JSON in either (`Invalid JSON in <path>: <message>`); each error names the texture id or
+file. It creates any missing output folder before writing a PNG.
 `scripts/content-art.test.ts` checks each committed mannequin PNG has the size its source
 declares. No build or CI step runs the script: both apps serve the package's files at
 `/content/character-<id>/` or `/content/arena-<id>/` (M3.06). The Studio skeleton fixture
