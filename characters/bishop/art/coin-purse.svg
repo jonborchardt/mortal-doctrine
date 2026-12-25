@@ -1,6 +1,6 @@
 <!-- The coin purse of `collection`, his projectile: a plain russet leather bag, tied at the neck
-     with a cord, two plain gold coins showing at its mouth, flying toward +x with a short tumble
-     line behind it. No symbol, lettering or figure. Centred on the origin, as wide as the
+     with a cord, two plain gold coins showing at its mouth, a dark outline and a pale outer rim,
+     flying toward +x with a short tumble line behind it. No symbol, lettering or figure. Centred on the origin, as wide as the
      projectile's 30-unit hitbox. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="-15 -15 30 30">
   <!-- tumble lines, behind the bag -->
@@ -10,6 +10,12 @@
     <path d="M-10,4 C-12,3.5 -13.2,3 -14.2,2" stroke="#f6e08a"/>
     <path d="M-10,8 C-12,8 -13,7.6 -14,7" stroke="#f6e08a"/>
   </g>
+  <!-- a pale outer rim round the dark outline, so the purse keeps 3:1 against dark and light
+       backgrounds alike -->
+  <circle cx="-2.2" cy="-10.4" r="4.1" fill="#faf0c8"/>
+  <circle cx="2.6" cy="-11.2" r="4.1" fill="#faf0c8"/>
+  <path d="M-4.6,-7.4 C-6,-5.6 -11.6,-1.4 -11.6,5.2 C-11.6,11 -6.4,13.8 0,13.8 C6.4,13.8 11.6,11 11.6,5.2 C11.6,-1.4 6,-5.6 4.6,-7.4 Z" fill="#faf0c8" stroke="#faf0c8" stroke-width="3.8" stroke-linejoin="round"/>
+  <path d="M-5.4,-8.4 L5.4,-8.4 L4.4,-5.6 L-4.4,-5.6 Z" fill="#faf0c8" stroke="#faf0c8" stroke-width="2.8" stroke-linejoin="round"/>
   <!-- coins at the mouth -->
   <circle cx="-2.2" cy="-10.4" r="3.2" fill="#2a1a2e"/>
   <circle cx="-2.2" cy="-10.4" r="2.5" fill="#d4a73a"/>
