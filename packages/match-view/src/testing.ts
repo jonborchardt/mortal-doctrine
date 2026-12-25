@@ -100,6 +100,12 @@ export const PLACEHOLDER_CHARACTER = {
         bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } },
       }),
       air: RAISE_STAFF,
+      // The match clips: the staff raised in the intro and overhead in a win, the spine slumped
+      // in a time-out loss, and the knocked-down pose under its own id.
+      intro: swing('intro', 20, -90),
+      win: swing('win', 20, 0),
+      timeOutLoss: defineClip('time-out-loss', 1, { bones: { spine: { rotation: [key(0, 25)] } } }),
+      ko: { ...KNOCKED_DOWN, id: 'ko' },
     },
   },
 } satisfies FullCharacterDefinitionData;

@@ -38,9 +38,10 @@ so it does not change dedupe. It must be a function of the event only. An id tha
 `cues` throws `Cue "<id>" is not defined` when the event is played. A cue may have empty
 `events`: then only `select` plays it.
 
-**Tones.** Until recorded audio exists, the game's sounds are synthesized: `TONES` maps eight
+**Tones.** Until recorded audio exists, the game's sounds are synthesized: `TONES` maps ten
 sound ids (`command-low`, `command-mid`, `command-high`, `jump-voice`, `land-thud`, `wall-sting`,
-`hit-thump`, `block-clack`) to a frequency and a duration, `createToneBuffers(context)` renders
+`hit-thump`, `block-clack`, and `ko-boom` and `round-bell` for the match's `ko` and
+`round-start` cues) to a frequency and a duration, `createToneBuffers(context)` renders
 them as decaying sine tones into buffers for `createAudioPlayer`, and `CORE_CUES` are four cues
 on them (`command`, `jump`, `land`, `wall`), one per movement event type.
 

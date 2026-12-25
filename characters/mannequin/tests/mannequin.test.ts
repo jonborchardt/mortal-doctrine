@@ -92,6 +92,23 @@ describe('mannequin definition', () => {
   });
 });
 
+describe('mannequin match clips (M4.04)', () => {
+  it('has the intro, win, time-out loss and KO clips, loaded', () => {
+    const { clips } = MANNEQUIN.presentation;
+    expect([clips.intro.id, clips.win.id, clips.timeOutLoss.id, clips.ko.id]).toEqual([
+      'intro',
+      'win',
+      'time-out-loss',
+      'ko',
+    ]);
+    for (const key of ['intro', 'win', 'timeOutLoss', 'ko'] as const) {
+      expect(LOADED.clips[key]?.id, key).toBe(clips[key].id);
+    }
+    expect(clipCoverage([], LOADED.clips)).toEqual([]);
+    expect(LOADED.name).toBe('Mannequin');
+  });
+});
+
 describe('mannequin assets', () => {
   const textures = parseTextureManifest(
     JSON.parse(readFileSync(manifestUrl, 'utf8')),

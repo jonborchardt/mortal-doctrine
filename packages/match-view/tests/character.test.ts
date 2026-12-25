@@ -34,7 +34,12 @@ interface MutableDefinition {
   presentation: {
     [key: string]: unknown;
     rig: { bones: { id: string }[] };
-    clips: { moves: Record<string, Clip>; throws: Record<string, Clip>; walk: Clip };
+    clips: {
+      [key: string]: unknown;
+      moves: Record<string, Clip>;
+      throws: Record<string, Clip>;
+      walk: Clip;
+    };
   };
 }
 
@@ -129,6 +134,24 @@ describe('loadCharacter rejects', () => {
     );
     expect(thrown).toContain(
       `character.presentation.clips.throws.${throwId}: No throw clip for move "${throwId}"`,
+    );
+  });
+
+  it('a definition without the match clips, under character.presentation.clips.<key>', () => {
+    const definition = broken((copy) => {
+      for (const key of ['intro', 'win', 'timeOutLoss', 'ko']) delete copy.presentation.clips[key];
+    });
+    expect(() => loadCharacter(definition)).toThrow(
+      'Invalid character definition: character.presentation.clips.intro: No match clip "intro"; ' +
+        'character.presentation.clips.win: No match clip "win"; ' +
+        'character.presentation.clips.timeOutLoss: No match clip "timeOutLoss"; ' +
+        'character.presentation.clips.ko: No match clip "ko"',
+    );
+    const noKo = broken((copy) => {
+      delete copy.presentation.clips.ko;
+    });
+    expect(() => loadCharacter(noKo)).toThrow(
+      'Invalid character definition: character.presentation.clips.ko: No match clip "ko"',
     );
   });
 
@@ -385,6 +408,13 @@ describe('sessionOptions', () => {
   it("gives each loaded character its definition's id", () => {
     expect(LOADED.id).toBe(PLACEHOLDER_CHARACTER.id);
     expect(withCommands((commands) => commands).id).toBe('other');
+  });
+
+  it("gives each loaded character its definition's display name (M4.04)", () => {
+    expect(LOADED.name).toBe(PLACEHOLDER_CHARACTER.name);
+    const renamed = loadCharacter({ ...PLACEHOLDER_CHARACTER, name: 'Second Name' });
+    expect(renamed.name).toBe('Second Name');
+    expect(renamed.id).toBe(LOADED.id);
   });
 });
 

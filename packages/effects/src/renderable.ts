@@ -5,6 +5,7 @@ import {
   type Renderable,
   type View,
 } from '@mortal-doctrine/renderer';
+import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 import {
   parseEffectDefinitions,
   parseEffectMapping,
@@ -61,11 +62,10 @@ interface Effect {
 }
 
 /**
- * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter (a `hit` or `block` at its contact point, a `projectile-spawn`
- * where the projectile appears). Effects age only by
- * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
- * definitions or mapping.
+ * Spawns placeholder effects for the mapped (or `select`ed) events of each drawn frame, once
+ * per event identity, at its anchor: a hit's or block's contact point, a projectile's spawn
+ * point, its fighter, or the fighters' midpoint. Effects age only by `advance`. Mount it with
+ * `ArenaRenderer.register`. Throws naming the field for invalid definitions or mapping.
  */
 export function createEffectsRenderable(options: EffectsRenderableOptions): EffectsRenderable {
   const definitions = parseEffectDefinitions(options.definitions);
@@ -142,11 +142,7 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       const occurrences = new Map<string, number>();
       for (const event of events) {
         const target = options.select?.(event) ?? mapping[event.type];
-        // `hit` and `block` anchor to their contact point and a `projectile-spawn` to its own
-        // `x`/`y`; any other event to its `player`'s fighter, and without a `player` it spawns
-        // nothing.
-        const atContact = event.type === 'hit' || event.type === 'block';
-        if (!target || (!atContact && !('player' in event))) continue;
+        if (!target) continue;
         const fields = event as unknown as Readonly<Record<string, unknown>>;
         const base = JSON.stringify(
           Object.keys(fields)
@@ -158,10 +154,7 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        let anchor: { readonly x: number; readonly y: number };
-        if (atContact) anchor = event.contact;
-        else if (event.type === 'projectile-spawn') anchor = event;
-        else anchor = state.fighters[event.player];
+        const anchor = anchorOf(event, state);
         const definition = byId.get(target.effect);
         if (!definition) throw new Error(`Effect "${target.effect}" is not defined`);
         spawn(
@@ -201,6 +194,19 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       container.destroy({ children: true });
     },
   };
+}
+
+/**
+ * Where an event's effect spawns: a `hit` or `block` at its contact point, a `projectile-spawn`
+ * where the projectile appears, an event with a `player` at that fighter, any other (such as
+ * `round-start`) at the midpoint of the two fighters.
+ */
+function anchorOf(event: SimulationEvent, state: SimulationState): { x: number; y: number } {
+  if (event.type === 'hit' || event.type === 'block') return event.contact;
+  if (event.type === 'projectile-spawn') return event;
+  if ('player' in event) return state.fighters[event.player];
+  const [one, two] = state.fighters;
+  return { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 };
 }
 
 // FNV-1a with a final avalanche, as in `@mortal-doctrine/audio`.

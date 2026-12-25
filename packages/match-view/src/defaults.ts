@@ -23,8 +23,8 @@ import type { MatchStageOptions } from './stage';
 export const SEED = 1_180_199;
 
 /**
- * The core effects: the effects package's plus an orange particle spark for a hit and a pale
- * blue flash for a block.
+ * The core effects: the effects package's plus an orange particle spark for a hit, a pale blue
+ * flash for a block, a red burst for a KO and a large gold flash for a round's start.
  */
 export const EFFECTS: readonly EffectDefinition[] = [
   ...CORE_EFFECTS,
@@ -38,18 +38,39 @@ export const EFFECTS: readonly EffectDefinition[] = [
     distance: 60,
   },
   { id: 'core/block-spark', kind: 'sprite', lifetimeMs: 250, colour: 0x8fd8ff, size: 36 },
+  {
+    id: 'core/ko-burst',
+    kind: 'particles',
+    lifetimeMs: 700,
+    colour: 0xff3b30,
+    size: 12,
+    count: 16,
+    distance: 110,
+  },
+  { id: 'core/round-flash', kind: 'sprite', lifetimeMs: 500, colour: 0xffd84a, size: 120 },
 ];
-/** The core mapping with `hit` and `block` at their contact point as their own sparks. */
+/**
+ * The core mapping with `hit` and `block` at their contact point as their own sparks, `ko` at
+ * the knocked-out fighter's chest and `round-start` (no player) at the midpoint of the fighters,
+ * above their heads.
+ */
 export const EFFECT_MAPPING: EffectMapping = {
   ...CORE_MAPPING,
   hit: { effect: 'core/hit-spark' },
   block: { effect: 'core/block-spark' },
+  ko: { effect: 'core/ko-burst', offset: { x: 0, y: 9000 } },
+  'round-start': { effect: 'core/round-flash', offset: { x: 0, y: 22_000 } },
 };
-/** The audio package's core cues plus a low thump for a hit and a short high clack for a block. */
+/**
+ * The audio package's core cues plus a low thump for a hit, a short high clack for a block, a
+ * long low boom for a KO and a bell for a round's start.
+ */
 export const CUES: readonly CueDefinition[] = [
   ...CORE_CUES,
   { id: 'hit', bus: 'sfx', variations: ['hit-thump'], events: ['hit'] },
   { id: 'block', bus: 'sfx', variations: ['block-clack'], events: ['block'] },
+  { id: 'ko', bus: 'sfx', variations: ['ko-boom'], events: ['ko'] },
+  { id: 'round-start', bus: 'sfx', variations: ['round-bell'], events: ['round-start'] },
 ];
 
 /**

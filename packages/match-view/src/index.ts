@@ -31,6 +31,7 @@ export {
   type HudResource,
   type HudView,
 } from './hud-model';
+export { matchHud, type MatchHudView } from './match-hud';
 export { clipCoverage, clipFor, poseFor, type ClipTable, type StanceClips } from './clip-table';
 export {
   checkCharacterTextures,

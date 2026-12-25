@@ -50,8 +50,9 @@ units: logical pixels at view scale 1).
 **Position.** An effect spawns at the event's `player` fighter position in the snapshot drawn
 with it, plus the mapping's `offset` (sub-units). A combat `hit` or `block` spawns at its
 `contact` point plus the `offset`, whatever the fighters' positions, and a `projectile-spawn` at
-the event's `x`/`y` (where the projectile appears) plus the `offset`. Other events without a
-`player` (`combo`, `combo-end`) spawn nothing.
+the event's `x`/`y` (where the projectile appears) plus the `offset`. A mapped event with neither
+a `player` nor a `contact` (`round-start`, `fight`, `combo`, ...) spawns at the midpoint of the
+two fighters, `((x₀ + x₁) / 2, (y₀ + y₁) / 2)`, plus the `offset`.
 It stays at that world position and follows the view (camera) on every drawn frame. In a
 multi-tick batch, an earlier tick's event uses the latest snapshot position.
 
@@ -92,8 +93,9 @@ renderer.onFrame((elapsedMs) => {
 
 ## Integration points
 
-- **Consumes** `RenderFrame` (`state.fighters[player]`, `events` including the `contact` of `hit`
-  and `block`, `view`) from `@mortal-doctrine/renderer`, and display time from the host.
+- **Consumes** `RenderFrame` (`state.fighters`: the event's `player`, or both for the midpoint;
+  `events` including the `contact` of `hit` and `block`; `view`) from
+  `@mortal-doctrine/renderer`, and display time from the host.
 - **Produces** Pixi display objects in its own container, and the `active` diagnostics.
 - **Used by** the Studio Effects Lab (`/labs/effects`) and `@mortal-doctrine/match-view`,
   through which `apps/game` and the Studio labs draw the match; its core effects build on
@@ -104,3 +106,10 @@ renderer.onFrame((elapsedMs) => {
 `effectDefinitionSchema`; `CORE_EFFECTS` and `CORE_MAPPING` moved to the main entry (`./testing`
 still exports them); an effect mapped or selected for `projectile-spawn` is anchored at the
 event's position instead of the fighter's.
+
+## Testing
+
+`tests/effects.test.ts` covers the definitions and mapping parse, the position rules (a fighter
+plus offset, a `hit` or `block` contact point, a `projectile-spawn` position, and the fighters'
+midpoint for a mapped event with neither a player nor a contact, such as `round-start`), event
+identity, restore and seek, display time and release.

@@ -296,7 +296,9 @@ everything a fighter is built from.
   imports rig, clip or presentation code.
 - `presentation` is the match view's part: `rig` is the authored rig and `clips` the authored
   clips, inline, under the keys of match-view's `ClipTable` (`moves` and `throws` are records
-  keyed by move id; `hitstun` and `blockstun` are `{ standing, crouching }`). Angles are in
+  keyed by move id; `hitstun` and `blockstun` are `{ standing, crouching }`; the single clips
+  are `airStun`, `landing`, `falling`, `down`, `wakeup`, `thrown`, `idle`, `walk`, `crouch`,
+  `air`, and the match clips `intro`, `win`, `timeOutLoss` and `ko`, M4.04). Angles are in
   degrees; the rig and clip loaders convert them once.
 - `presentation` may also carry the character's own look and sound, all optional:
   - `effects`: effect definitions (`@mortal-doctrine/effects`), ids `<character>/<name>`;
@@ -324,7 +326,8 @@ everything a fighter is built from.
 - Loading (`loadCharacter`) rejects an unknown `schemaVersion`, then checks, naming the failing
   path (`character.gameplay.combat.moves.2.command`, `character.presentation.clips.moves.jab`):
   every move's command exists; every move has a clip of its length, and every throw a sequence
-  clip of its length; every clip's bone channels name bones of the rig; own effect and cue ids
+  clip of its length; the four match clips exist (`character.presentation.clips.win`); every
+  clip's bone channels name bones of the rig; own effect and cue ids
   start with `<character>/` and are unique, and cue variations are known sounds
   (`character.presentation.cues.0.variations.1`); the mapping names moves of the definition and
   the character's own effects and cues (`character.presentation.mapping.moves.<move>`,
