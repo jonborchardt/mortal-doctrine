@@ -13,7 +13,6 @@ import type { FrameInputs, InputFrame } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
   createSimulationRunner,
-  DEFAULT_MATCH_RULES,
   deserializeState,
   serializeState,
   step,
@@ -28,17 +27,15 @@ import {
   DOWN,
   inTrance,
   LEFT,
+  MATCH,
   meterOf,
   moveById,
   MOVES,
   needs,
-  OPTIONS,
   RIGHT,
   START,
   whirlOf,
 } from './harness';
-
-const MATCH = { ...OPTIONS, match: DEFAULT_MATCH_RULES };
 
 /** One thing player 0 has to do: the frames of both players, written facing right. */
 interface Task {
@@ -115,15 +112,16 @@ function direct(): FrameInputs[] {
       const open = TASKS.filter(({ move }) => !started.has(move));
       const task = open.find(({ trance }) => trance === undefined || trance === on) ?? open[0];
       const enter = START['enter-trance'] ?? [];
-      if (Math.abs(f0.x - f1.x) > 6200) queue = [[RIGHT], []];
-      else if (!task) queue = [[A3], []];
-      else if (task.trance === false && on) queue = [[0], []];
-      else if (task.trance === true && !on)
-        queue = whirlOf(state) < 3 ? BUILD_WHIRL : [[...enter], []];
-      else if (whirlOf(state) < task.whirl) queue = BUILD_WHIRL;
-      else if (meterOf(state, 0) < task.meter) queue = [[A3], held(LEFT, 30)];
-      else queue = [[...task.frames[0]], [...task.frames[1]]];
-      queue = [[...queue[0]], [...queue[1]]];
+      let next: readonly [readonly InputFrame[], readonly InputFrame[]];
+      if (Math.abs(f0.x - f1.x) > 6200) next = [[RIGHT], []];
+      else if (!task) next = [[A3], []];
+      else if (task.trance === false && on) next = [[0], []];
+      else if (task.trance === true && !on) next = whirlOf(state) < 3 ? BUILD_WHIRL : [enter, []];
+      else if (whirlOf(state) < task.whirl) next = BUILD_WHIRL;
+      else if (meterOf(state, 0) < task.meter) next = [[A3], held(LEFT, 30)];
+      else next = task.frames;
+      // A copy: `shift()` below must not empty `BUILD_WHIRL` or a task's frames.
+      queue = [[...next[0]], [...next[1]]];
     }
     const frame: FrameInputs = [turn(0, queue[0].shift() ?? 0), turn(1, queue[1].shift() ?? 0)];
     const result = step(state, frame);

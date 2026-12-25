@@ -215,7 +215,10 @@ interface WindowTick {
   readonly whirl: number;
 }
 
-/** The entry's reasons and player 0's `meter` and whirl on each tick its window covers the move frame. */
+/**
+ * The entry's reasons and player 0's `meter` and whirl on each tick its window covers the move
+ * frame.
+ */
 function inWindow({ states }: Run, source: string, into: string): WindowTick[] {
   return states.flatMap((state) => {
     const { action } = state.combat[0];

@@ -6,6 +6,7 @@ import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
+  DEFAULT_MATCH_RULES,
   deserializeState,
   parseCharacterDefinition,
   serializeState,
@@ -26,6 +27,8 @@ export const OPTIONS = {
   combat: [GAMEPLAY.combat, GAMEPLAY.combat],
   movement: [GAMEPLAY.movement, GAMEPLAY.movement],
 } satisfies InitialStateOptions;
+/** `OPTIONS` as a match under the default rules. */
+export const MATCH = { ...OPTIONS, match: DEFAULT_MATCH_RULES };
 
 /** The trance's length in unfrozen ticks. */
 export const TRANCE_FRAMES = 420;
@@ -127,6 +130,13 @@ export const START: Readonly<Record<string, readonly InputFrame[]>> = {
   ...SPECIAL_INPUTS,
 };
 
+/** A neutral jump, then air move `id`'s button `press` ticks after the jump input. */
+export const jumpIn = (id: string, press: number): InputFrame[] => [
+  UP,
+  ...Array<InputFrame>(press - 1).fill(0),
+  START[id]?.[1] ?? 0,
+];
+
 /** The start state a move's own conditions need: the trance, and the least whirl. */
 export function needs(id: string): { trance: boolean | undefined; whirl: number } {
   let trance: boolean | undefined;
@@ -211,18 +221,25 @@ export function route(steps: readonly string[]): Policy & { reached(): number } 
   const decide = (state: SimulationState, player: 0 | 1): void => {
     const { action } = state.combat[player];
     const current = action.kind === 'move' ? action : undefined;
+    // State 1, waiting: the last step's inputs are in and it has not been seen to start.
     if (issued > started) {
-      // The step's inputs are in: it has started, or it is still to come out of the move before.
+      // He is in it: it started. Still in the move before: it is yet to come out, wait. In
+      // neither (or it was the first step, with no move before): it did not start.
       if (current?.move === steps[issued - 1]) started = issued;
       else if (issued < 2 || current?.move !== steps[issued - 2]) over = true;
       if (issued > started) return;
     }
+    // State 2, ready: every issued step started; look at the next one.
     const step = steps[issued];
     const before = steps[issued - 1];
+    // State 3, over: no step is left, or he is no longer in the move the next one comes out of.
     if (step === undefined) over = true;
     else if (before === undefined) issue(step);
     else if (current?.move !== before) over = true;
     else {
+      // Issue the step once its cancel entry is open, or, with no entry, as a link in the last
+      // 3 frames of the move before.
+
       const { startup, active, recovery, cancels } = moveById(before);
       const entries = moveAvailability(state.combat, state.fighters, player).cancels.filter(
         ({ into }) => into === step,

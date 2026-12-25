@@ -2,8 +2,9 @@
 
 **Layer:** `content` · **May depend on:** `simulation` (the `CharacterDefinitionData` type; in
 `./testing` also `createInitialState` and `step`), `combat` and `commands` (the `Move`,
-`FighterCombatData` and `CommandDefinition` types) and `sim-core` (`InputBit`, in `./testing`): public entry points only. Tests also use
-`movement/testing` (the mirror helpers), `replay` and Node `fs` (to read this README).
+`FighterCombatData` and `CommandDefinition` types) and `sim-core` (`InputBit`, in `./testing`):
+public entry points only. Tests also use `movement/testing` (the mirror helpers), `replay` and
+Node `fs` (to read this README).
 
 The Dervish, the Muslim fighter of M4, as designed in
 [docs/characters/dervish.md](../../docs/characters/dervish.md): the **gameplay part** of his

@@ -13,6 +13,7 @@ import {
   hold,
   idle,
   inTrance,
+  jumpIn,
   LEFT,
   meterOf,
   moveById,
@@ -24,7 +25,6 @@ import {
   START,
   starts,
   TRANCE_FRAMES,
-  UP,
   whirlOf,
   type Run,
   type Setup,
@@ -53,7 +53,7 @@ function play(id: string, outcome: 'hit' | 'block' | 'whiff', setup: Setup = {})
   const air = moveById(id).stance === 'airborne';
   const low = moveById(id).hitboxes[0]?.boxes[0]?.level === 'low';
   // A jump-in: the button 22 ticks after the jump.
-  const frames = air ? [UP, ...Array<number>(21).fill(0), START[id]?.[1] ?? 0] : (START[id] ?? []);
+  const frames = air ? jumpIn(id, 22) : (START[id] ?? []);
   return run(
     session({ ...setup, gap: outcome === 'whiff' ? 40_000 : 6000 }),
     scripted(from(0, frames)),
@@ -351,8 +351,8 @@ describe('the trance', () => {
       ...base,
       combat: [{ ...c0, state: { whirl: 3, trance: 0 } }, c1],
     };
-    // A landed palm (3 meter), then enter-trance, then a landed low-spin (5 meter; 1 whirl inside the trance,
-    // where A4 standing is trance-spin). Round 1 is his on time.
+    // A landed palm (3 meter), then enter-trance, then a landed low-spin (5 meter; 1 whirl
+    // inside the trance, where A4 standing is trance-spin). Round 1 is his on time.
     const { events, states } = run(
       initial,
       scripted({ 5: A1 }, from(22, START['enter-trance'] ?? []), from(62, [DOWN, DOWN | A4])),

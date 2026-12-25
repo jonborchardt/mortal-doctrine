@@ -5,11 +5,7 @@
 // README, logged as a ticket, and never hidden by changing the data.
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import type { InputFrame } from '@mortal-doctrine/sim-core';
-import {
-  DEFAULT_MATCH_RULES,
-  type SimulationEvent,
-  type SimulationState,
-} from '@mortal-doctrine/simulation';
+import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import {
   createCaravan,
@@ -33,10 +29,10 @@ import {
   hold,
   inTrance,
   LEFT,
+  MATCH,
   moveById,
   MOVES,
   needs,
-  OPTIONS,
   RIGHT,
   route,
   run,
@@ -199,7 +195,8 @@ const TRANCE = { trance: [true, false] } as const;
  * projectile is answered with its other answer).
  */
 const COUNTERPLAY: Readonly<Record<string, () => boolean>> = {
-  // Each spaced spin moves him forward for 31 frames: a long poke on sight meets it.
+  // Each spaced spin moves him 3000 forward on frames 1..10 of its 31-frame move: a long poke
+  // on sight meets it.
   'building whirl with spaced spins': () => {
     const result = play(
       { gap: 13_000 },
@@ -476,7 +473,10 @@ const AIR_BUTTON: Readonly<Record<string, InputFrame>> = {
   'air-spin': A4,
 };
 
-/** dervish.md's "branches" list (reel, spin, the follow-ups, streamer-lash) and the trance strings. */
+/**
+ * dervish.md's "branches" list (reel, spin, the follow-ups, streamer-lash) and the trance
+ * strings.
+ */
 const ROUTES: readonly (readonly string[])[] = [
   ['reel', 'over-turn'],
   ['reel', 'under-turn'],
@@ -620,10 +620,7 @@ describe('each plan loses to the counter-policy of its "Loses to" line', () => {
   ] as const;
 
   const results = PLANS.map(([plan, create, counter, createCounter]) => {
-    const { state, events } = playMatch({ ...OPTIONS, match: DEFAULT_MATCH_RULES }, [
-      create(),
-      createCounter(),
-    ]);
+    const { state, events } = playMatch(MATCH, [create(), createCounter()]);
     const rounds = events.flatMap((e) => (e.type === 'round-end' ? [e.winner] : []));
     return { plan, counter, rounds, ended: state.match?.phase === 'match-end' };
   });

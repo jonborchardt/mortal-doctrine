@@ -10,6 +10,7 @@ import {
   from,
   hold,
   idle,
+  jumpIn,
   LEFT,
   moveById,
   MOVES,
@@ -19,7 +20,6 @@ import {
   session,
   setupFor,
   START,
-  UP,
   type Run,
 } from './harness';
 
@@ -44,7 +44,10 @@ export interface FrameData {
   readonly reference: string;
 }
 
-/** Ticks after the jump input on which each air move's button is pressed to hit a standing defender. */
+/**
+ * Ticks after the jump input on which each air move's button is pressed to hit a standing
+ * defender.
+ */
 const AIR_PRESS: Readonly<Record<string, number>> = {
   'air-knee': 26,
   'air-heel': 23,
@@ -52,7 +55,7 @@ const AIR_PRESS: Readonly<Record<string, number>> = {
   'air-spin': 22,
 };
 
-const guardCancel = (id: string) => id.startsWith('guard-cancel');
+const isGuardCancel = (id: string) => id.startsWith('guard-cancel');
 const LONG = 200;
 
 /**
@@ -65,7 +68,7 @@ const LONG = 200;
  */
 export function measuringRun(id: string, defence: Defence): Run {
   const back = defence === 'crouch' ? DOWN | LEFT : LEFT;
-  if (guardCancel(id)) {
+  if (isGuardCancel(id)) {
     const low: InputFrame = id === 'guard-cancel-low' ? DOWN : 0;
     const late = defence === 'stand' || defence === 'crouch';
     const press = late ? 14 : 6;
@@ -78,10 +81,7 @@ export function measuringRun(id: string, defence: Defence): Run {
   }
   const air = moveById(id).stance === 'airborne';
   const whiff = defence === 'whiff';
-  const frames =
-    air && !whiff
-      ? [UP, ...Array<InputFrame>((AIR_PRESS[id] ?? 1) - 1).fill(0), START[id]?.[1] ?? 0]
-      : START[id];
+  const frames = air && !whiff ? jumpIn(id, AIR_PRESS[id] ?? 1) : START[id];
   if (!frames) throw new Error(`no start inputs for "${id}"`);
   const defender: Policy =
     whiff || defence === 'hit' ? idle : scripted(hold(frames.length - 1, LONG, back));
@@ -135,7 +135,7 @@ export function measure(id: string): FrameData {
   const air = move.stance === 'airborne';
   // The shape: the move frames on which a hitbox or the throw box is out, in a run the move
   // completes in (a guard cancel cannot start from neutral, so its hit run is used).
-  const shape = measuringRun(id, guardCancel(id) ? 'hit' : 'whiff');
+  const shape = measuringRun(id, isGuardCancel(id) ? 'hit' : 'whiff');
   const out: number[] = [];
   let last = 0;
   for (const state of shape.states) {
@@ -198,7 +198,7 @@ export function measure(id: string): FrameData {
         : guards[1]
           ? 'low'
           : undefined,
-    reference: guardCancel(id)
+    reference: isGuardCancel(id)
       ? 'out of a blocked `palm`'
       : air
         ? `neutral jump; the hit: the button ${AIR_PRESS[id]} ticks after the jump`

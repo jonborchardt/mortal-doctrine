@@ -197,9 +197,9 @@ const CROSS_UP: readonly InputFrame[] = [UP | RIGHT, ...Array<InputFrame>(9).fil
  * Caravan: patient spacing. Spaced `spin`s (which build whirl on a whiff) from out of reach, the
  * streamer's pokes in their range, `updraft` against a jump; whirl is never spent on a
  * follow-up. At 3 whirl: `enter-trance` from a landed `streamer-lash` or `spin`, or raw with a
- * lot of space or while the opponent is knocked down. In the trance: `trance-reel` in, `trance-spin` close, the free follow-ups, and
- * only the `meter` above 50 on the advancing cancel and `grand-finale`. 50 is kept for the
- * guard cancel.
+ * lot of space or while the opponent is knocked down. In the trance: `trance-reel` in,
+ * `trance-spin` close, the free follow-ups, and only the `meter` above 50 on the advancing
+ * cancel and `grand-finale`. 50 is kept for the guard cancel.
  */
 export const createCaravan = planPolicy(() => ({
   guardCancels: true,

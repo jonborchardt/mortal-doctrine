@@ -3,7 +3,6 @@
 // spent by use, the whirl it spent on follow-ups and its trances (with the whirl built inside
 // each: the design's "one trance follows another too soon" watch item). Against the mannequin
 // the same plans play in apps/studio/tests (a content package may not depend on another one).
-import { DEFAULT_MATCH_RULES } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import {
   coreMoves,
@@ -13,9 +12,7 @@ import {
   playMatch,
   type PlanReport,
 } from '../src/testing';
-import { MOVES, OPTIONS } from './harness';
-
-const MATCH = { ...OPTIONS, match: DEFAULT_MATCH_RULES };
+import { MATCH, MOVES } from './harness';
 
 /**
  * The plans found to reach 3 whirl inside a trance (so that the next `enter-trance` is open the
@@ -93,12 +90,10 @@ describe.each([
       expect(peakWhirl).toBeLessThanOrEqual(3);
     }
     const reached = [
-      ['Caravan', caravan],
-      ['Whirlwind', whirlwind],
-    ].flatMap(([plan, report]) =>
-      (report as PlanReport).trances.some(({ peakWhirl }) => peakWhirl === 3)
-        ? [`${plan as string}, ${name}`]
-        : [],
+      { plan: 'Caravan', report: caravan },
+      { plan: 'Whirlwind', report: whirlwind },
+    ].flatMap(({ plan, report }) =>
+      report.trances.some(({ peakWhirl }) => peakWhirl === 3) ? [`${plan}, ${name}`] : [],
     );
     expect(reached).toEqual(FINDINGS.filter((finding) => finding.endsWith(`, ${name}`)));
   });
