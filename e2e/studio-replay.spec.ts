@@ -96,9 +96,9 @@ test('seeks and steps a recorded replay, then exports it', async ({ page }) => {
   await expect(json).toBeFocused();
 });
 
-test('exports and imports a replay; a malformed import is rejected and keeps the frame', async ({
-  page,
-}) => {
+// The malformed-import checks and the import round trip are separate tests so neither pays for
+// both the rejected-import sequence and a real-time playback (tickets 0212, 0605).
+test('a malformed import is rejected and keeps the frame', async ({ page }) => {
   const recorded = await recordWalk(page);
   const frame = page.getByTestId('replay-frame');
   const json = page.getByLabel('Replay JSON');
@@ -126,11 +126,24 @@ test('exports and imports a replay; a malformed import is rejected and keeps the
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(frame).toHaveText('31');
 
-  // Reset clears a failure message too; importing the exported text into the reset lab then
-  // reproduces the recording.
+  // Reset clears a failure message too.
   await json.fill('not a replay');
   await button(page, 'Import').click();
   await expect(page.getByRole('alert')).toContainText('Replay is not valid JSON');
+  await button(page, 'Reset').click();
+  await expect(page.getByTestId('replay-mode')).toHaveText('idle');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('an exported replay imported into the reset lab reproduces the recording', async ({
+  page,
+}) => {
+  const recorded = await recordWalk(page);
+  const json = page.getByLabel('Replay JSON');
+
+  await button(page, 'Export').click();
+  await expect(json).toHaveValue(/^\{"replayVersion":1,/);
+  const exported = await json.inputValue();
   await button(page, 'Reset').click();
   await expect(page.getByTestId('replay-mode')).toHaveText('idle');
   await expect(page.getByRole('alert')).toHaveCount(0);

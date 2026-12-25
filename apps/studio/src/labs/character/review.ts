@@ -9,26 +9,48 @@ import {
   type AvailabilityReason,
   type Move,
 } from '@mortal-doctrine/combat';
-import { loadCharacter, sessionOptions, type LoadedCharacter } from '@mortal-doctrine/match-view';
+import {
+  CUES,
+  EFFECT_MAPPING,
+  loadCharacter,
+  ownPresentation,
+  sessionOptions,
+  type LoadedCharacter,
+} from '@mortal-doctrine/match-view';
 import {
   createInitialState,
   simulationStateSchema,
+  type SimulationEvent,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 
+/** A character package the labs can select. */
+export interface CharacterPackage {
+  readonly id: string;
+  readonly name: string;
+  readonly load: () => Promise<unknown>;
+}
+
 /**
- * The character packages the labs can select. `load` imports the package when called, not with
- * this module, so a definition whose modules throw while they are imported rejects here, where
- * `loadPackage` catches it, and the labs re-import it after a hot update.
+ * The character packages the labs can select, the mannequin first (the default). `load` imports
+ * the package when called, not with this module, so a definition whose modules throw while they
+ * are imported rejects here, where `loadPackage` catches it, and the labs re-import it after a
+ * hot update.
  */
-export const CHARACTER_PACKAGES = [
+export const CHARACTER_PACKAGES: readonly [CharacterPackage, ...CharacterPackage[]] = [
   {
     id: 'mannequin',
     name: 'Mannequin',
     load: (): Promise<unknown> =>
       import('@mortal-doctrine/character-mannequin').then((module) => module.MANNEQUIN),
   },
-] as const;
+  {
+    id: 'bishop',
+    name: 'The Bishop',
+    load: (): Promise<unknown> =>
+      import('@mortal-doctrine/character-bishop').then((module) => module.BISHOP),
+  },
+];
 
 /** One validation problem: its definition path (`character.gameplay...`) and what is wrong. */
 export interface Problem {
@@ -75,7 +97,7 @@ export function validate(definition: unknown): Validation {
  * (a fixture loading an invalid clip or rig at its top level) is one problem at `character`
  * with that error's text.
  */
-export async function loadPackage(entry: (typeof CHARACTER_PACKAGES)[number]): Promise<Validation> {
+export async function loadPackage(entry: CharacterPackage): Promise<Validation> {
   let definition: unknown;
   try {
     definition = await entry.load();
@@ -280,6 +302,55 @@ export function availabilityRows(
       move,
       available: reasons.length === 0,
       reasons: reasons.map((r) => reasonText(r, data)),
+    };
+  });
+}
+
+/** One presentation event of the stepped frame, with what it resolves to. */
+export interface PresentedEvent {
+  /** The event as the simulation would emit it for player 0, on the snapshot's frame. */
+  readonly event: Extract<SimulationEvent, { type: 'move-start' | 'projectile-spawn' }>;
+  /** The effect it spawns: the character's own, else the core one; `null` for none. */
+  readonly effect: string | null;
+  /** The cues it plays: the character's own, else the core ones of its type. */
+  readonly cues: readonly string[];
+}
+
+/**
+ * The events player 0's `move` gives on move frame `frame` of the snapshot `state`: its
+ * `move-start` on frame 0, and its `projectile-spawn` (where the simulation would put the
+ * projectile) on its projectile's spawn frame. Each with the effect and cues the match shows
+ * and plays for it: `ownPresentation` first, then the core mapping and cues.
+ */
+export function presentedEvents(
+  character: LoadedCharacter,
+  move: Move,
+  frame: number,
+  state: SimulationState,
+): PresentedEvent[] {
+  const { x, y, facing } = state.fighters[0];
+  const base = { frame: state.frame, player: 0, move: move.id } as const;
+  const events: PresentedEvent['event'][] = [];
+  if (frame === 0) events.push({ type: 'move-start', ...base });
+  if (move.projectile?.frame === frame) {
+    const { offset } = move.projectile;
+    events.push({
+      type: 'projectile-spawn',
+      ...base,
+      id: state.frame,
+      x: x + facing * offset.x,
+      y: y + offset.y,
+    });
+  }
+  return events.map((event) => {
+    const own = ownPresentation(character, event.type, move.id);
+    return {
+      event,
+      effect: own.effect?.effect ?? EFFECT_MAPPING[event.type]?.effect ?? null,
+      cues:
+        own.cue !== undefined
+          ? [own.cue]
+          : CUES.filter((cue) => cue.events.includes(event.type)).map((cue) => cue.id),
     };
   });
 }

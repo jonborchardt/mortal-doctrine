@@ -135,6 +135,21 @@ test('loads the Training Hall and its fixtures from its own origin without error
   expect(problems.get(page)).toEqual([]);
 });
 
+// ADR 0008: the game serves the church too, before it plays in it (M4.15).
+test('serves the church manifest and every texture it names', async ({ request }) => {
+  const response = await request.get('/content/arena-church/manifest.json');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toBe('application/json');
+  const { textures } = (await response.json()) as { textures: Record<string, string> };
+  const paths = Object.values(textures);
+  expect(paths.length).toBeGreaterThan(0);
+  for (const path of paths) {
+    const texture = await request.get(new URL(path, response.url()).href);
+    expect(texture.status(), path).toBe(200);
+    expect(texture.headers()['content-type'], path).toBe('image/png');
+  }
+});
+
 // The Training Hall is 960 world units wide and the standing pushbox 60, so a fighter at a wall
 // stands 30 units from it. With both fighters at a wall the camera frames them at its closest
 // zoom, clamped to the arena's visual bounds: the canvas's left edge is `visualBounds.left` at

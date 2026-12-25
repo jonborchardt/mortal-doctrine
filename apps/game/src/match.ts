@@ -5,7 +5,10 @@ import { createAudioPlayer, type TriggeredCue } from '@mortal-doctrine/audio';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
 import { TRAINING_HALL } from '@mortal-doctrine/arena-training-hall';
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
+// The arena is the Training Hall and both fighters the mannequin character; the camera, the core
+// effects and cues and the seed are the match view's production defaults.
 import {
+  CAMERA_DEFAULTS,
   createBoxOverlay,
   createHud,
   createPresenter,
@@ -13,13 +16,12 @@ import {
   loadCharacter,
   mountMatchStage,
   poseFor,
+  SEED,
   sessionOptions,
+  STAGE_DEFAULTS,
+  toneAudio,
   type MatchStageOptions,
 } from '@mortal-doctrine/match-view';
-// The arena is the Training Hall and both fighters the mannequin character; the camera,
-// effects, audio and seed are still the placeholder match fixture. The one production import of
-// a `testing` entry; see `docs/testing.md`.
-import { CAMERA_CONFIG, SEED, STAGE, toneAudio } from '@mortal-doctrine/match-view/testing';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
@@ -42,14 +44,14 @@ const SESSION = {
   arena: TRAINING_HALL.rules,
 } as const;
 const ARENA_STAGE: MatchStageOptions = {
-  ...STAGE,
+  ...STAGE_DEFAULTS,
   arena: TRAINING_HALL.arena,
   // Served by this app's Vite config from the packages' `assets/` (ADR 0008).
   arenaManifest: '/content/arena-training-hall/manifest.json',
   characters: CHARACTERS,
 };
 const ARENA_PRESENTATION = {
-  camera: { ...CAMERA_CONFIG, bounds: TRAINING_HALL.arena.visualBounds },
+  camera: { ...CAMERA_DEFAULTS, bounds: TRAINING_HALL.arena.visualBounds },
   initial: createInitialState(SESSION),
   pose: (state: SimulationState, player: 0 | 1) => poseFor(CHARACTERS[player].clips, state, player),
 };
@@ -101,7 +103,7 @@ export function startMatch(
       );
       // Locked until the first key or pointer press on the page.
       const audio = createAudioPlayer({
-        ...toneAudio(new AudioContext()),
+        ...toneAudio(new AudioContext(), CHARACTERS),
         gestureTarget: window,
       });
       const presenter = createPresenter({ ...ARENA_PRESENTATION, audio, draw: stage.draw });

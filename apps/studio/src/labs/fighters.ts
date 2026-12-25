@@ -3,7 +3,13 @@
 // camera, effects, cues and seed stay the `match-view/testing` placeholder. Headless (no React,
 // Pixi or DOM), so the Node tests run the same values.
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
-import { clipFor, loadCharacter, poseFor, sessionOptions } from '@mortal-doctrine/match-view';
+import {
+  clipFor,
+  loadCharacter,
+  poseFor,
+  sessionOptions,
+  type LoadedCharacter,
+} from '@mortal-doctrine/match-view';
 import { SEED } from '@mortal-doctrine/match-view/testing';
 import type { SimulationState } from '@mortal-doctrine/simulation';
 
@@ -16,16 +22,23 @@ export const CHARACTERS = [mannequin, mannequin] as const;
 export const SESSION = { seed: SEED, ...sessionOptions(CHARACTERS) };
 
 /**
- * The Combat Sandbox's options: free play, so each fighter's health refills when a combo
- * against it ends, and air blocking is on.
+ * The Combat Sandbox's options for a pair of characters: free play, so each fighter's health
+ * refills when a combo against it ends, and air blocking is on.
  */
-export const PLAYGROUND_SESSION = {
-  ...SESSION,
-  combat: [
-    { ...SESSION.combat[0], refillOnComboEnd: true, airBlock: true },
-    { ...SESSION.combat[1], refillOnComboEnd: true, airBlock: true },
-  ],
-} as const;
+export function playgroundSession(characters: readonly [LoadedCharacter, LoadedCharacter]) {
+  const { combat, ...rest } = sessionOptions(characters);
+  return {
+    seed: SEED,
+    ...rest,
+    combat: [
+      { ...combat[0], refillOnComboEnd: true, airBlock: true },
+      { ...combat[1], refillOnComboEnd: true, airBlock: true },
+    ],
+  } as const;
+}
+
+/** The Combat Sandbox's options for the two mannequins. */
+export const PLAYGROUND_SESSION = playgroundSession(CHARACTERS);
 
 /** Fighter `player`'s pose in a snapshot, from its own character's clips. */
 export const characterPose = (state: SimulationState, player: 0 | 1) =>

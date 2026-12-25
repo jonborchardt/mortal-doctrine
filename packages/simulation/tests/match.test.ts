@@ -2,7 +2,7 @@
 // `round-end` and `match-end`, the KO tick, the round reset against a fresh state, double KOs,
 // the end of a match, the edge cases (hitstop, throw, projectile, combo, inputs from before the
 // reset), the events and their order, mirror symmetry, determinism and restore in every phase,
-// and the round timer and time-out (M4.03, ticket 0579).
+// and the round timer and time-out (M4.03, ticket 0579), and the round winner (M4.04, ticket 0580).
 // The combat-side rules (`knockOut`, `resetCombat`) are also tested in
 // packages/combat/tests/knockout.test.ts; replay equivalence is in packages/replay/tests.
 import { combatBoxes, projectileBoxes, type FighterCombatData } from '@mortal-doctrine/combat';
@@ -212,14 +212,14 @@ describe('free play (no match rules)', () => {
     expect(stunOf(last(ticks), 1)).toBe('neutral');
   });
 
-  it('rejects a version-10 state, naming version 11', () => {
-    expect(SCHEMA_VERSION).toBe(11);
+  it('rejects a version-11 state, naming version 12', () => {
+    expect(SCHEMA_VERSION).toBe(12);
     const old = serializeState(createInitialState(FREE)).replace(
+      '"schemaVersion":12',
       '"schemaVersion":11',
-      '"schemaVersion":10',
     );
     expect(() => deserializeState(old)).toThrow(
-      'Unsupported simulation state schemaVersion 10; supported: 11',
+      'Unsupported simulation state schemaVersion 11; supported: 12',
     );
   });
 });
@@ -1159,5 +1159,126 @@ describe('round timer (M4.03)', () => {
         expect(rest.map((t) => t.events)).toEqual(ticks.slice(index + 1).map((t) => t.events));
       }
     });
+  });
+});
+
+// The last round's winner in the snapshot (M4.04, ticket 0580): `roundWinner` agrees with every
+// `round-end` event, lives exactly in `round-end` and `match-end`, and a hit after a time-out
+// does not change it.
+describe('round winner (M4.04)', () => {
+  const N = 12;
+  const TIMED = { ...SHORT_MATCH_RULES, timerFrames: N };
+  const STURDY: FighterCombatData = { ...FIXTURE_COMBAT_DATA, maxHealth: 100 };
+  const UP_AT = I + N - 1;
+  const timed = (match: object = {}) => {
+    const state = createInitialState({ ...OPTIONS, combat: [STURDY, STURDY], match: TIMED });
+    return simulationStateSchema.parse({ ...state, match: { ...state.match, ...match } });
+  };
+
+  /** Every `round-end` and `match-end` tick carries the winner of the last `round-end` event. */
+  function expectRoundWinners(ticks: readonly Tick[], winners: readonly (0 | 1 | null)[]) {
+    let winner: 0 | 1 | null | undefined;
+    const seen: (0 | 1 | null)[] = [];
+    for (const tick of ticks) {
+      const ended = tick.events.find((event) => event.type === 'round-end');
+      if (ended) seen.push((winner = ended.winner));
+      const match = matchOf(tick.state);
+      if (match.phase === 'round-end' || match.phase === 'match-end') {
+        expect(match.roundWinner, `frame ${tick.before.frame}`).toBe(winner);
+      } else {
+        expect('roundWinner' in match, `frame ${tick.before.frame}`).toBe(false);
+      }
+    }
+    expect(seen).toEqual(winners);
+  }
+
+  it('equals each KO round-end winner, the deciding one included, and is absent otherwise', () => {
+    expectRoundWinners(play(createInitialState(OPTIONS), THREE_ROUNDS, FULL), [0, 1, 0]);
+  });
+
+  it('is null after a double KO, and the deciding double KO', () => {
+    expectRoundWinners(play(createInitialState(OPTIONS), jabs('both', 'both'), FULL), [null, null]);
+  });
+
+  it('equals the time-out winner and is null after a drawn time-out', () => {
+    const jab: Script = ({ match }) => [
+      match?.phase === 'fight' && match.elapsed === 0 && match.round === 2 ? A1 : 0,
+      0,
+    ];
+    // Round 1 a drawn time-out, round 2 a time-out won by player 0, which decides the match.
+    const ticks = play(timed(), jab, 2 * (I + N + E) + 10);
+    expectRoundWinners(ticks, [null, 0]);
+    expect(matchOf(last(ticks))).toMatchObject({ phase: 'match-end', roundWinner: 0 });
+    expect(matchOf(last(ticks)).result).toEqual({ winner: 0 });
+  });
+
+  describe('a hit landing in round-end after a time-out', () => {
+    // From 1-1 in round 3, player 0 jabs on the tick before the time-up: the round is a drawn
+    // time-out (a drawn match), then the jab lands during round-end.
+    const script = byFrame({ [UP_AT - 1]: A1 });
+    const start = () => timed({ round: 3, wins: [1, 1] });
+    const ticks = play(start(), script, UP_AT + E + 5);
+    const up = tickAt(ticks, UP_AT);
+
+    it('changes health but not roundWinner, wins or result', () => {
+      expect(matchEvents([up]).map((event) => event.type)).toEqual([
+        'time-up',
+        'round-end',
+        'match-end',
+      ]);
+      expect(health(up.state)).toEqual([100, 100]);
+      const fixed = { roundWinner: null, wins: [2, 2], result: { winner: null } };
+      expect(matchOf(up.state)).toMatchObject(fixed);
+      const hit = tickAt(ticks, UP_AT + JAB_TICKS - 1);
+      expect(typesOf(hit)).toContain('hit');
+      expect(matchOf(hit.state).phase).toBe('round-end');
+      expect(health(hit.state)).toEqual([100, 50]);
+      for (const tick of ticks.filter(({ before }) => before.frame >= UP_AT)) {
+        expect(matchOf(tick.state)).toMatchObject(fixed);
+      }
+      expect(matchOf(last(ticks)).phase).toBe('match-end');
+    });
+
+    it('replays identically and continues identically after a restore on every tick', () => {
+      const again = play(start(), script, ticks.length);
+      expect(again.map((tick) => serializeState(tick.state))).toEqual(
+        ticks.map((tick) => serializeState(tick.state)),
+      );
+      expect(again.map((tick) => tick.events)).toEqual(ticks.map((tick) => tick.events));
+      expectRestorable(ticks, script);
+    });
+  });
+
+  it('restores identically on every tick of a three-round KO match', () => {
+    expectRestorable(play(createInitialState(OPTIONS), THREE_ROUNDS, FULL), THREE_ROUNDS);
+  });
+
+  it('is rejected outside round-end and match-end, and required inside them', () => {
+    const ticks = play(createInitialState(OPTIONS), THREE_ROUNDS, FULL);
+    const text = (state: SimulationState, patch: object) =>
+      JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        state: { ...state, match: { ...state.match, ...patch } },
+      });
+    const inPhase = (phase: string) =>
+      ticks.find((tick) => matchOf(tick.state).phase === phase)!.state;
+    for (const phase of ['intro', 'fight']) {
+      for (const roundWinner of [0, 1, null]) {
+        expect(() => deserializeState(text(inPhase(phase), { roundWinner }))).toThrow(
+          /state\.match\.roundWinner/,
+        );
+      }
+    }
+    for (const phase of ['round-end', 'match-end']) {
+      // JSON leaves the undefined key out.
+      expect(() => deserializeState(text(inPhase(phase), { roundWinner: undefined }))).toThrow(
+        /state\.match\.roundWinner/,
+      );
+      expect(() => deserializeState(text(inPhase(phase), { roundWinner: 2 }))).toThrow(
+        /state\.match\.roundWinner/,
+      );
+      const state = inPhase(phase);
+      expect(deserializeState(serializeState(state))).toEqual(state);
+    }
   });
 });

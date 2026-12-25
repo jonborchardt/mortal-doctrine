@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 
 const MANIFESTS = [
   ['the Training Hall', '/content/arena-training-hall/manifest.json'],
+  ['the church', '/content/arena-church/manifest.json'],
   ['the mannequin', '/content/character-mannequin/manifest.json'],
+  ['the Bishop', '/content/character-bishop/manifest.json'],
 ] as const;
 
 // ADR 0008: Studio serves the content packages it composes, as the game does.
