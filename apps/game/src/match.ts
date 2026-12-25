@@ -1,12 +1,9 @@
-// The game screen's match, outside React: device capture, the simulation runner, the audio
-// player and the per-frame loop on the `@mortal-doctrine/match-view` stage. Loaded lazily by
-// `App.tsx`, so PixiJS ships as its own chunk.
+// The match screen's match, outside React: device capture, the simulation runner, the audio
+// player and the per-frame loop on the `@mortal-doctrine/match-view` stage. Loaded lazily by the
+// match screen (`screens.tsx`), so PixiJS ships as its own chunk.
 import { createAudioPlayer, type TriggeredCue } from '@mortal-doctrine/audio';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
-import { TRAINING_HALL } from '@mortal-doctrine/arena-training-hall';
-import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
-// The arena is the Training Hall and both fighters the mannequin character; the camera, the core
-// effects and cues and the seed are the match view's production defaults.
+// The camera, the core effects and cues and the seed are the match view's production defaults.
 import {
   CAMERA_DEFAULTS,
   createBoxOverlay,
@@ -14,60 +11,58 @@ import {
   createPresenter,
   createTickSource,
   loadCharacter,
+  matchHud,
   mountMatchStage,
   poseFor,
   SEED,
   sessionOptions,
   STAGE_DEFAULTS,
   toneAudio,
-  type MatchStageOptions,
 } from '@mortal-doctrine/match-view';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
   createSimulationRunner,
+  DEFAULT_MATCH_RULES,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
+import type { ArenaEntry, Fighter, Winner } from './roster';
 
-const mannequin = loadCharacter(MANNEQUIN);
-const CHARACTERS = [mannequin, mannequin] as const;
-const { commands, movement, combat } = sessionOptions(CHARACTERS);
-// Free play: a fighter's health refills when the combo against it ends, and air blocking is on.
-const SESSION = {
-  seed: SEED,
-  commands,
-  movement,
-  combat: [
-    { ...combat[0], refillOnComboEnd: true, airBlock: true },
-    { ...combat[1], refillOnComboEnd: true, airBlock: true },
-  ],
-  arena: TRAINING_HALL.rules,
-} as const;
-const ARENA_STAGE: MatchStageOptions = {
-  ...STAGE_DEFAULTS,
-  arena: TRAINING_HALL.arena,
-  // Served by this app's Vite config from the packages' `assets/` (ADR 0008).
-  arenaManifest: '/content/arena-training-hall/manifest.json',
-  characters: CHARACTERS,
-};
-const ARENA_PRESENTATION = {
-  camera: { ...CAMERA_DEFAULTS, bounds: TRAINING_HALL.arena.visualBounds },
-  initial: createInitialState(SESSION),
-  pose: (state: SimulationState, player: 0 | 1) => poseFor(CHARACTERS[player].clips, state, player),
-};
+export interface MatchCallbacks {
+  /** Hears a stage that failed to load. */
+  readonly onError: (cause: unknown) => void;
+  /** Called once, on the first frame in the `match-end` phase. */
+  readonly onResult: (winner: Winner) => void;
+}
 
 /**
- * Starts the match in `host`, writing the HUD into the `[data-readout]` nodes of `root` directly
- * every display frame. `dispose` releases the captures, the audio player, the frame subscription
- * and the renderer; `showBoxes` shows or hides the combat debug overlay (hidden at first).
- * `onError` hears a stage that failed to load.
+ * Starts a match of `picks[0]` against `picks[1]` in `arena` under `DEFAULT_MATCH_RULES` in
+ * `host`, writing the `[data-readout]` nodes of `root` (the announcement, and the debug readouts
+ * when present) directly every display frame. `dispose` releases the captures, the audio player,
+ * the frame subscription and the renderer; `showBoxes` shows or hides the combat debug overlay
+ * (hidden at first).
  */
 export function startMatch(
   host: HTMLElement,
   root: HTMLElement,
-  onError: (cause: unknown) => void,
+  picks: readonly [Fighter, Fighter],
+  arena: ArenaEntry,
+  { onError, onResult }: MatchCallbacks,
 ): { dispose(): void; showBoxes(visible: boolean): void } {
-  const mount = mountMatchStage(host, ARENA_STAGE);
+  const characters = [loadCharacter(picks[0]), loadCharacter(picks[1])] as const;
+  const session = {
+    seed: SEED,
+    ...sessionOptions(characters),
+    arena: arena.rules,
+    match: DEFAULT_MATCH_RULES,
+  };
+  const stageOptions = {
+    ...STAGE_DEFAULTS,
+    arena: arena.arena,
+    arenaManifest: arena.manifest,
+    characters,
+  };
+  const mount = mountMatchStage(host, stageOptions);
   let disposed = false;
   let teardown = () => {};
   // Asked for before the stage is ready: applied when the overlay exists.
@@ -90,12 +85,14 @@ export function startMatch(
       overlay = createBoxOverlay();
       overlay.visible = boxes;
       renderer.register(overlay);
-      renderer.register(createHud(ARENA_STAGE.viewport.width));
+      renderer.register(
+        createHud(stageOptions.viewport.width, [characters[0].name, characters[1].name]),
+      );
       const captures = [
         createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
         createInputCapture(DEFAULT_PLAYER_BINDINGS[1]),
       ] as const;
-      const runner = createSimulationRunner(SESSION);
+      const runner = createSimulationRunner(session);
       // Sampled once per simulation tick, so taps shorter than a tick are not lost.
       const ticks = createTickSource(
         () => runner.state,
@@ -103,10 +100,17 @@ export function startMatch(
       );
       // Locked until the first key or pointer press on the page.
       const audio = createAudioPlayer({
-        ...toneAudio(new AudioContext(), CHARACTERS),
+        ...toneAudio(new AudioContext(), characters),
         gestureTarget: window,
       });
-      const presenter = createPresenter({ ...ARENA_PRESENTATION, audio, draw: stage.draw });
+      const presenter = createPresenter({
+        camera: { ...CAMERA_DEFAULTS, bounds: arena.arena.visualBounds },
+        initial: createInitialState(session),
+        pose: (state: SimulationState, player: 0 | 1) =>
+          poseFor(characters[player].clips, state, player),
+        audio,
+        draw: stage.draw,
+      });
 
       // Counted as they appear: the effects list and the audio log both forget old entries.
       let activeEffects = new Set<string>();
@@ -115,6 +119,7 @@ export function startMatch(
       let cuesPlayed = 0;
       let hits = 0;
       let blocks = 0;
+      let reported = false;
 
       const unsubscribe = renderer.onFrame((elapsedMs) => {
         const advanced = ticks.run(() => runner.advance(elapsedMs, ticks.inputs).events);
@@ -144,6 +149,15 @@ export function startMatch(
         write('audio-cues', String(cuesPlayed));
         write('hits', String(hits));
         write('blocks', String(blocks));
+        write('p1-health', String(state.combat[0].health));
+        write('p2-health', String(state.combat[1].health));
+        write('announcement', matchHud(state).announcement ?? '');
+
+        const { match } = state;
+        if (!reported && match?.phase === 'match-end' && match.result) {
+          reported = true;
+          onResult(match.result.winner);
+        }
       });
 
       teardown = () => {
