@@ -434,9 +434,13 @@ drawn round).
   `round-end`, then `match-end` if a player reached `roundsToWin`; the phase becomes `round-end`.
   The timer keeps its value through `round-end` and `match-end` and is back at `timerFrames`
   after the round reset. While a fighter is `ko` its `down`
-  never becomes `wakeup`, `refillOnComboEnd` does not refill and no strike, throw or projectile
-  connects for either fighter, so a projectile that arrives after the round is decided does
-  nothing. `intro` and `round-end` count every tick, hitstop included. On the last `round-end`
+  never becomes `wakeup` and `refillOnComboEnd` does not refill. Once the round is decided (the
+  phase at the start of the tick is `round-end` or `match-end`, after a KO or a time-out alike;
+  `step` passes combat a `decided` flag) no strike, throw or projectile connects for either
+  fighter and a throw already in progress deals no damage on its damage tick, so a move or
+  projectile that arrives after the round is decided does nothing and health holds still until
+  the reset. Hits on the KO or time-up tick itself still count. Fighters are not frozen: moves run
+  out, projectiles fly and expire, stuns end (#613). `intro` and `round-end` count every tick, hitstop included. On the last `round-end`
   tick the phase becomes `match-end` if the match is decided, else the next round's `intro` with
   the round reset. `match-end` is terminal: the simulation keeps stepping on neutral inputs and
   wins and health never change.
@@ -454,8 +458,9 @@ drawn round).
   the phase lengths. Carried, and nothing else: each fighter's `resources`, `wins`, `rng` and
   `frame`.
 
-**Intended (not built).** The extended mechanics are integrated by #328. Overtime, sudden death
-and freezing the fighters after a time-out are not planned. (`apps/game` plays matches under
+**Intended (not built).** The extended mechanics are integrated by #328. Overtime and sudden death
+are not planned. After a time-out, as after a KO, hits are blocked and the fighters are not
+frozen (#613); a full freeze is not planned. (`apps/game` plays matches under
 `DEFAULT_MATCH_RULES` since M4.07.)
 Character move lists are content (M3); the only move set is the
 `./testing` placeholder.

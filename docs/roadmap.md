@@ -239,7 +239,8 @@ reaches 0 ends the round by time-out (`time-up`, then `round-end`): the larger h
 compared exactly as `health × opponent's maxHealth`, and equal shares are a drawn round scored
 like a double KO; a KO on that tick is a KO. `SCHEMA_VERSION` is 11; replays carry the timer in
 `options.match` with no format change. The Match Flow Lab shows the timer and can set a 60-frame
-one.
+one. After a time-out, as after a KO, nothing connects until the round reset (#613): health holds
+in `round-end`; the fighters are not frozen.
 
 M4.04 as built (#580; [match-view README](../packages/match-view/README.md), Combat HUD and Pose
 mapping): the `match` slice gains `roundWinner`, the last round's `round-end` winner, present

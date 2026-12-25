@@ -103,10 +103,11 @@ With a `match` slice (M4.04), before the rules above:
   `match.roundWinner` is its player, else `table.timeOutLoss` (both fighters after a drawn
   time-out, `roundWinner: null`), at `min(match.elapsed, duration)` in `round-end` and at the
   clip's last frame (`duration`) in `match-end`. A `falling` or `thrown` KO, a fighter in a stun
-  or a move (a hit landing after a time-out) maps by the rules above.
+  or a move (a stun from a hit on the time-up tick, or a move still running after a time-out)
+  maps by the rules above.
 
-The winner is `match.roundWinner`, never health: after a time-out a hit can still land in
-`round-end`. A match clip the table lacks throws `No match clip "<key>"` when it is needed;
+The winner is `match.roundWinner`, never health: nothing connects after a time-out, so health
+holds in `round-end`, but the round's winner is still read from `roundWinner`. A match clip the table lacks throws `No match clip "<key>"` when it is needed;
 `fight` and free play never need one.
 
 Move frames and stun counts do not change during hitstop, and the walk clip is held on frame 0
