@@ -86,15 +86,21 @@ export const PRESENTATION = {
   mapping: {
     events: { hit: { effect: 'bishop/hit-glint', cue: 'bishop/hit' } },
     moves: {
-      'turn-old': { 'move-start': { effect: 'bishop/turn-old', offset: CHEST, cue: 'bishop/turn-old' } },
-      'turn-new': { 'move-start': { effect: 'bishop/turn-new', offset: CHEST, cue: 'bishop/turn-new' } },
+      'turn-old': {
+        'move-start': { effect: 'bishop/turn-old', offset: CHEST, cue: 'bishop/turn-old' },
+      },
+      'turn-new': {
+        'move-start': { effect: 'bishop/turn-new', offset: CHEST, cue: 'bishop/turn-new' },
+      },
       collection: {
         'projectile-spawn': { effect: 'bishop/purse-toss', cue: 'bishop/jingle' },
         hit: { effect: 'bishop/coin-burst', cue: 'bishop/coins' },
       },
       'chain-swing': { hit: { effect: 'bishop/chain-clank', cue: 'bishop/clank' } },
       outreach: { hit: { effect: 'bishop/heavy-thud', cue: 'bishop/thud' } },
-      'finger-wag': { 'move-start': { effect: 'bishop/wag-flash', offset: RAISED_HAND, cue: 'bishop/tut' } },
+      'finger-wag': {
+        'move-start': { effect: 'bishop/wag-flash', offset: RAISED_HAND, cue: 'bishop/tut' },
+      },
       'box-drop': { hit: { effect: 'bishop/heavy-thud', cue: 'bishop/thud' } },
       'final-appeal': {
         'move-start': { effect: 'bishop/appeal-flash', offset: CHEST, cue: 'bishop/appeal' },

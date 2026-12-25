@@ -1,6 +1,6 @@
-// The Bishop's clips, for his rig (`rig.ts`), facing right (+x): a first, blocked-in pass (M4.09).
+// The Bishop's clips, for his rig (`rig.ts`), facing right (+x): blocked in (M4.09), the moves animated (M4.10).
 // Every clip is a list of key poses; a move's key poses sit on the key frames of its data (its
-// first startup, first active and first recovery frame). In-betweens and polish are M4.10.
+// first startup, first active and first recovery frame), animated between them (M4.10, `move`).
 //
 // A pose is written in world angles, in degrees: 0 points forward (+x), 90 up, -90 down. `clip`
 // turns them into the local bone rotations of the rig and bakes two channels a frame at a time
@@ -377,9 +377,9 @@ function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
 const SHOVE: Partial<Pose> = { x: 10, spine: 78, armL: [-25, -15], armR: [-20, -10], cope: -110 };
 
 const NEW_MOVES: Record<string, ClipData> = {
-  /** 4 / 2 / 7: the left palm cocked at the shoulder, then pushed straight out at chest height. */
+  /** 4 / 2 / 7: the left palm cocked up beside the ear, then pushed straight out at chest height. */
   'open-hand': move('open-hand', {
-    startup: pose(STAND, { armL: [-150, 30] }),
+    startup: pose(STAND, { spine: 94, armL: [150, 60] }),
     active: pose(STAND, { spine: 82, armL: [-30, -20] }),
     recovery: pose(STAND, { spine: 86, armL: [-60, -10] }),
     end: STAND,

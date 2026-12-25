@@ -136,7 +136,12 @@ describe('the Bishop move animation', () => {
   it('has two multi-hit moves, with five hit groups between them', () => {
     const multi = MOVES.filter((move) => hitFrames(move).length > 1);
     expect(multi.map(({ id }) => id).sort()).toEqual(['chain-swing', 'final-appeal']);
-    expect(multi.map(hitFrames)).toEqual(expect.arrayContaining([[18, 22], [10, 15, 20]]));
+    expect(multi.map(hitFrames)).toEqual(
+      expect.arrayContaining([
+        [18, 22],
+        [10, 15, 20],
+      ]),
+    );
   });
 
   it.each(MOVES.map((move) => [move.id, move] as const))(
@@ -167,7 +172,9 @@ describe('the Bishop move animation', () => {
       }
     }
     for (let frame = 0; frame <= 7; frame++) {
-      expect(firstPose('collection', frame), `frame ${frame}`).toBe(firstPose('chain-swing', frame));
+      expect(firstPose('collection', frame), `frame ${frame}`).toBe(
+        firstPose('chain-swing', frame),
+      );
     }
     for (let frame = 8; frame <= 16; frame++) {
       expect(firstPose('collection', frame), `frame ${frame}`).not.toBe(
