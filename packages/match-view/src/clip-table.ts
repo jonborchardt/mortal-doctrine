@@ -17,8 +17,8 @@ export interface StanceClips {
 
 /**
  * A character's loaded clips, by the simulation state they show. Every stun and neutral entry is
- * required, so a table without one does not typecheck; `moves` is keyed by move id, which only
- * `clipCoverage` can check.
+ * required, so a table without one does not typecheck; `moves` is keyed by move id and the match
+ * clips are optional, which only `clipCoverage` can check.
  */
 export interface ClipTable {
   readonly moves: ReadonlyMap<string, Clip>;
@@ -41,6 +41,25 @@ export interface ClipTable {
   readonly walk: Clip;
   readonly crouch: Clip;
   readonly air: Clip;
+  /** The round's `intro`, sampled at the phase's `elapsed`, clamped (M4.04). */
+  readonly intro?: Clip;
+  /** The round's winner after it ends (`round-end`, `match-end`). */
+  readonly win?: Clip;
+  /** A loser who is not knocked out after the round ends (a time-out, both on a drawn one). */
+  readonly timeOutLoss?: Clip;
+  /** The one held pose of a knocked-out fighter's `down` after the round ends. */
+  readonly ko?: Clip;
+}
+
+/** The match clips of a `ClipTable`: optional in the type, reported by `clipCoverage`. */
+const MATCH_CLIPS = ['intro', 'win', 'timeOutLoss', 'ko'] as const;
+/** The optional match clips' keys (M4.04), shared with `loadCharacter` inside the package. */
+export type MatchClip = (typeof MATCH_CLIPS)[number];
+
+function matchClip(table: ClipTable, key: MatchClip): Clip {
+  const clip = table[key];
+  if (!clip) throw new Error(`No match clip "${key}"`);
+  return clip;
 }
 
 /** Module-internal (re-exported by `./testing`): a neutral fighter's movement state. */
@@ -63,6 +82,13 @@ export function fighterActivity(fighter: FighterState): 'idle' | 'walk' | 'crouc
  * - otherwise neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
  *   frame (`duration`), the crouch or the idle clip at frame 0.
  *
+ * With a `match` slice (M4.04): in `intro`, the `intro` clip at the phase's `elapsed`, clamped
+ * to its duration. In `round-end` and `match-end`, a knocked-out fighter (`ko`) in a `down` stun
+ * holds the `ko` clip at frame 0; a neutral fighter that is not knocked out shows `win` if
+ * `match.roundWinner` is its player, else `timeOutLoss` (both, on a drawn time-out), at the
+ * phase's `elapsed`, clamped, in `round-end` and at the clip's last frame in `match-end`.
+ * Everything else maps as without a match. Throws for a missing match clip that is needed.
+ *
  * Neither a move frame nor a stun count changes during hitstop, and the walk clip is held on
  * frame 0 then, so the pose holds for as long as the simulation is frozen. Throws for a move
  * or a connected throw without a clip.
@@ -73,8 +99,23 @@ export function clipFor(
   player: 0 | 1,
 ): { readonly clip: Clip; readonly frame: number } {
   const fighter = state.fighters[player];
-  const { action, hitstop, guarding } = state.combat[player];
+  const { action, hitstop, guarding, ko } = state.combat[player];
   const stance = fighter.crouching ? 'crouching' : 'standing';
+  const { match } = state;
+  if (match?.phase === 'intro') {
+    const clip = matchClip(table, 'intro');
+    return { clip, frame: Math.min(match.elapsed, clip.duration) };
+  }
+  if (match && (match.phase === 'round-end' || match.phase === 'match-end')) {
+    if (ko && action.kind === 'stun' && action.stun === 'down') {
+      return { clip: matchClip(table, 'ko'), frame: 0 };
+    }
+    if (!ko && action.kind === 'neutral') {
+      const clip = matchClip(table, match.roundWinner === player ? 'win' : 'timeOutLoss');
+      const frame = match.phase === 'match-end' ? clip.duration : match.elapsed;
+      return { clip, frame: Math.min(frame, clip.duration) };
+    }
+  }
   if (action.kind === 'move') {
     const clip = table.moves.get(action.move);
     if (!clip) throw new Error(`No clip for move "${action.move}"`);
@@ -120,29 +161,47 @@ export function poseFor(table: ClipTable, state: SimulationState, player: 0 | 1)
 /**
  * The problems that keep `table` from covering `moves`, empty when covered: a move with no clip,
  * a move clip whose duration is not `moveFrames(move)`, and the same for a throw move's sequence
- * clip (`throws`) against its `throw.frames`. Stun and neutral clips are the
- * `ClipTable` type's guarantee; a clip for a move outside `moves` is not a problem.
+ * clip (`throws`) against its `throw.frames`, then each missing match clip (`intro`, `win`,
+ * `timeOutLoss`, `ko`). Stun and neutral clips are the `ClipTable` type's guarantee; a clip for a
+ * move outside `moves` is not a problem.
  */
 export function clipCoverage(moves: readonly Move[], table: ClipTable): string[] {
-  const problems: string[] = [];
+  return coverageProblems(moves, table).map(({ problem }) => problem);
+}
+
+/**
+ * `clipCoverage`'s problems, each with the clip table key it is about (`moves.<moveId>`,
+ * `throws.<moveId>` or the match clip's key), for `loadCharacter`'s definition paths.
+ */
+export function coverageProblems(
+  moves: readonly Move[],
+  table: ClipTable,
+): { readonly key: string; readonly problem: string }[] {
+  const problems: { key: string; problem: string }[] = [];
   for (const move of moves) {
+    const key = `moves.${move.id}`;
     const clip = table.moves.get(move.id);
     if (!clip) {
-      problems.push(`No clip for move "${move.id}"`);
+      problems.push({ key, problem: `No clip for move "${move.id}"` });
       continue;
     }
     const frames = moveFrames(move);
     if (clip.duration !== frames)
-      problems.push(
-        `Clip for move "${move.id}" is ${clip.duration} frames long; the move is ${frames}`,
-      );
+      problems.push({
+        key,
+        problem: `Clip for move "${move.id}" is ${clip.duration} frames long; the move is ${frames}`,
+      });
     if (!move.throw) continue;
+    const throwKey = `throws.${move.id}`;
     const sequence = table.throws.get(move.id);
-    if (!sequence) problems.push(`No throw clip for move "${move.id}"`);
+    if (!sequence) problems.push({ key: throwKey, problem: `No throw clip for move "${move.id}"` });
     else if (sequence.duration !== move.throw.frames)
-      problems.push(
-        `Throw clip for move "${move.id}" is ${sequence.duration} frames long; the throw is ${move.throw.frames}`,
-      );
+      problems.push({
+        key: throwKey,
+        problem: `Throw clip for move "${move.id}" is ${sequence.duration} frames long; the throw is ${move.throw.frames}`,
+      });
   }
+  for (const key of MATCH_CLIPS)
+    if (!table[key]) problems.push({ key, problem: `No match clip "${key}"` });
   return problems;
 }

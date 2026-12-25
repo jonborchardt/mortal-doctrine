@@ -6,8 +6,10 @@ import { planContentArt, type PlannedTexture } from './content-art';
 
 const MANNEQUIN = join(import.meta.dirname, '../characters/mannequin');
 
-// Every mannequin texture drawn from an SVG source (ticket 0319).
+// Every mannequin texture drawn from an SVG source (ticket 0319; the fireball's projectile,
+// ticket 0581).
 const IN_SCOPE = [
+  'fireball',
   'body-plain',
   'face-neutral',
   'face-angry',
