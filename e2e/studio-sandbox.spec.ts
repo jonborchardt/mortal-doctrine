@@ -803,8 +803,11 @@ async function pressFireball(page: Page) {
     await stepHolding(page, keys, 1);
   }
 }
-// The placeholder disc of player one's projectiles (`match-view`'s warm tint).
-const P1_PROJECTILE: Rgb = [0xff, 0xa0, 0x40];
+// The orb of the mannequin's fireball texture (`characters/mannequin/art/fireball.svg`), which
+// the stage draws instead of the tinted disc (ticket 0581). Only the projectile has it: the
+// fireball's flash and burst are a paler mint (#b9f2de, red 93 above the orb's against a
+// tolerance of 24), and fading over the stage only takes them further from it.
+const P1_PROJECTILE: Rgb = [0x5c, 0xf2, 0xc0];
 
 test('the fireball crosses the arena and hits; the block dummy blocks it', async ({
   page,
@@ -840,7 +843,7 @@ test('the fireball crosses the arena and hits; the block dummy blocks it', async
     'p1-action': 'neutral',
   });
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-fireball-hit.png') });
-  // The projectile is gone: its disc is no longer drawn.
+  // The projectile is gone: its texture is no longer drawn.
   expect(flying).toBeGreaterThan(0);
   await stepHolding(page, [], 1);
   expect(await countPixels(page, P1_PROJECTILE)).toBeLessThan(flying);

@@ -147,8 +147,11 @@ the same id in `labs/index.ts`.
 ## Adding a character
 
 A character is authored by hand: schema-validated data files in its package, reviewed live in
-the Studio labs. There is no in-lab editor and no scaffold generator. One package exists,
-[`characters/mannequin`](../characters/mannequin/README.md); every step below names what it does.
+the Studio labs. There is no in-lab editor and no scaffold generator. Two packages exist.
+[`characters/mannequin`](../characters/mannequin/README.md) is the complete one; every step
+below names what it does. [`characters/bishop`](../characters/bishop/README.md) (M4.08) is
+gameplay only so far: steps 1, 2 and 8 without the `presentation` part (see the note after
+step 2), and steps 3 to 7 once it has a rig and clips.
 
 1. **Create the package** `characters/<id>/` (`pnpm-workspace.yaml` already includes
    `characters/*`), with the mannequin's layout:
@@ -193,6 +196,15 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    the labs play and the package's own tests, and no engine test. The engine's test fixtures
    (`packages/*/src/testing.ts`) are separate data.
 
+   **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
+   `presentation` out and declare the constant `satisfies CharacterDefinitionData`
+   (`@mortal-doctrine/simulation`), as `BISHOP` in `characters/bishop/src/index.ts` does.
+   `parseCharacterDefinition` accepts it and its tests run headless through `step`;
+   `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
+   Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
+   (`pnpm check:boundaries`): a test that plays two characters against each other lives in an
+   app, as `apps/studio/tests/bishop-vs-mannequin.test.ts` does.
+
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
    and the texture files ([content-conventions.md](content-conventions.md#asset-manifests)). Put
@@ -200,8 +212,12 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    `node scripts/content-art.ts characters/<id>` ([Content art](#content-art)). The
    manifest URL is not authored: the loader derives `/content/character-<id>/manifest.json` from
    `id` (ADR 0008). `checkCharacterTextures` (`@mortal-doctrine/match-view`) checks that every
-   rig attachment has a texture; `mountMatchStage` runs it for each fighter, and
-   `characters/mannequin/tests/mannequin.test.ts` runs it against the files.
+   rig attachment has a texture, and that every projectile texture the definition names
+   (`presentation.projectiles`) is in the manifest; `mountMatchStage` runs it for each fighter,
+   and `characters/mannequin/tests/mannequin.test.ts` runs it against the files. A character's
+   own effects, cues and their mapping are optional definition data
+   ([content-conventions.md](content-conventions.md#character-definition)); the mannequin's are
+   in `characters/mannequin/src/presentation.ts`.
 
 4. **Register it in the Studio**, in three places:
    - `apps/studio/package.json`: the dependency `"@mortal-doctrine/character-<id>": "workspace:*"`
@@ -334,13 +350,17 @@ contract is missing something: raise a separate ticket.
   session. Static: no input, stepping or controls.
 - The Match Flow Lab (`/labs/match`) runs the production simulation runner under match rules
   (`createInitialState({ match })`) with lab-local short phases (30 ticks of intro, 60 of round
-  end) and 100 health, drawn by the Simulation Lab's loop and placeholder renderer. A script
-  presses the jab on every 20th frame (for player 1 every round, or for both for double KOs).
-  A Timer control picks no timer (the default), the 99 s timer or a 20-frame one (changing it
-  restarts the match). Pause/Resume, Step, Advance 10 and Reset; readouts
-  show the frame, phase, round, round wins, health, timer and result, and a log lists the match
-  events (`time-up` included) and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless in
-  `apps/studio/tests/match-session.test.ts`.
+  end) and 60 health, drawn on the production `match-view` stage since M4.04: the mannequin for
+  both players in the Training Hall, the presenter, camera, effects, tone cues and the HUD with
+  the names, round timer, round-win markers and announcements. A script walks both fighters in,
+  then presses the light on every 20th frame (for player 1 every round, or for both for double
+  KOs). A Timer control picks no timer (the default), the 99 s timer or a 60-frame one (changing
+  it restarts the match). Pause/Resume, Step, Advance 10 and Reset; readouts show the frame,
+  phase, round, round wins, health, timer, result and the HUD's timer and markers, an
+  `aria-live` region holds the announcement, and a log lists the match events (`time-up`
+  included) and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless
+  in `apps/studio/tests/match-session.test.ts` and, with the presentation and a replay,
+  `apps/studio/tests/match-replay.test.ts`.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA` (or the church, chosen
@@ -383,7 +403,12 @@ contract is missing something: raise a separate ticket.
   `cancels` entry: from, into, frames, on, requires, cost). One canvas, the production renderer
   with one skeletal renderable per pose and the box overlay, shows the selected move's key poses
   (the first frame of startup, active and recovery) side by side and its frame-steppable pose
-  with all five box kinds (Step back, Step, First active frame). Number inputs and selects set
+  with all five box kinds (Step back, Step, First active frame). The "Effect" and "Cue"
+  readouts name what the stepped frame shows and plays: on a move's first frame its `move-start`,
+  on its projectile's spawn frame its `projectile-spawn`, each resolved as in a match (the
+  character's own mapping, then the core defaults); the effect then plays on the canvas at the
+  stepped pose and the cue sounds, once audio is unlocked by a key or pointer press (M4.05).
+  Hits and blocks need an opponent and are not previewed. Number inputs and selects set
   player 1's named state (counters, modes) and resources; the availability table is
   `moveAvailability` at rest (neutral, standing, start position) with those values, each
   unavailable move with its failing condition or cost. The pose and boxes come from a

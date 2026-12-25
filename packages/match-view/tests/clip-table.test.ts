@@ -1,5 +1,5 @@
 // The public pose mapping and coverage check over a clip table that is not the placeholder's:
-// its own move id and its own clips, each of a different length.
+// its own move id and its own clips, each of a different length; the match clips (M4.04) too.
 import { defineClip, key, loadClip, sample, type Clip } from '@mortal-doctrine/animation';
 import type { CombatAction, Move } from '@mortal-doctrine/combat';
 import { CHAIN_LIGHT, MOVE_SET_THROW } from '@mortal-doctrine/combat/testing';
@@ -37,7 +37,16 @@ const TABLE: ClipTable = {
   walk: clip('my-walk', 7),
   crouch: clip('my-crouch', 18),
   air: clip('my-air', 19),
+  intro: clip('my-intro', 20),
+  win: clip('my-win', 21),
+  timeOutLoss: clip('my-time-out-loss', 22),
+  ko: clip('my-ko', 5),
 };
+/** `TABLE` without the `keys` entries (the match clips are optional in the type). */
+const without = (...keys: string[]): ClipTable =>
+  Object.fromEntries(
+    Object.entries(TABLE).filter(([key]) => !keys.includes(key)),
+  ) as unknown as ClipTable;
 
 const INITIAL = createInitialState();
 const STANCES = {
@@ -199,6 +208,146 @@ describe('clipFor', () => {
   });
 });
 
+describe('clipFor in a match (M4.04)', () => {
+  const RULES = { roundsToWin: 2, introFrames: 30, roundEndFrames: 40 };
+  const MATCH = createInitialState({ match: RULES }).match!;
+  /** `posed` with a match slice patched by `match`, and `ko` on player 1 when asked. */
+  const inMatch = (state: SimulationState, match: object, ko = false): SimulationState => ({
+    ...state,
+    match: { ...MATCH, ...match },
+    combat: [state.combat[0], { ...state.combat[1], ...(ko && { ko: true }) }],
+  });
+  const both = (state: SimulationState) =>
+    ([0, 1] as const).map((player) => {
+      const { clip: found, frame } = clipFor(TABLE, state, player);
+      return [found.id, frame];
+    });
+  const roundEnd = (elapsed: number, roundWinner: 0 | 1 | null) => ({
+    phase: 'round-end',
+    elapsed,
+    roundWinner,
+  });
+  const matchEnd = (roundWinner: 0 | 1 | null) => ({ phase: 'match-end', elapsed: 0, roundWinner });
+
+  it('shows both fighters in the intro clip at the phase elapsed, clamped to its duration', () => {
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), { elapsed: 0 }))).toEqual([
+      ['my-intro', 0],
+      ['my-intro', 0],
+    ]);
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), { elapsed: 7 }))).toEqual([
+      ['my-intro', 7],
+      ['my-intro', 7],
+    ]);
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), { elapsed: 29 }))).toEqual([
+      ['my-intro', 20],
+      ['my-intro', 20],
+    ]);
+  });
+
+  it('shows the round winner in win and the other in timeOutLoss, at elapsed, clamped', () => {
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), roundEnd(4, 1)))).toEqual([
+      ['my-time-out-loss', 4],
+      ['my-win', 4],
+    ]);
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), roundEnd(4, 0)))).toEqual([
+      ['my-win', 4],
+      ['my-time-out-loss', 4],
+    ]);
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), roundEnd(39, 0)))).toEqual([
+      ['my-win', 21],
+      ['my-time-out-loss', 22],
+    ]);
+  });
+
+  it('shows both fighters in timeOutLoss after a drawn time-out', () => {
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), roundEnd(6, null)))).toEqual([
+      ['my-time-out-loss', 6],
+      ['my-time-out-loss', 6],
+    ]);
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), matchEnd(null)))).toEqual([
+      ['my-time-out-loss', 22],
+      ['my-time-out-loss', 22],
+    ]);
+  });
+
+  it('holds the last frame of win and timeOutLoss in match-end', () => {
+    expect(both(inMatch(posed(NEUTRAL, 'standing'), matchEnd(1)))).toEqual([
+      ['my-time-out-loss', 22],
+      ['my-win', 21],
+    ]);
+  });
+
+  it('holds a knocked-out fighter in down on the ko clip, frame 0, while the winner wins', () => {
+    for (const match of [roundEnd(0, 0), roundEnd(25, 0), matchEnd(0)]) {
+      expect(both(inMatch(posed(stun('down', 0), 'standing'), match, true))).toEqual([
+        ['my-win', match.phase === 'match-end' ? 21 : Math.min(match.elapsed, 21)],
+        ['my-ko', 0],
+      ]);
+    }
+  });
+
+  it('keeps today mapping for falling and thrown, stuns and moves after the round ends', () => {
+    const falling: CombatAction = {
+      kind: 'stun',
+      stun: 'falling',
+      frames: 0,
+      velocity: null,
+      down: 12,
+    };
+    expect(shown(inMatch(posed(falling, 'airborne'), roundEnd(3, 0), true))).toEqual([
+      'my-falling',
+      0,
+    ]);
+    expect(shown(inMatch(posed(stun('thrown', 0), 'standing'), roundEnd(3, 0), true))).toEqual([
+      'my-thrown',
+      0,
+    ]);
+    // A hit or a move landing after a time-out: not neutral, so not a match pose.
+    expect(shown(inMatch(posed(stun('hitstun', 4), 'standing'), roundEnd(3, 1)))).toEqual([
+      'my-hit-stand',
+      6,
+    ]);
+    expect(shown(inMatch(posed(move('poke', 5), 'standing'), roundEnd(3, 1)))).toEqual([
+      'my-poke',
+      5,
+    ]);
+  });
+
+  it('leaves fight and free play unchanged', () => {
+    const fight = { phase: 'fight', elapsed: 9 };
+    expect(shown(inMatch(posed(NEUTRAL, 'standing'), fight))).toEqual(['my-idle', 0]);
+    expect(shown(inMatch(posed(stun('down', 0), 'standing'), fight))).toEqual(['my-down', 0]);
+    expect(shown(posed(NEUTRAL, 'standing'))).toEqual(['my-idle', 0]);
+    expect(shown(posed(stun('down', 0), 'standing'))).toEqual(['my-down', 0]);
+    // A table without the match clips maps a fight and free play as before.
+    const bare = without('intro', 'win', 'timeOutLoss', 'ko');
+    expect(clipFor(bare, inMatch(posed(NEUTRAL, 'standing'), fight), 1).clip.id).toBe('my-idle');
+    expect(clipFor(bare, posed(stun('down', 0), 'standing'), 1).clip.id).toBe('my-down');
+  });
+
+  it('throws for a match clip the table lacks when it is needed', () => {
+    const state = inMatch(posed(NEUTRAL, 'standing'), roundEnd(2, 1));
+    expect(() => clipFor(without('win'), state, 1)).toThrow('No match clip "win"');
+    expect(() => poseFor(without('timeOutLoss'), state, 0)).toThrow('No match clip "timeOutLoss"');
+    expect(() => clipFor(without('intro'), inMatch(state, { phase: 'intro' }), 0)).toThrow(
+      'No match clip "intro"',
+    );
+    const down = inMatch(posed(stun('down', 0), 'standing'), roundEnd(2, 0), true);
+    expect(() => clipFor(without('ko'), down, 1)).toThrow('No match clip "ko"');
+  });
+
+  it('poses each match clip as the mapped clip sampled at the mapped frame', () => {
+    for (const state of [
+      inMatch(posed(NEUTRAL, 'standing'), { elapsed: 7 }),
+      inMatch(posed(NEUTRAL, 'standing'), roundEnd(4, 1)),
+      inMatch(posed(stun('down', 0), 'standing'), matchEnd(0), true),
+    ]) {
+      const { clip: found, frame } = clipFor(TABLE, state, 1);
+      expect(poseFor(TABLE, state, 1)).toEqual(sample(found, frame));
+    }
+  });
+});
+
 describe('poseFor', () => {
   it('is the mapped clip sampled at the mapped frame', () => {
     const states = [
@@ -252,6 +401,20 @@ describe('clipCoverage', () => {
     const short = { ...TABLE, throws: new Map([['test-throw', clip('my-throw-sequence', 39)]]) };
     expect(clipCoverage([THROW], short)).toEqual([
       'Throw clip for move "test-throw" is 39 frames long; the throw is 40',
+    ]);
+  });
+
+  it('reports each missing match clip, after the move problems', () => {
+    expect(clipCoverage([POKE], without('win'))).toEqual(['No match clip "win"']);
+    expect(clipCoverage([], without('intro', 'win', 'timeOutLoss', 'ko'))).toEqual([
+      'No match clip "intro"',
+      'No match clip "win"',
+      'No match clip "timeOutLoss"',
+      'No match clip "ko"',
+    ]);
+    expect(clipCoverage([POKE, { ...POKE, id: 'sweep' }], without('ko'))).toEqual([
+      'No clip for move "sweep"',
+      'No match clip "ko"',
     ]);
   });
 

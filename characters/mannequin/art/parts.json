@@ -13,5 +13,6 @@
   "upper-arm-left-plain": { "source": "upper-arm.svg", "flip": true },
   "upper-arm-right-plain": { "source": "upper-arm.svg" },
   "forearm-left-plain": { "source": "forearm.svg", "flip": true },
-  "forearm-right-plain": { "source": "forearm.svg" }
+  "forearm-right-plain": { "source": "forearm.svg" },
+  "fireball": { "source": "fireball.svg" }
 }
