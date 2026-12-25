@@ -39,6 +39,19 @@ async function expectFocusRing(control: Locator) {
   expect(outline.width).toBeGreaterThanOrEqual(2);
 }
 
+/** A picked character shows by a check mark and a ring, not by its fill colour alone. */
+async function expectPressedCue(pick: Locator) {
+  await expect(pick).toHaveAttribute('aria-pressed', 'true');
+  await expect(pick).toContainText('✓');
+  const ring = await pick.evaluate(
+    (element) =>
+      (
+        globalThis as unknown as { getComputedStyle(element: unknown): { boxShadow: string } }
+      ).getComputedStyle(element).boxShadow,
+  );
+  expect(ring).not.toBe('none');
+}
+
 /** Full-page screenshots at 1280 and at 375 px wide; at 375 the page does not scroll across. */
 async function screenshots(page: Page, testInfo: TestInfo, screen: string) {
   const { height } = page.viewportSize() ?? { height: 720 };
@@ -103,6 +116,8 @@ test('two players play a match through the flow on the keyboard, rematch and go 
   const player1 = page.getByRole('region', { name: 'Player 1' });
   const player2 = page.getByRole('region', { name: 'Player 2' });
   await expectFocusRing(button(page, 'Player 1: Mannequin'));
+  await expectPressedCue(button(page, 'Player 1: Mannequin'));
+  await expectPressedCue(button(page, 'Player 2: Mannequin'));
   expect(await violations(page)).toEqual([]);
   await screenshots(page, testInfo, 'select');
   await page.keyboard.press('KeyU');
@@ -115,14 +130,18 @@ test('two players play a match through the flow on the keyboard, rematch and go 
   await expect(canvas(page)).toBeVisible({ timeout: 30_000 });
   await expect(canvas(page)).toHaveCount(1);
   await expect(announcement(page)).toHaveText('Round 1', { timeout: 30_000 });
+  // Focus rests on the arena, not the page body, so the next Tab starts from the match.
+  await expect(page.getByTestId('arena')).toBeFocused();
   await expect(page.getByTestId('readouts')).toHaveCount(0);
   await expect(button(page, 'Combat boxes')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
   await screenshots(page, testInfo, 'match');
   await playToResult(page, knockOutOnKeys);
 
-  // Result: the match is gone and Rematch has focus; Enter starts a new match, same picks.
+  // Result: the match is gone, the winner is announced and Rematch has focus; Enter starts a new
+  // match, same picks.
   await expect(canvas(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('Player 1 wins');
   await expectFocusRing(button(page, 'Rematch'));
   expect(await violations(page)).toEqual([]);
   await screenshots(page, testInfo, 'result');
@@ -227,5 +246,30 @@ test('title, select, match and result work on gamepads alone', async ({ page }) 
   await setPads(page, [], [X]);
   await expect(heading(page, 'Character select')).toBeVisible();
   await setPads(page, [], []);
+  await expectFocusRing(button(page, 'Player 1: Mannequin'));
+});
+
+test('a match that cannot start says so and offers the way back to select', async ({ page }) => {
+  // The match module is held, then fails to load: the screen shows it is loading, then the error.
+  let fail = () => {};
+  const failed = new Promise<void>((done) => (fail = done));
+  await page.route('**/src/match.ts*', async (route) => {
+    await failed;
+    await route.abort();
+  });
+  await page.goto('/');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('KeyU');
+  await page.keyboard.press('Digit1');
+  await expect(page.getByText('Loading match…')).toBeVisible();
+
+  fail();
+  await expect(page.getByRole('alert')).toHaveText('The match could not start.');
+  await expect(page.getByText('Loading match…')).toHaveCount(0);
+  await expectFocusRing(button(page, 'Character select'));
+  expect(await violations(page)).toEqual([]);
+  // Player 1's attack key activates it, as on every menu.
+  await page.keyboard.press('KeyU');
+  await expect(heading(page, 'Character select')).toBeVisible();
   await expectFocusRing(button(page, 'Player 1: Mannequin'));
 });

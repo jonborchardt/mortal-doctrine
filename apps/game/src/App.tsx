@@ -29,6 +29,7 @@ export function App() {
           picks={screen.picks}
           debug={DEBUG}
           onResult={(winner) => setScreen({ name: 'result', picks: screen.picks, winner })}
+          onSelect={toSelect}
         />
       )}
       {screen.name === 'result' && (
