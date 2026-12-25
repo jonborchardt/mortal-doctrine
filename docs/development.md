@@ -70,6 +70,18 @@ the art; commit regenerated PNGs only with a source change.
 
 None recorded.
 
+## orch verification: local fast checks, tests in CI
+
+`factory.json` sets `verification.authority` to `"ci"`. `orch verify` runs only the fast checks
+locally, in this order: `pnpm install --frozen-lockfile`, `pnpm format:check`, `pnpm lint`,
+`pnpm typecheck`, `pnpm check:boundaries`, `pnpm build`. For orch jobs, `pnpm test` and
+`pnpm test:e2e` run only in GitHub CI (`.github/workflows/ci.yml`) on the job's draft pull
+request: CI must pass for the exact commit before review and approval, and again after approval.
+A test failure there is a CI repair of the job. The bug regression gate below still runs locally.
+A base branch without required checks cannot be used under `ci` authority: jobs based on it stop
+at `needs-human` (`unconfirmed`). This does not change the rule that an agent runs `pnpm check`
+(and `pnpm test:e2e` for browser-facing changes) before declaring work done.
+
 ## Bug fixes and the regression gate
 
 orch's regression gate applies to jobs of `bug` tickets. orch, not the agent, picks the job's

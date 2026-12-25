@@ -58,7 +58,7 @@ goes in `packages/`. Never add a catch-all `utils`/`common`/`shared` package.
   Never push to `main` directly.
 - Before declaring work done: `pnpm check` (format, lint, typecheck, boundaries, unit tests,
   builds) **and** `pnpm test:e2e` when anything browser-facing changed (`pnpm check:all` runs
-  both; CI and orch always run both). Report real output.
+  both; CI always runs both, orch locally only the fast checks). Report real output.
 - New dependencies need a stated reason, belong to the package that imports them, and must be a
   stable release (pnpm enforces a minimum release age; do not bypass it).
 
@@ -112,8 +112,8 @@ changes. Stop every process you start (see Windows note in `docs/development.md`
   `orch ticket add "<title>" --type bug|feature|chore --area <a> --priority P1-P5`, run from this
   repo. Never use a TODO file.
 - Never edit orch's database, job artifacts, or worktrees directly. Use only `orch` commands.
-- `factory.json` is the verification policy (`install`, `check`, `test-e2e`). Changing it
-  requires a human's approval on the orch dashboard.
+- `factory.json` is the verification policy (authority `ci`: local fast checks, tests in CI).
+  Changing it requires a human's approval on the orch dashboard.
 
 ## Where to look
 
