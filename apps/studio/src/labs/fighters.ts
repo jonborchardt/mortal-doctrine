@@ -23,18 +23,19 @@ export const SESSION = { seed: SEED, ...sessionOptions(CHARACTERS) };
 
 /**
  * The Combat Sandbox's options for a pair of characters: free play, so each fighter's health
- * refills when a combo against it ends, and air blocking is on.
+ * refills when a combo against it ends. Air blocking is the mannequin's playground rule only: it
+ * is turned on for a player whose character is the mannequin package (its `id` is
+ * `MANNEQUIN.id`), and every other character package keeps its own data's `airBlock` (absent, so
+ * off, for the Bishop).
  */
 export function playgroundSession(characters: readonly [LoadedCharacter, LoadedCharacter]) {
   const { combat, ...rest } = sessionOptions(characters);
-  return {
-    seed: SEED,
-    ...rest,
-    combat: [
-      { ...combat[0], refillOnComboEnd: true, airBlock: true },
-      { ...combat[1], refillOnComboEnd: true, airBlock: true },
-    ],
-  } as const;
+  const freePlay = (player: 0 | 1) => ({
+    ...combat[player],
+    refillOnComboEnd: true,
+    ...(characters[player].id === MANNEQUIN.id ? { airBlock: true } : {}),
+  });
+  return { seed: SEED, ...rest, combat: [freePlay(0), freePlay(1)] } as const;
 }
 
 /** The Combat Sandbox's options for the two mannequins. */

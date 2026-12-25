@@ -642,7 +642,9 @@ export function SandboxLab() {
       </div>
       <p className="text-sm text-neutral-400">
         The full combat composition from the production packages, as on the game screen: a
-        fighter&apos;s health refills when the combo against it ends, so play never stops. Fighters
+        fighter&apos;s health refills when the combo against it ends, so play never stops. Air
+        blocking is the mannequin&apos;s playground rule: a jumping mannequin holding back blocks,
+        while a character package keeps its own rule (the Bishop cannot block in the air). Fighters
         picks each player&apos;s character among the loaded character packages (the mannequin, the
         default, or the Bishop) and starts a new match, which clears the Player 2 recording. Arena
         draws the placeholder arena or the church (the same rules and bounds) and starts a new

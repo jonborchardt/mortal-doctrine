@@ -195,7 +195,10 @@ cancelled into, a frame window and a condition (`hit`, `block`, `either`, `alway
 optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
 (free play: the Combat Sandbox's `PLAYGROUND_SESSION` in `apps/studio/src/labs/fighters.ts`
 and the game's free-play session). The optional `airBlock` is the
-air-blocking rule switch of that fighter (off when absent; on in both free-play sessions).
+air-blocking rule switch of that fighter (off when absent). The Combat Sandbox's free-play
+session turns it on for the mannequin only, as its playground rule; a character package keeps
+its own data's value there (the Bishop cannot block in the air). The game's free-play session,
+two mannequins, has it on.
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
