@@ -82,8 +82,9 @@ function matchClip(table: ClipTable, key: MatchClip): Clip {
 /** The neutral clips of `table` for a fighter: its mode value's (`table.neutral`), else the plain ones. */
 function neutralClips(table: ClipTable, fighter: SimulationState['combat'][0 | 1]): NeutralClips {
   const { neutral } = table;
-  const entry = neutral && fighter.data.state?.find(({ id }) => id === neutral.state);
-  if (!neutral || entry?.kind !== 'mode') return table;
+  if (!neutral) return table;
+  const entry = fighter.data.state?.find(({ id }) => id === neutral.state);
+  if (entry?.kind !== 'mode') return table;
   const index =
     fighter.state && Object.hasOwn(fighter.state, entry.id) ? fighter.state[entry.id] : 0;
   const value = entry.values[index ?? 0];

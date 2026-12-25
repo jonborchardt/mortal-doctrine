@@ -115,7 +115,7 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
   };
   // Resource and named-state texts per player, created on first need (after the combo readouts)
   // and reused.
-  const texts = { resource: [[], []], state: [[], []] } as Record<'resource' | 'state', Text[][]>;
+  const texts: Record<'resource' | 'state', Text[][]> = { resource: [[], []], state: [[], []] };
   const textOf = (kind: 'resource' | 'state', player: number, index: number): Text => {
     const own = texts[kind][player]!;
     const existing = own[index];
