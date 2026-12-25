@@ -63,16 +63,18 @@ async function screenshots(page: Page, testInfo: TestInfo, screen: string) {
   await page.setViewportSize({ width: 1280, height });
 }
 
-/** Player 1 walks in on D and repeats the heavy (O) until the round ends in a KO. */
+/**
+ * Player 1 repeats the lunge (J) until the round ends in a KO. The lunge's own motion carries him
+ * forward, so it reaches the opponent at any press cadence: pressed every poll, each press is
+ * buffered (5 frames) into the next lunge and no neutral frame is left to walk on (ticket 0654).
+ */
 async function knockOutOnKeys(page: Page) {
-  await page.keyboard.down('KeyD');
   await expect
     .poll(async () => {
-      await page.keyboard.press('KeyO');
+      await page.keyboard.press('KeyJ');
       return announcement(page).textContent();
     }, FIGHT)
     .toBe('KO');
-  await page.keyboard.up('KeyD');
 }
 
 /** In round 1, player 1 wins two rounds by KO. */
@@ -169,33 +171,44 @@ test('two players play a match through the flow on the keyboard, rematch and go 
 interface Host {
   __pads: unknown[];
   navigator: { getGamepads: () => unknown[] };
+  requestAnimationFrame: (callback: () => void) => number;
 }
-// W3C standard mapping: X (A1, a light), RB (A3, the heavy), d-pad right.
+// W3C standard mapping: A (A4, the lunge), X (A1, a light), d-pad right.
+const A = 0;
 const X = 2;
-const RB = 5;
 const RIGHT = 15;
 
-/** Pad 0 (player 2) and pad 1 (player 1), each with its pressed button indices. */
+/**
+ * Pad 0 (player 2) and pad 1 (player 1), each with its pressed button indices. Resolves after the
+ * page has run an animation frame with the new state, so the game's per-frame pad poll sees every
+ * state before the next one replaces it: a release and re-press never fall within one frame.
+ */
 async function setPads(page: Page, player2: readonly number[], player1: readonly number[]) {
   await page.evaluate(
-    (states) => {
-      (globalThis as unknown as Host).__pads = states.map((pressed) => ({
-        connected: true,
-        buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: pressed.includes(index) })),
-        axes: [0, 0, 0, 0],
-      }));
-    },
+    (states) =>
+      new Promise<void>((done) => {
+        const host = globalThis as unknown as Host;
+        host.__pads = states.map((pressed) => ({
+          connected: true,
+          buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: pressed.includes(index) })),
+          axes: [0, 0, 0, 0],
+        }));
+        host.requestAnimationFrame(() => done());
+      }),
     [player2, player1],
   );
 }
 
-/** Player 1 holds right on pad 1 and taps RB until the round ends in a KO. */
+/**
+ * Player 1 taps A on pad 1 (the lunge) until the round ends in a KO; like `knockOutOnKeys`, the
+ * lunge carries him in, so the KO does not depend on how often the press lands.
+ */
 async function knockOutOnPad(page: Page) {
   let pressed = false;
   await expect
     .poll(async () => {
       pressed = !pressed;
-      await setPads(page, [], pressed ? [RIGHT, RB] : [RIGHT]);
+      await setPads(page, [], pressed ? [A] : []);
       return announcement(page).textContent();
     }, FIGHT)
     .toBe('KO');
