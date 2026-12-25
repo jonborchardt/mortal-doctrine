@@ -1,8 +1,8 @@
 // The Dervish's two scripted plans (dervish.md, "Playstyles"), each playing a full match (default
 // rules) against the mannequin. It lives here because a content package may not depend on
 // another one, even in its tests. Headless: the session is built from the two parsed gameplay
-// parts, with the command lists merged by hand (the Sandbox's drawn match of the two is
-// `sandbox-fighters.test.ts`).
+// parts, with the command lists merged by hand (`sandbox-fighters.test.ts` mounts the two in the
+// Sandbox's drawn match).
 import { DERVISH } from '@mortal-doctrine/character-dervish';
 import {
   createCaravan,

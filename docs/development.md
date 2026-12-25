@@ -210,8 +210,7 @@ below names what it does. [`characters/bishop`](../characters/bishop/README.md) 
 
    **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
    `presentation` out and declare the constant `satisfies CharacterDefinitionData`
-   (`@mortal-doctrine/simulation`), as `BISHOP` and `DERVISH` did until M4.09 and M4.12 gave
-   them their rigs and clips.
+   (`@mortal-doctrine/simulation`).
    `parseCharacterDefinition` accepts it and its tests run headless through `step`;
    `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
    Sandbox (step 4) until the rig and clips exist. Its tests may not import another character

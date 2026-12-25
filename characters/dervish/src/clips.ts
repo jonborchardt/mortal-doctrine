@@ -91,10 +91,11 @@ const turn = (degrees: number) => degrees - 360 * Math.ceil((degrees - 180) / 36
  * streamer's local rotations, each bone turned level where it would end below `FLOOR`.
  */
 function grounded(draft: ClipData, airborne: boolean) {
+  type Keys<T> = ReturnType<typeof key<T>>[];
   const loaded = loadClip(draft);
   const translation = [];
-  const scale = SKIRT.map(() => [] as ReturnType<typeof key<{ x: number; y: number }>>[]);
-  const streamer = STREAMER.map(() => [] as ReturnType<typeof key<number>>[]);
+  const scale = SKIRT.map((): Keys<{ x: number; y: number }> => []);
+  const streamer = STREAMER.map((): Keys<number> => []);
   for (let frame = 0; frame <= loaded.duration; frame++) {
     const pose = sample(loaded, frame);
     const hips = pose.bones?.hips?.translation ?? { x: 0, y: 0 };
@@ -235,7 +236,8 @@ const STAND: Pose = {
   wand: 35,
   ribbon: [-50, -95, -130],
 };
-/** A deep crouch: sitting on his heels, the skirt over his knees, the wand low in front. */
+/** A deep crouch: sitting on his heels, the skirt's front panel hanging between his knees so the
+ *  near knee and shin show, the wand low in front. */
 const CROUCH: Pose = {
   ...STAND,
   x: -30,
@@ -243,7 +245,7 @@ const CROUCH: Pose = {
   spine: 66,
   nod: 16,
   tilt: -4,
-  skirt: [-18, -118],
+  skirt: [-56, -118],
   armL: [-80, -25],
   armR: [-55, -10],
   legL: [0, -105],
@@ -305,6 +307,10 @@ const LEG_OVER_SKIRT = [
   ),
 ];
 
+/** The crouch and the clips that hold it: the near leg in front of the skirt, so the knee and the
+ *  shin show. */
+const CROUCHED: ClipOptions = { drawOrder: LEG_OVER_SKIRT };
+
 /** A move's key poses. `mid` is a second startup pose, for a startup that changes on the way. */
 interface MovePoses {
   /** Frame 0: the anticipation, held for most of the startup. */
@@ -317,6 +323,12 @@ interface MovePoses {
   /** The stance the move ends in. */
   readonly end: Pose;
 }
+
+/** Frames a held pose takes to swing into the strike: short, so the anticipation is held and the
+ *  strike snaps. */
+const STRIKE_SWING = 3;
+/** Frames a held pose takes to swing into a `mid` pose: a change of stance, a little slower. */
+const MID_SWING = 4;
 
 /**
  * The clip of move `id`, as long as the move: `startup` on frame 0, `active` on the first active
@@ -333,12 +345,12 @@ function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   let from = 0;
   if (poses.mid) {
     const [frame, mid] = poses.mid;
-    if (frame - 4 > 0) keys.push([frame - 4, held]);
+    if (frame - MID_SWING > 0) keys.push([frame - MID_SWING, held]);
     keys.push([frame, mid]);
     held = mid;
     from = frame;
   }
-  if (startup - 3 > from) keys.push([startup - 3, held]);
+  if (startup - STRIKE_SWING > from) keys.push([startup - STRIKE_SWING, held]);
   keys.push([startup, poses.active]);
   if (active > 1) keys.push([startup + active - 1, poses.active]);
   const total = startup + active + recovery;
@@ -408,12 +420,22 @@ const NORMALS: Record<string, ClipData> = {
   }),
   /** 11 / 3 / 17, crouched: the wand drawn back low, the ribbon on the floor behind him, then
    *  skimmed out along the floor. */
-  'streamer-skim': move('streamer-skim', {
-    startup: pose(CROUCH, { armR: [-125, -60], wand: -30, ribbon: [-175, -185, -175] }),
-    active: pose(CROUCH, { x: -22, spine: 60, armR: [-60, -25], wand: -40, ribbon: [-30, -5, 0] }),
-    recovery: pose(CROUCH, { armR: [-70, -30], wand: -30, ribbon: [-60, -20, 0] }),
-    end: CROUCH,
-  }),
+  'streamer-skim': move(
+    'streamer-skim',
+    {
+      startup: pose(CROUCH, { armR: [-125, -60], wand: -30, ribbon: [-175, -185, -175] }),
+      active: pose(CROUCH, {
+        x: -22,
+        spine: 60,
+        armR: [-60, -25],
+        wand: -40,
+        ribbon: [-30, -5, 0],
+      }),
+      recovery: pose(CROUCH, { armR: [-70, -30], wand: -30, ribbon: [-60, -20, 0] }),
+      end: CROUCH,
+    },
+    CROUCHED,
+  ),
   /** 8 / 7 / 25: the left knee chambered high, then the heel driven out forward and down. */
   'air-heel': move(
     'air-heel',
@@ -886,12 +908,16 @@ const OTHER_MOVES: Record<string, ClipData> = {
     end: STAND,
   }),
   /** 4 / 3 / 20, crouched: the same shove out of the crouching guard. */
-  'guard-cancel-low': move('guard-cancel-low', {
-    startup: pose(CROUCH, { spine: 70, ...GUARD }),
-    active: pose(CROUCH, { x: -10, spine: 52, armL: [-28, -6], ...STREAMER_BACK }),
-    recovery: pose(CROUCH, { x: -22, armL: [-55, -25], armR: [-50, -5] }),
-    end: CROUCH,
-  }),
+  'guard-cancel-low': move(
+    'guard-cancel-low',
+    {
+      startup: pose(CROUCH, { spine: 70, ...GUARD }),
+      active: pose(CROUCH, { x: -10, spine: 52, armL: [-28, -6], ...STREAMER_BACK }),
+      recovery: pose(CROUCH, { x: -22, armL: [-55, -25], armR: [-50, -5] }),
+      end: CROUCH,
+    },
+    CROUCHED,
+  ),
 };
 
 /**
@@ -977,20 +1003,30 @@ export const CLIPS = {
       [0, pose(STAND, RECOIL)],
       [20, STAND],
     ]),
-    crouching: clip('hitstun-crouching', 20, [
-      [0, pose(CROUCH, { x: -36, spine: 88, nod: 14, tilt: 10, armL: [-40, 20] })],
-      [20, CROUCH],
-    ]),
+    crouching: clip(
+      'hitstun-crouching',
+      20,
+      [
+        [0, pose(CROUCH, { x: -36, spine: 88, nod: 14, tilt: 10, armL: [-40, 20] })],
+        [20, CROUCH],
+      ],
+      CROUCHED,
+    ),
   },
   blockstun: {
     standing: clip('blockstun-standing', 12, [
       [0, pose(STAND, { x: -4, spine: 97, nod: -4, ...GUARD })],
       [12, pose(STAND, GUARD)],
     ]),
-    crouching: clip('blockstun-crouching', 12, [
-      [0, pose(CROUCH, { x: -34, spine: 72, ...GUARD })],
-      [12, pose(CROUCH, { spine: 70, ...GUARD })],
-    ]),
+    crouching: clip(
+      'blockstun-crouching',
+      12,
+      [
+        [0, pose(CROUCH, { x: -34, spine: 72, ...GUARD })],
+        [12, pose(CROUCH, { spine: 70, ...GUARD })],
+      ],
+      CROUCHED,
+    ),
   },
   /** One held pose: an air stun has no frame count and ends by landing. */
   airStun: clip(
@@ -1086,7 +1122,7 @@ export const CLIPS = {
     ],
     { loop: true },
   ),
-  crouch: clip('crouch', 1, [[0, CROUCH]]),
+  crouch: clip('crouch', 1, [[0, CROUCH]], CROUCHED),
   /** One held pose: the match view samples the air clip at its last frame. */
   air: clip('air', 1, [[0, AIR]], { airborne: true }),
   /**

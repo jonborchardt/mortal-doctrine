@@ -41,7 +41,7 @@ describe('the Dervish full definition', () => {
     for (const key of ['intro', 'win', 'timeOutLoss', 'ko'] as const) {
       expect(LOADED.clips[key]?.id, key).toBe(AUTHORED[key].id);
     }
-    // The table without its moves is still missing nothing else.
+    // The non-move clips alone have no gap.
     expect(clipCoverage([], LOADED.clips)).toEqual([]);
   });
 });

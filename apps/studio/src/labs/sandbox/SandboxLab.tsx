@@ -599,14 +599,23 @@ export function SandboxLab() {
         <p>
           The Dervish uses the same buttons: light (U / 1), medium (I / 2), heavy (O / 3), spin (J /
           4) and throw (K / 5). The medium and the heavy strike with his streamer; a ground spin
-          builds whirl (0 to 3). Motions, then the button: down, down-forward, forward + medium (the
-          advancing spin); forward, down, down-forward + heavy (the anti-air); down, down-back, back
-          + heavy (the overhead) or + light (the low), each for 1 whirl; down, down-back, back +
-          spin (at 3 whirl: the trance, in which the spins and both follow-ups are replaced by
-          faster ones that need no whirl); back, down-back, down, down-forward, forward + heavy (50
-          meter: the finishing move). Guard cancel: heavy + spin together in blockstun, for 50
-          meter. His frame data is in the Character Lab.
+          builds whirl (0 to 3). His motions, then the button:
         </p>
+        <ul className="list-disc pl-5">
+          <li>Down, down-forward, forward + medium: the advancing spin.</li>
+          <li>Forward, down, down-forward + heavy: the anti-air.</li>
+          <li>Down, down-back, back + heavy (the overhead) or + light (the low): 1 whirl each.</li>
+          <li>
+            Down, down-back, back + spin, at 3 whirl: the trance. While it lasts, the spin, the
+            advancing spin, the overhead and the low are each replaced by a faster one, and the
+            overhead and the low need no whirl.
+          </li>
+          <li>
+            Back, down-back, down, down-forward, forward + heavy, for 50 meter: the finishing move.
+          </li>
+          <li>Heavy + spin together in blockstun, for 50 meter: the guard cancel.</li>
+        </ul>
+        <p>His frame data is in the Character Lab.</p>
       </div>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
         Diagnostics (world values in sub-units, 100 per world unit; health as a fraction of full)

@@ -76,11 +76,17 @@ describe('camera headroom over the Dervish', () => {
     let widest = 0;
     const started = new Set<string>();
     const checked = new Set<string>();
-    // Walk together first, so the jump starts from the closest zoom.
+    // Walk together first, so the jump starts from the closest zoom: 120 frames bring them there.
+    const JUMP_FRAME = 120;
+    // Early in the rise, so the air move's whole clip plays before he lands.
+    const ATTACK_FRAME = JUMP_FRAME + 12;
     for (let frame = 0; frame < 200; frame++) {
-      const jumping = frame >= 120;
-      const airborne = (frame === 132 && attack) || [0, 0];
-      const tick = step(state, jumping ? (frame === 120 ? inputs : airborne) : [RIGHT, LEFT]);
+      const jumping = frame >= JUMP_FRAME;
+      const attackInput = (frame === ATTACK_FRAME && attack) || [0, 0];
+      const tick = step(
+        state,
+        jumping ? (frame === JUMP_FRAME ? inputs : attackInput) : [RIGHT, LEFT],
+      );
       state = tick.state;
       const { steady } = view.present(state, [tick]);
       const visible = visibleSpan(steady, viewport.width);

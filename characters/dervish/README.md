@@ -266,17 +266,18 @@ above the hips, under the jacket's sash, so a leaning torso opens no gap.
 | `skirt-left`, `skirt-right`         | One slot each, one source (`skirt.svg`, drawn flipped for `skirt-right`). `skirt-left` is the panel that swings to his front, `skirt-right` the one behind him. Costume only.               |
 | `upper-arm-left`, `upper-arm-right` | One slot each, one source (`upper-arm.svg`).                                                                                                                                                |
 | `forearm-left`, `forearm-right`     | One slot each, one source (`forearm.svg`), with the hand. Every unarmed strike uses the left arm; the right hand holds the wand.                                                            |
-| `thigh-left`, `thigh-right`         | One slot each, one source (`thigh.svg`), under the skirt; a kick's clip lists the left leg in front of it.                                                                                  |
+| `thigh-left`, `thigh-right`         | One slot each, one source (`thigh.svg`), under the skirt; a kick's clip and the crouch list the left leg in front of it.                                                                    |
 | `shin-left`, `shin-right`           | One slot each, one source (`shin.svg`), with the soft boot.                                                                                                                                 |
 | `streamer-wand`                     | `streamer-wand`, on a bone at the right hand.                                                                                                                                               |
 | `streamer-ribbon`                   | A chain of three bones from the wand's tip, one slot each: `streamer-ribbon`, `streamer-ribbon-mid` (the same source) and `streamer-ribbon-tip` (its swallowtail end, a source of its own). |
 
 So the design's 16 parts are 18 slots (the ribbon is three), and one slot, `head`, has an
 alternative attachment. The skirt needs none for the crouch: the clips shorten its panels along
-their length instead (below).
+their length instead (below), and the crouch and the clips that hold it draw the near leg in front
+of the skirt, so the knee and the shin show.
 
-Art: `art/` holds `parts.json` and 13 SVG sources (about 590 shapes; with the sources that draw
-two parts, about 820 on the figure), rasterized into the 19 textures of `assets/` with
+Art: `art/` holds `parts.json` and 13 SVG sources (about 540 shapes; with the sources that draw
+two parts, about 720 on the figure), rasterized into the 19 textures of `assets/` with
 `node scripts/content-art.ts characters/dervish`
 ([Content art](../../docs/development.md#content-art)). Each source says in a comment where its
 pivot and its bone's +x are. Colours are plain: a teal jacket, a cream skirt, a crimson sash, a
@@ -285,8 +286,9 @@ tan felt hat, brown boots.
 **Content rules** ([Content rules](../../docs/content-conventions.md#content-rules); dervish.md,
 "Content-rules check"). No figure, no lettering, no calligraphy and no symbol is drawn anywhere:
 no source has a `<text>` element, and the trim is abstract only: a gold zigzag band with beads
-(the jacket's hem, cuffs and shoulder caps), a plain band with sequin discs (the skirt's hem),
-buttons, stitches and a stripe down the ribbon. The hat is plain felt with no band. No key pose
+(the jacket's hem, cuffs and shoulder caps), buttons, stitches and a stripe down the ribbon. The skirt has no trim: one plain cream cloth with
+two folds and a stitched hem in its own colour, no pleats and no band. The hat is plain felt with
+no band. No key pose
 strikes with the hat, the skirt or the jacket (`tests/striking.test.ts` names each move's
 striking part and refuses a costume part). The only weapon is the streamer, a stage performer's
 ribbon on a wand: not prayer beads, a staff or anything devotional. Nothing marks a people or a

@@ -1,9 +1,10 @@
 <!-- Thigh (both legs), in loose trousers: mostly under the skirt, seen in the knee and the kicks.
      +x runs down the leg from the hip pivot at the origin; image up is the front of the fighter.
-     The round end is the knee cover, centred on the shin pivot (44, 0). -->
+     The round end is the knee cover, centred on the shin pivot (44, 0); the hip end is round too,
+     so the thigh shows no flat edge when a kick draws it in front of the skirt. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="104" height="40" viewBox="0 -10 52 20">
   <defs>
-    <path id="s0" d="M0,-9 C14,-10 30,-9 40.3,-5.94 A7,7 0 1 1 40.3,5.94 C30,9 14,10 0,9Z"/>
+    <path id="s0" d="M9,-9.4 C20,-9.8 31,-8.8 40.3,-5.94 A7,7 0 1 1 40.3,5.94 C31,8.8 20,9.8 9,9.4 A9.4,9.4 0 0 1 9,-9.4Z"/>
     <clipPath id="c0"><use href="#s0"/></clipPath>
   </defs>
   <use href="#s0" fill="#d2c6a6"/>

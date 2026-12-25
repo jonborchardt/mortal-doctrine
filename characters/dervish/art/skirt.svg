@@ -1,8 +1,8 @@
-<!-- Skirt panel (costume only; it never carries a hitbox): one half of the wide skirt, pleated,
-     with a banded hem. +x runs down from its pivot at the origin at his waist, under the sash,
+<!-- Skirt panel (costume only; it never carries a hitbox): one half of the wide skirt, one plain
+     cloth. +x runs down from its pivot at the origin at his waist, under the sash,
      to the hem at 62; image up is the panel's outer edge, where the hem kicks out. skirt-left
      (the panel that swings to his front) draws it as it is; skirt-right (the one that swings
-     behind him) draws it flipped. Trim: a plain band and sequin discs. -->
+     behind him) draws it flipped. No trim: two folds and a stitched hem in the cloth's own colour. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="132" height="124" viewBox="0 -31 66 62">
   <defs>
     <path id="s0" d="M0,-9 L0,9 C14,12 34,18 52,23.6 C56,24.8 60,25.4 62.4,25 Q65.6,17 63.4,9 Q66,0 63.4,-9 Q65.8,-18 63.6,-26 C62,-29.4 58.6,-29.8 55,-28 C38,-21 16,-13 0,-9Z"/>
@@ -13,58 +13,9 @@
     <path d="M0,-31 L66,-31 L66,-22 C44,-16 20,-9 0,-5.4Z" fill="#fbf6e8"/>
     <path d="M0,31 L66,31 L66,17 C44,12 20,7 0,4.6Z" fill="#d2c6a6"/>
     <path d="M6,-10 C22,-15 40,-21.6 54,-27" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M2,-7.04 Q28.06,-17.16 55,-24.64" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M2.5,-6.54 Q28.56,-16.66 55.5,-24.14" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M3,-5.44 Q29.34,-10.94 55,-19.04" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M3.5,-4.94 Q29.84,-10.44 55.5,-18.54" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M4,-3.84 Q29.26,-9.92 55,-13.44" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M4.5,-3.34 Q29.76,-9.42 55.5,-12.94" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M2,-2.24 Q28.64,-3.72 55,-7.84" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M2.5,-1.74 Q29.14,-3.22 55.5,-7.34" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M3,-0.64 Q28.96,-2.74 55,-2.24" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M3.5,-0.14 Q29.46,-2.24 55.5,-1.74" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M4,0.96 Q29.44,3.44 55,3.36" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M4.5,1.46 Q29.94,3.94 55.5,3.86" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M2,2.56 Q28.66,4.44 55,8.96" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M2.5,3.06 Q29.16,4.94 55.5,9.46" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M3,4.16 Q28.74,10.66 55,14.56" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M3.5,4.66 Q29.24,11.16 55.5,15.06" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M4,5.76 Q29.86,11.69 55,20.16" fill="none" stroke="#d2c6a6" stroke-width="0.6" stroke-linecap="round"/>
-    <path d="M4.5,6.26 Q30.36,12.19 55.5,20.66" fill="none" stroke="#fbf6e8" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M30,-14.04 L55,-21.84" fill="none" stroke="#b3a580" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M30,-6.84 L55,-10.64" fill="none" stroke="#b3a580" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M30,0.36 L55,0.56" fill="none" stroke="#b3a580" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M30,7.56 L55,11.76" fill="none" stroke="#b3a580" stroke-width="0.3" stroke-linecap="round"/>
-    <path d="M56,-29 Q60,-18 57.4,-9 Q60,0 57.4,9 Q59.6,17 56.4,26" fill="none" stroke="#1f6f78" stroke-width="3.6" stroke-linecap="round"/>
-    <path d="M54.2,-29 Q58.2,-18 55.6,-9 Q58.2,0 55.6,9 Q57.8,17 54.6,26" fill="none" stroke="#d4a73a" stroke-width="0.5" stroke-linecap="round"/>
-    <path d="M57.8,-29 Q61.8,-18 59.2,-9 Q61.8,0 59.2,9 Q61.4,17 58.2,26" fill="none" stroke="#d4a73a" stroke-width="0.5" stroke-linecap="round"/>
-    <path d="M55.4,-29 Q59.4,-18 56.8,-9 Q59.4,0 56.8,9 Q59,17 55.8,26" fill="none" stroke="#5fb3bb" stroke-width="0.3" stroke-linecap="round"/>
-    <circle cx="57.96" cy="-25" r="0.75" fill="#d4a73a"/>
-    <circle cx="57.76" cy="-25.2" r="0.3" fill="#f6e08a"/>
-    <circle cx="58.73" cy="-21" r="0.75" fill="#d4a73a"/>
-    <circle cx="58.53" cy="-21.2" r="0.3" fill="#f6e08a"/>
-    <circle cx="58.62" cy="-17" r="0.75" fill="#d4a73a"/>
-    <circle cx="58.42" cy="-17.2" r="0.3" fill="#f6e08a"/>
-    <circle cx="58.44" cy="-13" r="0.75" fill="#d4a73a"/>
-    <circle cx="58.24" cy="-13.2" r="0.3" fill="#f6e08a"/>
-    <circle cx="57.6" cy="-9" r="0.75" fill="#d4a73a"/>
-    <circle cx="57.4" cy="-9.2" r="0.3" fill="#f6e08a"/>
-    <circle cx="56.76" cy="-5" r="0.75" fill="#d4a73a"/>
-    <circle cx="56.56" cy="-5.2" r="0.3" fill="#f6e08a"/>
-    <circle cx="56.58" cy="-1" r="0.75" fill="#d4a73a"/>
-    <circle cx="56.38" cy="-1.2" r="0.3" fill="#f6e08a"/>
-    <circle cx="56.47" cy="3" r="0.75" fill="#d4a73a"/>
-    <circle cx="56.27" cy="2.8" r="0.3" fill="#f6e08a"/>
-    <circle cx="57.24" cy="7" r="0.75" fill="#d4a73a"/>
-    <circle cx="57.04" cy="6.8" r="0.3" fill="#f6e08a"/>
-    <circle cx="58.04" cy="11" r="0.75" fill="#d4a73a"/>
-    <circle cx="57.84" cy="10.8" r="0.3" fill="#f6e08a"/>
-    <circle cx="58.5" cy="15" r="0.75" fill="#d4a73a"/>
-    <circle cx="58.3" cy="14.8" r="0.3" fill="#f6e08a"/>
-    <circle cx="58.88" cy="19" r="0.75" fill="#d4a73a"/>
-    <circle cx="58.68" cy="18.8" r="0.3" fill="#f6e08a"/>
-    <circle cx="58.27" cy="23" r="0.75" fill="#d4a73a"/>
-    <circle cx="58.07" cy="22.8" r="0.3" fill="#f6e08a"/>
+    <path d="M4,-3.84 Q29.26,-9.92 55,-13.44" fill="none" stroke="#d2c6a6" stroke-width="0.5" stroke-linecap="round"/>
+    <path d="M4,2.56 Q28.66,4.44 55,8.96" fill="none" stroke="#d2c6a6" stroke-width="0.5" stroke-linecap="round"/>
+    <path d="M58,-29 Q62,-18 59.4,-9 Q62,0 59.4,9 Q61.6,17 58.4,26" fill="none" stroke="#d2c6a6" stroke-width="0.5" stroke-linecap="round"/>
     <line x1="61.4" y1="-22" x2="64" y2="-21.6" stroke="#b3a580" stroke-width="0.35" stroke-linecap="round"/>
     <line x1="61.4" y1="-13.5" x2="64" y2="-13.1" stroke="#b3a580" stroke-width="0.35" stroke-linecap="round"/>
     <line x1="61.4" y1="-4.5" x2="64" y2="-4.1" stroke="#b3a580" stroke-width="0.35" stroke-linecap="round"/>
