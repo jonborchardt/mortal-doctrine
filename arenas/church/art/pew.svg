@@ -1,0 +1,7 @@
+<!-- A pew seen from behind, 240x52 world units: a panelled back between two end posts. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="104" viewBox="0 0 240 52">
+  <rect x="6" y="10" width="228" height="42" fill="#33261f"/>
+  <rect x="6" y="8" width="228" height="5" fill="#40302a"/>
+  <path d="M44,16 V52 M82,16 V52 M120,16 V52 M158,16 V52 M196,16 V52" stroke="#2a1e18" stroke-width="2" fill="none"/>
+  <path d="M0,52 V8 Q0,0 5,0 Q10,0 10,8 V52Z M230,52 V8 Q230,0 235,0 Q240,0 240,8 V52Z" fill="#2a1e18"/>
+</svg>
