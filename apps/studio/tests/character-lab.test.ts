@@ -2,7 +2,7 @@
 // production functions they show: validation, move list, cancel graph, availability at rest and
 // the preview snapshot.
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
-import { moveAvailability, movePhase } from '@mortal-doctrine/combat';
+import { moveAvailability, moveFrames, movePhase, projectileBoxes } from '@mortal-doctrine/combat';
 import { simulationStateSchema } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import {
@@ -249,5 +249,64 @@ describe('presented events', () => {
     ]);
     expect(at('fireball', 1)).toEqual([]);
     expect(at('light', 3)).toEqual([]);
+  });
+});
+
+// Ticket 0607: the stepped frame's projectile, from its spawn frame on.
+describe('preview projectile', () => {
+  const fireball = moves.find((entry) => entry.id === 'fireball');
+  if (!fireball?.projectile) throw new Error('the mannequin has no fireball projectile');
+  const spawn = fireball.projectile;
+  const at = (frame: number) => snapshot(character, REST, { move: 'fireball', frame });
+  const spawned = at(spawn.frame);
+  const [event] = presentedEvents(character, fireball, spawn.frame, spawned);
+  if (event?.event.type !== 'projectile-spawn') throw new Error('no projectile-spawn event');
+  const { x, y } = event.event;
+
+  it('has none before the spawn frame and one at the spawn event on it', () => {
+    expect(spawn.frame).toBe(12);
+    expect('projectiles' in at(11).combat[0]).toBe(false);
+    expect(spawned.combat[0].projectiles).toEqual([
+      {
+        id: spawned.frame,
+        move: 'fireball',
+        x,
+        y,
+        vx: spawn.velocity.vx,
+        vy: spawn.velocity.vy,
+        facing: 1,
+        age: 0,
+        hits: spawn.hits,
+      },
+    ]);
+  });
+
+  it('flies at its velocity to the last frame, for player 0 only', () => {
+    const last = moveFrames(fireball) - 1;
+    for (const n of [1, last - spawn.frame]) {
+      const state = at(spawn.frame + n);
+      expect(simulationStateSchema.parse(state)).toEqual(state);
+      expect(state.combat[0].projectiles).toMatchObject([
+        { age: n, x: x + n * spawn.velocity.vx, y: y + n * spawn.velocity.vy },
+      ]);
+    }
+    for (let frame = 0; frame <= last; frame++) {
+      expect(at(frame).combat[1].projectiles).toBeUndefined();
+    }
+  });
+
+  it('is absent for a move without projectile data', () => {
+    for (const move of moves.filter((entry) => !entry.projectile)) {
+      for (let frame = 0; frame < moveFrames(move); frame++) {
+        const state = snapshot(character, REST, { move: move.id, frame });
+        expect(state.combat[0].projectiles).toBeUndefined();
+      }
+    }
+  });
+
+  it("gives the overlay the fireball's hitbox centred on its spawn position", () => {
+    expect(projectileBoxes(spawned.combat)[0]).toEqual([
+      expect.objectContaining({ x: x - 1500, y: y - 1500, width: 3000, height: 3000 }),
+    ]);
   });
 });
