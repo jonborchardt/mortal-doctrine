@@ -147,8 +147,12 @@ the same id in `labs/index.ts`.
 ## Adding a character
 
 A character is authored by hand: schema-validated data files in its package, reviewed live in
-the Studio labs. There is no in-lab editor and no scaffold generator. One package exists,
-[`characters/mannequin`](../characters/mannequin/README.md); every step below names what it does.
+the Studio labs. There is no in-lab editor and no scaffold generator. Three packages exist.
+[`characters/mannequin`](../characters/mannequin/README.md) is the complete one; every step
+below names what it does. [`characters/bishop`](../characters/bishop/README.md) (M4.08) and
+[`characters/dervish`](../characters/dervish/README.md) (M4.11) are
+gameplay only so far: steps 1, 2 and 8 without the `presentation` part (see the note after
+step 2), and steps 3 to 7 once it has a rig and clips.
 
 1. **Create the package** `characters/<id>/` (`pnpm-workspace.yaml` already includes
    `characters/*`), with the mannequin's layout:
@@ -193,6 +197,17 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    the labs play and the package's own tests, and no engine test. The engine's test fixtures
    (`packages/*/src/testing.ts`) are separate data.
 
+   **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
+   `presentation` out and declare the constant `satisfies CharacterDefinitionData`
+   (`@mortal-doctrine/simulation`), as `BISHOP` in `characters/bishop/src/index.ts` and
+   `DERVISH` in `characters/dervish/src/index.ts` do.
+   `parseCharacterDefinition` accepts it and its tests run headless through `step`;
+   `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
+   Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
+   (`pnpm check:boundaries`): a test that plays two characters against each other lives in an
+   app, as `apps/studio/tests/bishop-vs-mannequin.test.ts` and
+   `apps/studio/tests/dervish-vs-mannequin.test.ts` do.
+
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
    and the texture files ([content-conventions.md](content-conventions.md#asset-manifests)). Put
@@ -200,8 +215,12 @@ the Studio labs. There is no in-lab editor and no scaffold generator. One packag
    `node scripts/content-art.ts characters/<id>` ([Content art](#content-art)). The
    manifest URL is not authored: the loader derives `/content/character-<id>/manifest.json` from
    `id` (ADR 0008). `checkCharacterTextures` (`@mortal-doctrine/match-view`) checks that every
-   rig attachment has a texture; `mountMatchStage` runs it for each fighter, and
-   `characters/mannequin/tests/mannequin.test.ts` runs it against the files.
+   rig attachment has a texture, and that every projectile texture the definition names
+   (`presentation.projectiles`) is in the manifest; `mountMatchStage` runs it for each fighter,
+   and `characters/mannequin/tests/mannequin.test.ts` runs it against the files. A character's
+   own effects, cues and their mapping are optional definition data
+   ([content-conventions.md](content-conventions.md#character-definition)); the mannequin's are
+   in `characters/mannequin/src/presentation.ts`.
 
 4. **Register it in the Studio**, in three places:
    - `apps/studio/package.json`: the dependency `"@mortal-doctrine/character-<id>": "workspace:*"`
@@ -308,8 +327,9 @@ contract is missing something: raise a separate ticket.
   change the constraint data. The SVG view draws the limit arcs; readouts show the target, the
   end effector, its distance from the shoulder against full reach, and each limited bone's
   rotation.
-- The Arena Lab (`/labs/arena`) draws `PLACEHOLDER_ARENA` with the production arena renderable
-  (renderer placeholders off), paused at frame 0. Pan (Left / Hold / Right) makes both fighters
+- The Arena Lab (`/labs/arena`) draws `PLACEHOLDER_ARENA`, or the church content package
+  (`@mortal-doctrine/arena-church`) when Church is chosen under Arena, with the production arena
+  renderable (renderer placeholders off), paused at frame 0. Pan (Left / Hold / Right) makes both fighters
   walk through production `step`; the production camera frames them. Play/Pause, Step, Reset and
   one visibility toggle per arena layer; readouts show the frame, the visible span and the
   fighters' midpoint.
@@ -333,16 +353,21 @@ contract is missing something: raise a separate ticket.
   session. Static: no input, stepping or controls.
 - The Match Flow Lab (`/labs/match`) runs the production simulation runner under match rules
   (`createInitialState({ match })`) with lab-local short phases (30 ticks of intro, 60 of round
-  end) and 100 health, drawn by the Simulation Lab's loop and placeholder renderer. A script
-  presses the jab on every 20th frame (for player 1 every round, or for both for double KOs).
-  A Timer control picks no timer (the default), the 99 s timer or a 20-frame one (changing it
-  restarts the match). Pause/Resume, Step, Advance 10 and Reset; readouts
-  show the frame, phase, round, round wins, health, timer and result, and a log lists the match
-  events (`time-up` included) and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless in
-  `apps/studio/tests/match-session.test.ts`.
+  end) and 60 health, drawn on the production `match-view` stage since M4.04: the mannequin for
+  both players in the Training Hall, the presenter, camera, effects, tone cues and the HUD with
+  the names, round timer, round-win markers and announcements. A script walks both fighters in,
+  then presses the light on every 20th frame (for player 1 every round, or for both for double
+  KOs). A Timer control picks no timer (the default), the 99 s timer or a 60-frame one (changing
+  it restarts the match). Pause/Resume, Step, Advance 10 and Reset; readouts show the frame,
+  phase, round, round wins, health, timer, result and the HUD's timer and markers, an
+  `aria-live` region holds the announcement, and a log lists the match events (`time-up`
+  included) and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless
+  in `apps/studio/tests/match-session.test.ts` and, with the presentation and a replay,
+  `apps/studio/tests/match-replay.test.ts`.
 - The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
-  overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA`, with both fighters from
+  overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA` (or the church, chosen
+  under Arena, which starts a new match), with both fighters from
   the mannequin character package (`@mortal-doctrine/character-mannequin`), running
   `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts` (`sessionOptions` over the loaded
   characters plus the free-play flags), so a fighter's health refills on the tick the combo
@@ -381,7 +406,12 @@ contract is missing something: raise a separate ticket.
   `cancels` entry: from, into, frames, on, requires, cost). One canvas, the production renderer
   with one skeletal renderable per pose and the box overlay, shows the selected move's key poses
   (the first frame of startup, active and recovery) side by side and its frame-steppable pose
-  with all five box kinds (Step back, Step, First active frame). Number inputs and selects set
+  with all five box kinds (Step back, Step, First active frame). The "Effect" and "Cue"
+  readouts name what the stepped frame shows and plays: on a move's first frame its `move-start`,
+  on its projectile's spawn frame its `projectile-spawn`, each resolved as in a match (the
+  character's own mapping, then the core defaults); the effect then plays on the canvas at the
+  stepped pose and the cue sounds, once audio is unlocked by a key or pointer press (M4.05).
+  Hits and blocks need an opponent and are not previewed. Number inputs and selects set
   player 1's named state (counters, modes) and resources; the availability table is
   `moveAvailability` at rest (neutral, standing, start position) with those values, each
   unavailable move with its failing condition or cost. The pose and boxes come from a
@@ -523,6 +553,28 @@ on one machine and run, 195.1 ms mean with 17 moves against 163.2 ms with five).
 Each sandbox sample is one display frame's value read once a second, not an average; GPU time is
 not included. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
 numbers.
+
+### M4.14 church arena (2026-12-24, Combat Sandbox)
+
+Ticket 0590, on its branch. Same machine as the baseline: Intel Core i7-4930K, Windows 10 Pro
+10.0.19045, Node v24.19.0, Playwright 1.65.1 Chromium, headed dev build of the Studio with vsync.
+The Combat Sandbox with each choice of Arena, one run after the other, the same scripted keys.
+
+| Measurement                                                                        | Placeholder arena             | Church                             |
+| ---------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------- |
+| Combat Sandbox, live play, both fighters walking in, attacking                     | 60 FPS in all twenty samples  | 60 or 61 FPS in all twenty samples |
+| Frame CPU (`renderer.frameCpuMs`), twenty samples about 1 s apart, two runs of ten | 0.9 to 2.4 ms, median 1.35 ms | 1.1 to 2.3 ms, median 1.5 ms       |
+
+Measured again at the ticket's last art change (the greyed glass). Frame CPU with the church is
+within the placeholder arena's range in the same runs, and every sample is under 15% of the
+16.7 ms frame budget (2.5 ms), as in M3 (median 1.35 ms). The church draws 17 sprites of six
+textures (the largest 2160×1040 px) against the placeholder's 16 sprites of five. The samples
+came from a script that held both players' forward keys for 4 s, then pressed lights, heavies,
+lunges and jumps for both four times a second (15 and 17 hits, 58 effects in each 10 s sampled on
+the placeholder; 19 and 16 hits, 60 and 61 effects on the church). Caveats as in M3: each sample
+is one display frame's value read once a second, not an average; GPU time is not included; other
+processes on the machine were not controlled, and the spread between samples is larger than the
+difference between the arenas. One desktop's numbers say nothing about lower-end hardware.
 
 ### Bench re-baseline (2026-12-23, ticket 0561)
 

@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    contentAssets('arena-church', '../../arenas/church', import.meta.url),
     contentAssets('arena-training-hall', '../../arenas/training-hall', import.meta.url),
     contentAssets('character-mannequin', '../../characters/mannequin', import.meta.url),
   ],

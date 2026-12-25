@@ -10,6 +10,7 @@ import {
   cancelRows,
   keyPoses,
   moveRows,
+  presentedEvents,
   reasonText,
   snapshot,
   startValues,
@@ -204,4 +205,49 @@ it('takes the key poses on the first frame of each phase', () => {
     { phase: 'active', frame: 0 },
     { phase: 'recovery', frame: null },
   ]);
+});
+
+// Ticket 0581: what the stepped frame shows and plays.
+describe('presented events', () => {
+  const byId = (id: string) => {
+    const move = moves.find((entry) => entry.id === id);
+    if (!move) throw new Error(`no move ${id}`);
+    return move;
+  };
+  const at = (id: string, frame: number) =>
+    presentedEvents(character, byId(id), frame, snapshot(character, REST, { move: id, frame }));
+
+  it("gives the fireball's spawn frame the mannequin's own effect and cue, where it spawns", () => {
+    const fireball = byId('fireball');
+    const spawn = fireball.projectile!;
+    const state = snapshot(character, REST, { move: 'fireball', frame: spawn.frame });
+    const { x, y } = state.fighters[0];
+    expect(presentedEvents(character, fireball, spawn.frame, state)).toEqual([
+      {
+        event: {
+          type: 'projectile-spawn',
+          frame: state.frame,
+          player: 0,
+          id: state.frame,
+          move: 'fireball',
+          x: x + spawn.offset.x,
+          y: y + spawn.offset.y,
+        },
+        effect: 'mannequin/fireball-flash',
+        cues: ['mannequin/fireball-cast'],
+      },
+    ]);
+  });
+
+  it('gives a first frame its move-start, which nothing maps, and other frames nothing', () => {
+    expect(at('fireball', 0)).toEqual([
+      {
+        event: { type: 'move-start', frame: 0, player: 0, move: 'fireball' },
+        effect: null,
+        cues: [],
+      },
+    ]);
+    expect(at('fireball', 1)).toEqual([]);
+    expect(at('light', 3)).toEqual([]);
+  });
 });

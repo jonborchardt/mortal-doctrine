@@ -18,7 +18,8 @@ const common = {
   size: z.number().positive(),
 };
 
-const effectDefinitionSchema = z.discriminatedUnion('kind', [
+/** One effect definition; `parseEffectDefinitions` validates a list of them. */
+export const effectDefinitionSchema = z.discriminatedUnion('kind', [
   /** One circle that grows from half to full size and fades out. */
   z.strictObject({ kind: z.literal('sprite'), ...common }),
   /** `count` squares moving out from the origin to `distance` world units and fading out. */
@@ -58,6 +59,8 @@ const mappingSchema = z.record(
 );
 /** Event `type` → the effect it spawns. */
 export type EffectMapping = z.infer<typeof mappingSchema>;
+/** One mapping entry: the effect an event spawns and its offset. */
+export type EffectTarget = EffectMapping[string];
 
 /**
  * Validates an event-type → effect mapping against `definitions`. Throws naming the entry

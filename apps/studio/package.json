@@ -16,6 +16,7 @@
   "dependencies": {
     "@mortal-doctrine/animation": "workspace:*",
     "@mortal-doctrine/arena": "workspace:*",
+    "@mortal-doctrine/arena-church": "workspace:*",
     "@mortal-doctrine/arena-training-hall": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
@@ -38,6 +39,8 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@mortal-doctrine/character-bishop": "workspace:*",
+    "@mortal-doctrine/character-dervish": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

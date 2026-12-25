@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { arenaCanvas, countPixels, expectColours, type Rgb } from './canvas';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { arenaCanvas, contrast, countPixels, expectColours, type Rgb } from './canvas';
 import {
   expectArrowKeysDoNotScroll,
   expectBindings,
@@ -223,6 +223,109 @@ test('combat sandbox toggles the combat boxes while paused at rest', async ({ pa
   await expectColours(page, restingPushboxes(false));
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-boxes-on.png') });
   await expect(readout(page, 'frame')).toHaveText('0');
+  await expect(canvas).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+/** The few browser APIs the contrast reading uses (e2e code is typed without the DOM lib). */
+interface StyleBrowser {
+  getComputedStyle(element: unknown): { color: string; backgroundColor: string };
+  OffscreenCanvas: new (
+    width: number,
+    height: number,
+  ) => {
+    getContext(type: '2d'): {
+      fillStyle: string;
+      fillRect(x: number, y: number, w: number, h: number): void;
+      getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+    } | null;
+  };
+}
+
+/** The WCAG contrast of an element's computed text colour against its own background colour. */
+async function labelContrast(control: Locator): Promise<number> {
+  const [text, background] = await control.evaluate((element: unknown) => {
+    const browser = globalThis as unknown as StyleBrowser;
+    const context = new browser.OffscreenCanvas(1, 1).getContext('2d');
+    if (!context) throw new Error('No 2D context');
+    // Any CSS colour syntax (the theme's are oklch), read back as sRGB bytes.
+    const bytes = (colour: string): [number, number, number] => {
+      context.fillStyle = colour;
+      context.fillRect(0, 0, 1, 1);
+      const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+      return [r, g, b];
+    };
+    const style = browser.getComputedStyle(element);
+    return [bytes(style.color), bytes(style.backgroundColor)] as const;
+  });
+  return contrast(text, background);
+}
+
+test('church arena: loads from its package and draws behind the fighters, boxes and HUD', async ({
+  page,
+  request,
+  baseURL,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const requested: string[] = [];
+  page.on('request', (sent) => requested.push(sent.url()));
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`HTTP ${response.status()}: ${response.url()}`);
+  });
+  const canvas = arenaCanvas(page);
+  await openLab(page);
+  await expect(button(page, 'Placeholder')).toHaveAttribute('aria-pressed', 'true');
+  expect(requested.filter((url) => url.includes('/content/arena-church/'))).toEqual([]);
+
+  // Choosing the church builds a new stage and a new, running match; the button keeps focus.
+  const church = button(page, 'Church');
+  await church.click();
+  await expect(church).toHaveAttribute('aria-pressed', 'true');
+  await expect(church).toBeFocused();
+  await expect(button(page, 'Placeholder')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  // The unpressed arena button's label keeps 4.5:1 on its hover background (WCAG 1.4.3).
+  await button(page, 'Placeholder').hover();
+  await expect.poll(() => labelContrast(button(page, 'Placeholder'))).toBeGreaterThanOrEqual(4.5);
+  await expect.poll(() => labelContrast(church)).toBeGreaterThanOrEqual(4.5);
+  await page.mouse.move(0, 0);
+  await expect(page.getByTestId('arena')).toHaveAttribute(
+    'aria-label',
+    'Two mannequin fighters in the church arena',
+  );
+  await expect(canvas).toHaveCount(1);
+  await expectFixture(page);
+  await expectColours(page, BOTH_MANNEQUINS);
+
+  // The stage loaded the church manifest and every texture it names.
+  const manifestUrl = new URL('/content/arena-church/manifest.json', baseURL).href;
+  expect(requested).toContain(manifestUrl);
+  const manifest = (await (await request.get(manifestUrl)).json()) as {
+    textures: Record<string, string>;
+  };
+  for (const path of Object.values(manifest.textures)) {
+    expect(requested, path).toContain(new URL(path, manifestUrl).href);
+  }
+
+  // Review evidence: both mannequins, the combat boxes and the HUD on the church, at the left
+  // wall, the start positions and the right wall.
+  await pause(page);
+  const boxes = button(page, 'Combat boxes');
+  await boxes.click();
+  await expect(boxes).toHaveAttribute('aria-pressed', 'true');
+  const shots = [
+    ['left', 'Reset left corner', '3000', '9000'],
+    ['centre', 'Reset', '24000', '72000'],
+    ['right', 'Reset right corner', '87000', '93000'],
+  ] as const;
+  for (const [name, reset, p1, p2] of shots) {
+    await button(page, reset).click();
+    await expectReadouts(page, { 'p1-x': p1, 'p2-x': p2, 'p1-health': '1.000' });
+    // The pushbox outlines are drawn: the reset frame is on the canvas.
+    await expect.poll(() => countPixels(page, [0xb8, 0xb0, 0xc8])).toBeGreaterThan(100);
+    await canvas.screenshot({ path: testInfo.outputPath(`sandbox-church-${name}.png`) });
+  }
   await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
 });
@@ -700,8 +803,11 @@ async function pressFireball(page: Page) {
     await stepHolding(page, keys, 1);
   }
 }
-// The placeholder disc of player one's projectiles (`match-view`'s warm tint).
-const P1_PROJECTILE: Rgb = [0xff, 0xa0, 0x40];
+// The orb of the mannequin's fireball texture (`characters/mannequin/art/fireball.svg`), which
+// the stage draws instead of the tinted disc (ticket 0581). Only the projectile has it: the
+// fireball's flash and burst are a paler mint (#b9f2de, red 93 above the orb's against a
+// tolerance of 24), and fading over the stage only takes them further from it.
+const P1_PROJECTILE: Rgb = [0x5c, 0xf2, 0xc0];
 
 test('the fireball crosses the arena and hits; the block dummy blocks it', async ({
   page,
@@ -737,7 +843,7 @@ test('the fireball crosses the arena and hits; the block dummy blocks it', async
     'p1-action': 'neutral',
   });
   await canvas.screenshot({ path: testInfo.outputPath('sandbox-fireball-hit.png') });
-  // The projectile is gone: its disc is no longer drawn.
+  // The projectile is gone: its texture is no longer drawn.
   expect(flying).toBeGreaterThan(0);
   await stepHolding(page, [], 1);
   expect(await countPixels(page, P1_PROJECTILE)).toBeLessThan(flying);
