@@ -84,21 +84,21 @@ Consequences, all of them from the rules above and none of them implicit:
 Commands (the definitions `characters/dervish` will declare; a motion command also fires its
 button's plain command, so the move list orders specials first):
 
-| Command id     | Input                                                  |
-| -------------- | ------------------------------------------------------ |
-| `light`        | A1                                                     |
-| `medium`       | A2                                                     |
-| `heavy`        | A3                                                     |
-| `whirl`        | A4                                                     |
-| `throw`        | A5                                                     |
-| `back-throw`   | back + A5 (direction read on the press frame)          |
-| `qcf-medium`   | down, down-forward, forward + A2 (within 21 frames)    |
-| `qcb-light`    | down, down-back, back + A1 (within 21 frames)          |
-| `qcb-heavy`    | down, down-back, back + A3 (within 21 frames)          |
-| `qcb-whirl`    | down, down-back, back + A4 (within 21 frames)          |
-| `fdf-heavy`    | forward, down, down-forward + A3 (within 21 frames)    |
-| `hcf-heavy`    | back, down-back, down, down-forward, forward + A3 (33) |
-| `guard-cancel` | A3 + A4 pressed within 3 frames of each other          |
+| Command id     | Input                                                                |
+| -------------- | -------------------------------------------------------------------- |
+| `light`        | A1                                                                   |
+| `medium`       | A2                                                                   |
+| `heavy`        | A3                                                                   |
+| `whirl`        | A4                                                                   |
+| `throw`        | A5                                                                   |
+| `back-throw`   | back + A5 (direction read on the press frame)                        |
+| `qcf-medium`   | down, down-forward, forward + A2 (within 21 frames)                  |
+| `qcb-light`    | down, down-back, back + A1 (within 21 frames)                        |
+| `qcb-heavy`    | down, down-back, back + A3 (within 21 frames)                        |
+| `qcb-whirl`    | down, down-back, back + A4 (within 21 frames)                        |
+| `fdf-heavy`    | forward, down, down-forward + A3 (within 21 frames)                  |
+| `hcf-heavy`    | back, down-back, down, down-forward, forward + A3 (within 33 frames) |
+| `guard-cancel` | A3 + A4 pressed within 3 frames of each other                        |
 
 A motion's window (21 frames, 33 for the half-circle) counts from the last frame of its first
 step up to and including the button, not the whole input: holding the first step longer costs

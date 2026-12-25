@@ -41,7 +41,8 @@ const SEGMENT_FRAMES = 12;
  * seeded mix: it was chosen so the seeded fight (`SEED`) shows every clip (the super's, the
  * burst's, the guard cancel's and the fireball's included), a hit and a block in its first 6000
  * frames, and only even contact intersections in the mirror run (the `integration-*` tests).
- * Re-chosen for the hand-paced motion windows (ticket 0661), which changed the fight.
+ * A change to the commands' windows or to the moves changes the fight and may need another
+ * search of this order for the `integration-*` tests.
  */
 const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [
   LEFT | A5,

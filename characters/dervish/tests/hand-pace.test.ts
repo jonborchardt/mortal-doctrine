@@ -38,7 +38,10 @@ const ONE_FRAME = GAMEPLAY.commands.flatMap(({ id, maxFrames }) => (maxFrames ==
 function handPaced(steps: readonly InputFrame[], button: InputFrame, gap: number): InputFrame[] {
   const frames = steps.flatMap((direction) => Array<InputFrame>(6).fill(direction));
   const last = steps.at(-1) ?? 0;
-  while (frames.length < 5 + gap) frames.push(last);
+  // The first step's 6th frame is index 5, so the button goes at index 5 + gap.
+  const press = 5 + gap;
+  if (frames.length > press) throw new Error(`gap ${gap} is shorter than the steps`);
+  while (frames.length < press) frames.push(last);
   return [...frames, last | button];
 }
 

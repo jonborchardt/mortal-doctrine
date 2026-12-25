@@ -54,10 +54,15 @@ slice, so they can exceed the history.
 three-step shapes (quarter-circles, forward, down, down-forward), 33 for the five-step
 half-circle. The motion rule above means the window runs from the last frame of the first step up
 to and including the button; holding the first step longer beforehand costs nothing. A person
-holds each direction about 6 frames and presses up to 8 frames after reaching the last one, at
-60 Hz: 6 frames for each later step, 8 to press, plus the press frame itself. That reference input
-(26 frames in all for three steps) is the last press that fires; one frame later does not. The
-characters use it for every multi-step motion, so retuning the pace is one line here.
+holds each direction about 6 frames and presses up to 8 frames after the last step's 6 frames end
+(the press included in the 8), at 60 Hz: 6 frames for each later step, 8 to press, plus the
+first step's last frame. That reference input (26 frames in all for three steps) is the last press
+that fires; one frame later does not. The characters use it for every multi-step motion. A retune
+changes the value here and also the places that state or pin it: the `WINDOWS` tables in each
+character's `tests/hand-pace.test.ts`, the pinned windows in
+`characters/dervish/tests/definition.test.ts`, the move lists in `docs/characters/bishop.md` and
+`dervish.md`, the frame comments in `characters/mannequin/src/commands.ts`, and the Integration
+Lab's "Special timing" text.
 
 ## API
 
