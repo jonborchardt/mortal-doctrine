@@ -70,15 +70,6 @@ describe('the sandbox fighter choice', () => {
 });
 
 describe('air blocking in a Bishop and mannequin match', () => {
-  /**
-   * The Bishop (player 1) walks in until the fighters touch; then `defender` jumps straight up on
-   * frame 0 and holds back in the air, and the other presses its A3 strike on `press` so that it
-   * reaches the jumper in the air. Returns the first contact (its event and whether the jumper
-   * was then grounded), the jumper's stuns and the last state.
-   *
-   * The numbers follow the current mannequin and Bishop move data: a change to a jump arc, a walk
-   * speed or a strike's startup can move them.
-   */
   // Enough ticks of the Bishop walking right for the pushboxes to meet from the start positions.
   const WALK_IN_TICKS = 105;
   // Longer than a jump plus the strike and its hitstun or blockstun, so the contact is recorded.
@@ -88,6 +79,15 @@ describe('air blocking in a Bishop and mannequin match', () => {
   const MANNEQUIN_HEAVY_PRESS = 30;
   const BISHOP_GLAD_HAND_PRESS = 21;
 
+  /**
+   * The Bishop (player 1) walks in until the fighters touch; then `defender` jumps straight up on
+   * frame 0 and holds back in the air, and the other presses its A3 strike on `press` so that it
+   * reaches the jumper in the air. Returns the first contact (its event and whether the jumper
+   * was then grounded), the jumper's stuns and the last state.
+   *
+   * The numbers follow the current mannequin and Bishop move data: a change to a jump arc, a walk
+   * speed or a strike's startup can move them.
+   */
   const jumpAndGuard = (defender: 0 | 1, press: number) => {
     let state = createInitialState(playground(['bishop', 'mannequin']).session);
     for (let tick = 0; tick < WALK_IN_TICKS; tick++) state = step(state, [RIGHT, 0]).state;

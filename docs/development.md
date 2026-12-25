@@ -399,11 +399,10 @@ contract is missing something: raise a separate ticket.
   and a character package keeps its own data's `airBlock` (the Bishop cannot block in the air).
   Pause/Play, Step (one tick with the keys held at that moment), Advance 10 (ten such ticks
   through the same path, paused only), Reset (start positions, full health, cleared effects and
-  audio) and a Combat boxes toggle; readouts show
-  the frame, each fighter's x, y, state, health and combo (the HUD's own view model), counts of
-  hits, blocks, effects spawned and audio cues, render FPS and frame CPU time. Both players'
-  bindings are on screen. Its composition also runs headless in
-  `apps/studio/tests/sandbox-fight.test.ts`. Training tools, all lab-local and headless-tested
+  audio) and a Combat boxes toggle; readouts show the frame, each fighter's x, y, state, health and
+  combo (the HUD's own view model), counts of hits, blocks, effects spawned and audio cues, render
+  FPS and frame CPU time. Both players' bindings are on screen. Its composition also runs headless
+  in `apps/studio/tests/sandbox-fight.test.ts`. Training tools, all lab-local and headless-tested
   (`dummy.ts`, `readouts.ts`; `apps/studio/tests/sandbox-dummy.test.ts`,
   `sandbox-readouts.test.ts`): a Player 2 dummy replaces player 2's device with ordinary input
   frames (Off, Stand, Crouch, Jump, Block all, Block after first hit, Playback), so the
