@@ -50,6 +50,12 @@ export const CHARACTER_PACKAGES: readonly [CharacterPackage, ...CharacterPackage
     load: (): Promise<unknown> =>
       import('@mortal-doctrine/character-bishop').then((module) => module.BISHOP),
   },
+  {
+    id: 'dervish',
+    name: 'The Dervish',
+    load: (): Promise<unknown> =>
+      import('@mortal-doctrine/character-dervish').then((module) => module.DERVISH),
+  },
 ];
 
 /** One validation problem: its definition path (`character.gameplay...`) and what is wrong. */
