@@ -1,6 +1,9 @@
 {
-  // No DOM lib and no ambient types: the Bishop is gameplay data only (tests reference Node's
-  // types themselves, to read the README).
+  // The DOM lib, as in the mannequin's package: the full definition's type comes from match-view,
+  // whose stage types name DOM elements. Tests reference Node's types themselves.
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
   "include": ["src", "tests"]
 }

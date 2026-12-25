@@ -149,8 +149,9 @@ the same id in `labs/index.ts`.
 A character is authored by hand: schema-validated data files in its package, reviewed live in
 the Studio labs. There is no in-lab editor and no scaffold generator. Three packages exist.
 [`characters/mannequin`](../characters/mannequin/README.md) is the complete one; every step
-below names what it does. [`characters/bishop`](../characters/bishop/README.md) (M4.08) and
-[`characters/dervish`](../characters/dervish/README.md) (M4.11) are
+below names what it does. [`characters/bishop`](../characters/bishop/README.md) has his gameplay
+(M4.08) and his rig, part art and blocked-in clips (M4.09), and went through every step.
+[`characters/dervish`](../characters/dervish/README.md) (M4.11) is
 gameplay only so far: steps 1, 2 and 8 without the `presentation` part (see the note after
 step 2), and steps 3 to 7 once it has a rig and clips.
 
@@ -199,8 +200,8 @@ step 2), and steps 3 to 7 once it has a rig and clips.
 
    **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
    `presentation` out and declare the constant `satisfies CharacterDefinitionData`
-   (`@mortal-doctrine/simulation`), as `BISHOP` in `characters/bishop/src/index.ts` and
-   `DERVISH` in `characters/dervish/src/index.ts` do.
+   (`@mortal-doctrine/simulation`), as `DERVISH` in `characters/dervish/src/index.ts` does
+   (and `BISHOP` did until M4.09 gave him his rig and clips).
    `parseCharacterDefinition` accepts it and its tests run headless through `step`;
    `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
    Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
@@ -235,7 +236,9 @@ step 2), and steps 3 to 7 once it has a rig and clips.
    `character-<id>`. To put it in the game or the playable labs, `loadCharacter` it and pass the
    loaded value per player to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor`
    (`apps/game/src/match.ts` with `apps/game/vite.config.ts` and `apps/game/package.json`;
-   `apps/studio/src/labs/fighters.ts`).
+   `apps/studio/src/labs/fighters.ts`). The Combat Sandbox offers each player the characters
+   of `SANDBOX_FIGHTERS` (`apps/studio/src/labs/sandbox/fighters.ts`): add the loaded character
+   there to make it playable in the lab.
 
 5. **Run the Studio dev server**: `pnpm dev:studio` (port 5174), and open
    - the Character Lab, `http://localhost:5174/labs/character?character=mannequin`: validation,
@@ -364,13 +367,17 @@ contract is missing something: raise a separate ticket.
   included) and hits. Its session (`apps/studio/src/labs/match/session.ts`) also runs headless
   in `apps/studio/tests/match-session.test.ts` and, with the presentation and a replay,
   `apps/studio/tests/match-replay.test.ts`.
-- The Combat Sandbox (`/labs/sandbox`) is the playable two-mannequin playground: the same
+- The Combat Sandbox (`/labs/sandbox`) is the playable two-fighter playground: the same
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA` (or the church, chosen
-  under Arena, which starts a new match), with both fighters from
-  the mannequin character package (`@mortal-doctrine/character-mannequin`), running
+  under Arena, which starts a new match). Under Fighters each player picks a loaded character
+  package: the mannequin (`@mortal-doctrine/character-mannequin`, the default for both) or the
+  Bishop (`@mortal-doctrine/character-bishop`); a choice starts a new match
+  (`apps/studio/src/labs/sandbox/fighters.ts`; headless in
+  `apps/studio/tests/sandbox-fighters.test.ts`). Two mannequins run
   `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts` (`sessionOptions` over the loaded
-  characters plus the free-play flags), so a fighter's health refills on the tick the combo
+  characters plus the free-play flags), and any other choice the same session over its
+  characters, so a fighter's health refills on the tick the combo
   against it ends and air blocking is on (a jumping fighter holding back blocks everything but
   the air-unblockable overhead; the box overlay shows the overhead's proximity guard box in
   yellow). Pause/Play, Step (one tick with the keys held at that moment), Advance 10 (ten such
@@ -400,7 +407,8 @@ contract is missing something: raise a separate ticket.
   while it holds back inside an attack's proximity box, when its action still reads neutral)
   and its projectiles in flight (move, x and y).
 - The Character Lab (`/labs/character`) is the place to review a character's routes and
-  readability. It loads a character package's definition (the mannequin) through `loadCharacter`,
+  readability. It loads a character package's definition (the mannequin or the Bishop, chosen
+  under Character) through `loadCharacter`,
   the game's path, and shows its validation result (each problem with its definition path), the
   move list with frame data, requirements and costs, and the cancel graph as a table (one row per
   `cancels` entry: from, into, frames, on, requires, cost). One canvas, the production renderer

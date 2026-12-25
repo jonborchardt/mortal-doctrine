@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createAudioPlayer, type TriggeredCue } from '@mortal-doctrine/audio';
 import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
 import {
@@ -7,6 +7,7 @@ import {
   createPresenter,
   createTickSource,
   mountMatchStage,
+  poseFor,
   type Tick,
 } from '@mortal-doctrine/match-view';
 import {
@@ -16,10 +17,10 @@ import {
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
 import { TICK_MS, type InputFrame } from '@mortal-doctrine/sim-core';
-import { createSimulationRunner } from '@mortal-doctrine/simulation';
+import { createSimulationRunner, type SimulationState } from '@mortal-doctrine/simulation';
 import { LAB_ARENA_IDS, LAB_ARENAS, type LabArenaId } from '../arenas';
-import { CHARACTERS, characterPose, PLAYGROUND_SESSION } from '../fighters';
 import { createDummy, walkToCorner, type DummyBehaviour } from './dummy';
+import { DEFAULT_FIGHTERS, fightersLabel, playground, SANDBOX_FIGHTERS } from './fighters';
 import { createReadouts, foldReadouts, readoutTexts } from './readouts';
 
 /** What drives player 2: its own keys and pad, or a dummy behaviour. */
@@ -54,10 +55,6 @@ interface Actions {
   setResource(player: 0 | 1, id: string, amount: number): void;
 }
 
-/** Each player's resource ids, in data order, for the training controls. */
-const RESOURCE_IDS = PLAYGROUND_SESSION.combat.map(
-  (data) => data.resources?.map(({ id }) => id) ?? [],
-);
 /**
  * Keys typed into a training field stay in it: stopped here, they never reach the players'
  * window-level key capture.
@@ -70,6 +67,10 @@ export function SandboxLab() {
   const actionsRef = useRef<Actions | null>(null);
   const [arenaId, setArenaId] = useState<LabArenaId>('placeholder');
   const { label: arenaLabel, arena, manifest: arenaManifest } = LAB_ARENAS[arenaId];
+  const [fighterIds, setFighterIds] = useState(DEFAULT_FIGHTERS);
+  const { characters, session } = useMemo(() => playground(fighterIds), [fighterIds]);
+  /** Each player's resource ids, in data order, for the training controls. */
+  const resourceIds = session.combat.map((data) => data.resources?.map(({ id }) => id) ?? []);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const [boxes, setBoxes] = useState(false);
@@ -87,8 +88,11 @@ export function SandboxLab() {
       ...STAGE,
       arena,
       arenaManifest,
-      characters: CHARACTERS,
+      characters,
     });
+    /** Fighter `player`'s pose in a snapshot, from its own character's clips. */
+    const characterPose = (state: SimulationState, player: 0 | 1) =>
+      poseFor(characters[player].clips, state, player);
 
     mount.ready
       .then((stage) => {
@@ -106,7 +110,7 @@ export function SandboxLab() {
           createInputCapture(DEFAULT_PLAYER_BINDINGS[0]),
           createInputCapture(DEFAULT_PLAYER_BINDINGS[1]),
         ] as const;
-        const runner = createSimulationRunner(PLAYGROUND_SESSION);
+        const runner = createSimulationRunner(session);
         const dummy = createDummy();
         let source: P2Source = 'device';
         /** Player 2's device frames: the take being recorded, and the last finished one. */
@@ -125,7 +129,7 @@ export function SandboxLab() {
         );
         // One player for the lab's lifetime, cleared for each new timeline.
         const audio = createAudioPlayer({
-          ...toneAudio(new AudioContext(), CHARACTERS),
+          ...toneAudio(new AudioContext(), characters),
           gestureTarget: window,
         });
 
@@ -284,7 +288,17 @@ export function SandboxLab() {
       teardown();
       mount.dispose();
     };
-  }, [arena, arenaManifest]);
+  }, [arena, arenaManifest, characters, session]);
+
+  /** A new stage and a new match: every control returns to its state on load. */
+  const restartMatch = () => {
+    setReady(false);
+    setError(null);
+    setPaused(false);
+    setBoxes(false);
+    setP2Source('device');
+    setRecording(false);
+  };
 
   const buttonClass =
     'rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700 disabled:opacity-40';
@@ -359,19 +373,39 @@ export function SandboxLab() {
             aria-pressed={arenaId === id}
             onClick={() => {
               if (id === arenaId) return;
-              // A new stage and a new match: every control returns to its state on load.
               setArenaId(id);
-              setReady(false);
-              setError(null);
-              setPaused(false);
-              setBoxes(false);
-              setP2Source('device');
-              setRecording(false);
+              restartMatch();
             }}
           >
             {LAB_ARENAS[id].label}
           </button>
         ))}
+      </div>
+      <div
+        role="group"
+        aria-label="Fighters"
+        className="flex flex-wrap items-center gap-2 text-sm text-neutral-400"
+      >
+        <span>Fighters</span>
+        {/* Buttons, like the arena's: a focused select would take the players' keys. Each is
+            named with its player, so the two rows' names differ. */}
+        {([0, 1] as const).flatMap((player) =>
+          SANDBOX_FIGHTERS.map(({ id, name }) => (
+            <button
+              key={`${player} ${id}`}
+              type="button"
+              className={`${pressableClass} text-neutral-100`}
+              aria-pressed={fighterIds[player] === id}
+              onClick={() => {
+                if (id === fighterIds[player]) return;
+                setFighterIds(player === 0 ? [id, fighterIds[1]] : [fighterIds[0], id]);
+                restartMatch();
+              }}
+            >
+              P{player + 1} {name}
+            </button>
+          )),
+        )}
       </div>
       <div
         role="group"
@@ -441,7 +475,7 @@ export function SandboxLab() {
               className="rounded bg-neutral-800 px-1 py-1"
               disabled={!ready}
             >
-              {RESOURCE_IDS[player]?.map((id) => (
+              {resourceIds[player]?.map((id) => (
                 <option key={id} value={id}>
                   {id}
                 </option>
@@ -468,7 +502,7 @@ export function SandboxLab() {
         ref={hostRef}
         data-testid="arena"
         role="img"
-        aria-label={`Two mannequin fighters in the ${arenaLabel.toLowerCase()} arena`}
+        aria-label={`${fightersLabel(fighterIds)} in the ${arenaLabel.toLowerCase()} arena`}
         aria-describedby="sandbox-diagnostics"
         className="w-full max-w-[960px]"
       />
@@ -556,6 +590,16 @@ export function SandboxLab() {
           and crouch. Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
           after the first key or pointer press.
         </p>
+        <p>
+          The table and the paragraph above name the mannequin&apos;s moves. The Bishop on the same
+          buttons: light (U / 1), medium (I / 2), heavy (O / 3; forward + heavy is his overhead),
+          Testament switch (J / 4) and throw (K / 5). His New Testament strikes unarmed; his Old
+          Testament uses the appeal pole and the collection box. Motions, then the button: down,
+          down-forward, forward + medium (New: the advancing shoulder) or + light (Old: a coin
+          purse); down, down-back, back + heavy (Old: the box on its chain); back, down-back, down,
+          down-forward, forward + heavy (Old, 50 meter: the finishing move). Guard cancel: heavy +
+          Testament together in blockstun, for 50 meter. His frame data is in the Character Lab.
+        </p>
       </div>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
         Diagnostics (world values in sub-units, 100 per world unit; health as a fraction of full)
@@ -602,7 +646,9 @@ export function SandboxLab() {
       </div>
       <p className="text-sm text-neutral-400">
         The full combat composition from the production packages, as on the game screen: a
-        fighter&apos;s health refills when the combo against it ends, so play never stops. Arena
+        fighter&apos;s health refills when the combo against it ends, so play never stops. Fighters
+        picks each player&apos;s character among the loaded character packages (the mannequin, the
+        default, or the Bishop) and starts a new match, which clears the Player 2 recording. Arena
         draws the placeholder arena or the church (the same rules and bounds) and starts a new
         match, which clears the Player 2 recording. Pause, then Step runs one tick with the keys
         held at that moment and Advance 10 runs ten such ticks. Reset returns both fighters to their

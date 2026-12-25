@@ -291,6 +291,9 @@ importers:
       '@mortal-doctrine/camera':
         specifier: workspace:*
         version: link:../../packages/camera
+      '@mortal-doctrine/character-bishop':
+        specifier: workspace:*
+        version: link:../../characters/bishop
       '@mortal-doctrine/character-mannequin':
         specifier: workspace:*
         version: link:../../characters/mannequin
@@ -343,9 +346,6 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@mortal-doctrine/character-bishop':
-        specifier: workspace:*
-        version: link:../../characters/bishop
       '@mortal-doctrine/character-dervish':
         specifier: workspace:*
         version: link:../../characters/dervish
@@ -420,12 +420,21 @@ importers:
 
   characters/bishop:
     dependencies:
+      '@mortal-doctrine/animation':
+        specifier: workspace:*
+        version: link:../../packages/animation
       '@mortal-doctrine/combat':
         specifier: workspace:*
         version: link:../../packages/combat
       '@mortal-doctrine/commands':
         specifier: workspace:*
         version: link:../../packages/commands
+      '@mortal-doctrine/match-view':
+        specifier: workspace:*
+        version: link:../../packages/match-view
+      '@mortal-doctrine/rig':
+        specifier: workspace:*
+        version: link:../../packages/rig
       '@mortal-doctrine/sim-core':
         specifier: workspace:*
         version: link:../../packages/sim-core
@@ -433,9 +442,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/simulation
     devDependencies:
+      '@mortal-doctrine/camera':
+        specifier: workspace:*
+        version: link:../../packages/camera
       '@mortal-doctrine/movement':
         specifier: workspace:*
         version: link:../../packages/movement
+      '@mortal-doctrine/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@mortal-doctrine/replay':
         specifier: workspace:*
         version: link:../../packages/replay

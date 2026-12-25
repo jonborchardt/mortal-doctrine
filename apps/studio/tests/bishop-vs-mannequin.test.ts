@@ -1,8 +1,8 @@
 // The Bishop's two scripted plans (bishop.md, "Playstyles"), each playing a full match (default
 // rules) against the mannequin. It lives here because a content package may not depend on
-// another one, even in its tests. The Bishop has no `presentation` yet, so this is headless:
-// the session is built from the two parsed gameplay parts, with the command lists merged by
-// hand (`sessionOptions` needs loaded characters).
+// another one, even in its tests. Headless: the session is built from the two parsed gameplay
+// parts, with the command lists merged by hand (the Sandbox's drawn match of the two is
+// `sandbox-fighters.test.ts`).
 import { BISHOP } from '@mortal-doctrine/character-bishop';
 import {
   coreMoves,

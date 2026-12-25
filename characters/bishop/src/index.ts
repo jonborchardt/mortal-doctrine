@@ -1,13 +1,16 @@
-// The Bishop, the Christian fighter of M4 (docs/characters/bishop.md): the gameplay part of his
-// character definition. Rig, art and clips (`presentation`) come with M4.09 and M4.10.
-import type { CharacterDefinitionData } from '@mortal-doctrine/simulation';
+// The Bishop, the Christian fighter of M4 (docs/characters/bishop.md): his character definition.
+// The package owns its data: commands (`commands.ts`), combat data (`moves.ts`), rig (`rig.ts`)
+// and clips (`clips.ts`, a blocked-in first pass: M4.09). Move animation, effects, sounds and
+// projectile art come with M4.10.
+import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
+import { CLIPS } from './clips';
 import { COMMANDS } from './commands';
 import { COMBAT } from './moves';
+import { RIG } from './rig';
 
 /**
- * The Bishop's character definition, gameplay only: `parseCharacterDefinition` accepts it;
- * `loadCharacter` (match-view) does not until it has a `presentation`. The movement parameters
- * are the mannequin's, a first pass.
+ * The Bishop's character definition (`loadCharacter` accepts it). Assets: `assets/`. The
+ * movement parameters are the mannequin's, a first pass.
  */
 export const BISHOP = {
   schemaVersion: 1,
@@ -32,4 +35,5 @@ export const BISHOP = {
       },
     },
   },
-} satisfies CharacterDefinitionData;
+  presentation: { rig: RIG, clips: CLIPS },
+} satisfies FullCharacterDefinitionData;

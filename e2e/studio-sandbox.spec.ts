@@ -1510,3 +1510,79 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
   for (const row of [header, list]) await expectFitsAcross(row, () => lab.boundingBox());
   await page.screenshot({ path: testInfo.outputPath('sandbox-375.png'), fullPage: true });
 });
+
+// Ticket 0585 (M4.09): each player picks a loaded character package; the mannequin stays the
+// default. The Bishop's robe's plum is the flat fill of his torso, skirt and sleeves.
+const BISHOP_ROBE: Rgb = [0x6b, 0x2f, 0x6f];
+
+test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const requested: string[] = [];
+  page.on('request', (sent) => requested.push(new URL(sent.url()).pathname));
+  const stage = page.getByTestId('arena');
+  await openLab(page);
+  await expect(button(page, 'P1 Mannequin')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'P2 Mannequin')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'P1 The Bishop')).toHaveAttribute('aria-pressed', 'false');
+  expect(requested.filter((path) => path.startsWith('/content/character-bishop/'))).toEqual([]);
+
+  // Choosing him builds a new stage and a new, running match; the button keeps focus.
+  const bishop = button(page, 'P1 The Bishop');
+  await bishop.click();
+  await expect(bishop).toHaveAttribute('aria-pressed', 'true');
+  await expect(bishop).toBeFocused();
+  await expect(button(page, 'P1 Mannequin')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'P2 Mannequin')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  // The unpressed fighter button's label keeps 4.5:1 on its hover background (WCAG 1.4.3).
+  await button(page, 'P1 Mannequin').hover();
+  await expect.poll(() => labelContrast(button(page, 'P1 Mannequin'))).toBeGreaterThanOrEqual(4.5);
+  await expect.poll(() => labelContrast(bishop)).toBeGreaterThanOrEqual(4.5);
+  await page.mouse.move(0, 0);
+  await expect(stage).toHaveAttribute(
+    'aria-label',
+    'The Bishop and Mannequin in the placeholder arena',
+  );
+  await expect(arenaCanvas(page)).toHaveCount(1);
+  expect(requested).toContain('/content/character-bishop/manifest.json');
+
+  // He is drawn, with the mannequin still opposite; the readouts are his own.
+  await expect.poll(() => countPixels(page, BISHOP_ROBE), { timeout: 15_000 }).toBeGreaterThan(100);
+  await expectColours(page, BOTH_MANNEQUINS.slice(1));
+  await expectReadouts(page, {
+    'p1-resources': 'meter 0/100',
+    'p1-named-state': 'testament new',
+    'p2-resources': FIXTURE['p2-resources'],
+    'p2-named-state': FIXTURE['p2-named-state'],
+  });
+
+  // Scripted input: his light is the open hand; A4 (J) then switches his Testament.
+  await pause(page);
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await stepHolding(page, ['KeyU'], 1);
+  await expectReadouts(page, { 'p1-action': 'move open-hand 0', 'p2-action': 'neutral' });
+  await stepHolding(page, [], 14);
+  await expectReadouts(page, { 'p1-action': 'neutral' });
+  await stepHolding(page, ['KeyJ'], 1);
+  await expectReadouts(page, {
+    'p1-action': 'move turn-old 0',
+    'p1-named-state': 'testament old',
+  });
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-bishop.png') });
+
+  // Back to the mannequin: the default match again.
+  await button(page, 'P1 Mannequin').click();
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  await expect(stage).toHaveAttribute(
+    'aria-label',
+    'Two mannequin fighters in the placeholder arena',
+  );
+  await expectFixture(page);
+  await expectColours(page, BOTH_MANNEQUINS);
+  await expect(arenaCanvas(page)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

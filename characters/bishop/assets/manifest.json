@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "textures": {
+    "torso": "textures/torso@2x.png",
+    "head": "textures/head@2x.png",
+    "head-stern": "textures/head-stern@2x.png",
+    "mitre": "textures/mitre@2x.png",
+    "pelvis": "textures/pelvis@2x.png",
+    "pelvis-crouch": "textures/pelvis-crouch@2x.png",
+    "cope-tail": "textures/cope-tail@2x.png",
+    "upper-arm-left": "textures/upper-arm-left@2x.png",
+    "upper-arm-right": "textures/upper-arm-right@2x.png",
+    "forearm-left": "textures/forearm-left@2x.png",
+    "forearm-right": "textures/forearm-right@2x.png",
+    "thigh-left": "textures/thigh-left@2x.png",
+    "thigh-right": "textures/thigh-right@2x.png",
+    "shin-left": "textures/shin-left@2x.png",
+    "shin-right": "textures/shin-right@2x.png",
+    "appeal-pole": "textures/appeal-pole@2x.png",
+    "appeal-pole-crook": "textures/appeal-pole-crook@2x.png",
+    "collection-box": "textures/collection-box@2x.png",
+    "collection-box-belt": "textures/collection-box-belt@2x.png"
+  }
+}
