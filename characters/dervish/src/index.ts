@@ -1,13 +1,16 @@
-// The Dervish, the Muslim fighter of M4 (docs/characters/dervish.md): the gameplay part of his
-// character definition. Rig, art and clips (`presentation`) come with M4.12 and M4.13.
-import type { CharacterDefinitionData } from '@mortal-doctrine/simulation';
+// The Dervish, the Muslim fighter of M4 (docs/characters/dervish.md): his character definition.
+// The package owns its data: commands (`commands.ts`), combat data (`moves.ts`), rig (`rig.ts`)
+// and clips (`clips.ts`, a blocked-in first pass: M4.12). Move animation, effects and sounds
+// come with M4.13.
+import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
+import { CLIPS } from './clips';
 import { COMMANDS } from './commands';
 import { COMBAT } from './moves';
+import { RIG } from './rig';
 
 /**
- * The Dervish's character definition, gameplay only: `parseCharacterDefinition` accepts it;
- * `loadCharacter` (match-view) does not until it has a `presentation`. The movement parameters
- * are the mannequin's, a first pass.
+ * The Dervish's character definition (`loadCharacter` accepts it). Assets: `assets/`. The
+ * movement parameters are the mannequin's, a first pass.
  */
 export const DERVISH = {
   schemaVersion: 1,
@@ -32,4 +35,5 @@ export const DERVISH = {
       },
     },
   },
-} satisfies CharacterDefinitionData;
+  presentation: { rig: RIG, clips: CLIPS },
+} satisfies FullCharacterDefinitionData;

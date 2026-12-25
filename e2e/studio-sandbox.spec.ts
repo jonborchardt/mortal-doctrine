@@ -1586,3 +1586,83 @@ test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves
   await expect(arenaCanvas(page)).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+// Ticket 0588 (M4.12): the Dervish is the third choice. His jacket's teal is the flat fill of
+// his torso and sleeves.
+const DERVISH_JACKET: Rgb = [0x1f, 0x6f, 0x78];
+
+test('fighters: the Dervish mounts as player 1, is drawn and starts his own moves', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const requested: string[] = [];
+  page.on('request', (sent) => requested.push(new URL(sent.url()).pathname));
+  const stage = page.getByTestId('arena');
+  await openLab(page);
+  await expect(button(page, 'P1 Mannequin')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'P1 The Dervish')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'P2 The Dervish')).toHaveAttribute('aria-pressed', 'false');
+  expect(requested.filter((path) => path.startsWith('/content/character-dervish/'))).toEqual([]);
+  // What the default match already shows within the tolerance of his teal: he adds to it.
+  const before = await countPixels(page, DERVISH_JACKET);
+
+  // Choosing him builds a new stage and a new, running match; the button keeps focus.
+  const dervish = button(page, 'P1 The Dervish');
+  await dervish.click();
+  await expect(dervish).toHaveAttribute('aria-pressed', 'true');
+  await expect(dervish).toBeFocused();
+  await expect(button(page, 'P1 Mannequin')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'P2 Mannequin')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  await expect.poll(() => labelContrast(dervish)).toBeGreaterThanOrEqual(4.5);
+  await page.mouse.move(0, 0);
+  await expect(stage).toHaveAttribute(
+    'aria-label',
+    'The Dervish and Mannequin in the placeholder arena',
+  );
+  await expect(arenaCanvas(page)).toHaveCount(1);
+  expect(requested).toContain('/content/character-dervish/manifest.json');
+
+  // He is drawn, with the mannequin still opposite; the readouts are his own.
+  await expect
+    .poll(() => countPixels(page, DERVISH_JACKET), { timeout: 15_000 })
+    .toBeGreaterThan(before + 100);
+  await expectColours(page, BOTH_MANNEQUINS.slice(1));
+  await expectReadouts(page, {
+    'p1-resources': 'meter 0/100',
+    'p1-named-state': 'whirl 0/3 trance off',
+    'p2-resources': FIXTURE['p2-resources'],
+    'p2-named-state': FIXTURE['p2-named-state'],
+  });
+
+  // Scripted input: his light is the palm; A4 (J) is then his spin, which builds whirl.
+  await pause(page);
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await stepHolding(page, ['KeyU'], 1);
+  await expectReadouts(page, { 'p1-action': 'move palm 0', 'p2-action': 'neutral' });
+  await stepHolding(page, [], 14);
+  await expectReadouts(page, { 'p1-action': 'neutral' });
+  await stepHolding(page, ['KeyJ'], 1);
+  await expectReadouts(page, {
+    'p1-action': 'move spin 0',
+    'p1-named-state': 'whirl 1/3 trance off',
+  });
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-dervish.png') });
+
+  // Beside the Bishop: both M4 fighters in one match.
+  await button(page, 'P2 The Bishop').click();
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  await expect(stage).toHaveAttribute(
+    'aria-label',
+    'The Dervish and The Bishop in the placeholder arena',
+  );
+  await expect
+    .poll(() => countPixels(page, DERVISH_JACKET), { timeout: 15_000 })
+    .toBeGreaterThan(before + 100);
+  await expect.poll(() => countPixels(page, BISHOP_ROBE), { timeout: 15_000 }).toBeGreaterThan(100);
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-dervish-bishop.png') });
+  await expect(arenaCanvas(page)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
