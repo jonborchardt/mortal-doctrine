@@ -266,7 +266,10 @@ meshes (match-view README, Character definition), so the poses are forward angle
   face): the neutral, movement and stun clips, and the seven moves that work in both Testaments
   (`air-knee`, `air-kick`, `air-stomp`, `throw`, `back-throw`, `guard-cancel`,
   `guard-cancel-low`, with the two throw sequences). An Old Testament move ends in the Old stance
-  and then pops back. Showing the Testament there is #599.
+  and then pops back. Since #599 the HUD shows the current Testament (`testament new` /
+  `testament old`) and the clip table can pick the neutral clips by it
+  (`clips.neutral: { state: 'testament', values: { old: { idle, walk, crouch, air } } }`); the
+  Old neutral clips are not authored yet, and stun clips and the seven moves stay New.
 - **Non-move clips** are M4.09's: review found no defect in them, so none was changed.
 
 ### Authoring notes: startups

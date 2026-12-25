@@ -1,5 +1,6 @@
 // Pixi-free: the combat HUD's view model. `hud.ts` draws it.
 import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+import { own } from './own';
 
 /** Frames the trailing segment holds after the last damage event's frame (`H`). */
 export const HUD_TRAIL_HOLD_FRAMES = 30;
@@ -20,6 +21,26 @@ export interface HudResource {
   readonly max: number;
 }
 
+/**
+ * One named state of a player (`data.state`): a counter with its range, or a mode as its value's
+ * name, with `framesLeft` only while the snapshot's `stateTimers` has the mode (a timed mode away
+ * from its default).
+ */
+export type HudState =
+  | {
+      readonly id: string;
+      readonly kind: 'counter';
+      readonly value: number;
+      readonly min: number;
+      readonly max: number;
+    }
+  | {
+      readonly id: string;
+      readonly kind: 'mode';
+      readonly value: string;
+      readonly framesLeft?: number;
+    };
+
 /** What the HUD shows for one player. */
 export interface HudPlayerView {
   /** `health / maxHealth`, 0..1. */
@@ -30,6 +51,8 @@ export interface HudPlayerView {
   readonly combo: HudCombo | null;
   /** This player's resources in data order, as in the snapshot; empty without any. */
   readonly resources: readonly HudResource[];
+  /** This player's named state in data order, as in the snapshot; empty without any. */
+  readonly state: readonly HudState[];
 }
 export type HudView = readonly [HudPlayerView, HudPlayerView];
 
@@ -107,7 +130,7 @@ export function hudStep(
   }) as [HudPlayerMemory, HudPlayerMemory];
 
   const view = ([0, 1] as const).map((player): HudPlayerView => {
-    const { health, data, combo, resources } = state.combat[player];
+    const { health, data, combo, resources, state: values, stateTimers } = state.combat[player];
     const { trail, ended } = players[player];
     const fraction = health / data.maxHealth;
     const lingering =
@@ -125,6 +148,22 @@ export function hudStep(
         amount: resources?.[id] ?? 0,
         max,
       })),
+      state: (data.state ?? []).map((entry): HudState => {
+        const { id } = entry;
+        const value = own(values, id) ?? 0;
+        if (entry.kind === 'counter') {
+          return { id, kind: 'counter', value, min: entry.min, max: entry.max };
+        }
+        const framesLeft = own(stateTimers, id);
+        // `simulationStateSchema` keeps a mode's index inside `values`; a snapshot that did not
+        // pass through it (hand-built) with an index outside them shows the number.
+        return {
+          id,
+          kind: 'mode',
+          value: entry.values[value] ?? String(value),
+          ...(framesLeft !== undefined && { framesLeft }),
+        };
+      }),
     };
   }) as [HudPlayerView, HudPlayerView];
   return { memory: redraw ? memory : { frame, players }, view };

@@ -80,6 +80,29 @@ describe('clipEntries', () => {
     expect(byKey.get('moves.fury-jab')?.id).toBe('light');
     expect(byKey.get('moves.light')?.id).toBe('light');
   });
+
+  it('lists the neutral clips of each listed mode value as neutral.<value>.<clip> (#599)', () => {
+    const { character } = validate(MANNEQUIN);
+    if (!character) throw new Error('the mannequin does not load');
+    const { idle, walk, crouch, air } = character.clips;
+    const plain = clipEntries(character.clips).map(({ id }) => id);
+    // No shipped character authors `clips.neutral`: nothing new is listed for them.
+    expect(plain.filter((id) => id.startsWith('neutral'))).toEqual([]);
+    const entries = clipEntries({
+      ...character.clips,
+      neutral: { state: 'stance', values: { fury: { idle: walk, walk, crouch, air } } },
+    });
+    expect(entries.map(({ id }) => id)).toEqual([
+      ...plain,
+      'neutral.fury.idle',
+      'neutral.fury.walk',
+      'neutral.fury.crouch',
+      'neutral.fury.air',
+    ]);
+    const added = entries.find(({ id }) => id === 'neutral.fury.idle');
+    expect(added).toEqual({ id: 'neutral.fury.idle', clip: walk, last: walk.duration });
+    expect(added?.clip).not.toBe(idle);
+  });
 });
 
 describe('loadPackage', () => {
