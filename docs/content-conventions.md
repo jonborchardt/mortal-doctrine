@@ -9,16 +9,17 @@ convention deliberately, in this file, in the same change that needs it.
 All identifiers are lowercase ASCII kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`), stable once shipped
 (they appear in saves, replays and asset paths), and never contain display text.
 
-| Kind       | Form                                                                                                                            | Example                            | Unique within |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------- |
-| Character  | `<character>`                                                                                                                   | `monk`                             | game          |
+| Kind       | Form                                                                                                                            | Example                              | Unique within |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------- |
+| Character  | `<character>`                                                                                                                   | `monk`                               | game          |
 | Arena      | x ∈ [0, 96000] sub-units (960 world units) today **(implemented)**; arenas will define their own width; camera handles framing. |
-| Move       | `<move>`; qualified `<character>/<move>`                                                                                        | `palm-strike`, `monk/palm-strike`  | character     |
-| Animation  | `<animation>`; qualified `<character>/<animation>`                                                                              | `idle`, `monk/walk-forward`        | character     |
-| Bone       | `<bone>`                                                                                                                        | `forearm-left`, `wing-right-2`     | rig           |
-| Attachment | `<attachment>`                                                                                                                  | `robe-torso`, `halo`               | rig           |
-| Effect     | `<owner>/<effect>`, owner = `core` or a character id                                                                            | `core/hit-spark`, `monk/chi-burst` | game          |
-| Studio lab | `<lab>` **(implemented)**                                                                                                       | `simulation`                       | Studio        |
+| Move       | `<move>`; qualified `<character>/<move>`                                                                                        | `palm-strike`, `monk/palm-strike`    | character     |
+| Animation  | `<animation>`; qualified `<character>/<animation>`                                                                              | `idle`, `monk/walk-forward`          | character     |
+| Bone       | `<bone>`                                                                                                                        | `forearm-left`, `wing-right-2`       | rig           |
+| Attachment | `<attachment>`                                                                                                                  | `robe-torso`, `halo`                 | rig           |
+| Effect     | `<owner>/<effect>`, owner = `core` or a character id **(implemented)**                                                          | `core/hit-spark`, `monk/chi-burst`   | game          |
+| Cue        | `<character>/<cue>` for a character's own cue **(implemented)**; the core cues keep their plain ids                             | `monk/chi-chime`; core `hit`, `land` | game          |
+| Studio lab | `<lab>` **(implemented)**                                                                                                       | `simulation`                         | Studio        |
 
 Packages: `@mortal-doctrine/character-<id>` in `characters/<id>/`,
 `@mortal-doctrine/arena-<id>` in `arenas/<id>/` **(implemented in the boundary checker)**.
@@ -45,7 +46,7 @@ end with a check against these rules.
 - **The same kind and the same degree of satire for every fighter,** aimed at institutions and
   human foibles, never at believers as people. A design says what its satire targets and how it
   was compared with the other fighters'.
-- **Every character has a home arena.** The Bishop's is the church (M4.14, #590); the Dervish's
+- **Every character has a home arena.** The Bishop's is the church (M4.14, #590) **(implemented: `arena-church`)**; the Dervish's
   is the mosque (#593, after M4). A character package never names its arena, because content
   packages do not depend on each other: the pairing is the app's knowledge.
 
@@ -60,7 +61,7 @@ end with a check against these rules.
 | Rounding         | Division and ratio scaling (`divTrunc`, `scaleRatio`) truncate toward zero, so `f(−x) === −f(x)` and mirrored fighters behave identically. Friction is `decelerate` (clamped at zero) or a bounded `scaleRatio`; acceleration and gravity are integer additions. Exception: movement rules 4 and 5 halve the separation excess and pushbox overlap with `Math.ceil` so both shares cover it. **(implemented)** |
 | Gameplay axes    | +x right; +y **up**; y = 0 is the ground line. **(implemented: fighter x, y in `@mortal-doctrine/movement`)**                                                                                                                                                                                                                                                                                                  |
 | Screen axes      | Pixi/screen: +y **down**. Conversion happens only in presentation: `screenY = groundY − y`.                                                                                                                                                                                                                                                                                                                    |
-| Arena            | Gameplay bounds are arena rules `{ width, maxSeparation? }` in simulation state (default width 96000 sub-units = 960 units): pushbox edges stay in [0, width] **(implemented)**. An arena package exports its rules with its presentation data in one definition **(implemented: `arena-training-hall`)**; camera handles framing.                                                                             |
+| Arena            | Gameplay bounds are arena rules `{ width, maxSeparation? }` in simulation state (default width 96000 sub-units = 960 units): pushbox edges stay in [0, width] **(implemented)**. An arena package exports its rules with its presentation data in one definition **(implemented: `arena-training-hall`, `arena-church`)**; camera handles framing.                                                             |
 | Facing           | `facing: 1` (right) or `-1` (left), stored per fighter; grounded fighters turn toward the opponent, airborne ones keep their facing **(implemented)**. All content is authored facing right; presentation and hit geometry mirror by `facing`.                                                                                                                                                                 |
 | Character origin | Ground contact point, horizontally centered between the feet (bottom-center of the pushbox). **(implemented for placeholders)**                                                                                                                                                                                                                                                                                |
 | Angles           | Degrees in authored content files; radians at runtime. Convert once in the loader. Positive = counter-clockwise in gameplay space (y-up). **(implemented in `@mortal-doctrine/math`)**                                                                                                                                                                                                                         |
@@ -274,7 +275,18 @@ everything a fighter is built from.
   id: 'monk', // the character id (Identifiers)
   name: 'The Monk', // display name
   gameplay: { combat, commands, movement },
-  presentation: { rig, clips },
+  presentation: {
+    rig,
+    clips,
+    // Optional: the character's own presentation (M4.05).
+    effects: [{ id: 'monk/chi-burst', kind: 'sprite', lifetimeMs: 300, colour: 0x40ff80, size: 30 }],
+    cues: [{ id: 'monk/chi-chime', bus: 'sfx', variations: ['command-high'] }],
+    mapping: {
+      events: { hit: { effect: 'monk/chi-burst', cue: 'monk/chi-chime' } },
+      moves: { 'chi-ball': { 'projectile-spawn': { effect: 'monk/chi-burst' } } },
+    },
+    projectiles: { 'chi-ball': 'chi-ball' }, // move id -> manifest texture id
+  },
 }
 ```
 
@@ -284,8 +296,28 @@ everything a fighter is built from.
   imports rig, clip or presentation code.
 - `presentation` is the match view's part: `rig` is the authored rig and `clips` the authored
   clips, inline, under the keys of match-view's `ClipTable` (`moves` and `throws` are records
-  keyed by move id; `hitstun` and `blockstun` are `{ standing, crouching }`). Angles are in
+  keyed by move id; `hitstun` and `blockstun` are `{ standing, crouching }`; the single clips
+  are `airStun`, `landing`, `falling`, `down`, `wakeup`, `thrown`, `idle`, `walk`, `crouch`,
+  `air`, and the match clips `intro`, `win`, `timeOutLoss` and `ko`, M4.04). Angles are in
   degrees; the rig and clip loaders convert them once.
+- `presentation` may also carry the character's own look and sound, all optional:
+  - `effects`: effect definitions (`@mortal-doctrine/effects`), ids `<character>/<name>`;
+  - `cues`: `{ id, bus, variations }`, ids `<character>/<name>`. Cues are synthesized tones:
+    `variations` name sound ids of `TONES` in `@mortal-doctrine/audio`. There are no recorded
+    sounds and no per-character sound manifest yet;
+  - `mapping`: which of them an event of the character shows and plays. `events` is keyed by
+    event type, one of `hit`, `block`, `move-start`, `projectile-spawn`; `moves` is keyed by move
+    id, then by event type. An entry is `{ effect?, offset?, cue? }` (`offset` in sub-units from
+    the effect's anchor: the contact point, the projectile's spawn point, or the fighter; it is
+    in world space, +x right and +y up, and is not mirrored by the fighter's facing). A
+    `hit` or `block` belongs to its attacker, a `move-start` or `projectile-spawn` to its player.
+    The move's entry comes first, then the character's entry for the type, then the `core/`
+    default, for the effect and for the cue separately. Other event types always use the core
+    defaults;
+  - `projectiles`: for a projectile-spawning move, the id of the manifest texture its projectile
+    is drawn with. The art is authored facing right, centred on the image, and is drawn as wide
+    as the projectile's hitbox and mirrored when it flies left. Without an entry the projectile
+    is a disc tinted by player.
 - The definition composes the existing schemas (combat data, command list, movement parameters,
   rig, clip) and redefines none. It is strict: an unknown key is an error.
 - The asset manifest location is derived from `id`, not authored:
@@ -294,9 +326,16 @@ everything a fighter is built from.
 - Loading (`loadCharacter`) rejects an unknown `schemaVersion`, then checks, naming the failing
   path (`character.gameplay.combat.moves.2.command`, `character.presentation.clips.moves.jab`):
   every move's command exists; every move has a clip of its length, and every throw a sequence
-  clip of its length; every clip's bone channels name bones of the rig. Once the manifest is
-  loaded, `checkCharacterTextures` checks that every rig attachment has a texture of its id.
-- Not in the definition: constraints and meshes, effects and audio cues, atlases.
+  clip of its length; the four match clips exist (`character.presentation.clips.win`); every
+  clip's bone channels name bones of the rig; own effect and cue ids
+  start with `<character>/` and are unique, and cue variations are known sounds
+  (`character.presentation.cues.0.variations.1`); the mapping names moves of the definition and
+  the character's own effects and cues (`character.presentation.mapping.moves.<move>`,
+  `character.presentation.mapping.events.hit.effect`); `projectiles` names moves that spawn a
+  projectile (`character.presentation.projectiles.<move>`). Once the manifest is loaded,
+  `checkCharacterTextures` checks that every rig attachment has a texture of its id and that
+  every projectile texture is in the manifest.
+- Not in the definition: constraints and meshes, atlases, recorded sounds, camera behaviour.
 
 ## Arena presentation data
 
@@ -345,7 +384,8 @@ Each content package keeps assets in `assets/` with an `assets/manifest.json`:
   into `dist/content/<name>/` at build), so the manifest URL is
   `/content/<name>/manifest.json`. Both apps do it with the shared plugin
   `scripts/content-assets.ts`: `apps/game/vite.config.ts` and `apps/studio/vite.config.ts`
-  serve `/content/arena-training-hall/`. See ADR 0008.
-- Texture files: `<attachment-or-name>@2x.png`, kebab-case.
+  serve `/content/arena-training-hall/` and `/content/arena-church/`. See ADR 0008.
+- Texture files: `<attachment-or-name>@2x.png`, kebab-case. A character's manifest holds its rig
+  attachments' textures and its projectile textures.
 - Every content file (manifest, rig, animation set, move list) has an integer `schemaVersion`;
   loaders validate with the Zod schema for that version and reject unknown versions.

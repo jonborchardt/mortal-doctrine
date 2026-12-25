@@ -205,6 +205,74 @@ test('availability follows the resources and named state; the cancel graph lists
   await expect(arenaCanvas(page)).toHaveCount(1);
 });
 
+// Ticket 0581: a move's own effect and cue are named, and played, on the frame they happen.
+// The effect fades in real time, so the canvas is not sampled for it: the screenshot is review
+// evidence of the mannequin's fireball flash where the projectile leaves the hand.
+test('stepping the fireball to its spawn frame names its own effect and cue', async ({
+  page,
+}, testInfo) => {
+  const errors = collectErrors(page);
+  await openLab(page, CHARACTER_LAB, 'Character Lab');
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('fireball');
+  // The first frame is the move's start, which neither the mannequin nor the core maps.
+  await expect(readout(page, 'effect')).toHaveText('move-start: none');
+  await expect(readout(page, 'cue')).toHaveText('move-start: none');
+  await expectPixels(page, BODY_PLAIN, true);
+
+  await stepTo(page, 11);
+  await expect(readout(page, 'effect')).toHaveText('no event on this frame');
+  await expect(readout(page, 'cue')).toHaveText('no event on this frame');
+
+  // The projectile spawns on move frame 12.
+  await stepTo(page, 12);
+  await expect(readout(page, 'effect')).toHaveText('projectile-spawn: mannequin/fireball-flash');
+  await expect(readout(page, 'cue')).toHaveText('projectile-spawn: mannequin/fireball-cast');
+  await page
+    .getByTestId('character-poses')
+    .screenshot({ path: testInfo.outputPath('character-fireball-effect.png') });
+
+  // Away and back onto the frame: named again, and the canvas is still the one renderer.
+  await button(page, 'Step').click();
+  await expect(readout(page, 'effect')).toHaveText('no event on this frame');
+  await button(page, 'Step back').click();
+  await expect(readout(page, 'cue')).toHaveText('projectile-spawn: mannequin/fireball-cast');
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+interface AudioHost {
+  __contexts: { readonly state: string }[];
+  AudioContext: new () => { readonly state: string };
+}
+
+// Ticket 0581: the lab canvas owns an audio player, and with it an `AudioContext`. Every context
+// the page opens is recorded. React StrictMode mounts the canvas twice in development, so the
+// first mount's context must be closed by its cleanup: a leaked one would stay open.
+test('the lab canvas closes the audio context of a mount it replaced', async ({ page }) => {
+  await page.addInitScript(() => {
+    const host = globalThis as unknown as AudioHost;
+    const contexts: AudioHost['__contexts'] = [];
+    host.__contexts = contexts;
+    host.AudioContext = class extends host.AudioContext {
+      constructor() {
+        super();
+        contexts.push(this);
+      }
+    };
+  });
+  await openLab(page, CHARACTER_LAB, 'Character Lab');
+  await expectPixels(page, BODY_PLAIN, true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const all = (globalThis as unknown as AudioHost).__contexts;
+        const open = all.filter(({ state }) => state !== 'closed').length;
+        return { open, replaced: all.length > 1 };
+      }),
+    )
+    .toEqual({ open: 1, replaced: true });
+});
+
 // Ticket 0548: the selection lives in the URL query, so it survives a hot update and a reload.
 test('the URL query selects the move and frame, and the controls keep it current', async ({
   page,
@@ -272,4 +340,46 @@ test('an invalid clip is listed with its definition path', async ({ page }) => {
   expectRewritten();
   await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();
   expect(pageErrors).toEqual([]);
+});
+
+// Ticket 0585 (M4.09): the Bishop's full definition in the lab. His robe's plum is the flat
+// fill of his torso, skirt and sleeves (`characters/bishop/art`).
+const BISHOP_ROBE: Rgb = [0x6b, 0x2f, 0x6f];
+
+test('the Bishop loads valid, is drawn, and open-hand steps to its first active frame with its hitbox', async ({
+  page,
+}, testInfo) => {
+  const errors = collectErrors(page);
+  const requests: string[] = [];
+  page.on('request', (sent) => requests.push(new URL(sent.url()).pathname));
+  await openLab(page, `${CHARACTER_LAB}?character=bishop`, 'Character Lab');
+  await expect(page.getByRole('combobox', { name: 'Character' })).toHaveValue('bishop');
+  await expect(readout(page, 'validation')).toHaveText('valid');
+  // His 27 moves, drawn with his own textures.
+  await expect(table(page, 'Moves (frame data)').locator('tbody tr')).toHaveCount(27);
+  await expectPixels(page, BISHOP_ROBE, true);
+  expect(requests).toContain('/content/character-bishop/manifest.json');
+
+  // open-hand is 4 / 2 / 7: no hitbox in its startup, its hitbox on frame 4.
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('open-hand');
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await expect(readout(page, 'frames')).toHaveText('13');
+  await expect(readout(page, 'phase')).toHaveText('startup');
+  await expect(page.getByTestId('character-poses')).toContainText(
+    'startup (frame 0), active (frame 4), recovery (frame 6)',
+  );
+  await expectPixels(page, HITBOX, false);
+  await stepTo(page, 4);
+  await expect(readout(page, 'phase')).toHaveText('active');
+  await expectPixels(page, HITBOX, true);
+  await expectPixels(page, BISHOP_ROBE, true);
+  await expect(page.getByTestId('character-poses').locator('figcaption')).toContainText(
+    'boxes on frame 4: hitbox, hurtbox, pushbox',
+  );
+  await expect(page).toHaveURL(/\?character=bishop&move=open-hand&frame=4$/);
+  await page
+    .getByTestId('character-poses')
+    .screenshot({ path: testInfo.outputPath('character-bishop-open-hand.png') });
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });

@@ -1,0 +1,127 @@
+/// <reference types="node" />
+// The Bishop's full definition through public entry points: it loads (also from JSON), its clip
+// table covers every move, throw and match clip, every move's clip holds a key pose on each key
+// frame of the move's data, and the package's manifest covers the rig. Node only here, to read
+// the package's own assets.
+import { existsSync, readFileSync } from 'node:fs';
+import { sample } from '@mortal-doctrine/animation';
+import { moveFrames, movePhase, type Move } from '@mortal-doctrine/combat';
+import { checkCharacterTextures, clipCoverage, loadCharacter } from '@mortal-doctrine/match-view';
+import { parseTextureManifest } from '@mortal-doctrine/renderer';
+import { describe, expect, it } from 'vitest';
+import { BISHOP } from '../src/index';
+
+const LOADED = loadCharacter(BISHOP);
+const { moves: MOVES } = LOADED.gameplay.combat;
+const { clips: AUTHORED } = BISHOP.presentation;
+const assetsUrl = new URL('../assets/', import.meta.url);
+const manifestUrl = new URL('manifest.json', assetsUrl);
+
+describe('the Bishop full definition', () => {
+  it('loads, with the manifest URL derived from its id', () => {
+    expect(LOADED.id).toBe('bishop');
+    expect(LOADED.name).toBe('The Bishop');
+    expect(LOADED.manifestUrl).toBe('/content/character-bishop/manifest.json');
+  });
+
+  it('loads to an equal value from a JSON round trip', () => {
+    expect(loadCharacter(JSON.parse(JSON.stringify(BISHOP)))).toEqual(LOADED);
+  });
+
+  it('has a clip for each of the 27 moves, the 2 throw sequences and the 4 match clips', () => {
+    expect(clipCoverage(MOVES, LOADED.clips)).toEqual([]);
+    expect(MOVES).toHaveLength(27);
+    expect(Object.keys(AUTHORED.moves).sort()).toEqual(MOVES.map(({ id }) => id).sort());
+    expect(Object.keys(AUTHORED.throws).sort()).toEqual(
+      MOVES.filter((move) => move.throw)
+        .map(({ id }) => id)
+        .sort(),
+    );
+    expect(Object.keys(AUTHORED.throws)).toHaveLength(2);
+    for (const key of ['intro', 'win', 'timeOutLoss', 'ko'] as const) {
+      expect(LOADED.clips[key]?.id, key).toBe(AUTHORED[key].id);
+    }
+    // The table without its moves is still missing nothing else.
+    expect(clipCoverage([], LOADED.clips)).toEqual([]);
+  });
+});
+
+/**
+ * A move's key frames, 0-based move frames as `movePhase` counts them, from its frame data only:
+ * its first startup frame, its first active frame and, when it has recovery, its first recovery
+ * frame.
+ */
+function keyFrames({ startup, active, recovery }: Move) {
+  return [
+    { frame: 0, phase: 'startup' },
+    { frame: startup, phase: 'active' },
+    ...(recovery > 0 ? [{ frame: startup + active, phase: 'recovery' }] : []),
+  ];
+}
+
+describe('the Bishop key poses', () => {
+  it.each(MOVES.map((move) => [move.id, move] as const))(
+    'holds a key pose on each key frame of its data: %s',
+    (id, move) => {
+      const clip = LOADED.clips.moves.get(id);
+      if (!clip) throw new Error(`no clip for ${id}`);
+      const keys = keyFrames(move);
+      const rotations = Object.entries(clip.bones).flatMap(([bone, { rotation }]) =>
+        rotation ? [[bone, rotation] as const] : [],
+      );
+      // Every bone the pose turns: the whole body, not one channel.
+      expect(rotations.length).toBeGreaterThan(15);
+      for (const { frame, phase } of keys) {
+        expect(frame, `${id} ${phase}`).toBeLessThan(moveFrames(move));
+        expect(movePhase(move, frame), `${id} frame ${frame}`).toBe(phase);
+        for (const [bone, rotation] of rotations) {
+          expect(
+            rotation.some((key) => key.frame === frame),
+            `${id}: ${bone} has a key on frame ${frame}`,
+          ).toBe(true);
+        }
+      }
+      // Consecutive key poses differ: each key frame shows a pose of its own.
+      const poses = keys.map(({ frame }) => sample(clip, frame));
+      poses.slice(1).forEach((pose, index) => {
+        expect(pose, `${id} key poses ${index} and ${index + 1}`).not.toEqual(poses[index]);
+      });
+    },
+  );
+
+  it('gives two key frames to exactly the moves without recovery, three to the others', () => {
+    const counts = MOVES.map((move) => ({ move, keys: keyFrames(move).length }));
+    for (const { move, keys } of counts) {
+      expect(keys, move.id).toBe(move.recovery === 0 ? 2 : 3);
+    }
+    const two = counts.filter(({ keys }) => keys === 2);
+    // Today one move has no recovery (it stays active until he lands): 26 x 3 + 2.
+    expect(two).toHaveLength(1);
+    expect(counts.reduce((sum, { keys }) => sum + keys, 0)).toBe(80);
+  });
+});
+
+describe('the Bishop assets', () => {
+  const textures = parseTextureManifest(
+    JSON.parse(readFileSync(manifestUrl, 'utf8')),
+    manifestUrl.href,
+  );
+
+  it('has exactly one texture per rig attachment', () => {
+    const attachments = LOADED.rig.attachments.map(({ id }) => id);
+    expect(attachments).toHaveLength(19);
+    expect(Object.keys(textures).sort()).toEqual([...new Set(attachments)].sort());
+    expect(() => checkCharacterTextures(LOADED, textures)).not.toThrow();
+  });
+
+  it('names only files that exist under assets/', () => {
+    for (const url of Object.values(textures)) {
+      expect(url.startsWith(assetsUrl.href), url).toBe(true);
+      expect(existsSync(new URL(url)), url).toBe(true);
+    }
+  });
+
+  it('has no projectile art yet: the coin purse is drawn as the fallback disc (M4.10)', () => {
+    expect(LOADED.presentation.projectiles).toEqual({});
+  });
+});

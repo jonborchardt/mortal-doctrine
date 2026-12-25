@@ -57,7 +57,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     readiness(),
+    contentAssets('arena-church', '../../arenas/church', import.meta.url),
     contentAssets('arena-training-hall', '../../arenas/training-hall', import.meta.url),
+    contentAssets('character-bishop', '../../characters/bishop', import.meta.url),
     contentAssets('character-mannequin', '../../characters/mannequin', import.meta.url),
   ],
   server: {

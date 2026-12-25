@@ -1,6 +1,6 @@
 // Public test fixtures (`@mortal-doctrine/match-view/testing`): the placeholder match, built
-// from the other packages' fixtures. For tests and labs. `apps/game` imports it too for the
-// camera, effects, cues and seed (see `docs/testing.md`); no other production code may.
+// from the other packages' fixtures and the production defaults (`./defaults`). For tests and
+// labs; production code must not import this entry point.
 import { defineClip, key, type AnimatedPose, type Clip } from '@mortal-doctrine/animation';
 import {
   BLOCKSTUN_CROUCHING,
@@ -18,13 +18,8 @@ import {
 } from '@mortal-doctrine/animation/testing';
 import { parseArena } from '@mortal-doctrine/arena';
 import { PLACEHOLDER_ARENA } from '@mortal-doctrine/arena/testing';
-import type { AudioContextLike, AudioPlayerOptions, CueDefinition } from '@mortal-doctrine/audio';
-import { createToneBuffers, FIXTURE_CUES } from '@mortal-doctrine/audio/testing';
 import type { CameraConfig } from '@mortal-doctrine/camera';
-import { FIXTURE_CAMERA_CONFIG } from '@mortal-doctrine/camera/testing';
 import { moveFrames } from '@mortal-doctrine/combat';
-import type { EffectDefinition, EffectMapping } from '@mortal-doctrine/effects';
-import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects/testing';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
   createInitialState,
@@ -34,15 +29,17 @@ import {
 import { GAMEPLAY_CHARACTER } from '@mortal-doctrine/simulation/testing';
 import { loadCharacter, type FullCharacterDefinitionData } from './character';
 import { clipFor, poseFor } from './clip-table';
+import { CAMERA_DEFAULTS, SEED, STAGE_DEFAULTS } from './defaults';
 import type { ClipTable, MatchStageOptions, PresenterOptions } from './index';
+
+export { CUES, EFFECT_MAPPING, EFFECTS, SEED, toneAudio } from './defaults';
 
 const { gameplay } = GAMEPLAY_CHARACTER;
 
 /**
  * The fixture every placeholder match starts from: both fighters are the simulation fixture
- * `GAMEPLAY_CHARACTER`, a small placeholder fighter.
+ * `GAMEPLAY_CHARACTER`, a small placeholder fighter, on the production `SEED`.
  */
-export const SEED = 1_180_199;
 export const SESSION_OPTIONS = {
   seed: SEED,
   commands: gameplay.commands,
@@ -50,53 +47,8 @@ export const SESSION_OPTIONS = {
 } as const satisfies InitialStateOptions;
 
 export const ARENA = parseArena(PLACEHOLDER_ARENA);
-/**
- * The arena supplies the camera's visual bounds. The headroom covers the airborne mannequin
- * pose: the raised hand (`grip-right`) is 199 world units above the feet
- * (`characters/mannequin/tests/headroom.test.ts`) and the 56-unit staff sprite, held 45° from
- * upright, ends about 238 above them.
- */
-export const CAMERA_CONFIG: CameraConfig = {
-  ...FIXTURE_CAMERA_CONFIG,
-  bounds: ARENA.visualBounds,
-  headroom: 25_000,
-  // A hit shakes harder and longer than a block; both are shorter than a landing.
-  shake: {
-    ...FIXTURE_CAMERA_CONFIG.shake,
-    hit: { amplitude: 9, frames: 8 },
-    block: { amplitude: 3, frames: 5 },
-  },
-};
-
-/**
- * The placeholder effects: the core fixtures plus an orange particle spark for a hit and a pale
- * blue flash for a block.
- */
-export const EFFECTS: readonly EffectDefinition[] = [
-  ...CORE_EFFECTS,
-  {
-    id: 'core/hit-spark',
-    kind: 'particles',
-    lifetimeMs: 300,
-    colour: 0xff8a2a,
-    size: 8,
-    count: 10,
-    distance: 60,
-  },
-  { id: 'core/block-spark', kind: 'sprite', lifetimeMs: 250, colour: 0x8fd8ff, size: 36 },
-];
-/** The core mapping with `hit` and `block` at their contact point as their own sparks. */
-export const EFFECT_MAPPING: EffectMapping = {
-  ...CORE_MAPPING,
-  hit: { effect: 'core/hit-spark' },
-  block: { effect: 'core/block-spark' },
-};
-/** The fixture cues plus a low thump for a hit and a short high clack for a block. */
-export const CUES: readonly CueDefinition[] = [
-  ...FIXTURE_CUES,
-  { id: 'hit', bus: 'sfx', variations: ['hit-thump'], events: ['hit'] },
-  { id: 'block', bus: 'sfx', variations: ['block-clack'], events: ['block'] },
-];
+/** The production camera defaults over the placeholder arena's visual bounds. */
+export const CAMERA_CONFIG: CameraConfig = { ...CAMERA_DEFAULTS, bounds: ARENA.visualBounds };
 
 const STAFF = { 'held-right': [{ frame: 0, attachment: 'staff' }] };
 /** A placeholder clip of `frames` frames: the right arm, staff in hand, swings to `to` degrees. */
@@ -148,6 +100,12 @@ export const PLACEHOLDER_CHARACTER = {
         bones: { root: { scale: [key(0, { x: 1, y: 0.6 })] } },
       }),
       air: RAISE_STAFF,
+      // The match clips: the staff raised in the intro and overhead in a win, the spine slumped
+      // in a time-out loss, and the knocked-down pose under its own id.
+      intro: swing('intro', 20, -90),
+      win: swing('win', 20, 0),
+      timeOutLoss: defineClip('time-out-loss', 1, { bones: { spine: { rotation: [key(0, 25)] } } }),
+      ko: { ...KNOCKED_DOWN, id: 'ko' },
     },
   },
 } satisfies FullCharacterDefinitionData;
@@ -180,27 +138,18 @@ export const PRESENTATION = {
 } as const satisfies Partial<PresenterOptions>;
 
 /**
- * `mountMatchStage` options for the placeholder match: the viewport, the arena, its manifest (the
- * Studio fixture, `apps/studio/public/fixtures`) and the effects. `characters` is
- * `PLACEHOLDER_CHARACTER` loaded, for both players, which has no assets: the apps and labs
- * replace it with their character packages' (`{ ...STAGE, characters }`).
+ * `mountMatchStage` options for the placeholder match: the production `STAGE_DEFAULTS` (viewport
+ * and effects) plus the arena and its manifest (the Studio fixture,
+ * `apps/studio/public/fixtures`). `characters` is `PLACEHOLDER_CHARACTER` loaded, for both
+ * players, which has no assets: the apps and labs replace it with their character packages'
+ * (`{ ...STAGE, characters }`).
  */
 export const STAGE: MatchStageOptions = {
-  viewport: CAMERA_CONFIG.viewport,
+  ...STAGE_DEFAULTS,
   arena: ARENA,
   arenaManifest: '/fixtures/arena/manifest.json',
   characters: [PLACEHOLDER_LOADED, PLACEHOLDER_LOADED],
-  effects: { definitions: EFFECTS, mapping: EFFECT_MAPPING },
 };
-
-/** `createAudioPlayer` options for the placeholder tone cues; add `gestureTarget`. */
-export function toneAudio(context: AudioContextLike) {
-  return {
-    context,
-    cues: CUES,
-    buffers: createToneBuffers(context),
-  } satisfies Partial<AudioPlayerOptions>;
-}
 
 export {
   SECOND_CHARACTER,

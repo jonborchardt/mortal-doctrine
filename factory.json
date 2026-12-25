@@ -1,5 +1,6 @@
 {
   "verification": {
+    "authority": "ci",
     "commands": [
       {
         "id": "install",
@@ -7,15 +8,29 @@
         "args": ["install", "--frozen-lockfile"]
       },
       {
-        "id": "check",
+        "id": "format",
         "command": "pnpm",
-        "args": ["check"]
+        "args": ["format:check"]
       },
       {
-        "id": "test-e2e",
+        "id": "lint",
         "command": "pnpm",
-        "args": ["test:e2e"],
-        "timeoutMs": 1200000
+        "args": ["lint"]
+      },
+      {
+        "id": "typecheck",
+        "command": "pnpm",
+        "args": ["typecheck"]
+      },
+      {
+        "id": "boundaries",
+        "command": "pnpm",
+        "args": ["check:boundaries"]
+      },
+      {
+        "id": "build",
+        "command": "pnpm",
+        "args": ["build"]
       }
     ],
     "regression": {
