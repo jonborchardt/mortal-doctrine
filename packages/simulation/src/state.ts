@@ -23,6 +23,7 @@ import {
 import { int32Schema } from '@mortal-doctrine/sim-core';
 import { z } from 'zod';
 import { initialInput, inputSliceSchema } from './input';
+import { initialMatch, matchSliceSchema, type MatchRules } from './match';
 import { initialRng, rngSliceSchema } from './rng';
 
 /** Composition of the slices; each slice's schema lives with its owning module. */
@@ -35,6 +36,8 @@ export const simulationStateSchema = z
     fighters: movementSliceSchema,
     commands: commandsSliceSchema,
     combat: combatSliceSchema,
+    /** Present only for a session created with match rules; absent in free play. */
+    match: matchSliceSchema.optional(),
   })
   .superRefine((state, ctx) => {
     // The arena must fit both fighters' widest pushboxes side by side, and a separation limit
@@ -104,6 +107,11 @@ export interface InitialStateOptions {
    * Every move's `command` must be the id of one of `commands`.
    */
   readonly combat?: readonly [FighterCombatData, FighterCombatData];
+  /**
+   * Match rules: rounds, KO and the end of the match (e.g. `DEFAULT_MATCH_RULES`). Default none:
+   * endless free play, the state has no `match` key and `step` runs no match phase.
+   */
+  readonly match?: MatchRules | undefined;
 }
 
 /**
@@ -127,6 +135,7 @@ export function createInitialState(options: InitialStateOptions = {}): Simulatio
     fighters: initialMovement(params, arena),
     commands,
     combat: initialCombat(options.combat),
+    ...(options.match && { match: initialMatch(options.match) }),
   });
   if (!result.success) throw invalid(result.error, 'state');
   return result.data;
@@ -139,9 +148,9 @@ function invalid(error: z.ZodError, root: string): Error {
   return new Error(`Invalid simulation state: ${problems.join('; ')}`);
 }
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 11;
 
-/** JSON of `{ schemaVersion: 9, state }`. */
+/** JSON of `{ schemaVersion: 11, state }`. */
 export function serializeState(state: SimulationState): string {
   return JSON.stringify({ schemaVersion: SCHEMA_VERSION, state });
 }

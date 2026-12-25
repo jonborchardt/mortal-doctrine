@@ -60,6 +60,7 @@ const names = (ticks: readonly Tick[]) =>
       if (event.type === 'throw') return [event.type];
       const detail =
         'reason' in event ? ` ${event.reason}` : 'kind' in event ? ` ${event.kind}` : '';
+      if (!('player' in event)) throw new Error('free play has no match event');
       return [`${event.frame} ${event.type} P${event.player + 1}${detail}`];
     }),
   );
@@ -278,6 +279,7 @@ describe('the juggle limit through step', () => {
       if (event.type === 'throw') {
         return { ...event, attacker: swap(event.attacker), defender: swap(event.defender) };
       }
+      if (!('player' in event)) throw new Error('free play has no match event');
       return { ...mirrorEvent(event), player: swap(event.player) };
     };
     /** Player 1 with player 0's data and player 0 with player 1's, the arena mirrored. */

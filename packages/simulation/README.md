@@ -15,8 +15,8 @@ presentation reads state and events and never writes them.
 
 ## State and phases
 
-`SimulationState` is `{ frame, rng, input, arena, fighters, commands, combat }`. Every number is an
-int32; positions are in sub-units (`SUBUNITS_PER_UNIT = 100` per world unit).
+`SimulationState` is `{ frame, rng, input, arena, fighters, commands, combat }`, plus `match` for
+a session created with match rules (see "Match flow"). Every number is an int32; positions are in sub-units (`SUBUNITS_PER_UNIT = 100` per world unit).
 
 | Slice      | Owner                       | Contents                                                                                                         |
 | ---------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -31,6 +31,9 @@ Each owner exports its Zod schema, initial value and a pure
 `(slice, readonlyContext) → { slice, events }` update. `step` calls them in a fixed, explicit
 order and then increments `frame`:
 
+0. **Match gate** (only with a `match` slice) — outside `fight` the tick's inputs are replaced
+   by neutral frames for every later phase; `round-start` and `fight` are emitted on the first
+   tick of their phase (see "Match flow").
 1. **Input history** — append this tick's raw frames.
 2. **Commands** — recognize the definitions from the history with the stored start-of-tick
    facing (`playerFacing`), emitting `command` in player, then definition order.
@@ -101,7 +104,10 @@ order and then increments `frame`:
    apply their `onHit` or `onBlock` state effects to it (`state-change`, after every other event of
    the phase).
 
-7. **Collect events** — concatenate in phase order; within a phase by player index, then emission.
+7. **Match** (only with a `match` slice) — `updateMatch` on the slices after phase 6: the round
+   timer, KO or time-out (`time-up`), round award and `round-end`, `match-end`, the phase count
+   and the round reset (see "Match flow").
+8. **Collect events** — concatenate in phase order; within a phase by player index, then emission.
 
 During hitstop (the `combat` slice's `hitstop` is above 0 at the start of the tick) phases 1 and
 2 run as usual, phases 3 to 5 and the projectiles change nothing (no timed mode counts down) and
@@ -119,20 +125,22 @@ Adding a subsystem means adding one explicit call in `step` and one slice to the
 
 ## API
 
-| Export                                                                                             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createInitialState(options?)`, `InitialStateOptions`                                              | `{ seed?, historyCapacity?, commands?, movement?, arena?, combat? }` (`combat`: `[p0, p1]` fighter combat data, default no moves and no hurtboxes; throws naming the path for invalid data or a move whose command is not defined) (commands: definitions for both players, default none; throws naming the path or when one needs more history than the capacity) (seed in [0, 2³²−1], default 0; capacity in [1, 600], default 60); `movement`: `[p0, p1]` movement parameters, default `DEFAULT_MOVEMENT_PARAMETERS`; `arena`: rules, default width 96000. Throws naming the failing path for invalid parameters or rules, an arena narrower than both fighters' widest pushboxes, or a `maxSeparation` not above their half-widths. Fighters stand at x 24000 and 72000 by default |
-| `step(state, inputs)`, `StepResult`                                                                | Pure: `{ state, events }` one tick later. Throws (no state) unless `inputs` is exactly two valid `InputFrame`s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `playerFacing(state)`                                                                              | `['right' \| 'left', …]`: each fighter's stored `facing`, which the next `step` uses for command recognition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `SimulationEvent`                                                                                  | `CommandEvent` (`@mortal-doctrine/commands`), `MovementEvent` (`@mortal-doctrine/movement`: `jump`, `land`, `wall-contact` with `side`) or `CombatEvent` (`@mortal-doctrine/combat`: `move-start`, `move-end` with `reason`, `hit` and `block` with `attacker`, `defender`, `move`, `damage`, `contact` (and `counter` on a counter-hit `hit`), `stun-start` with `kind`, `stun-end`, `combo` and `combo-end` with `attacker`, `defender`, `hits`, `damage`, `throw`, `throw-tech`, `bounce` with `player` and `surface`, `state-change` with `player`, `state`, `value`). Events arrays are new and frozen                                                                                                                                                                            |
-| `serializeState` / `deserializeState`, `SCHEMA_VERSION`                                            | JSON `{ schemaVersion: 9, state }`; deserialization throws naming the found/supported version or the failing path, never returning partial state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `simulationStateSchema`, `SimulationState`, `FighterState`                                         | Zod schema and types (`FighterState` is re-exported from `movement`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `createSimulationRunner(options?)`                                                                 | Fixed-step driver: `advance(elapsedMs, provider) → { ticks, events }`, `stepOnce(provider) → events`, `alpha`, `pause`, `resume`, `reset`, `setResource`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `InputProvider`, `AdvanceResult`, `SimulationRunner`                                               | `InputProvider` is `(frame) => FrameInputs`, called once per tick with the frame about to be processed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `DEFAULT_HISTORY_CAPACITY`, `MAX_HISTORY_CAPACITY`                                                 | `60`, `600`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `FIGHTER_WIDTH`                                                                                    | `6000` sub-units: the default standing pushbox width (derived from `DEFAULT_MOVEMENT_PARAMETERS`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `characterDefinitionSchema`, `CharacterDefinition`, `CharacterDefinitionData`, `CharacterGameplay` | The character definition's base format (see "Character definition"): the strict Zod schema, its output and input types, and the type of the parsed `gameplay` part.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `parseCharacterDefinition(data)`                                                                   | Validates a definition's gameplay part and returns it parsed: unknown `schemaVersion` first, then the schema, then every move's command. Throws one error listing every problem with its path.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Export                                                                                             | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createInitialState(options?)`, `InitialStateOptions`                                              | `{ seed?, historyCapacity?, commands?, movement?, arena?, combat?, match? }` (`match`: `MatchRules`, default none, which is endless free play with no `match` key in the state) (`combat`: `[p0, p1]` fighter combat data, default no moves and no hurtboxes; throws naming the path for invalid data or a move whose command is not defined) (commands: definitions for both players, default none; throws naming the path or when one needs more history than the capacity) (seed in [0, 2³²−1], default 0; capacity in [1, 600], default 60); `movement`: `[p0, p1]` movement parameters, default `DEFAULT_MOVEMENT_PARAMETERS`; `arena`: rules, default width 96000. Throws naming the failing path for invalid parameters or rules, an arena narrower than both fighters' widest pushboxes, or a `maxSeparation` not above their half-widths. Fighters stand at x 24000 and 72000 by default |
+| `step(state, inputs)`, `StepResult`                                                                | Pure: `{ state, events }` one tick later. Throws (no state) unless `inputs` is exactly two valid `InputFrame`s                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `playerFacing(state)`                                                                              | `['right' \| 'left', …]`: each fighter's stored `facing`, which the next `step` uses for command recognition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `SimulationEvent`                                                                                  | `CommandEvent` (`@mortal-doctrine/commands`), `MovementEvent` (`@mortal-doctrine/movement`: `jump`, `land`, `wall-contact` with `side`) or `CombatEvent` (`@mortal-doctrine/combat`: `move-start`, `move-end` with `reason`, `hit` and `block` with `attacker`, `defender`, `move`, `damage`, `contact` (and `counter` on a counter-hit `hit`), `stun-start` with `kind`, `stun-end`, `combo` and `combo-end` with `attacker`, `defender`, `hits`, `damage`, `throw`, `throw-tech`, `bounce` with `player` and `surface`, `state-change` with `player`, `state`, `value`) or `MatchEvent` (`round-start` and `fight` with `round`, `ko` with `player`, `time-up` with `round`, `round-end` with `round` and `winner`, `match-end` with `winner`; only with match rules). Events arrays are new and frozen                                                                                         |
+| `serializeState` / `deserializeState`, `SCHEMA_VERSION`                                            | JSON `{ schemaVersion: 11, state }`; deserialization throws naming the found/supported version or the failing path, never returning partial state                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `simulationStateSchema`, `SimulationState`, `FighterState`                                         | Zod schema and types (`FighterState` is re-exported from `movement`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `createSimulationRunner(options?)`                                                                 | Fixed-step driver: `advance(elapsedMs, provider) → { ticks, events }`, `stepOnce(provider) → events`, `alpha`, `pause`, `resume`, `reset`, `setResource`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `InputProvider`, `AdvanceResult`, `SimulationRunner`                                               | `InputProvider` is `(frame) => FrameInputs`, called once per tick with the frame about to be processed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `DEFAULT_HISTORY_CAPACITY`, `MAX_HISTORY_CAPACITY`                                                 | `60`, `600`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `FIGHTER_WIDTH`                                                                                    | `6000` sub-units: the default standing pushbox width (derived from `DEFAULT_MOVEMENT_PARAMETERS`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `characterDefinitionSchema`, `CharacterDefinition`, `CharacterDefinitionData`, `CharacterGameplay` | The character definition's base format (see "Character definition"): the strict Zod schema, its output and input types, and the type of the parsed `gameplay` part.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `parseCharacterDefinition(data)`                                                                   | Validates a definition's gameplay part and returns it parsed: unknown `schemaVersion` first, then the schema, then every move's command. Throws one error listing every problem with its path.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+| `DEFAULT_MATCH_RULES`, `matchRulesSchema`, `MatchRules`, `MatchSlice`, `MatchEvent` (`RoundStartEvent`, `FightEvent`, `KoEvent`, `TimeUpEvent`, `RoundEndEvent`, `MatchEndEvent`) | Match flow (see "Match flow"): the default rules `{ roundsToWin: 2, introFrames: 90, roundEndFrames: 180, timerFrames: 5940 }`, the strict rules schema (three positive int32s and an optional positive int32 `timerFrames`), and the slice and event types |
 
 Runner: paused `advance` returns `{ ticks: 0, events: [] }` without calling the provider;
 catch-up is capped at 250 ms; `stepOnce` runs one tick regardless of pause; `reset()` rebuilds
@@ -146,11 +154,90 @@ state.
 
 `@mortal-doctrine/simulation/testing` exports fixtures for tests, benchmarks and labs: `held`
 (ORs `InputBit`s into a frame), `IDLE`, `P1_RIGHT`, `P1_LEFT`, `SEEDED_OPTIONS` (non-default
-seed and capacity 8), `walkCycleScript` (an `InputProvider`, left/right only, that produces wall
+seed and capacity 8), `SHORT_MATCH_RULES` (best of three, 5 ticks of intro, 7 of round end) and
+`MATCH_ARENA` (width 40000, fighters 7000 apart: in reach of the combat fixtures' strikes and
+throw from the first `fight` tick), `walkCycleScript` (an `InputProvider`, left/right only, that produces wall
 contacts and opposing directions), `runFrames(state, script, count) → { state, events }` and
 `GAMEPLAY_CHARACTER` (a gameplay-only character definition, `id` `placeholder`: nine of the
 combat fixtures' move-set pieces on `moveSetFighter`, their commands after the generic ones, and
 the default movement parameters; engine test data, not a character package's).
+
+## Match flow
+
+Optional (M4.02, #578; the round timer M4.03, #579). `createInitialState({ match: rules })` adds the `match` slice; without
+`match` the state has no `match` key, `step` runs neither match phase, no match event is emitted
+and the session is endless free play, exactly as before match flow existed.
+
+`MatchRules` is `{ roundsToWin, introFrames, roundEndFrames, timerFrames? }`: positive int32s, no
+other key. `timerFrames` is the round timer in `fight` ticks; without it a round has no time
+limit. `DEFAULT_MATCH_RULES` is `{ roundsToWin: 2, introFrames: 90, roundEndFrames: 180,
+timerFrames: 5940 }` (best of three, 1.5 s and 3 s at 60 Hz, a 99 s timer). Invalid rules throw
+naming `state.match.rules.<field>`.
+
+The slice (`src/match.ts`) is `{ rules, round, phase, elapsed, wins, timer?, result? }`:
+
+| Field     | Meaning                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| `rules`   | The session's rules, unchanged during a run.                                                         |
+| `round`   | The current round, from 1.                                                                           |
+| `phase`   | `intro`, `fight`, `round-end` or `match-end`.                                                        |
+| `elapsed` | Ticks run in `phase` so far (0 in `match-end`); every tick counts, hitstop included.                 |
+| `wins`    | `[player 0, player 1]` round wins; a double KO or a drawn time-out is a win for each.                |
+| `timer`   | Present exactly when `rules.timerFrames` is: frames left in the round's `fight`, `0..timerFrames`.   |
+| `result`  | Present once a player has `roundsToWin` wins: `{ winner }`, `null` when both reached it on one tick. |
+
+Frame table, with I = `introFrames` and E = `roundEndFrames`:
+
+| Tick       | Phase the tick runs in | What happens                                                                                    |
+| ---------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
+| 0          | `intro`                | `round-start { round: 1 }`; inputs are ignored on 0..I−1                                        |
+| I          | `fight`                | `fight { round: 1 }`; inputs count from this tick                                               |
+| K          | `fight`                | a fighter's health reaches 0: `ko`, `round-end`, and `match-end` if the match is decided        |
+| K+1 .. K+E | `round-end`            | inputs are ignored; the state after tick K+E is the next round's `intro`, reset, or `match-end` |
+| K+E+1      | `intro`                | `round-start { round: 2 }`                                                                      |
+
+With N = `timerFrames`, `timer` is N through `intro`, N−k after the k-th `fight` tick (tick
+I+k−1, hitstop ticks included) and keeps its value through `round-end` and `match-end` (a HUD can
+show the stopped time); the round reset sets it back to N. With no KO, tick I+N−1 (the N-th
+`fight` tick) is the time-out tick K: `time-up { round }`, `round-end`, and `match-end` if the
+match is decided. Seconds are for display only, as `ceil(timer / 60)`.
+
+- **Outside `fight`** (`intro`, `round-end`, `match-end`) phase 0 replaces both inputs with
+  neutral frames for every later phase, the input history included: no command, charge, buffer
+  entry, guard, walk or jump comes from them, and the result equals a step with `[0, 0]`. The
+  inputs are still validated. A fighter already in a move, a jump or a projectile's flight goes
+  on.
+- **KO** (phase 7, `fight` only). Each fighter at 0 health, in player order: `ko { player }`,
+  then combat's `knockOut`: the fighter gets `ko: true` and goes `falling` in the air (landing
+  into `down`), stays `thrown` until the throw's release puts it down, or else goes `down`
+  (`stun-start` if its stun kind changed), and the opponent's combo on it ends (`combo-end`).
+  The other player wins the round. Then `round-end { round, winner }` (`winner: null` for a
+  double KO, a win for each) and, if a player reached `roundsToWin`, `match-end { winner }`
+  (`null` if both did). While a fighter is `ko`, its `down` never becomes `wakeup`,
+  `refillOnComboEnd` does not refill and no strike, throw or projectile connects for either
+  fighter, so a projectile that arrives after the round is decided does nothing.
+- **Time-out** (phase 7, `fight` only, with a timer). The timer counts down by 1 on every `fight`
+  tick. When it reaches 0 and no fighter is at 0 health on that tick, the round ends:
+  `time-up { round }` (no `ko`, nobody is knocked out), then `round-end` and `match-end` as for a
+  KO. The fighter with the larger health share wins, compared exactly as the integers `health ×
+opponent's maxHealth`; equal shares are a drawn round (`winner: null`, a win for each, like a
+  double KO). A KO on the tick the timer reaches 0 is a KO: `ko`, no `time-up`. After a time-out
+  no fighter is `ko`, so a move or projectile still in flight can land during `round-end`; the
+  wins and result are fixed on the time-out tick and the reset restores health.
+- **Round reset** (the last `round-end` tick of an undecided match). Reset to the values of a
+  fresh `createInitialState` of the same options: both fighters' position, velocity, facing and
+  stance (`initialMovement`), the whole combat entry but the resources (`resetCombat`: action,
+  health, hitstop, buffer, combo, `stunUses`, projectiles, named state and timers, throw
+  protection, `guarding`, `ko`), the input history (emptied) and the command charge counters. So
+  no motion, charge or buffered command from before the reset completes after it, whatever the
+  phase lengths. Carried, and nothing else: each fighter's `resources`, `wins`, `rng` and `frame`
+  (and the definitions, data, parameters, arena and rules, which never change).
+- **`match-end`** is terminal: `step` keeps running on neutral inputs, and `wins`, `result` and
+  both fighters' health never change. A host starts another match with a new state.
+
+Not here: overtime or sudden death, freezing the fighters after a time-out, a HUD or
+announcements (they read these events and the slice), slow motion, pause, and match rules in
+`apps/game`.
 
 ## Character definition
 
@@ -212,11 +299,16 @@ const saved = serializeState(later.state);
 In a host loop:
 
 ```ts
+import { createInputCapture, DEFAULT_PLAYER_BINDINGS } from '@mortal-doctrine/input';
+
 const runner = createSimulationRunner({ seed: 7 });
+const p1 = createInputCapture(DEFAULT_PLAYER_BINDINGS[0]);
+const p2 = createInputCapture(DEFAULT_PLAYER_BINDINGS[1]);
 onDisplayFrame((elapsedMs) => {
-  const { events } = runner.advance(elapsedMs, () => [keyboard.read(), NEUTRAL_INPUT]);
+  const { events } = runner.advance(elapsedMs, () => [p1.sample(), p2.sample()]);
   renderer.render(runner.state);
 });
+// on teardown: p1.dispose(); p2.dispose();
 ```
 
 ## Tests
@@ -226,6 +318,16 @@ imports only: the fixture's parse is stable over a JSON round trip, a session bu
 gameplay part runs a scripted brawl to the same states and events as one built from hand-built
 options, and the unknown command, unknown version, invalid id and unknown key rejections with
 their paths.
+
+`tests/match.test.ts` covers match flow through `step`: the frame tables of every phase with
+non-default rules, the KO tick, inputs outside `fight` against a neutral run, the round reset
+field by field against a fresh state, double KOs, the terminal `match-end`, the edge cases (KO
+during hitstop, by a throw, in the air and inside a combo, a projectile arriving after the KO,
+a motion, a charge and a buffered command entered before the reset), the events and their order,
+mirror symmetry, determinism, restore on every tick of every phase, free play without a `match`
+key and the version-10 rejection, and the round timer: its frame table, hitstop, the time-out
+winner by health share (exact near 2³¹−1), a KO on the last tick, no timer, the events, determinism
+and restore.
 
 `pnpm --filter @mortal-doctrine/simulation test` · `... bench`. Covers step input validation,
 command recognition through `step` (order, facing, restore mid-charge, 600-frame determinism),

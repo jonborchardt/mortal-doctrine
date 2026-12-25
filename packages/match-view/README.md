@@ -18,8 +18,7 @@ is the `./testing` fixture; the mannequin is the character package
 **Non-goals:** owning the simulation runner, input capture or the audio player (the app creates
 them); recording, playback, pause and step (Integration Lab); an animation state machine (the
 package provides a snapshot-to-clip mapping over a clip table the caller supplies; the table and
-its clips remain the caller's, content); round timer, names and portraits in the HUD; content. It adds no options for the open engine gaps
-(#220 to #222): their workarounds live here once, as they were in the lab.
+its clips remain the caller's, content); round timer, names and portraits in the HUD; content.
 
 ## API
 
@@ -145,9 +144,11 @@ bottom `fighter.y`) and the renderer's `worldToScreen`: a world box maps to its 
 `worldToScreen(view, x, y + height)` and its size in sub-units / `SUBUNITS_PER_UNIT` × `view.scale`.
 The overlay draws each box as an opaque 3 px outline in its `BOX_COLOURS` colour, from
 `frame.state` through `frame.view` (no interpolation: the boxes are the simulation's). It reads
-snapshots only. The throw box alone has a dark casing (`#15131c`, 2 px on each side of its pink
-line, stroked underneath it), so its outline keeps at least 3:1 contrast on any background,
-including the green mid-block prop. The throw box is not told apart by colour alone: it is drawn last (on top),
+snapshots only. Every box has a dark casing (`#15131c`, a 7 px stroke of the same rectangle, so
+2 px on each side of the coloured line): all the casings are drawn first, then all the coloured
+lines, so no casing covers another box's line. Each line is judged against its casing (at least
+7.2:1 for every `BOX_COLOURS` value), whatever is behind it, including the green mid-block prop,
+where no box colour alone reaches 3:1. The throw box is not told apart by colour alone: it is drawn last (on top),
 only on a throw move's active frames and on the tick the throw connects (where it overlaps no
 drawn hurtbox: the thrown fighter has none), as one box just in front of the thrower at chest height,
 and the lab legends name it. The placeholder throw poses (the thrower's swing, the thrown

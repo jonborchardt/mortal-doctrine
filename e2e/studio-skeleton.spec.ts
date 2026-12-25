@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { arenaCanvas, expectColours, type Point, type Rgb } from './canvas';
+import { arenaCanvas, expectCaptionedViews, expectColours, type Point, type Rgb } from './canvas';
 import { openLab } from './lab';
 
 const SKELETON_LAB = '/labs/skeleton';
@@ -217,4 +217,15 @@ test('switching fixtures back and forth without waiting reloads the released tex
   await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   expect(pageErrors).toEqual([]);
+});
+
+test('a caption sits above each view, and the canvas host keeps its height without the canvas', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openLab(page, SKELETON_LAB, 'Skeleton Lab');
+  // Review evidence: both captions at 1280 px wide.
+  await expectColours(page, [{ point: BODY, colour: BODY_PLAIN }]);
+  await page.screenshot({ path: testInfo.outputPath('skeleton-lab-captions.png'), fullPage: true });
+  await expectCaptionedViews(page, 'skeleton-view');
 });

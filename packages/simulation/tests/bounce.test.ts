@@ -1,6 +1,6 @@
 // Wall and ground bounces through `step` with the fixture move set (ticket 0324): the wall bounce
 // away from the corner and at it, a follow-up air hit, the ground bounce and both surfaces in one
-// combo, the juggle limit, the phase-5 event order, the state round trip and version 9, mirror
+// combo, the juggle limit, the phase-5 event order, the state round trip and version 11, mirror
 // symmetry, and determinism with restore on every tick. The pure rules and the schema are in
 // packages/combat/tests/bounce.test.ts.
 import type { FighterCombatData } from '@mortal-doctrine/combat';
@@ -268,14 +268,14 @@ describe('juggle limit', () => {
 describe('state', () => {
   const ticks = trace(OPEN(), crouchPress(A4), 40);
 
-  it('round-trips a pending rebound and bounce counts, at version 9', () => {
+  it('round-trips a pending rebound and bounce counts, at version 11', () => {
     const pending = ticks[20]!.state;
     expect(pending.combat[1].action).toMatchObject({ bounce: { surface: 'wall' } });
     const counted = ticks[30]!.state;
     expect(counted.combat[0].combo?.bounces).toEqual({ wall: 1, ground: 0 });
     for (const state of [pending, counted]) {
       const json = serializeState(state);
-      expect(JSON.parse(json)).toMatchObject({ schemaVersion: 9 });
+      expect(JSON.parse(json)).toMatchObject({ schemaVersion: 11 });
       expect(deserializeState(json)).toEqual(state);
       expect(serializeState(deserializeState(json))).toBe(json);
     }
@@ -293,10 +293,10 @@ describe('state', () => {
   });
 
   it('rejects a version-4 envelope, naming the found and supported versions', () => {
-    expect(SCHEMA_VERSION).toBe(9);
+    expect(SCHEMA_VERSION).toBe(11);
     expect(() =>
       deserializeState(JSON.stringify({ schemaVersion: 4, state: ticks[20]!.state })),
-    ).toThrow('Unsupported simulation state schemaVersion 4; supported: 9');
+    ).toThrow('Unsupported simulation state schemaVersion 4; supported: 11');
   });
 });
 
@@ -334,6 +334,7 @@ describe('mirror symmetry, determinism and restore', () => {
         defender: swapPlayer(event.defender),
       };
     }
+    if (!('player' in event)) throw new Error('free play has no match event');
     return { ...mirrorEvent(event), player: swapPlayer(event.player) };
   };
   const noContact = (event: SimulationEvent): SimulationEvent =>
