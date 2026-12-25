@@ -79,8 +79,7 @@ locally, in this order: `pnpm install --frozen-lockfile`, `pnpm format:check`, `
 request: CI must pass for the exact commit before review and approval, and again after approval.
 A test failure there is a CI repair of the job. The bug regression gate below still runs locally.
 A base branch without required checks cannot be used under `ci` authority: jobs based on it stop
-at `needs-human` (`unconfirmed`). This does not change the rule that an agent runs `pnpm check`
-(and `pnpm test:e2e` for browser-facing changes) before declaring work done.
+at `needs-human` (`unconfirmed`).
 
 ## Bug fixes and the regression gate
 
