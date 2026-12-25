@@ -1,10 +1,10 @@
 # @mortal-doctrine/character-dervish
 
 **Layer:** `content` · **May depend on:** `simulation` (the `CharacterDefinitionData` type; in
-`./testing` also `createInitialState` and `step`), `combat` and `commands` (the `Move`,
+`./testing` also the `Policy` type of `simulation/testing`), `combat` and `commands` (the `Move`,
 `FighterCombatData` and `CommandDefinition` types) and `sim-core` (`InputBit`, in `./testing`):
-public entry points only. Tests also use `movement/testing` (the mirror helpers), `replay` and
-Node `fs` (to read this README).
+public entry points only. Tests also use `movement/testing` (the mirror helpers),
+`simulation/testing` (the character test helpers), `replay` and Node `fs` (to read this README).
 
 The Dervish, the Muslim fighter of M4, as designed in
 [docs/characters/dervish.md](../../docs/characters/dervish.md): the **gameplay part** of his
@@ -28,16 +28,17 @@ him yet: see [Combat Sandbox](#combat-sandbox).
 
 `./testing`:
 
-| Export                                    | Meaning                                                                                                                                                                                                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createCaravan()`, `createWhirlwind()`    | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                                                                 |
-| `Policy`                                  | `(state, player) => InputFrame`: one player's input for the tick about to run, read from the state before it.                                                                                                                                   |
-| `planPolicy(create)`, `Plan`, `guard`     | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw.                                                     |
-| `view(state, player)`, `View`             | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                                                                                 |
-| `SPECIAL_INPUTS`                          | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                                                                                |
-| `playMatch(options, policies, maxTicks?)` | Plays a session with match rules to `match-end`; returns the last state and every event.                                                                                                                                                        |
-| `planReport(events, player, moves)`       | One player's move starts by id, the `meter` he spent by use (guard cancel, advancing cancel, `grand-finale`), the whirl he spent on plain follow-ups, and his trances: per trance the highest whirl reached inside it and the whirl at its end. |
-| `coreMoves(report)`                       | The moves that make up 80% of a report's starts.                                                                                                                                                                                                |
+| Export                                 | Meaning                                                                                                                                                                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createCaravan()`, `createWhirlwind()` | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                                                                 |
+| `planPolicy(create)`, `Plan`, `guard`  | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw.                                                     |
+| `view(state, player)`, `View`          | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                                                                                 |
+| `SPECIAL_INPUTS`                       | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                                                                                |
+| `planReport(events, player, moves)`    | One player's move starts by id, the `meter` he spent by use (guard cancel, advancing cancel, `grand-finale`), the whirl he spent on plain follow-ups, and his trances: per trance the highest whirl reached inside it and the whirl at its end. |
+
+The `Policy` type, `playMatch(options, policies, maxTicks?)` (a session with match rules played
+to `match-end`) and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
+`@mortal-doctrine/simulation/testing`'s: the playstyle tests use them with these plans.
 
 ## The data
 
@@ -95,8 +96,9 @@ all parse and behave as the design says (`tests/moves.test.ts`, `tests/whirl.tes
 
 ## Frame data
 
-Measured by `tests/moves.test.ts` from scripted runs (`tests/frame-data.ts`) and compared with
-this table: the test fails, printing the measured table, when they differ. Frames at 60 Hz.
+Measured by `tests/moves.test.ts` from scripted runs (`measure` of
+`@mortal-doctrine/simulation/testing`, with his start inputs and states in `tests/frame-data.ts`)
+and compared with this table: the test fails, printing the measured table, when they differ. Frames at 60 Hz.
 "On hit" and "On block" are his advantage: the tick the defender's last stun ends minus the tick
 his move ends (`KD`: the hit knocks down or launches into a knockdown). "Level" is which guard
 stops it, found by running the move into a standing and a crouching guard. The defender stands
@@ -260,6 +262,8 @@ then he plays headless against the mannequin in `apps/studio/tests/dervish-vs-ma
 - `tests/counterplay.test.ts`: counterplay, the answer matrix, the plans against their
   counter-policies.
 - `tests/determinism.test.ts`: repeat, restore, replay and mirror over one long match.
-- `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers (crafted start states,
-  scripted inputs, the `route` policy that plays a route through its cancels, the measurements).
-  They repeat the Bishop's; #632 proposes one engine home for both.
+- `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers: his crafted start
+  states, start inputs and the measurer's parameters. The character-independent helpers
+  (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
+  cancels, the frame-data measurer, the mirror helpers, `coreMoves`) are
+  `@mortal-doctrine/simulation/testing`'s.

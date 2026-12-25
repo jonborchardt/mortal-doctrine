@@ -6,6 +6,7 @@
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import type { InputFrame } from '@mortal-doctrine/sim-core';
 import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+import { playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 import {
   createCaravan,
@@ -13,9 +14,7 @@ import {
   guard,
   planPolicy,
   planReport,
-  playMatch,
   SPECIAL_INPUTS,
-  type Policy,
 } from '../src/testing';
 import {
   A1,

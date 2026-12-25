@@ -11,16 +11,9 @@ import {
   type SimulationEvent,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
+import { playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import {
-  createMission,
-  createPulpit,
-  guard,
-  planPolicy,
-  planReport,
-  playMatch,
-  type Policy,
-} from '../src/testing';
+import { createMission, createPulpit, guard, planPolicy, planReport } from '../src/testing';
 import {
   A1,
   A2,

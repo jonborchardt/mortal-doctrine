@@ -1,25 +1,17 @@
 // Public test fixtures (`@mortal-doctrine/character-dervish/testing`): the Dervish's two scripted
-// game plans (docs/characters/dervish.md, "Playstyles") and the match runner and report the
-// playstyle tests share. Policies that read the snapshot, for tests only: not an AI opponent.
+// game plans (docs/characters/dervish.md, "Playstyles") and the report the playstyle tests
+// share (the match runner is `playMatch` of `@mortal-doctrine/simulation/testing`). Policies
+// that read the snapshot, for tests only: not an AI opponent.
 import type { Move } from '@mortal-doctrine/combat';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
-import {
-  createInitialState,
-  step,
-  type FighterState,
-  type InitialStateOptions,
-  type SimulationEvent,
-  type SimulationState,
-} from '@mortal-doctrine/simulation';
+import type { FighterState, SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+import type { Policy } from '@mortal-doctrine/simulation/testing';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
 /** `frame` with left and right swapped: an input written facing right, for a fighter facing left. */
 const mirror = (frame: InputFrame): InputFrame =>
   (frame & ~(LEFT | RIGHT)) | (frame & LEFT ? RIGHT : 0) | (frame & RIGHT ? LEFT : 0);
-
-/** One player's input for the tick about to run, read from the state before it. */
-export type Policy = (state: SimulationState, player: 0 | 1) => InputFrame;
 
 type Combat = SimulationState['combat'][number];
 
@@ -298,30 +290,6 @@ export const createWhirlwind = planPolicy(() => ({
   },
 }));
 
-export interface MatchRun {
-  readonly state: SimulationState;
-  readonly events: readonly SimulationEvent[];
-}
-
-/**
- * Plays a session with match rules to `match-end` (or `maxTicks`), one policy per player.
- * Policies keep their own memory: pass fresh ones.
- */
-export function playMatch(
-  options: InitialStateOptions,
-  policies: readonly [Policy, Policy],
-  maxTicks = 40_000,
-): MatchRun {
-  let state = createInitialState(options);
-  const events: SimulationEvent[] = [];
-  for (let tick = 0; tick < maxTicks && state.match?.phase !== 'match-end'; tick++) {
-    const result = step(state, [policies[0](state, 0), policies[1](state, 1)]);
-    state = result.state;
-    events.push(...result.events);
-  }
-  return { state, events };
-}
-
 /** A trance a player entered. */
 export interface Trance {
   /** The frame `enter-trance` started on, and its round, from 1. */
@@ -418,23 +386,4 @@ export function planReport(
   });
   end('run');
   return { starts, spent, whirlSpent, trances };
-}
-
-/**
- * The moves that make up 80% of a plan's starts: the most started first (ties by id), until
- * their starts together reach that share of all of them.
- */
-export function coreMoves(report: PlanReport): string[] {
-  const ranked = Object.entries(report.starts).sort(
-    ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b),
-  );
-  const all = ranked.reduce((sum, [, count]) => sum + count, 0);
-  const core: string[] = [];
-  let covered = 0;
-  for (const [move, count] of ranked) {
-    if (covered >= 0.8 * all) break;
-    core.push(move);
-    covered += count;
-  }
-  return core;
 }
