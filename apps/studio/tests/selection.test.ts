@@ -62,6 +62,10 @@ describe('clipEntries', () => {
       'walk',
       'crouch',
       'air',
+      'intro',
+      'win',
+      'timeOutLoss',
+      'ko',
     ],
   ];
 

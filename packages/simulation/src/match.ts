@@ -56,6 +56,12 @@ export const matchSliceSchema = z
      */
     timer: int32Schema.nonnegative().optional(),
     /**
+     * The winner of the round that just ended, present exactly in `round-end` and `match-end`: set
+     * on the KO or time-up tick to that tick's `round-end` `winner` (`null`: a double KO or a drawn
+     * time-out), dropped by the round reset. Health after a time-out does not change it.
+     */
+    roundWinner: winnerSchema.optional(),
+    /**
      * Present once the match is decided (from the deciding KO's tick on): the winner, or `null`
      * when both players reached `roundsToWin` on the same double KO. Declared last: it is added
      * by spreading.
@@ -63,7 +69,7 @@ export const matchSliceSchema = z
     result: z.strictObject({ winner: winnerSchema }).readonly().optional(),
   })
   .superRefine((match, ctx) => {
-    const { rules, phase, elapsed, wins, timer, result } = match;
+    const { rules, phase, elapsed, wins, timer, roundWinner, result } = match;
     if (
       rules.timerFrames === undefined
         ? timer !== undefined
@@ -102,6 +108,13 @@ export const matchSliceSchema = z
         code: 'custom',
         path: ['result'],
         message: 'must be present, with the winner, exactly when a player has roundsToWin wins',
+      });
+    }
+    if ((phase === 'round-end' || phase === 'match-end') !== (roundWinner !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['roundWinner'],
+        message: 'must be present exactly in round-end and match-end',
       });
     }
     if (phase === 'match-end' ? !result : result && phase !== 'round-end') {
@@ -215,11 +228,13 @@ export interface RoundSlices {
  * opponent's `combo-end` if a combo was live); the other player wins the round (a double KO is a
  * win for each). Otherwise, when the timer reached 0, the round ends by time-out (`time-up`, no
  * `ko`): the larger health share wins, equal shares are a win for each. Then `round-end` follows,
- * then `match-end` if a player reached `roundsToWin`, and the phase becomes `round-end`. `intro` and `round-end` count ticks: after
+ * then `match-end` if a player reached `roundsToWin`, and the phase becomes `round-end` with
+ * `roundWinner` set to the round's winner. `intro` and `round-end` count ticks: after
  * `introFrames` the phase is `fight`; after `roundEndFrames` it is `match-end` if the match is
- * decided, else the next round's `intro` with the round reset: fighters at their start positions
- * (`initialMovement`), combat reset with resources carried (`resetCombat`), the input history
- * emptied and every charge counter back at its initial value. `match-end` changes nothing. Pure.
+ * decided, else the next round's `intro` with the round reset (`roundWinner` dropped): fighters
+ * at their start positions (`initialMovement`), combat reset with resources carried
+ * (`resetCombat`), the input history emptied and every charge counter back at its initial value.
+ * `match-end` changes nothing. Pure.
  */
 export function updateMatch(
   match: MatchSlice,
@@ -248,11 +263,13 @@ export function updateMatch(
     const [p0, p1] = slices.fighters;
     const { capacity } = slices.input;
     return {
+      // Listed field by field, so the reset drops `roundWinner` (and `result`, absent here).
       match: {
-        ...match,
+        rules,
         round: round + 1,
         phase: 'intro',
         elapsed: 0,
+        wins,
         ...(match.timer !== undefined && { timer: rules.timerFrames }),
       },
       slices: {
@@ -300,6 +317,7 @@ export function updateMatch(
       phase: 'round-end',
       elapsed: 0,
       wins: won,
+      roundWinner: winner,
       ...(decided !== undefined && { result: { winner: decided } }),
     },
     slices: { ...slices, combat },

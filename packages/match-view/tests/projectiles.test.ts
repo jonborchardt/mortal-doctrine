@@ -1,6 +1,7 @@
-// The placeholder projectile renderable: one disc per projectile in the snapshot, at its hitbox
-// through the view, none after removal, the snapshot untouched, and its release on destroy.
-import type { Graphics } from 'pixi.js';
+// The projectile renderable: one disc per projectile in the snapshot, at its hitbox through the
+// view, none after removal, the snapshot untouched, its release on destroy; and the owner's
+// texture instead of the disc where its character has one (ticket 0581).
+import { Sprite, Texture, TextureSource, type Graphics } from 'pixi.js';
 import {
   MOVE_SET_FIREBALL,
   MOVE_SET_HEAVY,
@@ -91,6 +92,48 @@ describe('createProjectileRenderable', () => {
     renderable.update(frameOf(flying));
     expect(renderable.container.children).toHaveLength(2);
     renderable.destroy();
+  });
+
+  it("draws the owner's texture for the spawning move, mirrored by the projectile's facing", () => {
+    // 60 x 20 logical pixels, drawn facing right.
+    const art = new Texture({
+      source: new TextureSource({ width: 60, height: 20 }),
+    });
+    expect(art.width).toBe(60);
+    const flying = STATES[20]!;
+    const [right, left] = flying.combat.map(({ projectiles }) => projectiles![0]!);
+    expect([right!.facing, left!.facing]).toEqual([1, -1]);
+
+    for (const owner of [0, 1] as const) {
+      const textures = [new Map([['other-move', art]]), new Map([['other-move', art]])];
+      textures[owner] = new Map([['fireball', art]]);
+      const renderable = createProjectileRenderable(textures);
+      renderable.update(frameOf(flying));
+      const [first, second] = visible(renderable);
+      // Drawn in player order; the sprite is created after the other player's disc or before it.
+      const sprite = [first, second].find((child) => child instanceof Sprite) as unknown as Sprite;
+      const disc = [first, second].find((child) => !(child instanceof Sprite))!;
+      const projectile = owner === 0 ? right! : left!;
+      expect(sprite.texture).toBe(art);
+      expect(sprite.anchor).toMatchObject({ x: 0.5, y: 0.5 });
+      expect(sprite.position).toMatchObject(worldToScreen(VIEW, projectile.x, projectile.y));
+      // As wide as the 3000 hitbox: 30 units, 60 px at scale 2, over a 60 px texture.
+      expect(sprite.scale.x).toBeCloseTo(projectile.facing, 9);
+      expect(sprite.scale.y).toBeCloseTo(1, 9);
+      // The other player's character has no texture for the move: the tinted disc.
+      expect(disc.scale.x).toBeCloseTo(30, 9);
+      expect(disc.tint).toBe(owner === 0 ? 0x60c0ff : 0xffa040);
+
+      // No projectile left: the sprite is hidden, kept for reuse, and destroyed with the rest.
+      renderable.update(frameOf(STATES[10]!));
+      expect(visible(renderable)).toHaveLength(0);
+      renderable.update(frameOf(flying));
+      expect(renderable.container.children).toHaveLength(2);
+      renderable.destroy();
+      expect(sprite.destroyed).toBe(true);
+      // The textures are the caller's.
+      expect(art.destroyed).toBe(false);
+    }
   });
 
   it('destroy() destroys its container and every disc; again, and update after, are no-ops', () => {

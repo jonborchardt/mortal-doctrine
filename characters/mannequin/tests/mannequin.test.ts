@@ -1,9 +1,15 @@
 /// <reference types="node" />
 // The mannequin character package through public entry points: the definition loads, its clip
 // table covers every move, every move starts in a scripted headless run, and the package's
-// manifest covers the rig. Node only here, to read the package's own assets.
+// manifest covers the rig and the projectile art, and its own presentation. Node only here, to
+// read the package's own assets.
 import { existsSync, readFileSync } from 'node:fs';
-import { checkCharacterTextures, clipCoverage, loadCharacter } from '@mortal-doctrine/match-view';
+import {
+  checkCharacterTextures,
+  clipCoverage,
+  loadCharacter,
+  ownPresentation,
+} from '@mortal-doctrine/match-view';
 import { parseTextureManifest } from '@mortal-doctrine/renderer';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import {
@@ -86,17 +92,44 @@ describe('mannequin definition', () => {
   });
 });
 
+describe('mannequin match clips (M4.04)', () => {
+  it('has the intro, win, time-out loss and KO clips, loaded', () => {
+    const { clips } = MANNEQUIN.presentation;
+    expect([clips.intro.id, clips.win.id, clips.timeOutLoss.id, clips.ko.id]).toEqual([
+      'intro',
+      'win',
+      'time-out-loss',
+      'ko',
+    ]);
+    for (const key of ['intro', 'win', 'timeOutLoss', 'ko'] as const) {
+      expect(LOADED.clips[key]?.id, key).toBe(clips[key].id);
+    }
+    expect(clipCoverage([], LOADED.clips)).toEqual([]);
+    expect(LOADED.name).toBe('Mannequin');
+  });
+});
+
 describe('mannequin assets', () => {
   const textures = parseTextureManifest(
     JSON.parse(readFileSync(manifestUrl, 'utf8')),
     manifestUrl.href,
   );
 
-  it('has exactly one texture per rig attachment', () => {
+  it('has exactly one texture per rig attachment, and one per projectile texture', () => {
     const attachments = LOADED.rig.attachments.map(({ id }) => id);
     expect(attachments).toHaveLength(15);
-    expect(Object.keys(textures).sort()).toEqual([...new Set(attachments)].sort());
+    expect(Object.keys(textures).sort()).toEqual([...new Set(attachments), 'fireball'].sort());
     expect(() => checkCharacterTextures(LOADED, textures)).not.toThrow();
+  });
+
+  it("draws the fireball's projectile with a texture of the manifest", () => {
+    expect(LOADED.presentation.projectiles).toEqual({ fireball: 'fireball' });
+    expect(Object.hasOwn(textures, 'fireball')).toBe(true);
+    const { fireball, ...rest } = textures;
+    expect(fireball).toMatch(/\/textures\/fireball@2x\.png$/);
+    expect(() => checkCharacterTextures(LOADED, rest)).toThrow(
+      'projectile of move "fireball" has no texture "fireball"',
+    );
   });
 
   it('names only files that exist under assets/', () => {
@@ -104,6 +137,32 @@ describe('mannequin assets', () => {
       expect(url.startsWith(assetsUrl.href), url).toBe(true);
       expect(existsSync(new URL(url)), url).toBe(true);
     }
+  });
+});
+
+describe('mannequin presentation', () => {
+  const { effects, cues } = LOADED.presentation;
+
+  it('declares its own effects and cue, under its id', () => {
+    expect(effects.map(({ id }) => id)).toEqual([
+      'mannequin/fireball-flash',
+      'mannequin/fireball-burst',
+    ]);
+    expect(cues.map(({ id }) => id)).toEqual(['mannequin/fireball-cast']);
+  });
+
+  it("maps the fireball's spawn and hit, and nothing else", () => {
+    expect(ownPresentation(LOADED, 'projectile-spawn', 'fireball')).toEqual({
+      effect: { effect: 'mannequin/fireball-flash' },
+      cue: 'mannequin/fireball-cast',
+    });
+    // The hit keeps the core cue.
+    expect(ownPresentation(LOADED, 'hit', 'fireball')).toEqual({
+      effect: { effect: 'mannequin/fireball-burst' },
+    });
+    expect(ownPresentation(LOADED, 'block', 'fireball')).toEqual({});
+    expect(ownPresentation(LOADED, 'hit', 'light')).toEqual({});
+    expect(ownPresentation(LOADED, 'move-start', 'fireball')).toEqual({});
   });
 });
 

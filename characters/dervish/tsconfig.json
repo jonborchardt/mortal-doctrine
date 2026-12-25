@@ -1,0 +1,6 @@
+{
+  // No DOM lib and no ambient types: the Dervish is gameplay data only (tests reference Node's
+  // types themselves, to read the README).
+  "extends": "../../tsconfig.base.json",
+  "include": ["src", "tests"]
+}

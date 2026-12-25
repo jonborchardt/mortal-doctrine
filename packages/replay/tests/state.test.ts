@@ -157,11 +157,11 @@ describe('named state changed at every effect point, with a timed mode running o
   });
 
   it('a recording made at schema version 8 reports a desync at its first checksum (ADR 0009)', () => {
-    expect(SCHEMA_VERSION).toBe(11);
+    expect(SCHEMA_VERSION).toBe(12);
     // What version 8 hashed for the same first state: the same text with the older version.
     const first = run.states[1]!;
     const text = JSON.stringify({ schemaVersion: 8, state: first });
-    expect(text).toBe(serializeState(first).replace('"schemaVersion":11', '"schemaVersion":8'));
+    expect(text).toBe(serializeState(first).replace('"schemaVersion":12', '"schemaVersion":8'));
     let hash = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
     const old = (hash >>> 0).toString(16).padStart(8, '0');
@@ -177,7 +177,7 @@ describe('named state changed at every effect point, with a timed mode running o
     expect(player.desync?.actual.inputsHash).toBe(player.desync?.expected.inputsHash);
     // The state itself is refused too.
     expect(() => deserializeState(text)).toThrow(
-      'Unsupported simulation state schemaVersion 8; supported: 11',
+      'Unsupported simulation state schemaVersion 8; supported: 12',
     );
   });
 });
