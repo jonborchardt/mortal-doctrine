@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkCharacterTextures,
   clipCoverage,
+  clipFor,
   fullCharacterDefinitionSchema,
   loadCharacter,
   ownPresentation,
@@ -56,6 +57,8 @@ describe('full character definition', () => {
   it('loads into the placeholder rig and a clip table that covers the moves', () => {
     expect(clipCoverage(LOADED.gameplay.combat.moves, LOADED.clips)).toEqual([]);
     expect(LOADED.clips).toEqual(CLIPS);
+    // No `clips.neutral` authored: the table has no such key (#599).
+    expect('neutral' in LOADED.clips).toBe(false);
     expect(LOADED.rig).toEqual(loadRig(PLACEHOLDER_CHARACTER.presentation.rig));
     expect(STAGE.characters).toEqual([LOADED, LOADED]);
     // The same from JSON text, as a content file would arrive.
@@ -197,6 +200,76 @@ describe('loadCharacter rejects', () => {
     expect(() => loadCharacter({ ...PLACEHOLDER_CHARACTER, presentation: undefined })).toThrow(
       /character\.presentation: /,
     );
+  });
+});
+
+describe('clips.neutral: neutral clips per mode value (#599)', () => {
+  type Neutral = { state: string; values: Record<string, Record<string, Clip>> };
+  /** The placeholder with its plain neutral clips also under its mode `stance` at `fury`. */
+  const withNeutral = (change: (neutral: Neutral) => void = () => {}): unknown =>
+    broken((copy) => {
+      const { idle, walk, crouch, air } = structuredClone(PLACEHOLDER_CHARACTER.presentation.clips);
+      const neutral = { state: 'stance', values: { fury: { idle, walk, crouch, air } } };
+      change(neutral as unknown as Neutral);
+      copy.presentation.clips.neutral = neutral;
+    });
+
+  it('loads the variant clips of a valid entry, and round-trips the schema', () => {
+    const { clips } = loadCharacter(withNeutral());
+    expect(clips.neutral).toEqual({
+      state: 'stance',
+      values: {
+        fury: { idle: CLIPS.idle, walk: CLIPS.walk, crouch: CLIPS.crouch, air: CLIPS.air },
+      },
+    });
+    expect({ ...clips, neutral: undefined }).toEqual({ ...CLIPS, neutral: undefined });
+    expect(loadCharacter(JSON.parse(JSON.stringify(withNeutral()))).clips).toEqual(clips);
+    // The loaded table drives `clipFor` by the snapshot's mode value.
+    const initial = createInitialState(sessionOptions([LOADED, LOADED]));
+    const [p1, p2] = initial.combat;
+    const fury: SimulationState = {
+      ...initial,
+      frame: 3,
+      fighters: [{ ...initial.fighters[0], vx: 300 }, initial.fighters[1]],
+      combat: [{ ...p1, state: { ...p1.state, stance: 1 }, stateTimers: { stance: 9 } }, p2],
+    };
+    expect(clipFor(clips, fury, 0).clip).toBe(clips.neutral?.values.fury?.walk);
+    expect(clipFor(clips, fury, 1).clip).toBe(clips.idle);
+  });
+
+  it.each([
+    [
+      'a state the definition does not declare',
+      (neutral: Neutral) => void (neutral.state = 'testament'),
+      'character.presentation.clips.neutral.state: unknown state "testament"',
+    ],
+    [
+      'a counter as the state',
+      (neutral: Neutral) => void (neutral.state = 'streak'),
+      'character.presentation.clips.neutral.state: state "streak" is a counter, not a mode',
+    ],
+    [
+      'a value the mode lacks',
+      (neutral: Neutral) => void (neutral.values.rage = neutral.values.fury!),
+      'character.presentation.clips.neutral.values.rage: unknown value "rage"',
+    ],
+    [
+      'a variant clip channel for a bone the rig does not have',
+      (neutral: Neutral) => void (neutral.values.fury!.walk!.bones!.tail = {}),
+      'character.presentation.clips.neutral.values.fury.walk.bones.tail: unknown bone "tail" in clip "walk-cycle"',
+    ],
+  ])('rejects %s, with its path', (_name, change, problem) => {
+    expect(() => loadCharacter(withNeutral(change))).toThrow(problem);
+    expect(() => loadCharacter(withNeutral(change))).toThrow(/^Invalid character definition: /);
+  });
+
+  it('rejects a value without all four clips and an unknown key, by the schema', () => {
+    expect(() =>
+      loadCharacter(withNeutral((neutral) => void delete neutral.values.fury!.air)),
+    ).toThrow(/character\.presentation\.clips\.neutral\.values\.fury\.air: /);
+    expect(() =>
+      loadCharacter(withNeutral((neutral) => Object.assign(neutral, { fallback: 'idle' }))),
+    ).toThrow(/character\.presentation\.clips\.neutral: .*"fallback"/);
   });
 });
 

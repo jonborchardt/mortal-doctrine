@@ -236,8 +236,8 @@ describe('batching ticks into draws', () => {
     const fresh = hudStep(undefined, INITIAL, []);
     const drawn = hudStep(fresh.memory, at(70), eventsOf(TWICE, 0, 70));
     expect(drawn.view).toEqual([
-      { health: 1, trail: 1, combo: { hits: 3, damage: 220 }, resources: [] },
-      { health: 0.78, trail: 1, combo: null, resources: [] },
+      { health: 1, trail: 1, combo: { hits: 3, damage: 220 }, resources: [], state: [] },
+      { health: 0.78, trail: 1, combo: null, resources: [], state: [] },
     ]);
     // Redrawn, even with the events passed again: the same memory object and the same view.
     const again = hudStep(drawn.memory, at(70), eventsOf(TWICE, 0, 70));
@@ -251,8 +251,8 @@ describe('batching ticks into draws', () => {
     const reset = hudStep(later.memory, INITIAL, []);
     expect(reset).toEqual(fresh);
     expect(reset.view).toEqual([
-      { health: 1, trail: 1, combo: null, resources: [] },
-      { health: 1, trail: 1, combo: null, resources: [] },
+      { health: 1, trail: 1, combo: null, resources: [], state: [] },
+      { health: 1, trail: 1, combo: null, resources: [], state: [] },
     ]);
     // A new timeline first drawn after its first ticks shows what an uninterrupted feed shows.
     const replayed = hudStep(later.memory, at(60), eventsOf(TWICE, 0, 60));
@@ -352,6 +352,90 @@ describe('resources', () => {
   });
 });
 
+/** The placeholder match with player 1's named state set: `marked` 1, `streak` 2, `stance` fury. */
+function withState(left: number): SimulationState {
+  const initial = createInitialState(SESSION_OPTIONS);
+  return simulationStateSchema.parse({
+    ...initial,
+    combat: [
+      {
+        ...initial.combat[0],
+        state: { marked: 1, streak: 2, stance: 1 },
+        stateTimers: { stance: left },
+      },
+      initial.combat[1],
+    ],
+  });
+}
+
+describe('named state (#599)', () => {
+  it("shows each player's named state from the snapshot, in data order", () => {
+    const { view } = hudStep(undefined, withState(37), []);
+    expect(view.map(({ state }) => state)).toEqual([
+      [
+        { id: 'marked', kind: 'counter', value: 1, min: 0, max: 1 },
+        { id: 'streak', kind: 'counter', value: 2, min: 0, max: 3 },
+        { id: 'stance', kind: 'mode', value: 'fury', framesLeft: 37 },
+      ],
+      [
+        { id: 'marked', kind: 'counter', value: 0, min: 0, max: 1 },
+        { id: 'streak', kind: 'counter', value: 0, min: 0, max: 3 },
+        // At its default: no `framesLeft` key at all.
+        { id: 'stance', kind: 'mode', value: 'neutral' },
+      ],
+    ]);
+    expect(Object.keys(view[1].state[2]!)).toEqual(['id', 'kind', 'value']);
+    // A player whose data declares none shows none.
+    expect(hudStep(undefined, INITIAL, []).view.map(({ state }) => state)).toEqual([[], []]);
+  });
+
+  it('is a function of the drawn snapshot: equal after a round trip, with no memory', () => {
+    const state = withState(37);
+    const restored = simulationStateSchema.parse(JSON.parse(JSON.stringify(state)));
+    const first = hudStep(undefined, state, []);
+    expect(hudStep(undefined, restored, []).view.map((player) => player.state)).toEqual(
+      first.view.map((player) => player.state),
+    );
+    // The next draw shows the next snapshot's values, whatever was drawn before.
+    const later = hudStep(first.memory, { ...withState(36), frame: 5 }, []);
+    expect(later.view[0].state[2]).toEqual({
+      id: 'stance',
+      kind: 'mode',
+      value: 'fury',
+      framesLeft: 36,
+    });
+  });
+
+  it('reads a state id such as constructor as an own key only', () => {
+    // Two timed modes: `constructor` at its default (no timer) and `other` away from it, so
+    // `stateTimers` exists and holds only `other`.
+    const data = {
+      ...CHAIN_COMBAT_DATA,
+      state: [
+        { kind: 'mode', id: 'constructor', values: ['idle', 'built'], frames: 9 },
+        { kind: 'mode', id: 'other', values: ['off', 'on'], frames: 9 },
+      ],
+    } as const;
+    const initial = createInitialState({ commands: CHAIN_COMMANDS, combat: [data, data] });
+    const [p1, p2] = initial.combat;
+    const state = simulationStateSchema.parse({
+      ...initial,
+      combat: [{ ...p1, state: { ...p1.state, other: 1 }, stateTimers: { other: 4 } }, p2],
+    });
+    expect(hudStep(undefined, state, []).view[0].state).toEqual([
+      { id: 'constructor', kind: 'mode', value: 'idle' },
+      { id: 'other', kind: 'mode', value: 'on', framesLeft: 4 },
+    ]);
+    // Even a snapshot whose own values are missing reads 0, never `Object.prototype`.
+    const bare = { ...state, combat: [{ ...state.combat[0], state: {} }, p2] } as SimulationState;
+    expect(hudStep(undefined, bare, []).view[0].state[0]).toEqual({
+      id: 'constructor',
+      kind: 'mode',
+      value: 'idle',
+    });
+  });
+});
+
 describe('createHud', () => {
   const VIEW: View = { scale: 2, originX: 100, originY: 500 };
   /** The drawn frame `frame` with the events of the ticks since frame `from`. */
@@ -397,8 +481,8 @@ describe('createHud', () => {
     // Mid-combo on frame 60: the bars and player 1's readout.
     hud.update(frameAt(60, VIEW));
     expect(hud.view).toEqual([
-      { health: 1, trail: 1, combo: { hits: 3, damage: 220 }, resources: [] },
-      { health: 0.78, trail: 1, combo: null, resources: [] },
+      { health: 1, trail: 1, combo: { hits: 3, damage: 220 }, resources: [], state: [] },
+      { health: 0.78, trail: 1, combo: null, resources: [], state: [] },
     ]);
     expect(drawn(hud)).toEqual({
       rects: [
@@ -466,7 +550,12 @@ describe('createHud', () => {
     const { rects, texts } = drawn(hud);
     // The health bars' 4 rectangles each, then per resource its back, its fill and its outline
     // (the frame colour, so an empty track still shows), half as long (200), 6 high, in rows 44
-    // and 56, from the outer end.
+    // and 56, from the outer end; then the placeholder's named state (#599): the pips of
+    // `marked` (1) and `streak` (3), each a fill and an outline, in rows 68 and 80.
+    const pip = (x: number, y: number) => [
+      ['fill', 'rect', x, y, 6, 6],
+      ['stroke', 'rect', x, y, 6, 6],
+    ];
     expect(rects).toEqual([
       ...rects.slice(0, 4),
       ['fill', 'rect', 60, 44, 200, 6],
@@ -475,40 +564,154 @@ describe('createHud', () => {
       ['fill', 'rect', 60, 56, 200, 6],
       ['fill', 'rect', 60, 56, 200 * (1 / 3), 6],
       ['stroke', 'rect', 60, 56, 200, 6],
-      ...rects.slice(10, 14),
+      ...pip(60, 68),
+      ...pip(60, 80),
+      ...pip(69, 80),
+      ...pip(78, 80),
+      ...rects.slice(18, 22),
       ['fill', 'rect', 700, 44, 200, 6],
       ['fill', 'rect', 900, 44, 0, 6],
       ['stroke', 'rect', 700, 44, 200, 6],
       ['fill', 'rect', 700, 56, 200, 6],
       ['fill', 'rect', 700, 56, 200, 6],
       ['stroke', 'rect', 700, 56, 200, 6],
+      ...pip(894, 68),
+      ...pip(894, 80),
+      ...pip(885, 80),
+      ...pip(876, 80),
     ]);
-    expect(rects).toHaveLength(20);
-    // The two combo readouts sit two rows lower; each bar's id is written beside its inner end
-    // (player 1's to the right of 260, player 2's to the left of 700), centred on its row.
+    expect(rects).toHaveLength(36);
+    // The two combo readouts sit five rows lower (two resources, three named states); each
+    // bar's id is written beside its inner end (player 1's to the right of 260, player 2's to
+    // the left of 700), centred on its row; the named-state texts follow each player's labels.
     expect(texts).toEqual([
-      { text: '', visible: false, x: 60, y: 72, anchor: 0 },
-      { text: '', visible: false, x: 900, y: 72, anchor: 1 },
+      { text: '', visible: false, x: 60, y: 108, anchor: 0 },
+      { text: '', visible: false, x: 900, y: 108, anchor: 1 },
       { text: 'meter', visible: true, x: 266, y: 47, anchor: 0 },
       { text: 'focus', visible: true, x: 266, y: 59, anchor: 0 },
+      { text: 'marked', visible: true, x: 72, y: 71, anchor: 0 },
+      { text: 'streak', visible: true, x: 90, y: 83, anchor: 0 },
+      { text: 'stance neutral', visible: true, x: 60, y: 95, anchor: 0 },
       { text: 'meter', visible: true, x: 694, y: 47, anchor: 1 },
       { text: 'focus', visible: true, x: 694, y: 59, anchor: 1 },
+      { text: 'marked', visible: true, x: 888, y: 71, anchor: 1 },
+      { text: 'streak', visible: true, x: 870, y: 83, anchor: 1 },
+      { text: 'stance neutral', visible: true, x: 900, y: 95, anchor: 1 },
     ]);
-    // Drawn again without resources: the labels hide, the readouts move back up.
+    // Drawn again without resources or named state: the labels hide, the readouts move back up.
     hud.update({ state: INITIAL, previous: undefined, alpha: 0, events: [], view: VIEW });
     expect(drawn(hud).texts.map(({ visible, y }) => [visible, y])).toEqual([
       [false, 48],
       [false, 48],
       [false, 47],
       [false, 59],
+      [false, 71],
+      [false, 83],
+      [false, 95],
       [false, 47],
       [false, 59],
+      [false, 71],
+      [false, 83],
+      [false, 95],
     ]);
     // Every label is a child of the container, so destroy releases them too.
     const children = [...hud.container.children];
-    expect(children).toHaveLength(7);
+    expect(children).toHaveLength(13);
     hud.destroy();
     expect(children.every((child) => child.destroyed)).toBe(true);
+  });
+
+  const labelled = (hud: Hud, label: string) =>
+    hud.container.children.find((child) => child.label === label) as Text | undefined;
+  const stateTexts = (hud: Hud, player: 1 | 2) =>
+    [0, 1, 2].map((index) => {
+      const text = labelled(hud, `state-p${player}-${index}`);
+      return text && [text.text, text.visible];
+    });
+  const still = (state: SimulationState): RenderFrame => ({
+    state,
+    previous: undefined,
+    alpha: 0,
+    events: [],
+    view: VIEW,
+  });
+
+  it('writes each named state under the resources: pips, a mode name, whole seconds left', () => {
+    const hud = createHud(960);
+    hud.update(still(withState(90)));
+    expect(stateTexts(hud, 1)).toEqual([
+      ['marked', true],
+      ['streak', true],
+      ['stance fury 2', true],
+    ]);
+    expect(stateTexts(hud, 2)).toEqual([
+      ['marked', true],
+      ['streak', true],
+      ['stance neutral', true],
+    ]);
+    // Lit pips are filled like health, unlit like the bar's back: player 1 has `marked` 1 of 1
+    // and `streak` 2 of 3 lit, player 2 none.
+    const fills = (hud.container.children[0] as Graphics).context.instructions.flatMap(
+      (instruction) => {
+        const { style, path } = instruction.data as {
+          style: { color: number };
+          path: { instructions: { action: string; data: number[] }[] };
+        };
+        const rect = path.instructions.find(({ action }) => action === 'rect');
+        return instruction.action === 'fill' && rect?.data[2] === 6
+          ? [[rect.data[0], rect.data[1], style.color]]
+          : [];
+      },
+    );
+    expect(fills).toEqual([
+      [60, 68, 0xe8c547],
+      [60, 80, 0xe8c547],
+      [69, 80, 0xe8c547],
+      [78, 80, 0x1c1a22],
+      [894, 68, 0x1c1a22],
+      [894, 80, 0x1c1a22],
+      [885, 80, 0x1c1a22],
+      [876, 80, 0x1c1a22],
+    ]);
+    // Whole seconds, rounded up: 61 frames is 2, 60 is 1, 1 is 1.
+    for (const [left, text] of [
+      [61, 'stance fury 2'],
+      [60, 'stance fury 1'],
+      [1, 'stance fury 1'],
+    ] as const) {
+      hud.update(still({ ...withState(left), frame: 100 - left }));
+      expect(labelled(hud, 'state-p1-2')?.text).toBe(text);
+    }
+    // The combo readout sits one row lower per resource and per named state.
+    expect(labelled(hud, 'combo-p1')?.y).toBe(48 + (2 + 3) * 12);
+    // Drawn again with a snapshot without named state: hidden, and the readout is back up.
+    hud.update(still(INITIAL));
+    expect(stateTexts(hud, 1).map((text) => text?.[1])).toEqual([false, false, false]);
+    expect(stateTexts(hud, 2).map((text) => text?.[1])).toEqual([false, false, false]);
+    expect(labelled(hud, 'combo-p1')?.y).toBe(48);
+    const children = [...hud.container.children];
+    hud.destroy();
+    expect(children.every((child) => child.destroyed)).toBe(true);
+  });
+
+  it('writes a counter whose range exceeds 10 as text, with no pips', () => {
+    const data = {
+      ...CHAIN_COMBAT_DATA,
+      state: [
+        { kind: 'counter', id: 'wide', min: 0, max: 2_000_000_000, start: 7 },
+        { kind: 'counter', id: 'ten', min: -4, max: 6, start: -1 },
+      ],
+    } as const;
+    const hud = createHud(960);
+    hud.update(still(createInitialState({ commands: CHAIN_COMMANDS, combat: [data, data] })));
+    expect(stateTexts(hud, 1)).toEqual([['wide 7/2000000000', true], ['ten', true], undefined]);
+    // The health bars' 8 rectangles, and per player the ten pips of `ten` only (a fill and an
+    // outline each); `value - min` = 3 are lit.
+    const { rects } = drawn(hud);
+    expect(rects).toHaveLength(8 + 2 * 10 * 2);
+    expect(labelled(hud, 'state-p1-0')).toMatchObject({ x: 60, y: 47 });
+    expect(labelled(hud, 'state-p1-1')).toMatchObject({ x: 60 + 10 * 9 - 3 + 6, y: 59 });
+    hud.destroy();
   });
 
   it('destroy() destroys every Pixi object it created; again is a no-op', () => {

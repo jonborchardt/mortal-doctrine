@@ -318,8 +318,10 @@ the floor instead of passing through it.
   `intro` (a stage bow to an audience that is not there), `win`, `timeOutLoss` and `ko`.
 - **Known limit.** The clip table has one set of neutral and stun clips, so they always show his
   everyday face: the face of the trance is worn only inside the four trance moves and from frame
-  17 of `enter-trance`, and pops back when the move ends. Showing a running trance in neutral is
-  #599; its effect is M4.13.
+  17 of `enter-trance`, and pops back when the move ends. Since #599 the HUD shows the whirl
+  count as pips and a running trance with its seconds left, and the clip table can pick the
+  neutral clips by the trance (`clips.neutral`); authoring those clips and the trance's effect
+  is M4.13.
 
 ### Authoring notes: startups
 
