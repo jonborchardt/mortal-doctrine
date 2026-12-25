@@ -37,7 +37,11 @@ Every simulation-layer subsystem must show:
   `apps/game/src/match.ts` imports `@mortal-doctrine/match-view/testing` (the placeholder
   camera, effects, audio and seed); its arena is `@mortal-doctrine/arena-training-hall` and its
   fighters `@mortal-doctrine/character-mannequin` (M3.06). Character packages' `src/` must not
-  import `testing`: a character owns its data.
+  import an engine `testing` entry: a character owns its data. A character may publish fixtures
+  of its own:
+  `@mortal-doctrine/character-dervish/testing` holds the Dervish's two scripted game plans
+  (`createCaravan`, `createWhirlwind`), `playMatch` and `planReport`, which its playstyle tests
+  and `apps/studio/tests/dervish-vs-mannequin.test.ts` share.
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and
