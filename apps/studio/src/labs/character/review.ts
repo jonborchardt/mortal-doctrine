@@ -9,10 +9,18 @@ import {
   type AvailabilityReason,
   type Move,
 } from '@mortal-doctrine/combat';
-import { loadCharacter, sessionOptions, type LoadedCharacter } from '@mortal-doctrine/match-view';
+import {
+  CUES,
+  EFFECT_MAPPING,
+  loadCharacter,
+  ownPresentation,
+  sessionOptions,
+  type LoadedCharacter,
+} from '@mortal-doctrine/match-view';
 import {
   createInitialState,
   simulationStateSchema,
+  type SimulationEvent,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 
@@ -280,6 +288,55 @@ export function availabilityRows(
       move,
       available: reasons.length === 0,
       reasons: reasons.map((r) => reasonText(r, data)),
+    };
+  });
+}
+
+/** One presentation event of the stepped frame, with what it resolves to. */
+export interface PresentedEvent {
+  /** The event as the simulation would emit it for player 0, on the snapshot's frame. */
+  readonly event: Extract<SimulationEvent, { type: 'move-start' | 'projectile-spawn' }>;
+  /** The effect it spawns: the character's own, else the core one; `null` for none. */
+  readonly effect: string | null;
+  /** The cues it plays: the character's own, else the core ones of its type. */
+  readonly cues: readonly string[];
+}
+
+/**
+ * The events player 0's `move` gives on move frame `frame` of the snapshot `state`: its
+ * `move-start` on frame 0, and its `projectile-spawn` (where the simulation would put the
+ * projectile) on its projectile's spawn frame. Each with the effect and cues the match shows
+ * and plays for it: `ownPresentation` first, then the core mapping and cues.
+ */
+export function presentedEvents(
+  character: LoadedCharacter,
+  move: Move,
+  frame: number,
+  state: SimulationState,
+): PresentedEvent[] {
+  const { x, y, facing } = state.fighters[0];
+  const base = { frame: state.frame, player: 0, move: move.id } as const;
+  const events: PresentedEvent['event'][] = [];
+  if (frame === 0) events.push({ type: 'move-start', ...base });
+  if (move.projectile?.frame === frame) {
+    const { offset } = move.projectile;
+    events.push({
+      type: 'projectile-spawn',
+      ...base,
+      id: state.frame,
+      x: x + facing * offset.x,
+      y: y + offset.y,
+    });
+  }
+  return events.map((event) => {
+    const own = ownPresentation(character, event.type, move.id);
+    return {
+      event,
+      effect: own.effect?.effect ?? EFFECT_MAPPING[event.type]?.effect ?? null,
+      cues:
+        own.cue !== undefined
+          ? [own.cue]
+          : CUES.filter((cue) => cue.events.includes(event.type)).map((cue) => cue.id),
     };
   });
 }

@@ -143,10 +143,13 @@ it(
     expect(new Set(liveEffects).size).toBe(liveEffects.length);
     expect(live.cues.flat().length).toBe(live.context.sources.length);
     // Every cue, the block included: a fighter that walks back guards in the seeded run (the next
-    // test covers the block on its own).
+    // test covers the block on its own). The session is free play, so the match cues (`ko`,
+    // `round-start`, M4.04) cannot fire; `match-replay.test.ts` covers them.
+    const matchCues = ['ko', 'round-start'];
     expect(new Set(live.cues.flat().map((cue) => cue.cue))).toEqual(
-      new Set(CUES.map((cue) => cue.id)),
+      new Set(CUES.map((cue) => cue.id).filter((id) => !matchCues.includes(id))),
     );
+    expect(CUES.map((cue) => cue.id)).toEqual(expect.arrayContaining(matchCues));
     expect(CUES.map((cue) => cue.id)).toEqual(expect.arrayContaining(['hit', 'block']));
     expect(liveEffects.some((effect) => effect.startsWith('core/hit-spark '))).toBe(true);
     expect(live.cameras.some(({ shake }) => shake.x !== 0 || shake.y !== 0)).toBe(true);

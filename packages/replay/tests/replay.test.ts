@@ -1112,8 +1112,11 @@ describe('hashState', () => {
     // Re-pinned for M4.03: `schemaVersion` is 11; the two states again did not change (free
     // play has no `match` slice, so no `timer`; with version 10 in the text they still hash to
     // 97abb151 and c76ee884).
-    expect(hashState(initial)).toBe('e45038a8');
-    expect(hashState(later)).toBe('549d412b');
+    // Re-pinned for M4.04: `schemaVersion` is 12; the two states again did not change (free
+    // play has no `match` slice, so no `roundWinner`; with version 11 in the text they still
+    // hash to e45038a8 and 549d412b).
+    expect(hashState(initial)).toBe('77f2c24b');
+    expect(hashState(later)).toBe('1604126e');
   });
 
   it('makes a replay recorded before a SCHEMA_VERSION bump report a desync (ADR 0009)', () => {

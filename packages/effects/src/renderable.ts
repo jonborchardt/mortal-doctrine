@@ -1,10 +1,17 @@
 import { Container, Graphics } from 'pixi.js';
-import { worldToScreen, type Renderable, type View } from '@mortal-doctrine/renderer';
+import {
+  worldToScreen,
+  type RenderFrame,
+  type Renderable,
+  type View,
+} from '@mortal-doctrine/renderer';
+import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 import {
   parseEffectDefinitions,
   parseEffectMapping,
   type EffectDefinition,
   type EffectMapping,
+  type EffectTarget,
 } from './definitions';
 
 /**
@@ -25,6 +32,12 @@ export interface ActiveEffect {
 export interface EffectsRenderableOptions {
   readonly definitions: readonly EffectDefinition[];
   readonly mapping: EffectMapping;
+  /**
+   * Chooses the effect of one event (a fighter's own spark, say) instead of `mapping`'s entry for
+   * its type; `undefined` leaves the event to `mapping`. Must be a function of the event only,
+   * and name an effect of `definitions`: an unknown one throws when the event is drawn.
+   */
+  readonly select?: (event: RenderFrame['events'][number]) => EffectTarget | undefined;
 }
 
 export interface EffectsRenderable extends Renderable {
@@ -49,10 +62,10 @@ interface Effect {
 }
 
 /**
- * Spawns placeholder effects for the mapped events of each drawn frame, once per event
- * identity, at the event's fighter (a `hit` or `block` at its contact point). Effects age only by
- * `advance`. Mount it with `ArenaRenderer.register`. Throws naming the field for invalid
- * definitions or mapping.
+ * Spawns placeholder effects for the mapped (or `select`ed) events of each drawn frame, once
+ * per event identity, at its anchor: a hit's or block's contact point, a projectile's spawn
+ * point, its fighter, or the fighters' midpoint. Effects age only by `advance`. Mount it with
+ * `ArenaRenderer.register`. Throws naming the field for invalid definitions or mapping.
  */
 export function createEffectsRenderable(options: EffectsRenderableOptions): EffectsRenderable {
   const definitions = parseEffectDefinitions(options.definitions);
@@ -128,11 +141,8 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
 
       const occurrences = new Map<string, number>();
       for (const event of events) {
-        const target = mapping[event.type];
-        // `hit` and `block` anchor to their contact point; other events without a `player`
-        // spawn nothing.
-        const atContact = event.type === 'hit' || event.type === 'block';
-        if (!target || (!atContact && !('player' in event))) continue;
+        const target = options.select?.(event) ?? mapping[event.type];
+        if (!target) continue;
         const fields = event as unknown as Readonly<Record<string, unknown>>;
         const base = JSON.stringify(
           Object.keys(fields)
@@ -144,8 +154,9 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
         const key = `${base}#${occurrence}`;
         if (spawned.has(key)) continue;
         spawned.set(key, event.frame);
-        const anchor = atContact ? event.contact : state.fighters[event.player];
-        const definition = byId.get(target.effect)!;
+        const anchor = anchorOf(event, state);
+        const definition = byId.get(target.effect);
+        if (!definition) throw new Error(`Effect "${target.effect}" is not defined`);
         spawn(
           definition,
           key,
@@ -183,6 +194,19 @@ export function createEffectsRenderable(options: EffectsRenderableOptions): Effe
       container.destroy({ children: true });
     },
   };
+}
+
+/**
+ * Where an event's effect spawns: a `hit` or `block` at its contact point, a `projectile-spawn`
+ * where the projectile appears, an event with a `player` at that fighter, any other (such as
+ * `round-start`) at the midpoint of the two fighters.
+ */
+function anchorOf(event: SimulationEvent, state: SimulationState): { x: number; y: number } {
+  if (event.type === 'hit' || event.type === 'block') return event.contact;
+  if (event.type === 'projectile-spawn') return event;
+  if ('player' in event) return state.fighters[event.player];
+  const [one, two] = state.fighters;
+  return { x: (one.x + two.x) / 2, y: (one.y + two.y) / 2 };
 }
 
 // FNV-1a with a final avalanche, as in `@mortal-doctrine/audio`.
