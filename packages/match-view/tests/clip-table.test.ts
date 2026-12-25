@@ -409,7 +409,8 @@ describe('clipFor in a match (M4.04)', () => {
       'my-thrown',
       0,
     ]);
-    // A hit or a move landing after a time-out: not neutral, so not a match pose.
+    // A stun from a hit on the time-up tick, or a move still running after it: not neutral, so
+    // not a match pose.
     expect(shown(inMatch(posed(stun('hitstun', 4), 'standing'), roundEnd(3, 1)))).toEqual([
       'my-hit-stand',
       6,

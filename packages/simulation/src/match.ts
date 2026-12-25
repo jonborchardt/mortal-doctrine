@@ -58,7 +58,8 @@ export const matchSliceSchema = z
     /**
      * The winner of the round that just ended, present exactly in `round-end` and `match-end`: set
      * on the KO or time-up tick to that tick's `round-end` `winner` (`null`: a double KO or a drawn
-     * time-out), dropped by the round reset. Health after a time-out does not change it.
+     * time-out), dropped by the round reset. Nothing connects once the round is decided, so
+     * health holds until the reset; `roundWinner` never follows health.
      */
     roundWinner: winnerSchema.optional(),
     /**

@@ -232,18 +232,26 @@ match is decided. Seconds are for display only, as `ceil(timer / 60)`.
   (`stun-start` if its stun kind changed), and the opponent's combo on it ends (`combo-end`).
   The other player wins the round. Then `round-end { round, winner }` (`winner: null` for a
   double KO, a win for each) and, if a player reached `roundsToWin`, `match-end { winner }`
-  (`null` if both did). While a fighter is `ko`, its `down` never becomes `wakeup`,
-  `refillOnComboEnd` does not refill and no strike, throw or projectile connects for either
-  fighter, so a projectile that arrives after the round is decided does nothing.
+  (`null` if both did). While a fighter is `ko`, its `down` never becomes `wakeup` and
+  `refillOnComboEnd` does not refill. Nothing connects once the round is decided (below), so a
+  projectile that arrives after the KO does nothing.
+- **Decided round** (#613). From the tick after a KO or a time-out (the phase at the start of the
+  tick is `round-end` or `match-end`) `step` passes combat `decided`: no strike, throw or
+  projectile connects for either fighter (no `hit`, `block` or `throw`), and a throw already in
+  progress deals no damage on its damage tick (no `hit`, `combo`, `combo-end`, health change or
+  `gainOnBeingHit`; the sequence and the release still run). Hits on the KO or time-up tick
+  itself still count. Fighters are not frozen: moves run out, projectiles fly and expire, stuns
+  end. Free play (no `match` slice) never sets it.
 - **Time-out** (phase 7, `fight` only, with a timer). The timer counts down by 1 on every `fight`
   tick. When it reaches 0 and no fighter is at 0 health on that tick, the round ends:
   `time-up { round }` (no `ko`, nobody is knocked out), then `round-end` and `match-end` as for a
   KO. The fighter with the larger health share wins, compared exactly as the integers `health ×
 opponent's maxHealth`; equal shares are a drawn round (`winner: null`, a win for each, like a
   double KO). A KO on the tick the timer reaches 0 is a KO: `ko`, no `time-up`. After a time-out
-  no fighter is `ko`, so a move or projectile still in flight can land during `round-end`; the
-  wins, result and `roundWinner` are fixed on the time-out tick and the reset restores health,
-  so a HUD reads the round's winner from `roundWinner`, never from health.
+  no fighter is `ko`, but the round is decided: a move or projectile still in flight connects
+  with nothing, so health holds from the time-up tick to the reset. The wins, result and
+  `roundWinner` are fixed on the time-out tick; a HUD reads the round's winner from
+  `roundWinner`, never from health.
 - **Round reset** (the last `round-end` tick of an undecided match). Reset to the values of a
   fresh `createInitialState` of the same options: both fighters' position, velocity, facing and
   stance (`initialMovement`), the whole combat entry but the resources (`resetCombat`: action,
@@ -255,7 +263,7 @@ opponent's maxHealth`; equal shares are a drawn round (`winner: null`, a win for
 - **`match-end`** is terminal: `step` keeps running on neutral inputs, and `wins`, `result` and
   both fighters' health never change. A host starts another match with a new state.
 
-Not here: overtime or sudden death, freezing the fighters after a time-out, a HUD or
+Not here: overtime or sudden death, freezing the fighters once a round is decided, a HUD or
 announcements (they read these events and the slice), slow motion, pause, and match rules in
 `apps/game`.
 
@@ -349,8 +357,11 @@ key and the version-11 rejection, the round timer: its frame table, hitstop, the
 winner by health share (exact near 2³¹−1), a KO on the last tick, no timer, the events, determinism
 and restore, and `roundWinner`: equal to every `round-end` event's winner (KO, double KO, time-out
 win, drawn time-out, the deciding round) on every `round-end` and `match-end` tick and absent
-otherwise, unchanged by a hit landing in `round-end` after a time-out, replay and restore on every
-tick, and its schema rule.
+otherwise, unchanged by a strike still running in `round-end` after a time-out, replay and restore
+on every tick, and its schema rule, and the decided round (#613): after a time-out no strike,
+projectile (in `round-end` and in `match-end`) or throw connects, a throw in progress deals no
+damage and still releases, health holds until the reset or `match-end`, a hit on the time-up
+tick still counts, with replay and restore on every tick.
 
 `pnpm --filter @mortal-doctrine/simulation test` · `... bench`. Covers step input validation,
 command recognition through `step` (order, facing, restore mid-charge, 600-frame determinism),
