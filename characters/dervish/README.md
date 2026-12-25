@@ -398,9 +398,11 @@ save a screenshot to their test output.
 
 The Dervish is **playable in the Combat Sandbox** (`/labs/sandbox`): the "Fighters" buttons pick
 each player's character among the loaded packages (`apps/studio/src/labs/sandbox/fighters.ts`),
-the mannequin being the default. The Sandbox's free-play rules apply to him too (health refills
-when a combo ends, air blocking is on): they are the Sandbox's, not his data's. His controls are
-listed under the lab's bindings, and his whirl and trance show in the lab's named-state readout.
+the mannequin being the default. The Sandbox's free-play health refill applies to him too (health
+refills when a combo ends): it is the Sandbox's rule, not his data's. Air blocking is the
+mannequin's playground rule only; he keeps his own data's `airBlock` (absent, so off), so he
+cannot block in the air there either. His controls are listed under the lab's bindings, and his
+whirl and trance show in the lab's named-state readout.
 The game app's roster is M4.15.
 
 ## Tests
