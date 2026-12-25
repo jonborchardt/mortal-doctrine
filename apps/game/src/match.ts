@@ -26,10 +26,7 @@ import {
   DEFAULT_MATCH_RULES,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
-import type { ArenaEntry, Fighter } from './roster';
-
-/** Who won the match: player 0, player 1, or `null` for a draw (`match.result.winner`). */
-export type Winner = 0 | 1 | null;
+import type { ArenaEntry, Fighter, Winner } from './roster';
 
 export interface MatchCallbacks {
   /** Hears a stage that failed to load. */

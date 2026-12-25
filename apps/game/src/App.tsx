@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Fighter } from './roster';
-import { MatchScreen, ResultScreen, SelectScreen, TitleScreen, type Winner } from './screens';
+import type { Fighter, Winner } from './roster';
+import { MatchScreen, ResultScreen, SelectScreen, TitleScreen } from './screens';
 
 type Picks = readonly [Fighter, Fighter];
 type Screen =

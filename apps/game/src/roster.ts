@@ -13,3 +13,6 @@ export const ARENAS = [
   { ...TRAINING_HALL, manifest: '/content/arena-training-hall/manifest.json' },
 ] as const;
 export type ArenaEntry = (typeof ARENAS)[number];
+
+/** Who won a match: player 0, player 1, or `null` for a draw (`match.result.winner`). */
+export type Winner = 0 | 1 | null;

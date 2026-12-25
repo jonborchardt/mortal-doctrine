@@ -10,10 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { createMenuInput, type MenuAction } from './menu-input';
-import { ARENAS, ROSTER, type Fighter } from './roster';
-
-/** Who won the match: player 0, player 1, or `null` for a draw. */
-export type Winner = 0 | 1 | null;
+import { ARENAS, ROSTER, type Fighter, type Winner } from './roster';
 
 const BUTTON =
   'rounded bg-neutral-800 px-4 py-2 hover:bg-neutral-700 focus:outline-2 focus:outline-offset-2 focus:outline-sky-300 disabled:opacity-40';
@@ -74,13 +71,14 @@ export function SelectScreen({
     if (confirmed[0] && confirmed[1]) ready();
   }, [confirmed]);
 
-  const pick = (player: 0 | 1, index: number) =>
-    setPicks((now) => (player === 0 ? [index, now[1]] : [now[0], index]));
-  const move = (player: 0 | 1, step: number) =>
+  // Functional, so moves landing before a render build on each other.
+  const pick = (player: 0 | 1, next: (index: number) => number) =>
     setPicks((now) => {
-      const index = (now[player] + step + ROSTER.length) % ROSTER.length;
+      const index = next(now[player]);
       return player === 0 ? [index, now[1]] : [now[0], index];
     });
+  const move = (player: 0 | 1, step: number) =>
+    pick(player, (index) => (index + step + ROSTER.length) % ROSTER.length);
   const confirm = (player: 0 | 1) => {
     setConfirmed((now) => (player === 0 ? [true, now[1]] : [now[0], true]));
     // This player's controls are disabled now: focus goes on to the other player's pick.
@@ -121,7 +119,7 @@ export function SelectScreen({
                 aria-pressed={picks[player] === index}
                 disabled={confirmed[player]}
                 autoFocus={player === 0 && index === picks[0]}
-                onClick={() => pick(player, index)}
+                onClick={() => pick(player, () => index)}
               >
                 <span className="sr-only">Player {player + 1}: </span>
                 {fighter.name}
