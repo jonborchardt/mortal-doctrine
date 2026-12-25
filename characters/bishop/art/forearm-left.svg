@@ -1,0 +1,54 @@
+<!-- Left forearm with its open hand. +x runs down the arm from the elbow pivot at the origin;
+     the bell sleeve ends in a gold cuff at 27, the hand's grip is at the bone's end (32, 0).
+     Image up is the thumb side. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="40" viewBox="0 -10 42 20">
+  <defs>
+    <path id="s0" d="M23,-3.4 L30,-4 C32,-6.8 35.4,-6.8 36.4,-4.6 L40.2,-3.8 Q41.6,0 40.2,3.7 L31,4.3 L23,3.5Z"/>
+    <clipPath id="c0"><use href="#s0"/></clipPath>
+    <path id="s1" d="M0,-7 L0,7 C8,7.5 18,9 26,9.6 L27.6,9.6 L27.6,-9.6 L26,-9.6 C18,-9 8,-7.5 0,-7Z"/>
+    <clipPath id="c1"><use href="#s1"/></clipPath>
+  </defs>
+  <use href="#s0" fill="#e9b99a"/>
+  <g clip-path="url(#c0)">
+    <path d="M23,1.4 L41,1.6 L41,5 L23,5Z" fill="#c98f73"/>
+    <path d="M30.4,-4 C32.2,-6 34.8,-6 35.8,-4.4" fill="none" stroke="#f6d3bb" stroke-width="0.4" stroke-linecap="round"/>
+    <path d="M31.6,-3 Q33.6,-2 35.6,-3.2" fill="none" stroke="#c98f73" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="35.4" y1="-1.6" x2="40.4" y2="-1.5" stroke="#c98f73" stroke-width="0.35" stroke-linecap="round"/>
+    <line x1="35.4" y1="0.2" x2="40.4" y2="0.2" stroke="#c98f73" stroke-width="0.35" stroke-linecap="round"/>
+    <line x1="35.4" y1="2" x2="40.4" y2="1.9" stroke="#c98f73" stroke-width="0.35" stroke-linecap="round"/>
+    <circle cx="33" cy="1.6" r="0.5" fill="#f6d3bb"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s0" fill="none" stroke="#2a1a2e" stroke-width="1.1" stroke-linejoin="round"/>
+  <use href="#s1" fill="#6b2f6f"/>
+  <g clip-path="url(#c1)">
+    <path d="M0,-10 L42,-10 L42,-6 C30,-6.4 14,-5 0,-4.4Z" fill="#8a4a8e"/>
+    <path d="M0,10 L42,10 L42,5.8 C30,6 14,4.6 0,4Z" fill="#4e2152"/>
+    <path d="M2,-6.8 C10,-7.4 18,-8.6 21,-9" fill="none" stroke="#a868ab" stroke-width="0.45" stroke-linecap="round"/>
+    <path d="M6,-7 Q5.64,0 8,6.6" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M6.5,-6.5 Q6.14,0.5 8.5,7.1" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M11,-7.6 Q11.03,-0.11 13.4,7" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M11.5,-7.1 Q11.53,0.39 13.9,7.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M16,-8.4 Q15.82,-0.1 17.6,8" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M16.5,-7.9 Q16.32,0.4 18.1,8.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <rect x="20.5" y="-10" width="4.2" height="20" fill="#d4a73a"/>
+    <line x1="20.5" y1="-10" x2="20.5" y2="10" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="24.7" y1="-10" x2="24.7" y2="10" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="21.76" y1="-10" x2="21.76" y2="10" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M21.55,-10 L23.65,-8.5 L21.55,-7 L23.65,-5.5 L21.55,-4 L23.65,-2.5 L21.55,-1 L23.65,0.5 L21.55,2 L23.65,3.5 L21.55,5 L23.65,6.5 L21.55,8 L23.65,9.5 L21.55,11" fill="none" stroke="#9a7420" stroke-width="0.35" stroke-linecap="round"/>
+    <circle cx="22.6" cy="-8" r="0.45" fill="#a5323a"/>
+    <circle cx="22.6" cy="-4" r="0.45" fill="#a5323a"/>
+    <circle cx="22.6" cy="0" r="0.45" fill="#a5323a"/>
+    <circle cx="22.6" cy="4" r="0.45" fill="#a5323a"/>
+    <circle cx="22.6" cy="8" r="0.45" fill="#a5323a"/>
+    <path d="M24.7,-10 L42,-10 L42,10 L24.7,10Z" fill="#f7f4ee"/>
+    <line x1="24.7" y1="-10" x2="24.7" y2="10" stroke="#cdbd93" stroke-width="0.4" stroke-linecap="round"/>
+    <ellipse cx="27" cy="0" rx="1.2" ry="6.6" fill="#cdbd93"/>
+    <line x1="25.4" y1="-7" x2="26.6" y2="-6.6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="25.4" y1="-2.4" x2="26.6" y2="-2" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="25.4" y1="2.2" x2="26.6" y2="2.6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="25.4" y1="6.8" x2="26.6" y2="7.2" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s1" fill="none" stroke="#2a1a2e" stroke-width="1.4" stroke-linejoin="round"/>
+</svg>

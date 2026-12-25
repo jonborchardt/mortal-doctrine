@@ -20,6 +20,7 @@
     "@mortal-doctrine/arena-training-hall": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
+    "@mortal-doctrine/character-bishop": "workspace:*",
     "@mortal-doctrine/character-mannequin": "workspace:*",
     "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",
@@ -39,7 +40,6 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@mortal-doctrine/character-bishop": "workspace:*",
     "@mortal-doctrine/character-dervish": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",

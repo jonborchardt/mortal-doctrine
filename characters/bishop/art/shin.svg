@@ -1,0 +1,54 @@
+<!-- Shin with its soft shoe (both legs). +x runs down the leg from the knee pivot at the origin to
+     the sole at 44, the ground line; image up is the front of the fighter, where the toe points. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="68" viewBox="0 -17 48 34">
+  <defs>
+    <path id="s0" d="M0,-6.5 L0,6.5 C12,7 26,5.5 39,4.6 L39,-4.6 C26,-5.5 12,-7 0,-6.5Z"/>
+    <clipPath id="c0"><use href="#s0"/></clipPath>
+    <path id="s1" d="M35.4,5.3 L43.6,5.6 Q45.2,5.6 45.2,4 L45.2,-12.6 Q45,-15.8 42,-15.6 C39,-15 37.4,-10 37,-6 L35.4,-4.8Z"/>
+    <clipPath id="c1"><use href="#s1"/></clipPath>
+  </defs>
+  <use href="#s0" fill="#f7f4ee"/>
+  <g clip-path="url(#c0)">
+    <path d="M0,2 C12,2.6 26,2 39,1.4 L39,17 L0,17Z" fill="#d6ccb0"/>
+    <line x1="17" y1="-6" x2="17" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="19.8" y1="-6" x2="19.8" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="22.6" y1="-6" x2="22.6" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="25.4" y1="-6" x2="25.4" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="28.2" y1="-6" x2="28.2" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="31" y1="-6" x2="31" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="33.8" y1="-6" x2="33.8" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="36.6" y1="-6" x2="36.6" y2="6" stroke="#d6ccb0" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M16,-5.4 C24,-5 32,-4.4 38,-4" fill="none" stroke="#f7f4ee" stroke-width="0.5" stroke-linecap="round"/>
+    <path d="M0,-17 L13,-17 L13,17 L0,17Z" fill="#6b2f6f"/>
+    <path d="M0,-17 L13,-17 L13,-3.6 C8,-4 4,-4 0,-3.6Z" fill="#8a4a8e"/>
+    <path d="M0,17 L13,17 L13,3.4 C8,3.8 4,3.8 0,3.4Z" fill="#4e2152"/>
+    <path d="M4,-6.4 Q3.46,-0.06 5.4,6" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M4.5,-5.9 Q3.96,0.44 5.9,6.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M8.4,-6.4 Q8.01,-0.1 9.6,6" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M8.9,-5.9 Q8.51,0.4 10.1,6.5" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <rect x="12.2" y="-17" width="2.6" height="34" fill="#d4a73a"/>
+    <line x1="12.2" y1="-17" x2="12.2" y2="17" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="14.8" y1="-17" x2="14.8" y2="17" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="12.98" y1="-17" x2="12.98" y2="17" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <circle cx="13.5" cy="-3" r="0.45" fill="#a5323a"/>
+    <circle cx="13.5" cy="1.5" r="0.45" fill="#a5323a"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s0" fill="none" stroke="#2a1a2e" stroke-width="1.4" stroke-linejoin="round"/>
+  <use href="#s1" fill="#a5323a"/>
+  <g clip-path="url(#c1)">
+    <path d="M43.4,-17 L48,-17 L48,17 L43.4,17Z" fill="#74212a"/>
+    <line x1="43.4" y1="-15" x2="43.4" y2="5.6" stroke="#2a1a2e" stroke-width="0.4" stroke-linecap="round"/>
+    <path d="M35,-4.8 L37,-6 C37.4,-10 39,-15 42,-15.6 L40.4,-13 C39.4,-10.6 39,-8 38.8,-5Z" fill="#c9545c"/>
+    <path d="M36.4,-3.6 L36.4,4.4" fill="none" stroke="#74212a" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M38.6,2 C40,2.6 41.6,2.6 43,2.2" fill="none" stroke="#74212a" stroke-width="0.4" stroke-linecap="round"/>
+    <rect x="39.4" y="-9.4" width="2.8" height="3.4" fill="#d4a73a" rx="0.5"/>
+    <rect x="40.1" y="-8.6" width="1.4" height="1.8" fill="#74212a"/>
+    <line x1="39.6" y1="-9.2" x2="42" y2="-9.2" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <circle cx="41.6" cy="-3.4" r="0.3" fill="#74212a"/>
+    <circle cx="41.6" cy="-1" r="0.3" fill="#74212a"/>
+    <circle cx="41.6" cy="1.4" r="0.3" fill="#74212a"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s1" fill="none" stroke="#2a1a2e" stroke-width="1.4" stroke-linejoin="round"/>
+</svg>

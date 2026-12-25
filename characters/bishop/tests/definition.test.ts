@@ -1,14 +1,15 @@
 // The Bishop's definition and the universal mechanics (docs/universal-mechanics.md), asserted on
 // the data.
+import { loadCharacter } from '@mortal-doctrine/match-view';
 import { parseCharacterDefinition } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { BISHOP } from '../src/index';
 import { GAMEPLAY, moveById, MOVES } from './harness';
 
 describe('the Bishop definition', () => {
-  it('parses as a gameplay-only character definition', () => {
+  it('parses as a character definition and loads with its presentation', () => {
     expect(parseCharacterDefinition(BISHOP).id).toBe('bishop');
-    expect(BISHOP).not.toHaveProperty('presentation');
+    expect(loadCharacter(BISHOP).id).toBe('bishop');
   });
 
   it('parses to an equal value from a JSON round trip', () => {

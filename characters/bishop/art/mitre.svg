@@ -1,0 +1,72 @@
+<!-- Mitre (costume only): a tall pointed cap with a gold band and chevrons, no symbol. +x runs up
+     from the brow (the pivot at the origin) to the tip; image down is the front. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="64" viewBox="0 -16 46 32">
+  <defs>
+    <path id="s0" d="M0,-12.5 L0,13 C6,15.5 14,15.5 20,13 C30,9 38,4 44.5,0.4 C38,-4 30,-9.5 20,-13 C14,-15 6,-15 0,-12.5Z"/>
+    <clipPath id="c0"><use href="#s0"/></clipPath>
+  </defs>
+  <use href="#s0" fill="#fbf5e0"/>
+  <g clip-path="url(#c0)">
+    <path d="M0,-16 L46,-16 L46,0 C36,-5 26,-9 16,-10 C10,-10.5 4,-10 0,-9Z" fill="#efe3c2"/>
+    <path d="M0,-16 L46,-16 L46,-3 C38,-7 30,-11.5 20,-13.6 C14,-14.6 6,-14 0,-12Z" fill="#cdbd93"/>
+    <path d="M8,13.6 C14,13.8 20,12 26,9 L25,7.4 C19,10.4 13,11.8 8,11.6Z" fill="#f7f4ee"/>
+    <path d="M10,-14.6 L16,0 L10,14.6" fill="none" stroke="#9a7420" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10,-14.6 L16,0 L10,14.6" fill="none" stroke="#d4a73a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10.4,-13.1 L15.6,0" fill="none" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M18,-11.3 L24,0 L18,11.3" fill="none" stroke="#9a7420" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18,-11.3 L24,0 L18,11.3" fill="none" stroke="#d4a73a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18.4,-9.8 L23.6,0" fill="none" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M26,-8 L32,0 L26,8" fill="none" stroke="#9a7420" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M26,-8 L32,0 L26,8" fill="none" stroke="#d4a73a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M26.4,-6.5 L31.6,0" fill="none" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <circle cx="11.5" cy="-5.5" r="0.8" fill="#a5323a"/>
+    <circle cx="11.3" cy="-5.7" r="0.25" fill="#c9545c"/>
+    <circle cx="11.5" cy="5.5" r="0.8" fill="#a5323a"/>
+    <circle cx="11.3" cy="5.3" r="0.25" fill="#c9545c"/>
+    <circle cx="19.5" cy="-4.2" r="0.8" fill="#a5323a"/>
+    <circle cx="19.3" cy="-4.4" r="0.25" fill="#c9545c"/>
+    <circle cx="19.5" cy="4.2" r="0.8" fill="#a5323a"/>
+    <circle cx="19.3" cy="4" r="0.25" fill="#c9545c"/>
+    <circle cx="27.3" cy="-2.8" r="0.8" fill="#a5323a"/>
+    <circle cx="27.1" cy="-3" r="0.25" fill="#c9545c"/>
+    <circle cx="27.3" cy="2.8" r="0.8" fill="#a5323a"/>
+    <circle cx="27.1" cy="2.6" r="0.25" fill="#c9545c"/>
+    <path d="M34,-16 L46,-16 L46,16 L34,16Z" fill="#d4a73a"/>
+    <line x1="34" y1="-8" x2="34" y2="8" stroke="#9a7420" stroke-width="0.5" stroke-linecap="round"/>
+    <path d="M36,-2.6 L42,0.2" fill="none" stroke="#f6e08a" stroke-width="0.4" stroke-linecap="round"/>
+    <circle cx="38.4" cy="1.4" r="0.7" fill="#9a7420"/>
+    <rect x="0" y="-16" width="6.5" height="32" fill="#d4a73a"/>
+    <line x1="0" y1="-16" x2="0" y2="16" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="6.5" y1="-16" x2="6.5" y2="16" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="1.95" y1="-16" x2="1.95" y2="16" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M1.8,-11 L3.3,-12.5 L4.8,-11 L3.3,-9.5Z" fill="#a5323a"/>
+    <path d="M2.8,-11 L3.3,-11.5 L3.8,-11 L3.3,-10.5Z" fill="#f6e08a"/>
+    <path d="M1.8,-6.4 L3.3,-7.9 L4.8,-6.4 L3.3,-4.9Z" fill="#6b2f6f"/>
+    <path d="M2.8,-6.4 L3.3,-6.9 L3.8,-6.4 L3.3,-5.9Z" fill="#f6e08a"/>
+    <path d="M1.8,-1.8 L3.3,-3.3 L4.8,-1.8 L3.3,-0.3Z" fill="#a5323a"/>
+    <path d="M2.8,-1.8 L3.3,-2.3 L3.8,-1.8 L3.3,-1.3Z" fill="#f6e08a"/>
+    <path d="M1.8,2.8 L3.3,1.3 L4.8,2.8 L3.3,4.3Z" fill="#6b2f6f"/>
+    <path d="M2.8,2.8 L3.3,2.3 L3.8,2.8 L3.3,3.3Z" fill="#f6e08a"/>
+    <path d="M1.8,7.4 L3.3,5.9 L4.8,7.4 L3.3,8.9Z" fill="#a5323a"/>
+    <path d="M2.8,7.4 L3.3,6.9 L3.8,7.4 L3.3,7.9Z" fill="#f6e08a"/>
+    <path d="M1.8,12 L3.3,10.5 L4.8,12 L3.3,13.5Z" fill="#6b2f6f"/>
+    <path d="M2.8,12 L3.3,11.5 L3.8,12 L3.3,12.5Z" fill="#f6e08a"/>
+    <circle cx="3.3" cy="-13.3" r="0.4" fill="#9a7420"/>
+    <circle cx="3.3" cy="-8.7" r="0.4" fill="#9a7420"/>
+    <circle cx="3.3" cy="-4.1" r="0.4" fill="#9a7420"/>
+    <circle cx="3.3" cy="0.5" r="0.4" fill="#9a7420"/>
+    <circle cx="3.3" cy="5.1" r="0.4" fill="#9a7420"/>
+    <circle cx="3.3" cy="9.7" r="0.4" fill="#9a7420"/>
+    <circle cx="3.3" cy="14.3" r="0.4" fill="#9a7420"/>
+    <line x1="8.4" y1="12.6" x2="9.6" y2="12.2" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="11.6" y1="11.35" x2="12.8" y2="10.95" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="14.8" y1="10.1" x2="16" y2="9.7" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="18" y1="8.85" x2="19.2" y2="8.45" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="21.2" y1="7.6" x2="22.4" y2="7.2" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="24.4" y1="6.35" x2="25.6" y2="5.95" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="27.6" y1="5.1" x2="28.8" y2="4.7" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="30.8" y1="3.85" x2="32" y2="3.45" stroke="#cdbd93" stroke-width="0.3" stroke-linecap="round"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s0" fill="none" stroke="#2a1a2e" stroke-width="1.4" stroke-linejoin="round"/>
+</svg>

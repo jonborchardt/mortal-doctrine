@@ -341,3 +341,45 @@ test('an invalid clip is listed with its definition path', async ({ page }) => {
   await expect(page.getByRole('navigation', { name: 'Labs' })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
+
+// Ticket 0585 (M4.09): the Bishop's full definition in the lab. His robe's plum is the flat
+// fill of his torso, skirt and sleeves (`characters/bishop/art`).
+const BISHOP_ROBE: Rgb = [0x6b, 0x2f, 0x6f];
+
+test('the Bishop loads valid, is drawn, and open-hand steps to its first active frame with its hitbox', async ({
+  page,
+}, testInfo) => {
+  const errors = collectErrors(page);
+  const requests: string[] = [];
+  page.on('request', (sent) => requests.push(new URL(sent.url()).pathname));
+  await openLab(page, `${CHARACTER_LAB}?character=bishop`, 'Character Lab');
+  await expect(page.getByRole('combobox', { name: 'Character' })).toHaveValue('bishop');
+  await expect(readout(page, 'validation')).toHaveText('valid');
+  // His 27 moves, drawn with his own textures.
+  await expect(table(page, 'Moves (frame data)').locator('tbody tr')).toHaveCount(27);
+  await expectPixels(page, BISHOP_ROBE, true);
+  expect(requests).toContain('/content/character-bishop/manifest.json');
+
+  // open-hand is 4 / 2 / 7: no hitbox in its startup, its hitbox on frame 4.
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('open-hand');
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await expect(readout(page, 'frames')).toHaveText('13');
+  await expect(readout(page, 'phase')).toHaveText('startup');
+  await expect(page.getByTestId('character-poses')).toContainText(
+    'startup (frame 0), active (frame 4), recovery (frame 6)',
+  );
+  await expectPixels(page, HITBOX, false);
+  await stepTo(page, 4);
+  await expect(readout(page, 'phase')).toHaveText('active');
+  await expectPixels(page, HITBOX, true);
+  await expectPixels(page, BISHOP_ROBE, true);
+  await expect(page.getByTestId('character-poses').locator('figcaption')).toContainText(
+    'boxes on frame 4: hitbox, hurtbox, pushbox',
+  );
+  await expect(page).toHaveURL(/\?character=bishop&move=open-hand&frame=4$/);
+  await page
+    .getByTestId('character-poses')
+    .screenshot({ path: testInfo.outputPath('character-bishop-open-hand.png') });
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
