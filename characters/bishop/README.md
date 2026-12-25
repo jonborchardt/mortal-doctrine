@@ -6,14 +6,15 @@
 `./testing`: the `Policy` type of `simulation/testing`), `combat` and `commands` (the `Move`,
 `FighterCombatData` and `CommandDefinition` types) and `sim-core` (`InputBit`, in `./testing`):
 public entry points only. Tests also use `camera`, `renderer`, `movement/testing` (the mirror
-helpers), `simulation/testing` (the character test helpers), `replay` and Node `fs` (to read
+helpers), `simulation/testing` (the character test helpers), `replay`, `effects` and `audio`
+(with `audio/testing`'s fake audio context: his effects and cues headless) and Node `fs` (to read
 this README and the assets).
 
 The Bishop, the Christian fighter of M4, as designed in
 [docs/characters/bishop.md](../../docs/characters/bishop.md): his full character definition.
-The **gameplay part** is ticket 0584 (M4.08); the **presentation** (his rig, part art and a
-blocked-in first pass of every clip) is ticket 0585 (M4.09). Move animation (in-betweens,
-polish), effects, sounds and projectile art are M4.10 (#586). The numbers are a first pass
+The **gameplay part** is ticket 0584 (M4.08); the **presentation** is ticket 0585 (M4.09: his
+rig, part art and a blocked-in first pass of every clip) and ticket 0586 (M4.10: the move
+animation, his own effects and sounds, and the coin purse's art). The numbers are a first pass
 inside the design's ranges; final balance comes from playtesting.
 
 **Used by:** the Studio: the Character Lab and the Animation Lab list him, and the Combat
@@ -23,10 +24,10 @@ game app still mounts the mannequin: its character choice is M4.07.
 
 ## API
 
-| Export   | Entry       | Meaning                                                                                                                                                       |
-| -------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BISHOP` | `.`         | The character definition (`id` `bishop`): 27 moves, 12 commands, the `testament` mode, `meter`, the movement parameters, and `presentation` (`rig`, `clips`). |
-| Fixtures | `./testing` | The two scripted game plans and what the playstyle tests share (below). For tests only; `src/index.ts` does not import it. Not an AI opponent (that is M5).   |
+| Export   | Entry       | Meaning                                                                                                                                                                                                    |
+| -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BISHOP` | `.`         | The character definition (`id` `bishop`): 27 moves, 12 commands, the `testament` mode, `meter`, the movement parameters, and `presentation` (`rig`, `clips`, `effects`, `cues`, `mapping`, `projectiles`). |
+| Fixtures | `./testing` | The two scripted game plans and what the playstyle tests share (below). For tests only; `src/index.ts` does not import it. Not an AI opponent (that is M5).                                                |
 
 `parseCharacterDefinition(BISHOP)` (`@mortal-doctrine/simulation`) gives the `gameplay` part
 `createInitialState` options are built from. `loadCharacter(BISHOP)`
@@ -51,13 +52,14 @@ to `match-end`) and `coreMoves(report)` (the moves that make up 80% of a report'
 
 Plain data in `src/`, one file per part:
 
-| File              | Export     | Holds                                                                                            |
-| ----------------- | ---------- | ------------------------------------------------------------------------------------------------ |
-| `src/commands.ts` | `COMMANDS` | The 12 commands of bishop.md's "Move list".                                                      |
-| `src/moves.ts`    | `COMBAT`   | The combat data: the 27 moves in priority order, `meter`, the `testament` mode, the hurtboxes.   |
-| `src/rig.ts`      | `RIG`      | The rig: bones, slots, attachments and anchors ([Rig and art](#rig-and-art)).                    |
-| `src/clips.ts`    | `CLIPS`    | The clip table: a clip per move and throw, the stun, neutral and match clips ([Clips](#clips)).  |
-| `src/index.ts`    | `BISHOP`   | The definition: the parts and the movement parameters (the mannequin's values, as a first pass). |
+| File                  | Export         | Holds                                                                                               |
+| --------------------- | -------------- | --------------------------------------------------------------------------------------------------- |
+| `src/commands.ts`     | `COMMANDS`     | The 12 commands of bishop.md's "Move list".                                                         |
+| `src/moves.ts`        | `COMBAT`       | The combat data: the 27 moves in priority order, `meter`, the `testament` mode, the hurtboxes.      |
+| `src/rig.ts`          | `RIG`          | The rig: bones, slots, attachments and anchors ([Rig and art](#rig-and-art)).                       |
+| `src/clips.ts`        | `CLIPS`        | The clip table: a clip per move and throw, the stun, neutral and match clips ([Clips](#clips)).     |
+| `src/presentation.ts` | `PRESENTATION` | His effects, cues, their mapping and the purse texture ([Effects and sounds](#effects-and-sounds)). |
+| `src/index.ts`        | `BISHOP`       | The definition: the parts and the movement parameters (the mannequin's values, as a first pass).    |
 
 - **Testament (A4).** One untimed mode, `testament`, values `new` (the default) and `old`.
   `turn-old` and `turn-new` (15 frames, no hitbox, no guard) switch it with one `enter` at
@@ -215,34 +217,57 @@ right arm and the box at his belt; Old Testament clips put the pole in his left 
 in his right. `pole-held` slides through the hand (the clips move its bone along the pole), so
 the same texture is a planted staff, a level jab and a raised swing.
 
-Art: `art/` holds `parts.json` and 15 SVG sources (about 790 shapes; with the sources that draw
-two parts, about 1,000 on the figure), rasterized into the 19 textures of `assets/` with
+Art: `art/` holds `parts.json` and 16 SVG sources (15 for the figure: about 790 shapes; with the
+sources that draw two parts, about 1,000 on the figure; and the purse), rasterized into the 20
+textures of `assets/` with
 `node scripts/content-art.ts characters/bishop`
 ([Content art](../../docs/development.md#content-art)). Each source says in a comment where its
 pivot and its bone's +x are. The trim is abstract (diamonds, chevrons, zigzag bands): no cross,
 no figure, no lettering; the banner shows a thermometer chart that is nearly empty. The coin
-purse has no art yet: it is drawn as the engine's fallback disc (M4.10).
+purse of `collection` (`art/coin-purse.svg`, M4.10) is a plain russet leather bag tied at the
+neck, two plain gold coins at its mouth: no symbol, lettering or figure. It is the projectile's
+texture `coin-purse` in `assets/manifest.json` (20 textures: the rig's 19 and the purse), drawn
+centred on the purse's hitbox and as wide as it.
 
 ## Clips
 
-`src/clips.ts`, a blocked-in first pass: key poses joined by straight interpolation. A pose is
-written in world angles (0 forward, 90 up); `clip` turns it into the rig's local rotations and
-bakes two channels a frame at a time: the hips' height, so the lowest body part is on the ground
-line on every frame of a grounded clip, and the skirt's length, so its hem stays above the feet.
+`src/clips.ts`: blocked in by M4.09, the move clips animated by M4.10. A pose is written in
+world angles (0 forward, 90 up); `clip` turns it into the rig's local rotations and bakes two
+channels a frame at a time: the hips' height, so the lowest body part is on the ground line on
+every frame of a grounded clip, and the skirt's length, so its hem stays above the feet. No
+inverse kinematics and no mesh deformation: the character definition carries no constraints or
+meshes (match-view README, Character definition), so the poses are forward angles only.
 
 - **Key frames.** A move's clip is as long as its move and holds a key pose on the key frames
   of its data, 0-based as `movePhase` counts them: frame 0 (startup), frame `startup` (first
   active) and frame `startup + active` (first recovery). `air-knee` has no recovery, so it has
-  two. 80 key poses in all. The startup pose is held until three frames before the strike, the
-  active pose through the active frames. A multi-hit move (`chain-swing`, `final-appeal`) has no
-  pose for its later hits yet (M4.10).
+  two. 80 key poses in all. A multi-hit move also has a pose of its own on the first frame of
+  each later hit group (`chain-swing`: 18 and 22; `final-appeal`: 10, 15 and 20).
+- **In-betweens** (`move` in `src/clips.ts`, the same rule for every move): the anticipation, a
+  wind-up drawn 15% further back from what comes next and reached a third of the startup before
+  the strike (four frames before a second startup pose); a breakdown a frame before the strike,
+  70% of the way there, so the strike snaps in; the follow-through, the last strike carried 10%
+  on by the last active frame; and the recovery settled 75% toward the stance halfway through,
+  fast first. No startup is one held pose. Where a pose of the rule needs its own value, the move
+  gives it: the shared reach of `collection` and `chain-swing` (`REACH_DEEP`, below), and
+  `leg-sweep`'s cope, lifted so its follow-through stays off the floor.
+- **Testament.** The 20 moves with a `requires` show it on every frame: the 8 New moves the pole
+  in the crook of his right arm, the box at his belt and the smug `head`; the 10 Old moves the
+  pole in his left hand, the box on its chain in his right and `head-stern`, except that
+  `collection` keeps the box at the belt (he throws the purse) and `chain-swing` draws it out on
+  frame 8. `turn-old` changes to the stern face on frame 7 with the pole planted in his hands from
+  frame 0; `turn-new` tucks the pole into his arm from frame 0 and smiles again on frame 7.
 - **Other clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
   `walk`), `crouch`, `air`, `landing`, hitstun and blockstun (standing, crouching), `airStun`,
   `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
   `intro`, `win`, `timeOutLoss` and `ko`.
-- **Known limit.** The clip table has one set of neutral and stun clips, so they always show the
-  New Testament (pole in the crook of his arm, box at his belt), and an Old Testament move ends
-  in the Old stance and then pops back. Showing the Testament in neutral is #599.
+- **Known limit.** A clip is chosen by move id or by movement, never by the Testament, so two
+  things always show the New Testament (pole in the crook of his arm, box at his belt, the smug
+  face): the neutral, movement and stun clips, and the seven moves that work in both Testaments
+  (`air-knee`, `air-kick`, `air-stomp`, `throw`, `back-throw`, `guard-cancel`,
+  `guard-cancel-low`, with the two throw sequences). An Old Testament move ends in the Old stance
+  and then pops back. Showing the Testament there is #599.
+- **Non-move clips** are M4.09's: review found no defect in them, so none was changed.
 
 ### Authoring notes: startups
 
@@ -251,7 +276,7 @@ recorded here or it is a defect. The design allows one.
 
 | Move               | Startup pose (frame 0)                                           | Strikes with                  | Shared startup     |
 | ------------------ | ---------------------------------------------------------------- | ----------------------------- | ------------------ |
-| `open-hand`        | Left palm cocked at the shoulder                                 | Left palm                     | none               |
+| `open-hand`        | Left palm cocked up beside the ear                               | Left palm                     | none               |
 | `knuckle-rap`      | Crouched, left fist drawn back to the hip                        | Left knuckles                 | none               |
 | `usher`            | Left forearm raised across the chest, leaning back               | Left forearm                  | none               |
 | `shin-kick`        | Crouched, left knee lifted                                       | Left foot                     | none               |
@@ -281,7 +306,8 @@ recorded here or it is a defect. The design allows one.
 
 **The one deliberate look-alike** (bishop.md, "Deliberate look-alike startup"): `collection` and
 `chain-swing` show the same pose, the reach back to the belt with the box still hanging there,
-for their first 8 frames (move frames 0 to 7; `REACH_BACK` in `src/clips.ts`). From frame 8 they
+for their first 8 frames (move frames 0 to 7: `REACH_BACK` on frame 0, deepening to `REACH_DEEP`
+on frame 7, in `src/clips.ts`; `tests/presentation.test.ts` holds them identical). From frame 8 they
 part: `collection` cocks the arm high behind the head for the throw, `chain-swing` draws the box
 out behind him on its chain. Reason, from the design: the answer to the purse is a jump and the
 answer to the swing is a guard, so jumping at the shared wind-up is a read. Both still have 8 or
@@ -297,6 +323,15 @@ New normal (upright). The three air moves start from the same airborne
 stance and differ in their legs on frame 0; the guard cancels start from the guard, standing
 and crouching.
 
+**Review report (M4.10).** From the key-pose screenshots and frame strips of the final clips
+(Review evidence, below): `open-hand` and `usher` could not be told apart on frame 0 (the left
+hand at the chest in both), so `open-hand`'s startup now cocks the palm up beside the ear.
+Still hard to tell apart at game scale after that: `air-knee` and `air-kick` (both airborne with
+the left knee up; the kick's thigh is level, the knee's lower), and `knuckle-rap`, `shin-kick` and
+`leg-sweep` from above the waist (all three crouched; they differ in the left fist and the left
+leg). `tests/presentation.test.ts` holds every frame-0 pose different from every other but for
+the one deliberate look-alike; whether an opponent reads them in play is a playtesting call.
+
 **Striking surfaces.** No key pose strikes with the mitre, the cope or the robe: the unarmed
 strikes lead with the left hand, forearm, shoulder, knee, leg or foot, and the Old Testament
 with the appeal pole or the collection box, as the table says.
@@ -310,7 +345,47 @@ previewed whatever the Testament. The stand, deep-crouch and knee-raise poses ar
 Animation Lab: `/labs/animation?rig=character-bishop&clip=idle&frame=0`, `clip=crouch` and
 `clip=moves.air-knee&frame=5`. Beside the mannequin at game scale: the Combat Sandbox,
 "P1 The Bishop". `e2e/studio-character.spec.ts` (a move's key poses and boxes) and
-`e2e/studio-sandbox.spec.ts` (him against the mannequin) save a screenshot to their test output.
+`e2e/studio-sandbox.spec.ts` (him against the mannequin, his switch and his purse in flight,
+drawn with its texture) save a screenshot to their test output.
+
+The M4.10 evidence (ticket 0586's job artifacts) was made with Playwright against the Studio dev
+server (`pnpm --filter @mortal-doctrine/studio exec vite --port <free port> --strictPort`), and
+can be made again the same way:
+
+- **Per move:** the Character Lab's key poses side by side, from
+  `/labs/character?character=bishop&move=<move>&frame=0`, and a frame strip of every move frame:
+  from that URL, press Step once per frame and capture the stepped pose (the right quarter of the
+  canvas, with its boxes), numbered and bordered by phase.
+- **A played round:** `/labs/sandbox`, "P1 The Bishop" and "P2 The Bishop", Pause, Reset, then
+  Step with the keys held: both walk in (D and Numpad 4, 50 ticks), P1 `open-hand` (U), P2
+  `usher` (2), P1 `turn-old` (J), `pole-jab` (U), `banner-swing` (I), P2 `glad-hand` (3), P1
+  `collection` (S, S+D, D, D+U) and `turn-new` (J); the canvas every second tick.
+- **The Testament:** the same run's canvas on `open-hand`'s first active frame (New), on
+  `pole-jab`'s and with the purse in flight (Old), and on move frame 7 of `turn-old` and of
+  `turn-new` (mid-switch).
+
+## Effects and sounds
+
+`src/presentation.ts` (M4.10, the format of M4.05): his own effects (ids `bishop/<name>`) and
+cues (on the audio package's `TONES`) and what each event of his maps to. Everything else uses
+the match's core defaults (a block, the start of a normal, a command).
+
+| Event                                   | Effect                                    | Cue                                    |
+| --------------------------------------- | ----------------------------------------- | -------------------------------------- |
+| Any hit of his (`events.hit`)           | `bishop/hit-glint`: a gold glint          | `bishop/hit`: a thump or a clack       |
+| `turn-old` start                        | `bishop/turn-old`: a lilac flash at chest | `bishop/turn-old`: a low boom          |
+| `turn-new` start                        | `bishop/turn-new`: a cream flash at chest | `bishop/turn-new`: a bell              |
+| `collection`: the purse leaves the hand | `bishop/purse-toss`: a small gold flash   | `bishop/jingle`: a high tone           |
+| `collection`: the purse hits            | `bishop/coin-burst`: gold coins           | `bishop/coins`: a high tone or a clack |
+| `chain-swing` hit                       | `bishop/chain-clank`: grey steel sparks   | `bishop/clank`: a clack                |
+| `outreach` hit, `box-drop` hit          | `bishop/heavy-thud`: a cream burst        | `bishop/thud`: a low thud              |
+| `finger-wag` start                      | `bishop/wag-flash`: at the raised hand    | `bishop/tut`: a mid tone (voice bus)   |
+| `final-appeal` start                    | `bishop/appeal-flash`: a big gold flash   | `bishop/appeal`: a long sting          |
+| `final-appeal` hit                      | `bishop/appeal-burst`: a big gold burst   | his hit cue                            |
+
+The tones are a small set, so some events share one (the purse's jingle and coins). The effects
+keep off the purse's russet, which the sandbox e2e test counts. `projectiles: { collection:
+'coin-purse' }` names the purse's texture.
 
 ## Combat Sandbox
 
@@ -331,8 +406,18 @@ cannot block in the air there either. His controls are listed under the lab's bi
 - `tests/presentation.test.ts`: `loadCharacter` accepts the definition, also from JSON, with no
   clip gap (27 moves, 2 throw sequences, 4 match clips); every move's clip has a key pose on
   each key frame of its data, read from `startup`, `active` and `recovery` alone (80 in all), and
-  consecutive key poses differ; the manifest has exactly the rig's 19 attachments and every file
-  exists.
+  consecutive key poses differ; each clip is as long as its move, a multi-hit move has a key on
+  the first frame of every hit group, every clip has more keys than key poses and no startup
+  holds one pose for more than half its frames; the frame-0 poses are pairwise different but for
+  `collection` and `chain-swing`, identical on frames 0 to 7 and different from frame 8; his
+  effects, cues, mapping and purse texture load with `bishop/` ids; the manifest has exactly the
+  rig's 19 attachments and the purse, and every file exists.
+- `tests/attachments.test.ts`: on every frame of every move clip, exactly one pole slot and one
+  box slot, and the props and face of the move's Testament (the two switches changing over).
+- `tests/effects.test.ts`: a headless Bishop-against-Bishop run through `matchEffects`,
+  `toneAudio` (fake audio context) and `createPresenter`: his `turn-old` start, purse spawn,
+  purse hit and a `pole-jab` hit each spawn his effect and play his cue once; presenting a frame
+  again adds none; the recording played back with `@mortal-doctrine/replay` gives the same.
 - `tests/grounded.test.ts`: on every frame of every grounded clip the lowest drawn point is on
   the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
 - `tests/headroom.test.ts`: under the production camera the mitre and the pole stay below the

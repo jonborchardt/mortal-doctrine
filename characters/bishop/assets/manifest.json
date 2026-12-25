@@ -19,6 +19,7 @@
     "appeal-pole": "textures/appeal-pole@2x.png",
     "appeal-pole-crook": "textures/appeal-pole-crook@2x.png",
     "collection-box": "textures/collection-box@2x.png",
-    "collection-box-belt": "textures/collection-box-belt@2x.png"
+    "collection-box-belt": "textures/collection-box-belt@2x.png",
+    "coin-purse": "textures/coin-purse@2x.png"
   }
 }
