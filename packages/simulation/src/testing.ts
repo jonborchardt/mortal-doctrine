@@ -107,3 +107,38 @@ export function runFrames(
   }
   return { state, events };
 }
+
+export {
+  compareFrameDataTable,
+  cells,
+  frameDataTable,
+  HEADER,
+  measure,
+  measureAll,
+  measuringRun,
+  type Defence,
+  type FrameData,
+  type FrameDataComparison,
+  type FrameDataOptions,
+} from './testing-frame-data';
+export {
+  coreMoves,
+  from,
+  guardFrom,
+  hold,
+  idle,
+  mirrorCombat,
+  mirrorOf,
+  play,
+  playMatch,
+  route,
+  run,
+  scripted,
+  sorted,
+  starts,
+  type Frames,
+  type MatchRun,
+  type Policy,
+  type RouteOptions,
+  type Run,
+} from './testing-play';

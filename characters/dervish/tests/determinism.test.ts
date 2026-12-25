@@ -1,7 +1,7 @@
 // One long scripted match (default rules) in which the Dervish starts every one of his 26 moves:
 // two runs give the same hashes, a restore in the middle of a move continues identically, the
 // recording plays back without a desync, and the mirrored match (sides swapped) mirrors exactly.
-import { mirrorEvent, mirrorFighter, mirrorFrame } from '@mortal-doctrine/movement/testing';
+import { mirrorFighter, mirrorFrame } from '@mortal-doctrine/movement/testing';
 import {
   createReplayPlayer,
   createReplayRecorder,
@@ -16,9 +16,9 @@ import {
   deserializeState,
   serializeState,
   step,
-  type SimulationEvent,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
+import { mirrorCombat, mirrorOf, play, sorted } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 import {
   A1,
@@ -134,65 +134,14 @@ function direct(): FrameInputs[] {
   return inputs;
 }
 
-interface Tick {
-  readonly state: SimulationState;
-  readonly events: readonly SimulationEvent[];
-}
-
-function play(inputs: readonly FrameInputs[], from = createInitialState(MATCH)): Tick[] {
-  let state = from;
-  return inputs.slice(state.frame).map((frame) => {
-    const result = step(state, frame);
-    state = result.state;
-    return result;
-  });
-}
-
-const swap = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);
-const swapWinner = (winner: 0 | 1 | null) => (winner === null ? null : swap(winner));
-
-/** `event` as the mirrored match emits it: players swapped, sides and x mirrored. */
-function mirrorOf(event: SimulationEvent, width: number): SimulationEvent {
-  switch (event.type) {
-    case 'hit':
-    case 'block':
-      return {
-        ...event,
-        attacker: swap(event.attacker),
-        defender: swap(event.defender),
-        contact: { x: width - event.contact.x, y: event.contact.y },
-      };
-    case 'combo':
-    case 'combo-end':
-    case 'throw':
-      return { ...event, attacker: swap(event.attacker), defender: swap(event.defender) };
-    case 'round-end':
-    case 'match-end':
-      return { ...event, winner: swapWinner(event.winner) };
-    case 'round-start':
-    case 'fight':
-    case 'time-up':
-      return event;
-    default:
-      return { ...mirrorEvent(event), player: swap(event.player) };
-  }
-}
-
-/** A fighter's combat entry without its data (the same on both sides). */
-const withoutData = (fighter: SimulationState['combat'][number]) => ({ ...fighter, data: null });
-
-/** A tick's events in a canonical order: same-tick events of the two players may swap order. */
-const sorted = (events: readonly SimulationEvent[]) =>
-  events.map((event) => JSON.stringify(Object.fromEntries(Object.entries(event).sort()))).sort();
-
 // A few passes over a match of some thousand ticks, with serializing and deep comparisons.
 describe('one long scripted match', { timeout: 120_000 }, () => {
   const inputs = direct();
-  const ticks = play(inputs);
+  const ticks = play(inputs, createInitialState(MATCH));
   const events = ticks.flatMap((tick) => tick.events);
   const last = ticks.at(-1)?.state ?? createInitialState(MATCH);
   /** The state after every 25th tick, and the last. */
-  const sampled = (run: readonly Tick[]) =>
+  const sampled = (run: readonly { readonly state: SimulationState }[]) =>
     run
       .filter(({ state }) => state.frame % 25 === 0 || state.frame === inputs.length)
       .map(({ state }) => hashState(state));
@@ -215,7 +164,7 @@ describe('one long scripted match', { timeout: 120_000 }, () => {
 
   it('gives identical hashes when it is run again', () => {
     expect(inputs).toEqual(direct());
-    expect(sampled(play(inputs))).toEqual(hashes);
+    expect(sampled(play(inputs, createInitialState(MATCH)))).toEqual(hashes);
   });
 
   it('continues identically from a state restored in the middle of a move', () => {
@@ -259,6 +208,7 @@ describe('one long scripted match', { timeout: 120_000 }, () => {
     expect(initial.fighters).toEqual([mirrorFighter(f1, width), mirrorFighter(f0, width)]);
     const mirror = play(
       inputs.map(([one, two]): FrameInputs => [mirrorFrame(two), mirrorFrame(one)]),
+      createInitialState(MATCH),
     );
     ticks.forEach(({ state, events: original }, tick) => {
       const [p0, p1] = state.fighters;
@@ -268,10 +218,10 @@ describe('one long scripted match', { timeout: 120_000 }, () => {
         mirrorFighter(p1, width),
         mirrorFighter(p0, width),
       ]);
-      expect(other?.state.combat.map(withoutData), `combat after tick ${tick}`).toEqual([
-        withoutData(c1),
-        withoutData(c0),
-      ]);
+      expect(
+        other?.state.combat.map((fighter) => ({ ...fighter, data: null })),
+        `combat after tick ${tick}`,
+      ).toEqual([mirrorCombat(c1, width), mirrorCombat(c0, width)]);
       expect(sorted(other?.events ?? []), `events of tick ${tick}`).toEqual(
         sorted(original.map((event) => mirrorOf(event, width))),
       );
