@@ -1,10 +1,11 @@
 /// <reference types="node" />
 // The Bishop's full definition through public entry points: it loads (also from JSON), its clip
 // table covers every move, throw and match clip, every move's clip holds a key pose on each key
-// frame of the move's data, and the package's manifest covers the rig. Node only here, to read
-// the package's own assets.
+// frame of the move's data and on each hit, is animated between them, and starts in a pose of its
+// own; his own effects, cues and purse art load, and the package's manifest covers the rig and
+// the purse. Node only here, to read the package's own assets.
 import { existsSync, readFileSync } from 'node:fs';
-import { sample } from '@mortal-doctrine/animation';
+import { sample, type Clip } from '@mortal-doctrine/animation';
 import { moveFrames, movePhase, type Move } from '@mortal-doctrine/combat';
 import { checkCharacterTextures, clipCoverage, loadCharacter } from '@mortal-doctrine/match-view';
 import { parseTextureManifest } from '@mortal-doctrine/renderer';
@@ -101,16 +102,91 @@ describe('the Bishop key poses', () => {
   });
 });
 
+/** The first frame of each hit group of `move`, in order, from its hitboxes alone. */
+function hitFrames({ hitboxes }: Move) {
+  const first = new Map<number, number>();
+  for (const { from, boxes } of hitboxes) {
+    for (const { group } of boxes) first.set(group, Math.min(first.get(group) ?? from, from));
+  }
+  return [...first.values()].sort((a, b) => a - b);
+}
+
+/** The frames of `clip` that hold a key of the torso's rotation: every key pose turns it. */
+const keyed = (clip: Clip) => (clip.bones.torso?.rotation ?? []).map(({ frame }) => frame);
+
+describe('the Bishop move animation', () => {
+  const clipOf = (id: string) => {
+    const clip = LOADED.clips.moves.get(id);
+    if (!clip) throw new Error(`no clip for ${id}`);
+    return clip;
+  };
+
+  it.each(MOVES.map((move) => [move.id, move] as const))(
+    'is as long as its move, with keys on its key frames and the first frame of each hit: %s',
+    (id, move) => {
+      const clip = clipOf(id);
+      expect(clip.duration, id).toBe(moveFrames(move));
+      const frames = keyed(clip);
+      for (const { frame } of keyFrames(move)) expect(frames, `${id} ${frame}`).toContain(frame);
+      const hits = hitFrames(move);
+      if (hits.length > 1) for (const frame of hits) expect(frames, `${id} hit`).toContain(frame);
+    },
+  );
+
+  it('has two multi-hit moves, with five hit groups between them', () => {
+    const multi = MOVES.filter((move) => hitFrames(move).length > 1);
+    expect(multi.map(({ id }) => id).sort()).toEqual(['chain-swing', 'final-appeal']);
+    expect(multi.map(hitFrames)).toEqual(expect.arrayContaining([[18, 22], [10, 15, 20]]));
+  });
+
+  it.each(MOVES.map((move) => [move.id, move] as const))(
+    'has in-betweens and a startup that is not one held pose: %s',
+    (id, move) => {
+      const clip = clipOf(id);
+      expect(keyed(clip).length, id).toBeGreaterThan(keyFrames(move).length);
+      const poses = Array.from({ length: move.startup + 1 }, (_, frame) =>
+        JSON.stringify(sample(clip, frame)),
+      );
+      let longest = 1;
+      let run = 1;
+      for (let frame = 1; frame < poses.length; frame++) {
+        run = poses[frame] === poses[frame - 1] ? run + 1 : 1;
+        longest = Math.max(longest, run);
+      }
+      expect(longest, `${id}: longest held run`).toBeLessThanOrEqual(Math.ceil(move.startup / 2));
+    },
+  );
+
+  it('starts every move in a pose of its own, but for the one deliberate look-alike', () => {
+    const firstPose = (id: string, frame = 0) => JSON.stringify(sample(clipOf(id), frame));
+    const LOOK_ALIKE = ['collection', 'chain-swing'];
+    for (const [index, a] of MOVES.entries()) {
+      for (const b of MOVES.slice(index + 1)) {
+        if (LOOK_ALIKE.includes(a.id) && LOOK_ALIKE.includes(b.id)) continue;
+        expect(firstPose(a.id), `${a.id} / ${b.id}`).not.toBe(firstPose(b.id));
+      }
+    }
+    for (let frame = 0; frame <= 7; frame++) {
+      expect(firstPose('collection', frame), `frame ${frame}`).toBe(firstPose('chain-swing', frame));
+    }
+    for (let frame = 8; frame <= 16; frame++) {
+      expect(firstPose('collection', frame), `frame ${frame}`).not.toBe(
+        firstPose('chain-swing', frame),
+      );
+    }
+  });
+});
+
 describe('the Bishop assets', () => {
   const textures = parseTextureManifest(
     JSON.parse(readFileSync(manifestUrl, 'utf8')),
     manifestUrl.href,
   );
 
-  it('has exactly one texture per rig attachment', () => {
+  it('has exactly one texture per rig attachment, and the purse', () => {
     const attachments = LOADED.rig.attachments.map(({ id }) => id);
     expect(attachments).toHaveLength(19);
-    expect(Object.keys(textures).sort()).toEqual([...new Set(attachments)].sort());
+    expect(Object.keys(textures).sort()).toEqual([...new Set(attachments), 'coin-purse'].sort());
     expect(() => checkCharacterTextures(LOADED, textures)).not.toThrow();
   });
 
@@ -121,7 +197,24 @@ describe('the Bishop assets', () => {
     }
   });
 
-  it('has no projectile art yet: the coin purse is drawn as the fallback disc (M4.10)', () => {
-    expect(LOADED.presentation.projectiles).toEqual({});
+  it('draws the coin purse with its own texture, keyed without a prefix', () => {
+    const { projectiles } = LOADED.presentation;
+    expect(projectiles).toEqual({ collection: 'coin-purse' });
+    expect(Object.hasOwn(textures, 'coin-purse')).toBe(true);
+  });
+});
+
+describe('the Bishop presentation data', () => {
+  it('loads with his own effects, cues, mapping and purse texture, also from JSON', () => {
+    const fromJson = loadCharacter(JSON.parse(JSON.stringify(BISHOP)));
+    for (const { presentation } of [LOADED, fromJson]) {
+      expect(presentation.effects.length).toBeGreaterThan(0);
+      expect(presentation.cues.length).toBeGreaterThan(0);
+      expect(Object.keys(presentation.mapping.moves).length).toBeGreaterThan(0);
+      expect(presentation.projectiles.collection).toBe('coin-purse');
+      for (const { id } of [...presentation.effects, ...presentation.cues]) {
+        expect(id.startsWith('bishop/'), id).toBe(true);
+      }
+    }
   });
 });

@@ -445,9 +445,15 @@ importers:
         specifier: workspace:*
         version: link:../../packages/simulation
     devDependencies:
+      '@mortal-doctrine/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@mortal-doctrine/camera':
         specifier: workspace:*
         version: link:../../packages/camera
+      '@mortal-doctrine/effects':
+        specifier: workspace:*
+        version: link:../../packages/effects
       '@mortal-doctrine/movement':
         specifier: workspace:*
         version: link:../../packages/movement

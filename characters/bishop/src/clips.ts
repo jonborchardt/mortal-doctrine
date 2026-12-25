@@ -262,46 +262,112 @@ const LEGS_OVER_SKIRT = [
   ...SLOT_ORDER.slice(SLOT_ORDER.indexOf('torso')),
 ];
 
+/**
+ * The pose `t` of the way from `a` to `b`, every value on its own; `t` below 0 or above 1 carries
+ * on past either end. The hand stays on the pole: `grip` is kept inside its length.
+ */
+function mix(a: Pose, b: Pose, t: number): Pose {
+  const at = (from: number, to: number) => round(from + (to - from) * t);
+  const limb = (from: Limb, to: Limb): Limb => [at(from[0], to[0]), at(from[1], to[1])];
+  return {
+    x: at(a.x, b.x),
+    lift: at(a.lift, b.lift),
+    hips: at(a.hips, b.hips),
+    spine: at(a.spine, b.spine),
+    nod: at(a.nod, b.nod),
+    tilt: at(a.tilt, b.tilt),
+    cope: at(a.cope, b.cope),
+    skirt: at(a.skirt, b.skirt),
+    armL: limb(a.armL, b.armL),
+    armR: limb(a.armR, b.armR),
+    legL: limb(a.legL, b.legL),
+    legR: limb(a.legR, b.legR),
+    pole: at(a.pole, b.pole),
+    grip: Math.min(LENGTHS.pole - 20, Math.max(20, at(a.grip, b.grip))),
+    crook: at(a.crook, b.crook),
+    chain: at(a.chain, b.chain),
+    belt: at(a.belt, b.belt),
+  };
+}
+
+/** How far the wind-up draws back past the startup pose, away from the strike. */
+const ANTICIPATION = 0.15;
+/** How far the breakdown, a frame before the strike, is on the way to it: most of it. */
+const BREAKDOWN = 0.7;
+/** How far the strike carries on past its pose by the last active frame. */
+const FOLLOW_THROUGH = 0.1;
+/** How far the recovery has settled toward the stance halfway through: most of it. */
+const SETTLE = 0.75;
+
 /** A move's key poses. `mid` is a second startup pose, for a startup that changes on the way. */
 interface MovePoses {
-  /** Frame 0: the anticipation, held for most of the startup. */
+  /** Frame 0: the startup pose. */
   readonly startup: Pose;
+  /**
+   * The end of the wind-up, a third of the startup before the strike (four frames before `mid`).
+   * By default the startup pose drawn a little further back, away from what comes next.
+   */
+  readonly windup?: Pose;
   readonly mid?: readonly [frame: number, pose: Pose];
-  /** The first active frame, held through the active frames. */
+  /** The first active frame. */
   readonly active: Pose;
+  /** A multi-hit move's later hits: a pose on the first frame of each later hit group. */
+  readonly hits?: readonly Pose[];
   /** The first recovery frame. Unused by a move with no recovery. */
   readonly recovery: Pose;
   /** The stance the move ends in. */
   readonly end: Pose;
 }
 
+/** The first frame of each hit group of `data`, in order. */
+function hitFrames(data: (typeof COMBAT.moves)[number]): number[] {
+  const first = new Map<number, number>();
+  for (const { from, boxes } of data.hitboxes) {
+    for (const { group } of boxes) first.set(group, Math.min(first.get(group) ?? from, from));
+  }
+  return [...first.values()].sort((a, b) => a - b);
+}
+
 /**
- * The clip of move `id`, as long as the move: `startup` on frame 0, `active` on the first active
- * frame and `recovery` on the first recovery frame, read from the move's data. The startup pose
- * is held until three frames before the strike (four before a `mid` pose), the active pose
- * through the active frames; a move with no recovery ends on its active pose.
+ * The clip of move `id`, as long as the move, its key poses on the key frames of its data:
+ * `startup` on frame 0, `active` on the first active frame, each of `hits` on the first frame of
+ * its hit group and `recovery` on the first recovery frame. Between them, in-betweens: the
+ * anticipation (the wind-up, through `mid` when there is one), a breakdown a frame before the
+ * strike, so the strike snaps in; the follow-through, the last strike carried on to the last
+ * active frame; and the recovery settling into the stance, fast first. A move with no recovery
+ * ends on its active pose.
  */
 function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   const data = COMBAT.moves.find((entry) => entry.id === id);
   if (!data) throw new Error(`No move "${id}"`);
   const { startup, active, recovery } = data;
-  const keys: [number, Pose][] = [[0, poses.startup]];
-  let held = poses.startup;
-  let from = 0;
-  if (poses.mid) {
-    const [frame, mid] = poses.mid;
-    if (frame - 4 > 0) keys.push([frame - 4, held]);
-    keys.push([frame, mid]);
-    held = mid;
-    from = frame;
-  }
-  if (startup - 3 > from) keys.push([startup - 3, held]);
-  keys.push([startup, poses.active]);
-  if (active > 1) keys.push([startup + active - 1, poses.active]);
   const total = startup + active + recovery;
-  if (recovery > 0) keys.push([startup + active, poses.recovery], [total, poses.end]);
-  else keys.push([total, poses.active]);
-  return clip(id, total, keys, options);
+  const later = hitFrames(data).slice(1);
+  if (later.length !== (poses.hits?.length ?? 0)) {
+    throw new Error(`Move "${id}" has ${later.length} later hits`);
+  }
+  const keys: [number, Pose][] = [[0, poses.startup]];
+  const [midFrame, mid] = poses.mid ?? [];
+  const windup = poses.windup ?? mix(poses.startup, mid ?? poses.active, -ANTICIPATION);
+  keys.push([midFrame === undefined ? startup - Math.ceil(startup / 3) : midFrame - 4, windup]);
+  if (midFrame !== undefined && mid) keys.push([midFrame, mid]);
+  const [drawn, back] = keys.at(-1)!;
+  if (startup - 1 > drawn) keys.push([startup - 1, mix(back, poses.active, BREAKDOWN)]);
+  keys.push([startup, poses.active]);
+  let from = back;
+  let strike = poses.active;
+  (poses.hits ?? []).forEach((hit, index) => {
+    keys.push([later[index]!, hit]);
+    from = strike;
+    strike = hit;
+  });
+  const last = startup + active - 1;
+  if (last > keys.at(-1)![0]) keys.push([last, mix(from, strike, 1 + FOLLOW_THROUGH)]);
+  if (recovery === 0) return clip(id, total, [...keys, [total, strike]], options);
+  keys.push([startup + active, poses.recovery]);
+  const settled = startup + active + Math.ceil(recovery / 2);
+  if (settled < total) keys.push([settled, mix(poses.recovery, poses.end, SETTLE)]);
+  return clip(id, total, [...keys, [total, poses.end]], options);
 }
 
 // New Testament: unarmed strikes with the left hand, the near one. The right hand wears the
@@ -364,6 +430,7 @@ const NEW_MOVES: Record<string, ClipData> = {
         hips: 100,
         spine: 80,
         nod: 5,
+        cope: -125,
         legL: [-12, -12],
         legR: [15, -125],
         armL: [-110, -80],
@@ -442,6 +509,8 @@ const NEW_MOVES: Record<string, ClipData> = {
 /** The reach back to the belt that `collection` and `chain-swing` share: the one deliberate
  *  look-alike startup of the design. */
 const REACH_BACK: Pose = pose(STAND_OLD, { spine: 95, nod: -6, armR: [-110, -130] });
+/** The end of that reach, on frame 7: the hand at the belt, the shoulder turned away. */
+const REACH_DEEP: Pose = pose(STAND_OLD, { x: -2, spine: 98, nod: -9, armR: [-125, -150] });
 const BELT_REACH: Attachments = {
   ...OLD,
   'box-held': show(null),
@@ -556,6 +625,7 @@ const OLD_MOVES: Record<string, ClipData> = {
     'collection',
     {
       startup: REACH_BACK,
+      windup: REACH_DEEP,
       mid: [11, pose(STAND_OLD, { spine: 97, armR: [150, 70] })],
       active: pose(STAND_OLD, { x: 5, spine: 80, armR: [-40, -20] }),
       recovery: pose(STAND_OLD, { x: 4, spine: 76, armR: [-60, -50] }),
@@ -565,14 +635,17 @@ const OLD_MOVES: Record<string, ClipData> = {
   ),
   /**
    * 18 / 7 / 24: the reach back to the belt (shared with `collection` for its first 8 frames),
-   * the box drawn out behind him on its chain, then swung to the front at chest height.
+   * the box drawn out behind him on its chain, then swung to the front at chest height (the
+   * first hit, frame 18) and on, up over the front in a high arc (the second, frame 22).
    */
   'chain-swing': move(
     'chain-swing',
     {
       startup: REACH_BACK,
+      windup: REACH_DEEP,
       mid: [11, pose(STAND_OLD, { x: -4, spine: 97, armR: [-160, -170], chain: 185 })],
       active: pose(STAND_OLD, { x: 6, spine: 82, armR: [-30, -10], chain: -15 }),
+      hits: [pose(STAND_OLD, { x: 8, spine: 86, nod: 4, armR: [0, 25], chain: 70 })],
       recovery: pose(STAND_OLD, { x: 4, spine: 80, armR: [-50, -40], chain: -70 }),
       end: STAND_OLD,
     },
@@ -592,8 +665,8 @@ const OLD_MOVES: Record<string, ClipData> = {
   ),
   /**
    * 10 / 14 / 38: both props raised behind him, the pole chopped down to the front on the first
-   * hit, and after the last hit he stands bowed over the dropped box. The second pole hit and the
-   * box hit have no pose of their own yet (M4.10).
+   * hit (frame 10), swung back up in front on the second (frame 15), and the box brought down
+   * over it on the third (frame 20); after it he stands bowed over the dropped box.
    */
   'final-appeal': move(
     'final-appeal',
@@ -616,6 +689,28 @@ const OLD_MOVES: Record<string, ClipData> = {
         armR: [120, 100],
         chain: 170,
       }),
+      hits: [
+        pose(STAND_OLD, {
+          x: 10,
+          spine: 88,
+          nod: 4,
+          armL: [30, 55],
+          pole: 60,
+          grip: 120,
+          armR: [135, 110],
+          chain: 175,
+        }),
+        pose(STAND_OLD, {
+          x: 12,
+          spine: 74,
+          nod: -6,
+          armL: [-50, -30],
+          pole: 10,
+          grip: 105,
+          armR: [10, -20],
+          chain: -75,
+        }),
+      ],
       recovery: pose(STAND_OLD, {
         x: 6,
         spine: 70,

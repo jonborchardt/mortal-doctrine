@@ -1514,6 +1514,10 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
 // Ticket 0585 (M4.09): each player picks a loaded character package; the mannequin stays the
 // default. The Bishop's robe's plum is the flat fill of his torso, skirt and sleeves.
 const BISHOP_ROBE: Rgb = [0x6b, 0x2f, 0x6f];
+// The russet leather of his coin purse (`characters/bishop/art/coin-purse.svg`), and the warm
+// tint of player 1's fallback projectile disc (`packages/match-view/src/projectiles.ts`).
+const BISHOP_PURSE: Rgb = [0xb5, 0x65, 0x2a];
+const P1_DISC: Rgb = [0xff, 0xa0, 0x40];
 
 test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves', async ({
   page,
@@ -1573,6 +1577,24 @@ test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves
     'p1-named-state': 'testament old',
   });
   await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-bishop.png') });
+
+  // In the Old Testament, quarter circle forward + light is `collection`: the purse leaves his
+  // hand on move frame 16, drawn with its own texture (ticket 0586), not the tinted disc.
+  await stepHolding(page, [], 15);
+  await expectReadouts(page, { 'p1-action': 'neutral' });
+  const before = {
+    purse: await countPixels(page, BISHOP_PURSE),
+    disc: await countPixels(page, P1_DISC),
+  };
+  for (const keys of [['KeyS'], ['KeyS', 'KeyD'], ['KeyD'], ['KeyD', 'KeyU']]) {
+    await stepHolding(page, keys, 1);
+  }
+  await expectReadouts(page, { 'p1-action': 'move collection 0' });
+  await stepHolding(page, [], 26);
+  await expectReadouts(page, { 'p1-action': 'move collection 26', 'p1-projectiles': /collection/ });
+  expect(await countPixels(page, BISHOP_PURSE)).toBeGreaterThan(before.purse + 100);
+  expect(await countPixels(page, P1_DISC)).toBeLessThanOrEqual(before.disc);
+  await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-bishop-purse.png') });
 
   // Back to the mannequin: the default match again.
   await button(page, 'P1 Mannequin').click();
