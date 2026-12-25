@@ -289,9 +289,8 @@ const FLARE: Pair = [-56, -124];
 /** The skirt settling: between the bell and the hang. */
 const SWAY: Pair = [-70, -110];
 
-const show = (attachment: string | null) => [{ frame: 0, attachment }];
 /** The face of the trance: eyes shut, smiling. */
-const TRANCE: Attachments = { head: show('head-trance') };
+const TRANCE: Attachments = { head: [{ frame: 0, attachment: 'head-trance' }] };
 /** The streamer hand drawn back behind him, out of the way of an unarmed strike. */
 const STREAMER_BACK: Partial<Pose> = {
   armR: [-112, -132],
