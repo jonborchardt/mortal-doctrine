@@ -36,14 +36,24 @@ Every simulation-layer subsystem must show:
   `@mortal-doctrine/<pkg>/testing`. Production code never imports `testing`: `apps/game` takes
   its camera, core effects, cues and seed from the main entry of `@mortal-doctrine/match-view`
   (M4.05), its arena from `@mortal-doctrine/arena-training-hall` and its fighters from
-  `@mortal-doctrine/character-mannequin` (M3.06). Character packages' `src/` must not
-  import an engine `testing` entry: a character owns its data. A character may publish fixtures
-  of its own: `@mortal-doctrine/character-bishop/testing` holds the Bishop's two scripted game
-  plans (`createPulpit`, `createMission`), `playMatch` and `planReport`, which its playstyle
-  tests and `apps/studio/tests/bishop-vs-mannequin.test.ts` share;
+  `@mortal-doctrine/character-mannequin` (M3.06). A character package's `src/` other than
+  `src/testing.ts` must not import an engine `testing` entry: a character owns its data. A
+  character may publish fixtures of its own: `@mortal-doctrine/character-bishop/testing` holds
+  the Bishop's two scripted game plans (`createPulpit`, `createMission`) and `planReport`, which
+  its playstyle tests and `apps/studio/tests/bishop-vs-mannequin.test.ts` share;
   `@mortal-doctrine/character-dervish/testing` holds the Dervish's (`createCaravan`,
-  `createWhirlwind`) with its own `playMatch` and `planReport`, shared with
+  `createWhirlwind`) with his own `planReport`, shared with
   `apps/studio/tests/dervish-vs-mannequin.test.ts`.
+- Character test helpers live once, in `@mortal-doctrine/simulation/testing`; each character
+  passes only its start inputs, its crafted start state and its plans. The scripted-policy
+  runner (`Policy`, `Frames`, `from`, `hold`, `scripted`, `idle`, `guardFrom`, `run`, `starts`,
+  `playMatch`), `route(steps, { start, moves, after })` (a route played through
+  `moveAvailability`), the frame-data measurer (`measuringRun`, `measure`, `measureAll` with a
+  `FrameDataOptions`: moves, start inputs, start state per move, air presses, the blocked move
+  of the guard cancels and the optional Reference texts; `cells`, `HEADER`, `frameDataTable`),
+  the README table check (`compareFrameDataTable(readme, rows)`: the test reads the README),
+  the mirrored-match helpers (`play`, `mirrorOf`, `mirrorCombat`, `sorted`) and
+  `coreMoves(report)`.
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and
@@ -129,6 +139,10 @@ Every simulation-layer subsystem must show:
   toggle) and reach the match through the flow with the shared `toMatch` helper;
   `e2e/game-flow.spec.ts` plays whole matches without it, once on the keyboard and once on
   stubbed gamepads (`navigator.getGamepads`).
+- A scripted fight repeats a move that advances by itself (the lunge), since a press repeated
+  inside the input buffer leaves no neutral frames to walk on. A stubbed pad state must last one
+  animation frame, as the game polls pads once per frame (`setPads`, `e2e/game-flow.spec.ts`,
+  ticket 0654).
 
 ## Visual evidence
 

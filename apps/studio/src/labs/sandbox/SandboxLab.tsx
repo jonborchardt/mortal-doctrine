@@ -596,6 +596,26 @@ export function SandboxLab() {
           down-forward, forward + heavy (Old, 50 meter: the finishing move). Guard cancel: heavy +
           Testament together in blockstun, for 50 meter. His frame data is in the Character Lab.
         </p>
+        <p>
+          The Dervish uses the same buttons: light (U / 1), medium (I / 2), heavy (O / 3), spin (J /
+          4) and throw (K / 5). The medium and the heavy strike with his streamer; a ground spin
+          builds whirl (0 to 3). His motions, then the button:
+        </p>
+        <ul className="list-disc pl-5">
+          <li>Down, down-forward, forward + medium: the advancing spin.</li>
+          <li>Forward, down, down-forward + heavy: the anti-air.</li>
+          <li>Down, down-back, back + heavy (the overhead) or + light (the low): 1 whirl each.</li>
+          <li>
+            Down, down-back, back + spin, at 3 whirl: the trance. While it lasts, the spin, the
+            advancing spin, the overhead and the low are each replaced by a faster one, and the
+            overhead and the low need no whirl.
+          </li>
+          <li>
+            Back, down-back, down, down-forward, forward + heavy, for 50 meter: the finishing move.
+          </li>
+          <li>Heavy + spin together in blockstun, for 50 meter: the guard cancel.</li>
+        </ul>
+        <p>His frame data is in the Character Lab.</p>
       </div>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
         Diagnostics (world values in sub-units, 100 per world unit; health as a fraction of full)
@@ -642,14 +662,16 @@ export function SandboxLab() {
       </div>
       <p className="text-sm text-neutral-400">
         The full combat composition from the production packages, as on the game screen: a
-        fighter&apos;s health refills when the combo against it ends, so play never stops. Fighters
-        picks each player&apos;s character among the loaded character packages (the mannequin, the
-        default, or the Bishop) and starts a new match, which clears the Player 2 recording. Arena
-        draws the placeholder arena or the church (the same rules and bounds) and starts a new
-        match, which clears the Player 2 recording. Pause, then Step runs one tick with the keys
-        held at that moment and Advance 10 runs ten such ticks. Reset returns both fighters to their
-        start positions at full health; Reset left corner and Reset right corner then walk both to
-        that wall. Combat boxes draws each fighter&apos;s pushbox (grey), hurtboxes (blue), active
+        fighter&apos;s health refills when the combo against it ends, so play never stops. The
+        Bishop and the Dervish cannot block in the air; a jumping mannequin holding back blocks,
+        which is the mannequin&apos;s playground rule only. Fighters picks each player&apos;s
+        character among the loaded character packages (the mannequin, the default, the Bishop or the
+        Dervish) and starts a new match, which clears the Player 2 recording. Arena draws the
+        placeholder arena or the church (the same rules and bounds) and starts a new match, which
+        clears the Player 2 recording. Pause, then Step runs one tick with the keys held at that
+        moment and Advance 10 runs ten such ticks. Reset returns both fighters to their start
+        positions at full health; Reset left corner and Reset right corner then walk both to that
+        wall. Combat boxes draws each fighter&apos;s pushbox (grey), hurtboxes (blue), active
         hitboxes (red) and active throw boxes (pink).
       </p>
       <p className="text-sm text-neutral-400">

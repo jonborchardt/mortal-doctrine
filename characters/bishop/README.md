@@ -3,10 +3,11 @@
 **Layer:** `content` · **May depend on:** `match-view` (the `FullCharacterDefinitionData` type),
 `rig` and `animation` (the rig and clip data types and helpers; `clips.ts` also uses their
 `loadRig`, `evaluate`, `loadClip` and `sample` to bake two channels), `simulation` (in
-`./testing`: `createInitialState` and `step`), `combat` and `commands` (the `Move`,
+`./testing`: the `Policy` type of `simulation/testing`), `combat` and `commands` (the `Move`,
 `FighterCombatData` and `CommandDefinition` types) and `sim-core` (`InputBit`, in `./testing`):
 public entry points only. Tests also use `camera`, `renderer`, `movement/testing` (the mirror
-helpers), `replay` and Node `fs` (to read this README and the assets).
+helpers), `simulation/testing` (the character test helpers), `replay` and Node `fs` (to read
+this README and the assets).
 
 The Bishop, the Christian fighter of M4, as designed in
 [docs/characters/bishop.md](../../docs/characters/bishop.md): his full character definition.
@@ -34,16 +35,17 @@ game app still mounts the mannequin: its character choice is M4.07.
 
 `./testing`:
 
-| Export                                    | Meaning                                                                                                                                                        |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createPulpit()`, `createMission()`       | A fresh `Policy` for each playstyle of bishop.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                 |
-| `Policy`                                  | `(state, player) => InputFrame`: one player's input for the tick about to run, read from the state before it.                                                  |
-| `planPolicy(create)`, `Plan`, `guard`     | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards by level while stunned and techs a throw. |
-| `view(state, player)`, `View`             | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                    |
-| `SPECIAL_INPUTS`                          | The input frames of the four motion specials, facing right.                                                                                                    |
-| `playMatch(options, policies, maxTicks?)` | Plays a session with match rules to `match-end`; returns the last state and every event.                                                                       |
-| `planReport(events, player, moves)`       | One player's move starts by id, the `meter` he spent by use (guard cancel, Testament cancel, `final-appeal`) and his Testament switches.                       |
-| `coreMoves(report)`                       | The moves that make up 80% of a report's starts.                                                                                                               |
+| Export                                | Meaning                                                                                                                                                        |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createPulpit()`, `createMission()`   | A fresh `Policy` for each playstyle of bishop.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                 |
+| `planPolicy(create)`, `Plan`, `guard` | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards by level while stunned and techs a throw. |
+| `view(state, player)`, `View`         | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                    |
+| `SPECIAL_INPUTS`                      | The input frames of the four motion specials, facing right.                                                                                                    |
+| `planReport(events, player, moves)`   | One player's move starts by id, the `meter` he spent by use (guard cancel, Testament cancel, `final-appeal`) and his Testament switches.                       |
+
+The `Policy` type, `playMatch(options, policies, maxTicks?)` (a session with match rules played
+to `match-end`) and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
+`@mortal-doctrine/simulation/testing`'s: the playstyle tests use them with these plans.
 
 ## The data
 
@@ -87,10 +89,11 @@ Nothing in the design needed a field the schemas reject.
 
 ## Frame data
 
-Measured by `tests/moves.test.ts` from scripted runs (`tests/frame-data.ts`) and compared with
-this table: the test fails, printing the measured table, when they differ. Frames at 60 Hz.
-"On hit" and "On block" are his advantage: the tick the defender's stun ends minus the tick his
-move ends (`KD`: the hit knocks down or launches into a knockdown). "Level" is which guard
+Measured by `tests/moves.test.ts` from scripted runs (`measure` of
+`@mortal-doctrine/simulation/testing`, with his start inputs and states in `tests/frame-data.ts`)
+and compared with this table: the test fails, printing the measured table, when they differ.
+Frames at 60 Hz. "On hit" and "On block" are his advantage: the tick the defender's last stun
+ends minus the tick his move ends (`KD`: the hit knocks down or launches into a knockdown). "Level" is which guard
 stops it, found by running the move into a standing and a crouching guard. The defender stands
 at point blank (the pushboxes touch) unless "Reference" says otherwise. The air moves end when
 he lands (`landing`), and their advantage varies with the height of the hit (`-`).
@@ -313,10 +316,12 @@ Animation Lab: `/labs/animation?rig=character-bishop&clip=idle&frame=0`, `clip=c
 
 The Bishop is **playable in the Combat Sandbox** (`/labs/sandbox`): the "Fighters" buttons pick
 each player's character among the loaded packages (`apps/studio/src/labs/sandbox/fighters.ts`),
-the mannequin being the default. The Sandbox's free-play rules apply to him too (health refills
-when a combo ends, air blocking is on): they are the Sandbox's, not his data's. His controls are
-listed under the lab's bindings. Ticket #618 (a stand-in drawing for a gameplay-only character)
-stays open for characters without a `presentation`.
+the mannequin being the default. The Sandbox's free-play health refill applies to him too (health
+refills when a combo ends): it is the Sandbox's rule, not his data's. Air blocking is the
+mannequin's playground rule only; he keeps his own data's `airBlock` (absent, so off), so he
+cannot block in the air there either. His controls are listed under the lab's bindings. Ticket
+#618 (a stand-in drawing for a gameplay-only character) stays open for characters without a
+`presentation`.
 
 ## Tests
 
@@ -342,7 +347,10 @@ stays open for characters without a `presentation`.
 - `tests/counterplay.test.ts`: counterplay, the answer matrix, the plans against their
   counter-policies.
 - `tests/determinism.test.ts`: repeat, restore, replay and mirror over one long match.
-- `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers (crafted start states,
-  scripted inputs, the `route` policy that plays a route through its cancels, the measurements);
+- `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers: his crafted start
+  states, start inputs and the measurer's parameters. The character-independent helpers
+  (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
+  cancels, the frame-data measurer, the mirror helpers, `coreMoves`) are
+  `@mortal-doctrine/simulation/testing`'s;
   `tests/poses.ts` is the pose tests' (the loaded character, its clips by table key, the drawn
   span of a pose).

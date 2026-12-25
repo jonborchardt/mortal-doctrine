@@ -1,53 +1,63 @@
 # @mortal-doctrine/character-dervish
 
-**Layer:** `content` · **May depend on:** `simulation` (the `CharacterDefinitionData` type; in
-`./testing` also `createInitialState` and `step`), `combat` and `commands` (the `Move`,
+**Layer:** `content` · **May depend on:** `match-view` (the `FullCharacterDefinitionData` type),
+`rig` and `animation` (the rig and clip data types and helpers; `clips.ts` also uses their
+`loadRig`, `evaluate`, `loadClip` and `sample` to bake its channels), `simulation` (in
+`./testing`: its state and event types and the `Policy` type of `simulation/testing`), `combat` and `commands` (the `Move`,
 `FighterCombatData` and `CommandDefinition` types) and `sim-core` (`InputBit`, in `./testing`):
-public entry points only. Tests also use `movement/testing` (the mirror helpers), `replay` and
-Node `fs` (to read this README).
+public entry points only. Tests also use `camera`, `renderer`, `movement/testing` (the mirror
+helpers), `simulation/testing` (the character test helpers), `replay` and Node `fs` (to read this
+README and the assets).
 
 The Dervish, the Muslim fighter of M4, as designed in
-[docs/characters/dervish.md](../../docs/characters/dervish.md): the **gameplay part** of his
-character definition (ticket 0587, M4.11). He has no `presentation` yet: the rig, part art and
-clips are M4.12 (#588) and the move animation, effects and sounds M4.13 (#589). The numbers are a
-first pass inside the design's ranges; final balance comes from playtesting.
+[docs/characters/dervish.md](../../docs/characters/dervish.md): his full character definition.
+The **gameplay part** is ticket 0587 (M4.11); the **presentation** (his rig, part art and a
+blocked-in first pass of every clip) is ticket 0588 (M4.12). Move animation (in-betweens,
+polish), effects and sounds are M4.13 (#589). The numbers are a first pass inside the design's
+ranges; final balance comes from playtesting.
 
-**Used by:** `apps/studio/tests/dervish-vs-mannequin.test.ts` (headless) only. Nothing mounts
-him yet: see [Combat Sandbox](#combat-sandbox).
+**Used by:** the Studio: the Character Lab and the Animation Lab list him, and the Combat
+Sandbox mounts him as either player (see [Combat Sandbox](#combat-sandbox));
+`apps/studio/tests/dervish-vs-mannequin.test.ts` and `sandbox-fighters.test.ts` (headless). The
+game app's roster does not list him yet (M4.15).
 
 ## API
 
-| Export    | Entry       | Meaning                                                                                                                                                                                    |
-| --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DERVISH` | `.`         | The character definition (`id` `dervish`), gameplay only: 26 moves, 13 commands, the `whirl` counter and the timed `trance` mode, `meter`, the movement parameters. No `presentation` key. |
-| Fixtures  | `./testing` | The two scripted game plans and what the playstyle tests share (below). For tests only; `src/index.ts` does not import it. Not an AI opponent (that is M5).                                |
+| Export    | Entry       | Meaning                                                                                                                                                                                   |
+| --------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DERVISH` | `.`         | The character definition (`id` `dervish`): 26 moves, 13 commands, the `whirl` counter and the timed `trance` mode, `meter`, the movement parameters, and `presentation` (`rig`, `clips`). |
+| Fixtures  | `./testing` | The two scripted game plans and what the playstyle tests share (below). For tests only; `src/index.ts` does not import it. Not an AI opponent (that is M5).                               |
 
-`parseCharacterDefinition(DERVISH)` (`@mortal-doctrine/simulation`) accepts it and gives the
-`gameplay` part `createInitialState` options are built from. `loadCharacter`
-(`@mortal-doctrine/match-view`) rejects it until it has a `presentation`.
+`parseCharacterDefinition(DERVISH)` (`@mortal-doctrine/simulation`) gives the `gameplay` part
+`createInitialState` options are built from. `loadCharacter(DERVISH)`
+(`@mortal-doctrine/match-view`) loads the whole definition; its textures are served from
+`assets/` at `/content/character-dervish/` by the app that composes him.
 
 `./testing`:
 
-| Export                                    | Meaning                                                                                                                                                                                                                                         |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createCaravan()`, `createWhirlwind()`    | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                                                                 |
-| `Policy`                                  | `(state, player) => InputFrame`: one player's input for the tick about to run, read from the state before it.                                                                                                                                   |
-| `planPolicy(create)`, `Plan`, `guard`     | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw.                                                     |
-| `view(state, player)`, `View`             | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                                                                                 |
-| `SPECIAL_INPUTS`                          | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                                                                                |
-| `playMatch(options, policies, maxTicks?)` | Plays a session with match rules to `match-end`; returns the last state and every event.                                                                                                                                                        |
-| `planReport(events, player, moves)`       | One player's move starts by id, the `meter` he spent by use (guard cancel, advancing cancel, `grand-finale`), the whirl he spent on plain follow-ups, and his trances: per trance the highest whirl reached inside it and the whirl at its end. |
-| `coreMoves(report)`                       | The moves that make up 80% of a report's starts.                                                                                                                                                                                                |
+| Export                                 | Meaning                                                                                                                                                                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createCaravan()`, `createWhirlwind()` | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                                                                 |
+| `planPolicy(create)`, `Plan`, `guard`  | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw.                                                     |
+| `view(state, player)`, `View`          | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                                                                                 |
+| `SPECIAL_INPUTS`                       | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                                                                                |
+| `planReport(events, player, moves)`    | One player's move starts by id, the `meter` he spent by use (guard cancel, advancing cancel, `grand-finale`), the whirl he spent on plain follow-ups, and his trances: per trance the highest whirl reached inside it and the whirl at its end. |
+
+The `Policy` type, `playMatch(options, policies, maxTicks?)` (a session with match rules played
+to `match-end`) and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
+`@mortal-doctrine/simulation/testing`'s: the playstyle tests use them with these plans.
 
 ## The data
 
 Plain data in `src/`, one file per part:
 
-| File              | Export     | Holds                                                                                                |
-| ----------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| `src/commands.ts` | `COMMANDS` | The 13 commands of dervish.md's "Move list".                                                         |
-| `src/moves.ts`    | `COMBAT`   | The combat data: the 26 moves in priority order, `meter`, `whirl` and `trance`, the hurtboxes.       |
-| `src/index.ts`    | `DERVISH`  | The definition: the two parts and the movement parameters (the mannequin's values, as a first pass). |
+| File              | Export     | Holds                                                                                            |
+| ----------------- | ---------- | ------------------------------------------------------------------------------------------------ |
+| `src/commands.ts` | `COMMANDS` | The 13 commands of dervish.md's "Move list".                                                     |
+| `src/moves.ts`    | `COMBAT`   | The combat data: the 26 moves in priority order, `meter`, `whirl` and `trance`, the hurtboxes.   |
+| `src/rig.ts`      | `RIG`      | The rig: bones, slots, attachments and anchors ([Rig and art](#rig-and-art)).                    |
+| `src/clips.ts`    | `CLIPS`    | The clip table: a clip per move and throw, the stun, neutral and match clips ([Clips](#clips)).  |
+| `src/index.ts`    | `DERVISH`  | The definition: the parts and the movement parameters (the mannequin's values, as a first pass). |
 
 - **Whirl (A4).** A counter `whirl` (0 to 3) and a timed mode `trance` (`off`, the default, and
   `on`; 420 unfrozen ticks). `spin` and `low-spin` add 1 when they start, also on a whiff;
@@ -95,8 +105,9 @@ all parse and behave as the design says (`tests/moves.test.ts`, `tests/whirl.tes
 
 ## Frame data
 
-Measured by `tests/moves.test.ts` from scripted runs (`tests/frame-data.ts`) and compared with
-this table: the test fails, printing the measured table, when they differ. Frames at 60 Hz.
+Measured by `tests/moves.test.ts` from scripted runs (`measure` of
+`@mortal-doctrine/simulation/testing`, with his start inputs and states in `tests/frame-data.ts`)
+and compared with this table: the test fails, printing the measured table, when they differ. Frames at 60 Hz.
 "On hit" and "On block" are his advantage: the tick the defender's last stun ends minus the tick
 his move ends (`KD`: the hit knocks down or launches into a knockdown). "Level" is which guard
 stops it, found by running the move into a standing and a crouching guard. The defender stands
@@ -238,21 +249,186 @@ into inside that blockstun (`trance-spin` into `trance-under-turn`); while the f
 built, plans that stood against mids lost to exactly that. No test keeps that version; #634
 records it.
 
+## Rig and art
+
+`src/rig.ts`: a rig of his own, a side view facing right. His left side is the near one: the
+left arm and leg are drawn in front of the body, the right ones, and the streamer in his right
+hand, behind it. 20 bones, 18 slots, 19 attachments. A sprite starts at its bone's pivot and runs
+along the bone, so every part hangs from a joint: the skirt's panels and the waist from a pivot 6
+above the hips, under the jacket's sash, so a leaning torso opens no gap.
+
+| Part (dervish.md)                   | Slot and attachments                                                                                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `head`                              | `head`: `head` (eyes half closed, a small pleased smile) or `head-trance` (eyes shut, a wide smile: the design's optional second face).                                                     |
+| `hat`                               | `hat`. Costume only: its own bone, so it can tilt and lag.                                                                                                                                  |
+| `torso`                             | `torso`: the short jacket, open over a shirt, and the sash. Costume only.                                                                                                                   |
+| `pelvis`                            | `pelvis`: the waist and the drape between the two panels, the under layer that shows when they flare apart.                                                                                 |
+| `skirt-left`, `skirt-right`         | One slot each, one source (`skirt.svg`, drawn flipped for `skirt-right`). `skirt-left` is the panel that swings to his front, `skirt-right` the one behind him. Costume only.               |
+| `upper-arm-left`, `upper-arm-right` | One slot each, one source (`upper-arm.svg`).                                                                                                                                                |
+| `forearm-left`, `forearm-right`     | One slot each, one source (`forearm.svg`), with the hand. Every unarmed strike uses the left arm; the right hand holds the wand.                                                            |
+| `thigh-left`, `thigh-right`         | One slot each, one source (`thigh.svg`), under the skirt; a kick's clip and the crouch list the left leg in front of it.                                                                    |
+| `shin-left`, `shin-right`           | One slot each, one source (`shin.svg`), with the soft boot.                                                                                                                                 |
+| `streamer-wand`                     | `streamer-wand`, on a bone at the right hand.                                                                                                                                               |
+| `streamer-ribbon`                   | A chain of three bones from the wand's tip, one slot each: `streamer-ribbon`, `streamer-ribbon-mid` (the same source) and `streamer-ribbon-tip` (its swallowtail end, a source of its own). |
+
+So the design's 16 parts are 18 slots (the ribbon is three), and one slot, `head`, has an
+alternative attachment. The skirt needs none for the crouch: the clips shorten its panels along
+their length instead (below), and the crouch and the clips that hold it draw the near leg in front
+of the skirt, so the knee and the shin show.
+
+Art: `art/` holds `parts.json` and 13 SVG sources (about 540 shapes; with the sources that draw
+two parts, about 720 on the figure), rasterized into the 19 textures of `assets/` with
+`node scripts/content-art.ts characters/dervish`
+([Content art](../../docs/development.md#content-art)). Each source says in a comment where its
+pivot and its bone's +x are. Colours are plain: a teal jacket, a cream skirt, a crimson sash, a
+tan felt hat, brown boots.
+
+**Content rules** ([Content rules](../../docs/content-conventions.md#content-rules); dervish.md,
+"Content-rules check"). No figure, no lettering, no calligraphy and no symbol is drawn anywhere:
+no source has a `<text>` element, and the trim is abstract only: a gold zigzag band with beads
+(the jacket's hem, cuffs and shoulder caps), buttons, stitches and a stripe down the ribbon. The skirt has no trim: one plain cream cloth with
+two folds and a stitched hem in its own colour, no pleats and no band. The hat is plain felt with
+no band. No key pose
+strikes with the hat, the skirt or the jacket (`tests/striking.test.ts` names each move's
+striking part and refuses a costume part). The only weapon is the streamer, a stage performer's
+ribbon on a wand: not prayer beads, a staff or anything devotional. Nothing marks a people or a
+nation: no flag, emblem, national costume or skin-tone joke (his skin uses the Bishop's
+colours); the hat and the skirt are the archetype's dress. He is nobody in particular.
+
+## Clips
+
+`src/clips.ts`, a blocked-in first pass: key poses joined by straight interpolation. A pose is
+written in world angles (0 forward, 90 up); `clip` turns it into the rig's local rotations and
+bakes three things a frame at a time: the hips' height, so the lowest body part is on the ground
+line on every frame of a grounded clip; the length of the skirt's panels, so the hem stays above
+the feet in a crouch; and the streamer's angles on the ground, so the wand and the ribbon lie on
+the floor instead of passing through it.
+
+- **Key frames.** A move's clip is as long as its move and holds a key pose on the key frames
+  of its data, 0-based as `movePhase` counts them: frame 0 (startup), frame `startup` (first
+  active) and frame `startup + active` (first recovery). `air-knee` has no recovery, so it has
+  two. 77 key poses in all. The startup pose is held until three frames before the strike, the
+  active pose through the active frames. A multi-hit move (`reel`, `trance-spin`,
+  `trance-reel`, `grand-finale`) has no pose for its later hits yet (M4.13).
+- **A turn** cannot be drawn in a side view. The spins show it with the skirt's bell (the two
+  panels swing apart), the hat's lag and the ribbon circling behind him. In-betweens are M4.13.
+- **Other clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
+  `walk`), `crouch`, `air`, `landing`, hitstun and blockstun (standing, crouching), `airStun`,
+  `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
+  `intro` (a stage bow to an audience that is not there), `win`, `timeOutLoss` and `ko`.
+- **Known limit.** The clip table has one set of neutral and stun clips, so they always show his
+  everyday face: the face of the trance is worn only inside the four trance moves and from frame
+  17 of `enter-trance`, and pops back when the move ends. Showing a running trance in neutral is
+  #599; its effect is M4.13.
+
+### Authoring notes: startups
+
+Per [Character art](../../docs/content-conventions.md#character-art), a look-alike startup is
+recorded here or it is a defect. The design allows one.
+
+| Move                | Startup pose (frame 0)                                                   | Strikes with                     | Shared startup       |
+| ------------------- | ------------------------------------------------------------------------ | -------------------------------- | -------------------- |
+| `palm`              | Left palm drawn back to the hip                                          | Left palm                        | none                 |
+| `toe-tap`           | Crouched, left knee lifted                                               | Left foot                        | none                 |
+| `air-knee`          | Airborne, both legs tucked under him                                     | Left knee                        | none                 |
+| `streamer-snap`     | Wand drawn back level at the hip, ribbon behind him, leaning back        | Streamer                         | none                 |
+| `streamer-skim`     | Crouched, wand drawn back low, ribbon on the floor behind him            | Streamer                         | none                 |
+| `air-heel`          | Airborne, left knee chambered high                                       | Left heel                        | none                 |
+| `streamer-lash`     | Wand drawn far back over the shoulder, ribbon hanging behind him         | Streamer                         | none                 |
+| `heel-sweep`        | Crouched, left leg coiled under him                                      | Left heel                        | none                 |
+| `air-lash`          | Airborne, wand raised behind his head                                    | Streamer                         | none                 |
+| `spin`              | Upright, left arm wound across his chest                                 | Left forearm (a backhand)        | none (`trance-spin`) |
+| `trance-spin`       | As `spin`, with the face of the trance                                   | Left forearm (a backhand)        | none (`spin`)        |
+| `low-spin`          | Crouched, folded low over his knees, arms wrapped in                     | Left heel (a turning sweep)      | none                 |
+| `air-spin`          | Airborne, arms folded across his chest                                   | Both forearms, one to each side  | none                 |
+| `reel`              | Leaning into a run, both arms opening, a step forward                    | Left forearm                     | none (`trance-reel`) |
+| `trance-reel`       | As `reel`, with the face of the trance                                   | Left forearm                     | none (`reel`)        |
+| `updraft`           | Coiled low, head tucked, left forearm drawn in to his chest              | Left forearm (a rising turn)     | none                 |
+| `over-turn`         | The turn on the spot: upright, legs crossed, arms low and open, the bell | Left heel (a dropping kick)      | with the three below |
+| `trance-over-turn`  | The same turn, with the face of the trance                               | Left heel (a dropping kick)      | with the turns       |
+| `under-turn`        | The same turn                                                            | Left shin (a turning sweep)      | with the turns       |
+| `trance-under-turn` | The same turn, with the face of the trance                               | Left shin (a turning sweep)      | with the turns       |
+| `enter-trance`      | Standing still, arms crossed on his chest                                | Nothing (no hitbox)              | none                 |
+| `grand-finale`      | Both arms flung up and wide, the ribbon high: a showman's flourish       | Left forearm, then the left heel | none                 |
+| `throw`             | Both hands raised open in front of him                                   | Hands (a grab)                   | none                 |
+| `back-throw`        | Weight on the back foot, left arm drawn back, right arm reaching         | Hands (a grab)                   | none                 |
+| `guard-cancel`      | Both forearms up in the guard, the wand upright                          | Left forearm (a shove)           | none                 |
+| `guard-cancel-low`  | Crouched, both forearms up in the guard                                  | Left forearm (a shove)           | none                 |
+
+**The one deliberate look-alike** (dervish.md, "Deliberate look-alike startup"): `over-turn` and
+`under-turn`, and their trance versions, show the same pose, the turn on the spot (`TURN` in
+`src/clips.ts`), for their first 7 frames (move frames 0 to 6). From frame 7 they part, and by
+frame 10 they are apart: the left leg is up and the body leans back for the overhead (the heel
+then stays up for 10 frames, 8 in the trance), or the body has dropped over the right knee for
+the sweep. Reason, from the design: they are the high/low follow-up the opponent must guess
+between, and that guess is what whirl buys; the overhead stays reactable after the shared part.
+
+**A trance move and its plain move** share their poses on purpose (dervish.md: "same pose, but the
+trance versions are faster and the trance itself shows on him"): they are the same move to the
+opponent, on different frames, and never both available. The trance versions wear `head-trance`.
+
+**Kept distinct** (dervish.md, "Key poses to keep distinct"): `spin` (upright, one arm wound
+across the chest, then out level) against `reel` (leaning forward from frame 0, both arms
+opening, then both out); `updraft` (coiled low, arms drawn in, then risen with the forearm
+upright) against every other spin (arms out); `streamer-snap` (wand level at the hip, then
+thrust level) against `streamer-lash` (wand far back over the shoulder) against `streamer-skim`
+(crouched, wand low); `enter-trance` (still, arms crossed on the chest, the head tilting back,
+both arms on his chest from frame 0 until he lets go in the recovery) against every attack. The four air moves start from the airborne
+stance and differ on frame 0 in their legs (`air-knee`, `air-heel`) or arms (`air-lash`,
+`air-spin`); the guard cancels start from the guard, standing and crouching.
+
+**Striking surfaces and boxes.** `tests/striking.test.ts` checks, on each move's first active
+frame, that the part in "Strikes with" is inside or touching each hitbox of the first hit (or the
+throw's box). In an unarmed strike the streamer hand is drawn back behind him, so the ribbon is
+not in the box. One disagreement is left to the data: `air-spin`'s two boxes sit at his legs and
+skirt hem (10 below his origin to 50 above), below where forearms can be; the pose dips and
+swings both arms steeply down so the hands touch the top of each box. Ticket #655 proposes
+raising the boxes to forearm height. `src/moves.ts` is unchanged.
+
+### Review evidence
+
+The Character Lab shows a move's key poses side by side and its stepped pose with its boxes:
+`/labs/character?character=dervish&move=<move>&frame=<frame>` (Studio dev server, port 5174),
+with `frame` 0, the move's `startup` and its `startup + active`; with `frame` at `startup`, one
+screenshot of the figure under the move list holds the three key poses and the first active frame
+with its boxes. The stand, deep-crouch and knee-raise poses are in the Animation Lab:
+`/labs/animation?rig=character-dervish&clip=idle&frame=0`, `clip=crouch` and
+`clip=moves.air-knee&frame=5`. The part sheet is the 19 files of `assets/textures/`, one per
+attachment id. Beside the Bishop and the mannequin at game scale: the Combat Sandbox, "P1 The
+Dervish" with "P2 The Bishop" or "P2 Mannequin". `e2e/studio-character.spec.ts` (a move's key
+poses and boxes) and `e2e/studio-sandbox.spec.ts` (him against the mannequin, then the Bishop)
+save a screenshot to their test output.
+
 ## Combat Sandbox
 
-The Dervish is **not playable in the Combat Sandbox yet.** The Sandbox mounts loaded characters
-(`apps/studio/src/labs/fighters.ts`), and `loadCharacter` requires a `presentation`: a rig, and a
-clip for every move as long as the move. There is no stand-in drawing for a gameplay-only
-character in the codebase, and building one is new presentation work outside this ticket. It is
-already logged as ticket #618 ("Combat Sandbox: per-player fighter choice with a stand-in drawing
-for a gameplay-only character"); otherwise he becomes playable there with M4.12 and M4.13. Until
-then he plays headless against the mannequin in `apps/studio/tests/dervish-vs-mannequin.test.ts`.
+The Dervish is **playable in the Combat Sandbox** (`/labs/sandbox`): the "Fighters" buttons pick
+each player's character among the loaded packages (`apps/studio/src/labs/sandbox/fighters.ts`),
+the mannequin being the default. The Sandbox's free-play health refill applies to him too (health
+refills when a combo ends): it is the Sandbox's rule, not his data's. Air blocking is the
+mannequin's playground rule only; he keeps his own data's `airBlock` (absent, so off), so he
+cannot block in the air there either. His controls are listed under the lab's bindings, and his
+whirl and trance show in the lab's named-state readout.
+The game app's roster is M4.15.
 
 ## Tests
 
-- `tests/definition.test.ts`: the definition parses without `presentation`, also from a JSON
-  round trip; the 26 moves in the design's order; the 13 commands; the mechanic's rules as
-  fields; the universal mechanics on the data.
+- `tests/definition.test.ts`: the definition parses and loads, parses equal from a JSON round
+  trip; the 26 moves in the design's order; the 13 commands; the mechanic's rules as fields; the
+  universal mechanics on the data.
+- `tests/presentation.test.ts`: `loadCharacter` accepts the definition, also from JSON, with no
+  clip gap (26 moves, 2 throw sequences, 4 match clips); every move's clip has a key pose on
+  each key frame of its data, read from `startup`, `active` and `recovery` alone (77 in all), and
+  consecutive key poses differ; the manifest has exactly the rig's 19 attachments and every file
+  exists.
+- `tests/grounded.test.ts`: on every frame of every grounded clip the lowest drawn point is on
+  the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
+- `tests/headroom.test.ts`: under the production camera the hat, the wand and the ribbon stay
+  below the viewport top standing, through full jumps, in the four air moves, in `updraft` and
+  in `streamer-lash`.
+- `tests/limbs.test.ts`: on every frame of every clip each part's pivot is on its parent's
+  joint: the limbs, the hat, both skirt panels, the wand in the right hand and each ribbon bone.
+- `tests/striking.test.ts`: on each move's first active frame its striking part is inside or
+  touching each box of the first hit; no move strikes with a costume part.
 - `tests/moves.test.ts`: every move starts; the cancel graph; the frame-data table above and the
   design's ranges.
 - `tests/whirl.test.ts`: whirl, the trance and the three uses of `meter`.
@@ -260,6 +436,9 @@ then he plays headless against the mannequin in `apps/studio/tests/dervish-vs-ma
 - `tests/counterplay.test.ts`: counterplay, the answer matrix, the plans against their
   counter-policies.
 - `tests/determinism.test.ts`: repeat, restore, replay and mirror over one long match.
-- `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers (crafted start states,
-  scripted inputs, the `route` policy that plays a route through its cancels, the measurements).
-  They repeat the Bishop's; #632 proposes one engine home for both.
+- `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers: his crafted start
+  states, start inputs and the measurer's parameters. The character-independent helpers
+  (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
+  cancels, the frame-data measurer, the mirror helpers, `coreMoves`) are
+  `@mortal-doctrine/simulation/testing`'s. `tests/poses.ts` is the pose tests' (the loaded
+  character, its clips by table key, the drawn span of a pose).

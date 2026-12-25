@@ -1,16 +1,13 @@
 // The Dervish's two scripted plans (dervish.md, "Playstyles"), each playing a full match (default
 // rules) against the mannequin. It lives here because a content package may not depend on
-// another one, even in its tests. The Dervish has no `presentation` yet, so this is headless:
-// the session is built from the two parsed gameplay parts, with the command lists merged by
-// hand (`sessionOptions` needs loaded characters).
+// another one, even in its tests. Headless: the session is built from the two parsed gameplay
+// parts, with the command lists merged by hand (`sandbox-fighters.test.ts` mounts the two in the
+// Sandbox's drawn match).
 import { DERVISH } from '@mortal-doctrine/character-dervish';
 import {
-  coreMoves,
   createCaravan,
   createWhirlwind,
   planReport,
-  playMatch,
-  type Policy,
 } from '@mortal-doctrine/character-dervish/testing';
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { InputBit } from '@mortal-doctrine/sim-core';
@@ -19,6 +16,7 @@ import {
   parseCharacterDefinition,
   type InitialStateOptions,
 } from '@mortal-doctrine/simulation';
+import { coreMoves, playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 
 const dervish = parseCharacterDefinition(DERVISH).gameplay;
