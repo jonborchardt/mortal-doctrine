@@ -162,9 +162,8 @@ the Studio labs. There is no in-lab editor and no scaffold generator. Three pack
 [`characters/mannequin`](../characters/mannequin/README.md) is the complete one; every step
 below names what it does. [`characters/bishop`](../characters/bishop/README.md) has his gameplay
 (M4.08) and his rig, part art and blocked-in clips (M4.09), and went through every step.
-[`characters/dervish`](../characters/dervish/README.md) (M4.11) is
-gameplay only so far: steps 1, 2 and 8 without the `presentation` part (see the note after
-step 2), and steps 3 to 7 once it has a rig and clips.
+[`characters/dervish`](../characters/dervish/README.md) did the same: his gameplay first
+(M4.11; see the note after step 2), then his rig, part art and blocked-in clips (M4.12).
 
 1. **Create the package** `characters/<id>/` (`pnpm-workspace.yaml` already includes
    `characters/*`), with the mannequin's layout:
@@ -211,7 +210,7 @@ step 2), and steps 3 to 7 once it has a rig and clips.
 
    **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
    `presentation` out and declare the constant `satisfies CharacterDefinitionData`
-   (`@mortal-doctrine/simulation`), as `DERVISH` in `characters/dervish/src/index.ts` does.
+   (`@mortal-doctrine/simulation`).
    `parseCharacterDefinition` accepts it and its tests run headless through `step`;
    `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
    Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
@@ -386,8 +385,9 @@ contract is missing something: raise a separate ticket.
   `match-view` composition as `apps/game` (move set, hit and block effects and cues, HUD, box
   overlay, keyboard and gamepad for both players) on `PLACEHOLDER_ARENA` (or the church, chosen
   under Arena, which starts a new match). Under Fighters each player picks a loaded character
-  package: the mannequin (`@mortal-doctrine/character-mannequin`, the default for both) or the
-  Bishop (`@mortal-doctrine/character-bishop`); a choice starts a new match
+  package: the mannequin (`@mortal-doctrine/character-mannequin`, the default for both), the
+  Bishop (`@mortal-doctrine/character-bishop`) or the Dervish
+  (`@mortal-doctrine/character-dervish`); a choice starts a new match
   (`apps/studio/src/labs/sandbox/fighters.ts`; headless in
   `apps/studio/tests/sandbox-fighters.test.ts`). Two mannequins run
   `PLAYGROUND_SESSION` from `apps/studio/src/labs/fighters.ts` (`sessionOptions` over the loaded
@@ -396,7 +396,8 @@ contract is missing something: raise a separate ticket.
   is the mannequin's playground rule: `playgroundSession` turns it on for a player whose
   character is the mannequin (a jumping mannequin holding back blocks everything but the
   air-unblockable overhead; the box overlay shows the overhead's proximity guard box in yellow),
-  and a character package keeps its own data's `airBlock` (the Bishop cannot block in the air).
+  and a character package keeps its own data's `airBlock` (the Bishop and the Dervish cannot block
+  in the air).
   Pause/Play, Step (one tick with the keys held at that moment), Advance 10 (ten such ticks
   through the same path, paused only), Reset (start positions, full health, cleared effects and
   audio) and a Combat boxes toggle; readouts show the frame, each fighter's x, y, state, health and
@@ -423,8 +424,8 @@ contract is missing something: raise a separate ticket.
   while it holds back inside an attack's proximity box, when its action still reads neutral)
   and its projectiles in flight (move, x and y).
 - The Character Lab (`/labs/character`) is the place to review a character's routes and
-  readability. It loads a character package's definition (the mannequin or the Bishop, chosen
-  under Character) through `loadCharacter`,
+  readability. It loads a character package's definition (the mannequin, the Bishop or the
+  Dervish, chosen under Character) through `loadCharacter`,
   the game's path, and shows its validation result (each problem with its definition path), the
   move list with frame data, requirements and costs, and the cancel graph as a table (one row per
   `cancels` entry: from, into, frames, on, requires, cost). One canvas, the production renderer

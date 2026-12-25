@@ -417,3 +417,45 @@ test('the Bishop loads valid, is drawn, and open-hand steps to its first active 
   await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+// Ticket 0588 (M4.12): the Dervish's full definition in the lab. His jacket's teal is the flat
+// fill of his torso and sleeves (`characters/dervish/art`).
+const DERVISH_JACKET: Rgb = [0x1f, 0x6f, 0x78];
+
+test('the Dervish loads valid, is drawn, and palm steps to its first active frame with its hitbox', async ({
+  page,
+}, testInfo) => {
+  const errors = collectErrors(page);
+  const requests: string[] = [];
+  page.on('request', (sent) => requests.push(new URL(sent.url()).pathname));
+  await openLab(page, `${CHARACTER_LAB}?character=dervish`, 'Character Lab');
+  await expect(page.getByRole('combobox', { name: 'Character' })).toHaveValue('dervish');
+  await expect(readout(page, 'validation')).toHaveText('valid');
+  // His 26 moves, drawn with his own textures.
+  await expect(table(page, 'Moves (frame data)').locator('tbody tr')).toHaveCount(26);
+  await expectPixels(page, DERVISH_JACKET, true);
+  expect(requests).toContain('/content/character-dervish/manifest.json');
+
+  // palm is 4 / 2 / 7: no hitbox in its startup, its hitbox on frame 4.
+  await page.getByRole('combobox', { name: 'Move' }).selectOption('palm');
+  await expect(readout(page, 'frame')).toHaveText('0');
+  await expect(readout(page, 'frames')).toHaveText('13');
+  await expect(readout(page, 'phase')).toHaveText('startup');
+  await expect(page.getByTestId('character-poses')).toContainText(
+    'startup (frame 0), active (frame 4), recovery (frame 6)',
+  );
+  await expectPixels(page, HITBOX, false);
+  await stepTo(page, 4);
+  await expect(readout(page, 'phase')).toHaveText('active');
+  await expectPixels(page, HITBOX, true);
+  await expectPixels(page, DERVISH_JACKET, true);
+  await expect(page.getByTestId('character-poses').locator('figcaption')).toContainText(
+    'boxes on frame 4: hitbox, hurtbox, pushbox',
+  );
+  await expect(page).toHaveURL(/\?character=dervish&move=palm&frame=4$/);
+  await page
+    .getByTestId('character-poses')
+    .screenshot({ path: testInfo.outputPath('character-dervish-palm.png') });
+  await expect(page.getByRole('main').locator('canvas')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

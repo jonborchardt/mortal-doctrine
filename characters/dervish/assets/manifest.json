@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "textures": {
+    "torso": "textures/torso@2x.png",
+    "head": "textures/head@2x.png",
+    "head-trance": "textures/head-trance@2x.png",
+    "hat": "textures/hat@2x.png",
+    "pelvis": "textures/pelvis@2x.png",
+    "skirt-left": "textures/skirt-left@2x.png",
+    "skirt-right": "textures/skirt-right@2x.png",
+    "upper-arm-left": "textures/upper-arm-left@2x.png",
+    "upper-arm-right": "textures/upper-arm-right@2x.png",
+    "forearm-left": "textures/forearm-left@2x.png",
+    "forearm-right": "textures/forearm-right@2x.png",
+    "thigh-left": "textures/thigh-left@2x.png",
+    "thigh-right": "textures/thigh-right@2x.png",
+    "shin-left": "textures/shin-left@2x.png",
+    "shin-right": "textures/shin-right@2x.png",
+    "streamer-wand": "textures/streamer-wand@2x.png",
+    "streamer-ribbon": "textures/streamer-ribbon@2x.png",
+    "streamer-ribbon-mid": "textures/streamer-ribbon-mid@2x.png",
+    "streamer-ribbon-tip": "textures/streamer-ribbon-tip@2x.png"
+  }
+}

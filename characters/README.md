@@ -9,9 +9,10 @@ layer `content`. Three exist:
   Testament mechanic, frame data and headless playstyle and counterplay evidence) and his rig,
   part art and blocked-in clips (M4.09). The Character Lab and the Animation Lab list him and
   the Combat Sandbox mounts him; his move animation, effects and sounds are M4.10;
-- [`dervish`](dervish/README.md), the Muslim fighter of M4, so far the gameplay part of his
-  definition only (M4.11): moves, the Whirl mechanic, frame data and headless playstyle and
-  counterplay evidence. Nothing mounts him until he has a rig and clips (M4.12, M4.13).
+- [`dervish`](dervish/README.md), the Muslim fighter of M4: his gameplay (M4.11: moves, the
+  Whirl mechanic, frame data and headless playstyle and counterplay evidence) and his rig, part
+  art and blocked-in clips (M4.12). The Character Lab and the Animation Lab list him and the
+  Combat Sandbox mounts him; his move animation, effects and sounds are M4.13.
 
 Rules (enforced by `pnpm check:boundaries`): depend only on public engine entry points; never on
 another character or an arena. See [docs/development.md](../docs/development.md#adding-a-character)
