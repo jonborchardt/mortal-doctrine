@@ -14,9 +14,7 @@ const byId = (id: FighterId) => SANDBOX_FIGHTERS.find((fighter) => fighter.id ==
 
 /**
  * The sandbox's match for a choice of fighters: the loaded characters, per player, and their
- * free-play session. The health refill is the Sandbox's rule, for every fighter; air blocking is
- * on for the mannequin only, and any other character keeps its own data's `airBlock` (see
- * `playgroundSession` in `apps/studio/src/labs/fighters.ts`).
+ * free-play session (`playgroundSession`, which says which fighter gets air blocking).
  */
 export function playground([one, two]: readonly [FighterId, FighterId]) {
   const characters = [byId(one), byId(two)] as const;
