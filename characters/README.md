@@ -1,13 +1,16 @@
 # characters/
 
 One workspace package per fighter: `characters/<id>/`, named `@mortal-doctrine/character-<id>`,
-layer `content`. Two exist:
+layer `content`. Three exist:
 
 - [`mannequin`](mannequin/README.md), the placeholder fighter as the first character package
   (M3.05), loaded by the game, the Combat Sandbox and the Integration Lab (M3.06);
 - [`bishop`](bishop/README.md), the Christian fighter of M4, so far the gameplay part of his
   definition only (M4.08): moves, the Testament mechanic, frame data and headless playstyle and
-  counterplay evidence. Nothing mounts him until he has a rig and clips (M4.09, M4.10).
+  counterplay evidence. Nothing mounts him until he has a rig and clips (M4.09, M4.10);
+- [`dervish`](dervish/README.md), the Muslim fighter of M4, so far the gameplay part of his
+  definition only (M4.11): moves, the Whirl mechanic, frame data and headless playstyle and
+  counterplay evidence. Nothing mounts him until he has a rig and clips (M4.12, M4.13).
 
 Rules (enforced by `pnpm check:boundaries`): depend only on public engine entry points; never on
 another character or an arena. See [docs/development.md](../docs/development.md#adding-a-character)

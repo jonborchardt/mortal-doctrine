@@ -346,6 +346,9 @@ importers:
       '@mortal-doctrine/character-bishop':
         specifier: workspace:*
         version: link:../../characters/bishop
+      '@mortal-doctrine/character-dervish':
+        specifier: workspace:*
+        version: link:../../characters/dervish
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))
@@ -416,6 +419,34 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))
 
   characters/bishop:
+    dependencies:
+      '@mortal-doctrine/combat':
+        specifier: workspace:*
+        version: link:../../packages/combat
+      '@mortal-doctrine/commands':
+        specifier: workspace:*
+        version: link:../../packages/commands
+      '@mortal-doctrine/sim-core':
+        specifier: workspace:*
+        version: link:../../packages/sim-core
+      '@mortal-doctrine/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
+    devDependencies:
+      '@mortal-doctrine/movement':
+        specifier: workspace:*
+        version: link:../../packages/movement
+      '@mortal-doctrine/replay':
+        specifier: workspace:*
+        version: link:../../packages/replay
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))
+
+  characters/dervish:
     dependencies:
       '@mortal-doctrine/combat':
         specifier: workspace:*

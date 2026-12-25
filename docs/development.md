@@ -147,9 +147,10 @@ the same id in `labs/index.ts`.
 ## Adding a character
 
 A character is authored by hand: schema-validated data files in its package, reviewed live in
-the Studio labs. There is no in-lab editor and no scaffold generator. Two packages exist.
+the Studio labs. There is no in-lab editor and no scaffold generator. Three packages exist.
 [`characters/mannequin`](../characters/mannequin/README.md) is the complete one; every step
-below names what it does. [`characters/bishop`](../characters/bishop/README.md) (M4.08) is
+below names what it does. [`characters/bishop`](../characters/bishop/README.md) (M4.08) and
+[`characters/dervish`](../characters/dervish/README.md) (M4.11) are
 gameplay only so far: steps 1, 2 and 8 without the `presentation` part (see the note after
 step 2), and steps 3 to 7 once it has a rig and clips.
 
@@ -198,12 +199,14 @@ step 2), and steps 3 to 7 once it has a rig and clips.
 
    **Gameplay first.** A fighter's gameplay can be built and tested before its art: leave
    `presentation` out and declare the constant `satisfies CharacterDefinitionData`
-   (`@mortal-doctrine/simulation`), as `BISHOP` in `characters/bishop/src/index.ts` does.
+   (`@mortal-doctrine/simulation`), as `BISHOP` in `characters/bishop/src/index.ts` and
+   `DERVISH` in `characters/dervish/src/index.ts` do.
    `parseCharacterDefinition` accepts it and its tests run headless through `step`;
    `loadCharacter` rejects it, so it cannot be registered in the Studio, the game or the Combat
    Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
    (`pnpm check:boundaries`): a test that plays two characters against each other lives in an
-   app, as `apps/studio/tests/bishop-vs-mannequin.test.ts` does.
+   app, as `apps/studio/tests/bishop-vs-mannequin.test.ts` and
+   `apps/studio/tests/dervish-vs-mannequin.test.ts` do.
 
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
