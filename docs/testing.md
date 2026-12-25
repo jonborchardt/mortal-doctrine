@@ -141,7 +141,7 @@ Every simulation-layer subsystem must show:
   stubbed gamepads (`navigator.getGamepads`).
 - A scripted fight must not depend on press cadence: a press repeated faster than the move lasts
   is buffered into the next one and leaves no neutral frames, so repeat a move that advances by
-  itself (the lunge) rather than walking in between attacks. A stubbed pad state must last at
+  itself (the lunge) rather than relying on walking in between attacks. A stubbed pad state must last at
   least one animation frame: the game polls pads once per frame and acts on press edges, so
   `setPads` in `e2e/game-flow.spec.ts` resolves only after a frame has run (ticket 0654).
 
