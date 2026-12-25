@@ -1,0 +1,60 @@
+{
+  "torso": {
+    "source": "torso.svg"
+  },
+  "head": {
+    "source": "head.svg"
+  },
+  "head-trance": {
+    "source": "head-trance.svg"
+  },
+  "hat": {
+    "source": "hat.svg"
+  },
+  "pelvis": {
+    "source": "pelvis.svg"
+  },
+  "skirt-left": {
+    "source": "skirt.svg"
+  },
+  "skirt-right": {
+    "source": "skirt.svg",
+    "flip": true
+  },
+  "upper-arm-left": {
+    "source": "upper-arm.svg"
+  },
+  "upper-arm-right": {
+    "source": "upper-arm.svg"
+  },
+  "forearm-left": {
+    "source": "forearm.svg"
+  },
+  "forearm-right": {
+    "source": "forearm.svg"
+  },
+  "thigh-left": {
+    "source": "thigh.svg"
+  },
+  "thigh-right": {
+    "source": "thigh.svg"
+  },
+  "shin-left": {
+    "source": "shin.svg"
+  },
+  "shin-right": {
+    "source": "shin.svg"
+  },
+  "streamer-wand": {
+    "source": "streamer-wand.svg"
+  },
+  "streamer-ribbon": {
+    "source": "streamer-ribbon.svg"
+  },
+  "streamer-ribbon-mid": {
+    "source": "streamer-ribbon.svg"
+  },
+  "streamer-ribbon-tip": {
+    "source": "streamer-ribbon-tip.svg"
+  }
+}
