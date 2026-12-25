@@ -102,6 +102,13 @@ test('two players play a match through the flow on the keyboard, rematch and go 
   await expectFocusRing(button(page, 'Start'));
   await expect(page.getByTestId('bindings')).toBeVisible();
   expect(await violations(page)).toEqual([]);
+  // At 375 every binding stacks under its action: player 2's and the pad's are on screen whole,
+  // with no scrolling, and the stacked controls are clean too.
+  await page.setViewportSize({ width: 375, height: page.viewportSize()?.height ?? 720 });
+  const walk = page.getByTestId('bindings').getByRole('listitem').filter({ hasText: /^Walk/ });
+  await expect(walk.getByText('Numpad 4 / 6', { exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(walk.getByText('D-pad or left stick', { exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await violations(page)).toEqual([]);
   await screenshots(page, testInfo, 'title');
   await page.keyboard.press('Enter');
 
@@ -125,7 +132,7 @@ test('two players play a match through the flow on the keyboard, rematch and go 
   await expect(canvas(page)).toHaveCount(1);
   await expect(announcement(page)).toHaveText('Round 1', { timeout: 30_000 });
   // Focus rests on the arena, not the page body, so the next Tab starts from the match.
-  await expect(page.getByTestId('arena')).toBeFocused();
+  await expectFocusRing(page.getByTestId('arena'));
   await expect(page.getByTestId('readouts')).toHaveCount(0);
   await expect(button(page, 'Combat boxes')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);

@@ -264,7 +264,7 @@ export function MatchScreen({
         role="img"
         aria-label={`Player 1's ${picks[0].name} against player 2's ${picks[1].name}`}
         tabIndex={-1}
-        className="peer w-full max-w-[960px] outline-none"
+        className="peer w-full max-w-[960px] focus:outline-2 focus:outline-offset-2 focus:outline-sky-300"
       />
       {/* Until the stage's canvas is in the host. */}
       {!failed && (
@@ -327,80 +327,73 @@ function MatchFailed({ onSelect }: { onSelect: () => void }) {
   );
 }
 
-/** Both players' keyboard and gamepad controls, as `@mortal-doctrine/input` binds them. */
+/** Per action: player 1's keys, player 2's keys, the gamepad. */
+const CONTROLS: readonly (readonly [string, string, string, string])[] = [
+  ['Walk', 'A / D or ← →', 'Numpad 4 / 6', 'D-pad or left stick'],
+  ['Jump', 'W or ↑', 'Numpad 8', 'Up'],
+  ['Crouch', 'S or ↓', 'Numpad 5', 'Down'],
+  ['Light (low when crouching)', 'U', '1', 'X'],
+  ['Overhead (jump attack in the air)', 'I', '2', 'Y'],
+  ['Heavy (sweep when crouching)', 'O', '3', 'RB'],
+  ['Lunge (moves forward; wall bounce when crouching)', 'J', '4', 'A'],
+  ['Launcher (ground bounce when crouching)', 'L', '6', 'RT'],
+];
+const COLUMNS = ['Player 1', 'Player 2', 'Gamepad'] as const;
+
+/**
+ * Both players' keyboard and gamepad controls, as `@mortal-doctrine/input` binds them: a table
+ * from `sm` up, one block per action below it, so every binding is readable without scrolling.
+ */
 function Bindings() {
   return (
-    <div data-testid="bindings" className="w-full max-w-[960px] space-y-2 text-sm text-neutral-400">
-      {/* Scrolls inside its own box on narrow screens, so labels do not break into columns. */}
-      <div
-        role="region"
-        aria-label="Controls"
-        tabIndex={0}
-        className="overflow-x-auto focus:outline-2 focus:outline-sky-300"
+    <div
+      data-testid="bindings"
+      className="w-full max-w-[960px] space-y-2 text-center text-sm text-neutral-400"
+    >
+      <h2 id="controls" className="font-semibold">
+        Controls
+      </h2>
+      <table
+        aria-labelledby="controls"
+        className="mx-auto hidden text-left sm:table [&_td]:pr-6 [&_td]:whitespace-nowrap [&_th]:pr-6"
       >
-        <table className="mx-auto text-left [&_td]:pr-6 [&_td]:whitespace-nowrap [&_th]:pr-6 [&_th]:whitespace-nowrap">
-          <caption className="text-left font-semibold sm:text-center">Controls</caption>
-          <thead>
-            <tr>
-              <th scope="col">Action</th>
-              <th scope="col">Player 1</th>
-              <th scope="col">Player 2</th>
-              <th scope="col">Gamepad</th>
+        <thead>
+          <tr>
+            <th scope="col">Action</th>
+            {COLUMNS.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {CONTROLS.map(([action, ...keys]) => (
+            <tr key={action}>
+              <th scope="row">{action}</th>
+              {keys.map((binding, index) => (
+                <td key={COLUMNS[index]}>{binding}</td>
+              ))}
             </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Walk</th>
-              <td>A / D or ← →</td>
-              <td>Numpad 4 / 6</td>
-              <td>D-pad or left stick</td>
-            </tr>
-            <tr>
-              <th scope="row">Jump</th>
-              <td>W or ↑</td>
-              <td>Numpad 8</td>
-              <td>Up</td>
-            </tr>
-            <tr>
-              <th scope="row">Crouch</th>
-              <td>S or ↓</td>
-              <td>Numpad 5</td>
-              <td>Down</td>
-            </tr>
-            <tr>
-              <th scope="row">Light (low when crouching)</th>
-              <td>U</td>
-              <td>1</td>
-              <td>X</td>
-            </tr>
-            <tr>
-              <th scope="row">Overhead (jump attack in the air)</th>
-              <td>I</td>
-              <td>2</td>
-              <td>Y</td>
-            </tr>
-            <tr>
-              <th scope="row">Heavy (sweep when crouching)</th>
-              <td>O</td>
-              <td>3</td>
-              <td>RB</td>
-            </tr>
-            <tr>
-              <th scope="row">Lunge (moves forward; wall bounce when crouching)</th>
-              <td>J</td>
-              <td>4</td>
-              <td>A</td>
-            </tr>
-            <tr>
-              <th scope="row">Launcher (ground bounce when crouching)</th>
-              <td>L</td>
-              <td>6</td>
-              <td>RT</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="text-center">
+          ))}
+        </tbody>
+      </table>
+      <ul aria-labelledby="controls" className="mx-auto w-fit space-y-2 text-left sm:hidden">
+        {CONTROLS.map(([action, ...keys]) => (
+          <li key={action}>
+            <p className="text-neutral-300">{action}</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3">
+              {keys.map((binding, index) => (
+                <div key={COLUMNS[index]} className="contents">
+                  <dt>{COLUMNS[index]}</dt>
+                  <dd>{binding}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <p>
         Special: down, down-forward, forward, then the overhead button. Block: hold back (away from
         the opponent). Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
         after the first key or pointer press.

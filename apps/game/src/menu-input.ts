@@ -40,6 +40,8 @@ export function createMenuInput(onAction: (player: 0 | 1, action: MenuAction) =>
   const released = new Set<string>();
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.repeat && !seen.has(event.code)) stale.add(event.code);
+    // A fresh press acts, also when the stale key's keyup was lost (to a window blur, say).
+    else if (!event.repeat) stale.delete(event.code);
     seen.add(event.code);
   };
   const onKeyUp = (event: KeyboardEvent) => {

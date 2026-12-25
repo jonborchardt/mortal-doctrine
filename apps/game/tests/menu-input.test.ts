@@ -30,7 +30,8 @@ vi.mock('@mortal-doctrine/input', async (importOriginal) => {
 });
 
 let frames: Map<number, () => void>;
-let window: EventTarget;
+/** Stands in for `window`: the key listeners go on it. */
+let keyTarget: EventTarget;
 /** Runs the pending animation frames once. */
 const tick = () => {
   const pending = [...frames.values()];
@@ -38,15 +39,15 @@ const tick = () => {
   for (const run of pending) run();
 };
 const key = (type: 'keydown' | 'keyup', code: string, repeat = false) =>
-  window.dispatchEvent(Object.assign(new Event(type), { code, repeat }));
+  keyTarget.dispatchEvent(Object.assign(new Event(type), { code, repeat }));
 
 beforeEach(() => {
   fakes.captures = [];
   fakes.initial = 0;
   frames = new Map();
   let next = 0;
-  window = new EventTarget();
-  vi.stubGlobal('window', window);
+  keyTarget = new EventTarget();
+  vi.stubGlobal('window', keyTarget);
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
     frames.set(++next, run);
     return next;
@@ -71,6 +72,7 @@ describe('createMenuInput', () => {
     p1.held = InputBit.RIGHT;
     p2.held = InputBit.UP;
     tick();
+    // Still held on the next poll: nothing new to report.
     tick();
     p1.held = InputBit.RIGHT | InputBit.A3;
     p2.held = 0;
@@ -113,9 +115,23 @@ describe('createMenuInput', () => {
     expect(actions).toEqual([[0, 'confirm']]);
   });
 
+  it('acts on a fresh press of a held key whose keyup was lost', () => {
+    const { actions, p1 } = open();
+    key('keydown', 'KeyU', true);
+    p1.held = InputBit.A1;
+    tick();
+    // The window lost focus: no keyup, and the capture drops the key.
+    p1.held = 0;
+    tick();
+    key('keydown', 'KeyU');
+    p1.held = InputBit.A1;
+    tick();
+    expect(actions).toEqual([[0, 'confirm']]);
+  });
+
   it('releases both captures, its key listeners and its frame poll on dispose', () => {
     const { menu, actions, p1 } = open();
-    const removed = vi.spyOn(window, 'removeEventListener');
+    const removed = vi.spyOn(keyTarget, 'removeEventListener');
     expect(frames.size).toBe(1);
     menu.dispose();
     expect(frames.size).toBe(0);
