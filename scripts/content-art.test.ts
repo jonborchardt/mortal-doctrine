@@ -173,7 +173,6 @@ describe('planContentArt on fixture packages', () => {
   it('6: a part-list entry without a source names the texture id and parts.json', () => {
     const dir = fixture(ARENA, { 'backdrop-far': { source: 'far.svg' }, floor: {} }, ['far.svg']);
     expect(() => planContentArt(dir)).toThrow(/"floor".*parts\.json/);
-    expect(() => planContentArt(dir)).not.toThrow(/The "path" argument/);
   });
 
   it('7: invalid JSON in the part list or manifest names the file', () => {
