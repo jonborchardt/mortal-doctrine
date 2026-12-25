@@ -20,7 +20,9 @@ pnpm install
 pnpm dev          # game on http://localhost:5173, Studio on http://localhost:5174
 ```
 
-Studio labs have direct URLs, e.g. http://localhost:5174/labs/simulation.
+The game is title → character select → match → result → rematch for two players on one machine
+(keyboard or gamepad); http://localhost:5173/?debug adds the match's debug readouts and the
+Combat boxes toggle. Studio labs have direct URLs, e.g. http://localhost:5174/labs/simulation.
 
 ## Commands
 

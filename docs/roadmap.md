@@ -206,7 +206,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.04 | #580 | Match presentation: HUD, announcements, intro, win and KO poses (built) | P1       | 02, 03         | presentation             |
 | M4.05 | #581 | Per-character presentation: effects, sounds, projectile art (built)     | P1       | —              | presentation (+ content) |
 | M4.06 | #582 | Content art script for any character or arena (built)                   | P1       | —              | tooling                  |
-| M4.07 | #583 | Game flow: title, character select, match, result, rematch              | P1       | 04             | application              |
+| M4.07 | #583 | Game flow: title, character select, match, result, rematch (built)      | P1       | 04             | application              |
 | M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle (built)        | P1       | 01             | content                  |
 | M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips                   | P1       | 08, 06         | content                  |
 | M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art      | P1       | 09, 05, 04     | content                  |
@@ -267,6 +267,19 @@ arena bounds), the stage defaults and the seed are production exports of match-v
 imports no `testing` entry. Cues are still synthesized tones. The mannequin's fireball has its
 own flash, burst, cue and projectile art; the Character Lab names and plays a move's effect and
 cue on the frames they happen.
+
+M4.07 as built (#583; [development.md](development.md#diagnostics-and-performance)): `apps/game`
+is title → character select → match → result → rematch or back to select for two players on one
+machine. The roster and arena list (`apps/game/src/roster.ts`) are content data only: the
+mannequin and the Training Hall until M4.15. Each player picks and confirms on their own device;
+the match is `DEFAULT_MATCH_RULES` with the match presentation of M4.04, no health refill and
+`airBlock` as the character's data says; the result names `match.result.winner`. Menus take
+keyboard and gamepad through `createInputCapture`, polled outside React, and focus starts on each
+screen's primary control. PixiJS stays in the lazily loaded `match.ts`. `?debug` adds the
+readouts (now with each player's health) and the Combat boxes toggle to the match screen. Tests:
+`e2e/game-flow.spec.ts` (keyboard and gamepad flow, axe, eight screenshots at 1280 and 375 px),
+`e2e/game.spec.ts` (the earlier tests through the flow with `?debug`) and
+`apps/game/tests/match.test.ts` (leaving the match releases everything).
 
 M4.08 as built (#584; [character-bishop README](../characters/bishop/README.md)): the Bishop's
 gameplay as a character package without `presentation`. `BISHOP` holds the 27 moves, 12
