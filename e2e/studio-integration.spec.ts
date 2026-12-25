@@ -433,18 +433,19 @@ const MOVES = [
   },
 ];
 
-test('every move draws its hitbox over the striking staff on its first active frame', async ({
-  page,
-}, testInfo) => {
-  // About fifty single steps of the whole composition, each waiting for its drawn frame.
-  test.setTimeout(120_000);
-  await openLab(page);
-  const canvas = page.getByTestId('arena').locator('canvas');
-  const toggle = page.getByRole('button', { name: 'Combat boxes' });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+// One test per move, not one long scenario: each loads the lab and steps only its own ticks
+// (docs/testing.md, ticket 0212).
+for (const { id, keys, startup, box } of MOVES) {
+  test(`${id} draws its hitbox over the striking staff on its first active frame`, async ({
+    page,
+  }, testInfo) => {
+    test.slow();
+    await openLab(page);
+    const canvas = page.getByTestId('arena').locator('canvas');
+    const toggle = page.getByRole('button', { name: 'Combat boxes' });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
-  for (const { id, keys, startup, box } of MOVES) {
     // Paused on frame 0 of the fixture. Each tick samples the keys held for it.
     let tick = 0;
     let held: string[] = [];
@@ -485,9 +486,9 @@ test('every move draws its hitbox over the striking staff on its first active fr
     await button(page, 'Reset').click();
     await expect(readout(page, 'frame')).toHaveText('0');
     await expect(readout(page, 'p1-clip')).toHaveText('idle');
-  }
-  await expect(canvas).toHaveCount(1);
-});
+    await expect(canvas).toHaveCount(1);
+  });
+}
 
 const HUD_READOUTS = [
   'hud-p1-health',
