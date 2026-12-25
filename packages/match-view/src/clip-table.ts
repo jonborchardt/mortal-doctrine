@@ -15,6 +15,14 @@ export interface StanceClips {
   readonly crouching: Clip;
 }
 
+/** The four clips of a neutral fighter, by its movement state. */
+export interface NeutralClips {
+  readonly idle: Clip;
+  readonly walk: Clip;
+  readonly crouch: Clip;
+  readonly air: Clip;
+}
+
 /**
  * A character's loaded clips, by the simulation state they show. Every stun and neutral entry is
  * required, so a table without one does not typecheck; `moves` is keyed by move id and the match
@@ -49,6 +57,15 @@ export interface ClipTable {
   readonly timeOutLoss?: Clip;
   /** The one held pose of a knocked-out fighter's `down` after the round ends. */
   readonly ko?: Clip;
+  /**
+   * The neutral clips by the value of one mode (`state`, a mode id of the fighter's combat data):
+   * a fighter whose mode is at a value named in `values` uses that value's four clips instead of
+   * `idle`, `walk`, `crouch` and `air`; any other value uses the plain ones (#599).
+   */
+  readonly neutral?: {
+    readonly state: string;
+    readonly values: Readonly<Record<string, NeutralClips>>;
+  };
 }
 
 /** The match clips of a `ClipTable`: optional in the type, reported by `clipCoverage`. */
@@ -60,6 +77,19 @@ function matchClip(table: ClipTable, key: MatchClip): Clip {
   const clip = table[key];
   if (!clip) throw new Error(`No match clip "${key}"`);
   return clip;
+}
+
+/** The neutral clips of `table` for a fighter: its mode value's (`table.neutral`), else the plain ones. */
+function neutralClips(table: ClipTable, fighter: SimulationState['combat'][0 | 1]): NeutralClips {
+  const { neutral } = table;
+  const entry = neutral && fighter.data.state?.find(({ id }) => id === neutral.state);
+  if (!neutral || entry?.kind !== 'mode') return table;
+  const index =
+    fighter.state && Object.hasOwn(fighter.state, entry.id) ? fighter.state[entry.id] : 0;
+  const value = entry.values[index ?? 0];
+  const clips =
+    value !== undefined && Object.hasOwn(neutral.values, value) && neutral.values[value];
+  return clips || table;
 }
 
 /** Module-internal (re-exported by `./testing`): a neutral fighter's movement state. */
@@ -80,7 +110,8 @@ export function fighterActivity(fighter: FighterState): 'idle' | 'walk' | 'crouc
  *   clips), or the air-stun, falling, down or thrown clip at frame 0;
  * - `guarding` (the proximity guard), the blockstun clip of its stance at frame 0;
  * - otherwise neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
- *   frame (`duration`), the crouch or the idle clip at frame 0.
+ *   frame (`duration`), the crouch or the idle clip at frame 0; with `table.neutral`, those four
+ *   of the fighter's current value of that mode when listed, sampled the same way.
  *
  * With a `match` slice (M4.04): in `intro`, the `intro` clip at the phase's `elapsed`, clamped
  * to its duration. In `round-end` and `match-end`, a knocked-out fighter (`ko`) in a `down` stun
@@ -140,15 +171,16 @@ export function clipFor(
     return { clip, frame: Math.max(0, clip.duration - action.frames) };
   }
   if (guarding) return { clip: table.blockstun[stance], frame: 0 };
+  const { idle, walk, crouch, air } = neutralClips(table, state.combat[player]);
   switch (fighterActivity(fighter)) {
     case 'walk':
-      return { clip: table.walk, frame: hitstop > 0 ? 0 : state.frame % table.walk.duration };
+      return { clip: walk, frame: hitstop > 0 ? 0 : state.frame % walk.duration };
     case 'air':
-      return { clip: table.air, frame: table.air.duration };
+      return { clip: air, frame: air.duration };
     case 'crouch':
-      return { clip: table.crouch, frame: 0 };
+      return { clip: crouch, frame: 0 };
     case 'idle':
-      return { clip: table.idle, frame: 0 };
+      return { clip: idle, frame: 0 };
   }
 }
 

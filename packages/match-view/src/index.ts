@@ -29,10 +29,18 @@ export {
   type HudMemory,
   type HudPlayerView,
   type HudResource,
+  type HudState,
   type HudView,
 } from './hud-model';
 export { matchHud, type MatchHudView } from './match-hud';
-export { clipCoverage, clipFor, poseFor, type ClipTable, type StanceClips } from './clip-table';
+export {
+  clipCoverage,
+  clipFor,
+  poseFor,
+  type ClipTable,
+  type NeutralClips,
+  type StanceClips,
+} from './clip-table';
 export {
   checkCharacterTextures,
   fullCharacterDefinitionSchema,

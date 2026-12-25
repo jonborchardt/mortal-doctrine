@@ -20,6 +20,26 @@ export interface HudResource {
   readonly max: number;
 }
 
+/**
+ * One named state of a player (`data.state`): a counter with its range, or a mode as its value's
+ * name, with `framesLeft` only while the snapshot's `stateTimers` has the mode (a timed mode away
+ * from its default).
+ */
+export type HudState =
+  | {
+      readonly id: string;
+      readonly kind: 'counter';
+      readonly value: number;
+      readonly min: number;
+      readonly max: number;
+    }
+  | {
+      readonly id: string;
+      readonly kind: 'mode';
+      readonly value: string;
+      readonly framesLeft?: number;
+    };
+
 /** What the HUD shows for one player. */
 export interface HudPlayerView {
   /** `health / maxHealth`, 0..1. */
@@ -30,6 +50,8 @@ export interface HudPlayerView {
   readonly combo: HudCombo | null;
   /** This player's resources in data order, as in the snapshot; empty without any. */
   readonly resources: readonly HudResource[];
+  /** This player's named state in data order, as in the snapshot; empty without any. */
+  readonly state: readonly HudState[];
 }
 export type HudView = readonly [HudPlayerView, HudPlayerView];
 
@@ -47,6 +69,10 @@ interface HudPlayerMemory {
   /** This player's last ended combo and its `combo-end` event's frame. */
   readonly ended: (HudCombo & { readonly frame: number }) | null;
 }
+
+/** `record[id]` as an own key only: an id such as `constructor` reads no inherited property. */
+const own = (record: Readonly<Record<string, number>> | undefined, id: string) =>
+  record && Object.hasOwn(record, id) ? record[id] : undefined;
 
 /** Whether `event` lowers `player`'s health: a `hit` or `block` on that player. */
 function damages(
@@ -107,7 +133,7 @@ export function hudStep(
   }) as [HudPlayerMemory, HudPlayerMemory];
 
   const view = ([0, 1] as const).map((player): HudPlayerView => {
-    const { health, data, combo, resources } = state.combat[player];
+    const { health, data, combo, resources, state: values, stateTimers } = state.combat[player];
     const { trail, ended } = players[player];
     const fraction = health / data.maxHealth;
     const lingering =
@@ -125,6 +151,20 @@ export function hudStep(
         amount: resources?.[id] ?? 0,
         max,
       })),
+      state: (data.state ?? []).map((entry): HudState => {
+        const { id } = entry;
+        const value = own(values, id) ?? 0;
+        if (entry.kind === 'counter') {
+          return { id, kind: 'counter', value, min: entry.min, max: entry.max };
+        }
+        const framesLeft = own(stateTimers, id);
+        return {
+          id,
+          kind: 'mode',
+          value: entry.values[value] ?? String(value),
+          ...(framesLeft !== undefined && { framesLeft }),
+        };
+      }),
     };
   }) as [HudPlayerView, HudPlayerView];
   return { memory: redraw ? memory : { frame, players }, view };

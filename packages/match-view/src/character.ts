@@ -16,12 +16,26 @@ import {
   type InitialStateOptions,
 } from '@mortal-doctrine/simulation';
 import { z } from 'zod';
-import { coverageProblems, type ClipTable, type MatchClip, type StanceClips } from './clip-table';
+import {
+  coverageProblems,
+  type ClipTable,
+  type MatchClip,
+  type NeutralClips,
+  type StanceClips,
+} from './clip-table';
 
 const stanceClipsSchema = z
   .strictObject({ standing: clipDataSchema, crouching: clipDataSchema })
   .readonly();
 const clipsByMoveSchema = z.record(z.string(), clipDataSchema).readonly();
+const neutralClipsSchema = z
+  .strictObject({
+    idle: clipDataSchema,
+    walk: clipDataSchema,
+    crouch: clipDataSchema,
+    air: clipDataSchema,
+  })
+  .readonly();
 
 /** Authored clips, inline, under exactly the keys of `ClipTable`; the two maps are records. */
 const clipsSchema = z
@@ -44,6 +58,13 @@ const clipsSchema = z
     win: clipDataSchema.optional(),
     timeOutLoss: clipDataSchema.optional(),
     ko: clipDataSchema.optional(),
+    neutral: z
+      .strictObject({
+        state: z.string().min(1),
+        values: z.record(z.string(), neutralClipsSchema).readonly(),
+      })
+      .readonly()
+      .optional(),
   } satisfies Record<keyof ClipTable, z.ZodType>)
   .readonly();
 
@@ -146,7 +167,8 @@ const message = (cause: unknown): string =>
  * Loads a character definition: the gameplay parse (`parseCharacterDefinition`), the full
  * schema, `loadRig` and `loadClip` for every clip (the one degrees-to-radians conversion), then
  * the cross-checks: every clip's bone channels name bones of the rig, and `clipCoverage` reports
- * no gap for the definition's moves; then the presentation data: own effect and cue ids start
+ * no gap for the definition's moves, and `clips.neutral` names a mode of the definition and
+ * values of it; then the presentation data: own effect and cue ids start
  * with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the mapping names moves
  * of the definition and effects and cues of its own, and `projectiles` names moves that spawn a
  * projectile. Throws one error listing every problem of the first stage
@@ -200,7 +222,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     standing: load(`${kind}.standing`, authored[kind].standing),
     crouching: load(`${kind}.crouching`, authored[kind].crouching),
   });
-  const clips: ClipTable = {
+  let clips: ClipTable = {
     moves: byMove('moves'),
     hitstun: stances('hitstun'),
     blockstun: stances('blockstun'),
@@ -220,6 +242,26 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     ...optional('timeOutLoss'),
     ...optional('ko'),
   };
+  if (authored.neutral) {
+    const { state, values } = authored.neutral;
+    const path = 'character.presentation.clips.neutral';
+    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
+    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
+    else if (entry.kind !== 'mode') {
+      problems.push(`${path}.state: state "${state}" is a counter, not a mode`);
+    }
+    const loaded = Object.entries(values).map(([value, set]): [string, NeutralClips] => {
+      if (entry?.kind === 'mode' && !entry.values.includes(value)) {
+        problems.push(`${path}.values.${value}: unknown value "${value}"`);
+      }
+      const clip = (key: keyof NeutralClips) => load(`neutral.values.${value}.${key}`, set[key]);
+      return [
+        value,
+        { idle: clip('idle'), walk: clip('walk'), crouch: clip('crouch'), air: clip('air') },
+      ];
+    });
+    clips = { ...clips, neutral: { state, values: Object.fromEntries(loaded) } };
+  }
 
   for (const { key, problem } of coverageProblems(gameplay.combat.moves, clips)) {
     problems.push(`character.presentation.clips.${key}: ${problem}`);

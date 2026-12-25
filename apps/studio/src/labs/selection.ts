@@ -36,7 +36,10 @@ export function resolveSelection<T extends SelectionEntry>(
   return { entry, frame: clampFrame(frame, entry.last) };
 }
 
-/** A clip of a `ClipTable` under its table key (`moves.light`, `hitstun.standing`, `idle`). */
+/**
+ * A clip of a `ClipTable` under its table key (`moves.light`, `hitstun.standing`, `idle`,
+ * `neutral.old.idle`).
+ */
 export interface ClipEntry extends SelectionEntry {
   readonly clip: Clip;
 }
@@ -49,7 +52,7 @@ export const clipEntry = (id: string, clip: Clip): ClipEntry => ({ id, clip, las
  * clip.
  */
 export function clipEntries(table: ClipTable): ClipEntry[] {
-  const { moves, hitstun, blockstun, throws, ...single } = table;
+  const { moves, hitstun, blockstun, throws, neutral, ...single } = table;
   const group = (name: string, clips: Iterable<readonly [string, Clip]>) =>
     [...clips].map(([id, clip]) => clipEntry(`${name}.${id}`, clip));
   return [
@@ -59,6 +62,10 @@ export function clipEntries(table: ClipTable): ClipEntry[] {
     ...group('throws', throws),
     // The match clips are optional in the type; a loaded character has them all.
     ...Object.entries(single).flatMap(([id, clip]) => (clip ? [clipEntry(id, clip)] : [])),
+    // The neutral clips of each listed mode value: `neutral.<value>.<idle|walk|crouch|air>`.
+    ...Object.entries(neutral?.values ?? {}).flatMap(([value, clips]) =>
+      group(`neutral.${value}`, Object.entries(clips)),
+    ),
   ];
 }
 
