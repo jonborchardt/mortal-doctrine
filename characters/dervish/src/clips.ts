@@ -324,17 +324,12 @@ interface MovePoses {
   readonly end: Pose;
 }
 
-/** Frames a held pose takes to swing into the strike: short, so the anticipation is held and the
- *  strike snaps. */
-const STRIKE_SWING = 3;
-/** Frames a held pose takes to swing into a `mid` pose: a change of stance, a little slower. */
-const MID_SWING = 4;
-
 /**
  * The clip of move `id`, as long as the move: `startup` on frame 0, `active` on the first active
  * frame and `recovery` on the first recovery frame, read from the move's data. The startup pose
  * is held until three frames before the strike (four before a `mid` pose), the active pose
- * through the active frames; a move with no recovery ends on its active pose.
+ * through the active frames; a move with no recovery ends on its active pose. The swing into the
+ * strike is short so that the held anticipation snaps; a change of stance is a little slower.
  */
 function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   const data = COMBAT.moves.find((entry) => entry.id === id);
@@ -345,12 +340,12 @@ function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   let from = 0;
   if (poses.mid) {
     const [frame, mid] = poses.mid;
-    if (frame - MID_SWING > 0) keys.push([frame - MID_SWING, held]);
+    if (frame - 4 > 0) keys.push([frame - 4, held]);
     keys.push([frame, mid]);
     held = mid;
     from = frame;
   }
-  if (startup - STRIKE_SWING > from) keys.push([startup - STRIKE_SWING, held]);
+  if (startup - 3 > from) keys.push([startup - 3, held]);
   keys.push([startup, poses.active]);
   if (active > 1) keys.push([startup + active - 1, poses.active]);
   const total = startup + active + recovery;
