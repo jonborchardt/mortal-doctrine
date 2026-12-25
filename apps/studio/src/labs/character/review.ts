@@ -9,26 +9,48 @@ import {
   type AvailabilityReason,
   type Move,
 } from '@mortal-doctrine/combat';
-import { loadCharacter, sessionOptions, type LoadedCharacter } from '@mortal-doctrine/match-view';
+import {
+  CUES,
+  EFFECT_MAPPING,
+  loadCharacter,
+  ownPresentation,
+  sessionOptions,
+  type LoadedCharacter,
+} from '@mortal-doctrine/match-view';
 import {
   createInitialState,
   simulationStateSchema,
+  type SimulationEvent,
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 
+/** A character package the labs can select. */
+export interface CharacterPackage {
+  readonly id: string;
+  readonly name: string;
+  readonly load: () => Promise<unknown>;
+}
+
 /**
- * The character packages the labs can select. `load` imports the package when called, not with
- * this module, so a definition whose modules throw while they are imported rejects here, where
- * `loadPackage` catches it, and the labs re-import it after a hot update.
+ * The character packages the labs can select, the mannequin first (the default). `load` imports
+ * the package when called, not with this module, so a definition whose modules throw while they
+ * are imported rejects here, where `loadPackage` catches it, and the labs re-import it after a
+ * hot update.
  */
-export const CHARACTER_PACKAGES = [
+export const CHARACTER_PACKAGES: readonly [CharacterPackage, ...CharacterPackage[]] = [
   {
     id: 'mannequin',
     name: 'Mannequin',
     load: (): Promise<unknown> =>
       import('@mortal-doctrine/character-mannequin').then((module) => module.MANNEQUIN),
   },
-] as const;
+  {
+    id: 'bishop',
+    name: 'The Bishop',
+    load: (): Promise<unknown> =>
+      import('@mortal-doctrine/character-bishop').then((module) => module.BISHOP),
+  },
+];
 
 /** One validation problem: its definition path (`character.gameplay...`) and what is wrong. */
 export interface Problem {
@@ -75,7 +97,7 @@ export function validate(definition: unknown): Validation {
  * (a fixture loading an invalid clip or rig at its top level) is one problem at `character`
  * with that error's text.
  */
-export async function loadPackage(entry: (typeof CHARACTER_PACKAGES)[number]): Promise<Validation> {
+export async function loadPackage(entry: CharacterPackage): Promise<Validation> {
   let definition: unknown;
   try {
     definition = await entry.load();
@@ -183,7 +205,9 @@ export interface Preview {
  * A hypothetical, never-stepped snapshot of a session of `character` against itself
  * (`createInitialState(sessionOptions(...))`, start positions): player 0 with `values` (resources
  * through `setResource`; a timed mode away from its default with its full timer) and, given
- * `preview`, in that move on that frame (crouching for a crouching move). Validated by
+ * `preview`, in that move on that frame (crouching for a crouching move) with, from the move's
+ * projectile spawn frame until its lifetime ends, that projectile where it would have flown
+ * unobstructed (spawn position plus velocity times the frames since). Validated by
  * `simulationStateSchema`; throws what it throws.
  */
 export function snapshot(
@@ -204,6 +228,27 @@ export function snapshot(
   );
   const move = preview && fighter.data.moves.find(({ id }) => id === preview.move);
   const [p0, p1] = initial.fighters;
+  // The move's projectile as `updateProjectiles` spawns it and moves it unobstructed: `age`
+  // frames after its spawn frame, until its lifetime removes it.
+  const spawn = move?.projectile;
+  const age = spawn && preview ? preview.frame - spawn.frame : -1;
+  const projectiles =
+    move && spawn && age >= 0 && age < spawn.lifetime
+      ? [
+          {
+            id: initial.frame,
+            move: move.id,
+            x: p0.x + p0.facing * (spawn.offset.x + age * spawn.velocity.vx),
+            y: p0.y + spawn.offset.y + age * spawn.velocity.vy,
+            // `0 - vx`, not `-vx`: a 0 stays +0, as the simulation keeps it.
+            vx: p0.facing === 1 ? spawn.velocity.vx : 0 - spawn.velocity.vx,
+            vy: spawn.velocity.vy,
+            facing: p0.facing,
+            age,
+            hits: spawn.hits,
+          },
+        ]
+      : [];
   return simulationStateSchema.parse({
     ...initial,
     fighters: [{ ...p0, crouching: move?.stance === 'crouching' }, p1],
@@ -221,6 +266,7 @@ export function snapshot(
             blocked: [],
           },
         }),
+        ...(projectiles.length > 0 && { projectiles }),
       },
       combat[1],
     ],
@@ -280,6 +326,55 @@ export function availabilityRows(
       move,
       available: reasons.length === 0,
       reasons: reasons.map((r) => reasonText(r, data)),
+    };
+  });
+}
+
+/** One presentation event of the stepped frame, with what it resolves to. */
+export interface PresentedEvent {
+  /** The event as the simulation would emit it for player 0, on the snapshot's frame. */
+  readonly event: Extract<SimulationEvent, { type: 'move-start' | 'projectile-spawn' }>;
+  /** The effect it spawns: the character's own, else the core one; `null` for none. */
+  readonly effect: string | null;
+  /** The cues it plays: the character's own, else the core ones of its type. */
+  readonly cues: readonly string[];
+}
+
+/**
+ * The events player 0's `move` gives on move frame `frame` of the snapshot `state`: its
+ * `move-start` on frame 0, and its `projectile-spawn` (where the simulation would put the
+ * projectile) on its projectile's spawn frame. Each with the effect and cues the match shows
+ * and plays for it: `ownPresentation` first, then the core mapping and cues.
+ */
+export function presentedEvents(
+  character: LoadedCharacter,
+  move: Move,
+  frame: number,
+  state: SimulationState,
+): PresentedEvent[] {
+  const { x, y, facing } = state.fighters[0];
+  const base = { frame: state.frame, player: 0, move: move.id } as const;
+  const events: PresentedEvent['event'][] = [];
+  if (frame === 0) events.push({ type: 'move-start', ...base });
+  if (move.projectile?.frame === frame) {
+    const { offset } = move.projectile;
+    events.push({
+      type: 'projectile-spawn',
+      ...base,
+      id: state.frame,
+      x: x + facing * offset.x,
+      y: y + offset.y,
+    });
+  }
+  return events.map((event) => {
+    const own = ownPresentation(character, event.type, move.id);
+    return {
+      event,
+      effect: own.effect?.effect ?? EFFECT_MAPPING[event.type]?.effect ?? null,
+      cues:
+        own.cue !== undefined
+          ? [own.cue]
+          : CUES.filter((cue) => cue.events.includes(event.type)).map((cue) => cue.id),
     };
   });
 }

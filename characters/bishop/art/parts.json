@@ -1,0 +1,59 @@
+{
+  "torso": {
+    "source": "torso.svg"
+  },
+  "head": {
+    "source": "head.svg"
+  },
+  "head-stern": {
+    "source": "head-stern.svg"
+  },
+  "mitre": {
+    "source": "mitre.svg"
+  },
+  "pelvis": {
+    "source": "pelvis.svg"
+  },
+  "pelvis-crouch": {
+    "source": "pelvis-crouch.svg"
+  },
+  "cope-tail": {
+    "source": "cope-tail.svg"
+  },
+  "upper-arm-left": {
+    "source": "upper-arm.svg"
+  },
+  "upper-arm-right": {
+    "source": "upper-arm.svg"
+  },
+  "forearm-left": {
+    "source": "forearm-left.svg"
+  },
+  "forearm-right": {
+    "source": "forearm-right.svg"
+  },
+  "thigh-left": {
+    "source": "thigh.svg"
+  },
+  "thigh-right": {
+    "source": "thigh.svg"
+  },
+  "shin-left": {
+    "source": "shin.svg"
+  },
+  "shin-right": {
+    "source": "shin.svg"
+  },
+  "appeal-pole": {
+    "source": "appeal-pole.svg"
+  },
+  "appeal-pole-crook": {
+    "source": "appeal-pole.svg"
+  },
+  "collection-box": {
+    "source": "collection-box.svg"
+  },
+  "collection-box-belt": {
+    "source": "collection-box-belt.svg"
+  }
+}

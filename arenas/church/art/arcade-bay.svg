@@ -1,0 +1,14 @@
+<!-- One bay of the nave arcade, 270x400 world units: a column on the left and a pointed arch
+     springing from it to the next bay's column. The opening is transparent. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="800" viewBox="0 0 270 400">
+  <!-- spandrel above the arch -->
+  <path d="M0,0 H270 V140 Q270,70 157,20 Q44,70 44,140 H0Z" fill="#37323f"/>
+  <path d="M270,140 Q270,70 157,20 Q44,70 44,140" fill="none" stroke="#47414f" stroke-width="5"/>
+  <rect width="270" height="6" fill="#47414f"/>
+  <!-- column: shaft, capital, base -->
+  <rect x="4" y="140" width="36" height="246" fill="#3e3946"/>
+  <rect x="4" y="140" width="6" height="246" fill="#47414f"/>
+  <rect x="28" y="140" width="12" height="246" fill="#353039"/>
+  <path d="M0,128 H44 V136 L40,142 H4 L0,136Z" fill="#4a4452"/>
+  <path d="M4,380 H40 L44,388 V400 H0 V388Z" fill="#4a4452"/>
+</svg>

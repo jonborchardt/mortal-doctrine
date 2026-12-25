@@ -20,7 +20,9 @@ pnpm install
 pnpm dev          # game on http://localhost:5173, Studio on http://localhost:5174
 ```
 
-Studio labs have direct URLs, e.g. http://localhost:5174/labs/simulation.
+The game is title → character select → match → result → rematch for two players on one machine
+(keyboard or gamepad); http://localhost:5173/?debug adds the match's debug readouts and the
+Combat boxes toggle. Studio labs have direct URLs, e.g. http://localhost:5174/labs/simulation.
 
 ## Commands
 
@@ -36,7 +38,7 @@ Studio labs have direct URLs, e.g. http://localhost:5174/labs/simulation.
 | `pnpm test:e2e`                        | Playwright browser tests (starts its own isolated servers)                                                                            |
 | `pnpm bench`                           | Headless simulation benchmarks                                                                                                        |
 | `pnpm check`                           | All non-browser gates: format, lint, typecheck, boundaries, tests, build                                                              |
-| `pnpm check:all`                       | `check` + browser tests, as local and orch verification run them; CI runs the same two gates as parallel jobs, e2e in 2 shards per OS |
+| `pnpm check:all`                       | `check` + browser tests, as run locally (orch: fast checks only); CI runs the same two gates as parallel jobs, e2e in 2 shards per OS |
 
 ## Repository layout
 

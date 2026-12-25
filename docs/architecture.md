@@ -119,7 +119,7 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 11, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `{ "schemaVersion": 12, "state": … }` (2 since M2b.05 #325: the combat slice gained the
   `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
   `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
   `knockdown`; 4 since M2b.03 #323: the `throw` action, the `thrown` stun, the fighter's
@@ -132,7 +132,8 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   optional `onStart`, the hitboxes' optional `onHit` and `onBlock`, and the fighter's optional
   `state` and `stateTimers`; 10 since M4.02 #578: match flow — the optional `match` slice and
   the fighter's optional `ko` flag; 11 since M4.03 #579: the round timer — the rules' optional
-  `timerFrames` and the match slice's optional `timer`); an unsupported version throws naming the found and
+  `timerFrames` and the match slice's optional `timer`; 12 since M4.04 #580: the match slice's
+  optional `roundWinner`); an unsupported version throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists. The version is part
   of every replay state checksum, so a bump makes earlier replays report a desync
@@ -192,9 +193,10 @@ neutral fighter). Each hitbox carries `damage` and the reaction to its hit: `hit
 `blockPushback` and `chip` (default 0). Each move's `cancels` name the moves it can be
 cancelled into, a frame window and a condition (`hit`, `block`, `either`, `always`). The
 optional `refillOnComboEnd` puts a fighter back at `maxHealth` when a combo against it ends
-(free play: the Combat Sandbox's `PLAYGROUND_SESSION` in `apps/studio/src/labs/fighters.ts`
-and the game's free-play session). The optional `airBlock` is the
-air-blocking rule switch of that fighter (off when absent; on in both free-play sessions).
+(free play: the Combat Sandbox's `PLAYGROUND_SESSION` in `apps/studio/src/labs/fighters.ts`;
+the game plays matches without it). The optional `airBlock` is the
+air-blocking rule switch of that fighter (off when absent; on in the Combat Sandbox's free play;
+the game leaves it to the character's data).
 
 - **Phase 3, combat actions.** Per fighter in player order, from the start-of-tick `fighters` and
   this tick's `command` events: a running move's frame goes up by 1, and when it reaches the
@@ -451,9 +453,9 @@ drawn round).
   the phase lengths. Carried, and nothing else: each fighter's `resources`, `wins`, `rng` and
   `frame`.
 
-**Intended (not built).** The extended mechanics are integrated by #328. The match HUD and
-announcements, and match rules in `apps/game` are later M4 tickets; overtime, sudden death and
-freezing the fighters after a time-out are not planned.
+**Intended (not built).** The extended mechanics are integrated by #328. Overtime, sudden death
+and freezing the fighters after a time-out are not planned. (`apps/game` plays matches under
+`DEFAULT_MATCH_RULES` since M4.07.)
 Character move lists are content (M3); the only move set is the
 `./testing` placeholder.
 
@@ -787,8 +789,10 @@ through the camera's view; `mountMatchStage` builds the Pixi stage (renderer, ar
 skeletons, effects) and queues mounts so a teardown and the next build never interleave. It names no rig,
 arena, cue or effect: each fighter is a loaded character definition per player
 (`loadCharacter`, `sessionOptions`), and the placeholder match is its `./testing` fixture. The
-game loads the mannequin character package for both fighters, uses the fixture for the camera,
-effects and audio, and the Training Hall for the arena. Its combat debug
+game loads the two characters picked on its select screen (its roster is content data in
+`apps/game/src/roster.ts`; only the lazily loaded `apps/game/src/match.ts` imports `match-view`),
+uses the production defaults for the camera, effects and audio, and the Training Hall for the
+arena. Its combat debug
 overlay (`createBoxOverlay`, caller-registered on the `overlay` layer, hidden by default) draws each
 fighter's pushbox, hurtboxes and active hitboxes from the snapshot (`combatBoxes`, `pushboxOf`)
 through the camera's view; the Integration Lab toggles it. Its combat HUD (`createHud`,

@@ -16,9 +16,11 @@
   "dependencies": {
     "@mortal-doctrine/animation": "workspace:*",
     "@mortal-doctrine/arena": "workspace:*",
+    "@mortal-doctrine/arena-church": "workspace:*",
     "@mortal-doctrine/arena-training-hall": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
+    "@mortal-doctrine/character-bishop": "workspace:*",
     "@mortal-doctrine/character-mannequin": "workspace:*",
     "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",

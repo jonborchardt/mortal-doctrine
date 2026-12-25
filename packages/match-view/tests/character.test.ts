@@ -14,6 +14,7 @@ import {
   clipCoverage,
   fullCharacterDefinitionSchema,
   loadCharacter,
+  ownPresentation,
   poseFor,
   sessionOptions,
   type MatchStageOptions,
@@ -33,7 +34,12 @@ interface MutableDefinition {
   presentation: {
     [key: string]: unknown;
     rig: { bones: { id: string }[] };
-    clips: { moves: Record<string, Clip>; throws: Record<string, Clip>; walk: Clip };
+    clips: {
+      [key: string]: unknown;
+      moves: Record<string, Clip>;
+      throws: Record<string, Clip>;
+      walk: Clip;
+    };
   };
 }
 
@@ -131,6 +137,24 @@ describe('loadCharacter rejects', () => {
     );
   });
 
+  it('a definition without the match clips, under character.presentation.clips.<key>', () => {
+    const definition = broken((copy) => {
+      for (const key of ['intro', 'win', 'timeOutLoss', 'ko']) delete copy.presentation.clips[key];
+    });
+    expect(() => loadCharacter(definition)).toThrow(
+      'Invalid character definition: character.presentation.clips.intro: No match clip "intro"; ' +
+        'character.presentation.clips.win: No match clip "win"; ' +
+        'character.presentation.clips.timeOutLoss: No match clip "timeOutLoss"; ' +
+        'character.presentation.clips.ko: No match clip "ko"',
+    );
+    const noKo = broken((copy) => {
+      delete copy.presentation.clips.ko;
+    });
+    expect(() => loadCharacter(noKo)).toThrow(
+      'Invalid character definition: character.presentation.clips.ko: No match clip "ko"',
+    );
+  });
+
   it('a clip channel for a bone the rig does not have', () => {
     const definition = broken((copy) => {
       copy.presentation.clips.walk.bones!.tail = {};
@@ -172,6 +196,128 @@ describe('loadCharacter rejects', () => {
     expect(() => loadCharacter(extra)).toThrow(/character\.presentation: .*"meshes"/);
     expect(() => loadCharacter({ ...PLACEHOLDER_CHARACTER, presentation: undefined })).toThrow(
       /character\.presentation: /,
+    );
+  });
+});
+
+/** The placeholder's own presentation: an effect, a cue, both mapped, and its fireball's art. */
+const OWN = {
+  effects: [
+    { id: 'placeholder/spark', kind: 'sprite', lifetimeMs: 200, colour: 0x40ff80, size: 30 },
+  ],
+  cues: [{ id: 'placeholder/thud', bus: 'sfx', variations: ['land-thud', 'hit-thump'] }],
+  mapping: {
+    events: {
+      hit: { effect: 'placeholder/spark', offset: { x: 0, y: 500 }, cue: 'placeholder/thud' },
+    },
+    moves: { fireball: { 'projectile-spawn': { cue: 'placeholder/thud' } } },
+  },
+  projectiles: { fireball: 'orb' },
+};
+type Own = typeof OWN;
+/** The placeholder with `OWN`, after `change` on a copy of it. */
+const presented = (change: (own: Own) => void = () => {}): unknown =>
+  broken((copy) => {
+    const own = structuredClone(OWN);
+    change(own);
+    Object.assign(copy.presentation, own);
+  });
+
+describe('presentation data', () => {
+  it('loads: the loaded character carries it, and one without it carries empty parts', () => {
+    const { presentation } = loadCharacter(presented());
+    expect(presentation.effects).toEqual(OWN.effects);
+    // A character's cue is triggered by its mapping, not by an event type.
+    expect(presentation.cues).toEqual([{ ...OWN.cues[0], events: [] }]);
+    expect(presentation.mapping).toEqual(OWN.mapping);
+    expect(presentation.projectiles).toEqual(OWN.projectiles);
+    expect(loadCharacter(JSON.parse(JSON.stringify(presented())))).toEqual(
+      loadCharacter(presented()),
+    );
+    expect(LOADED.presentation).toEqual({
+      effects: [],
+      cues: [],
+      mapping: { events: {}, moves: {} },
+      projectiles: {},
+    });
+  });
+
+  it('resolves an event to the move entry, then the event entry, each part on its own', () => {
+    const character = loadCharacter(presented());
+    const spark = { effect: 'placeholder/spark', offset: { x: 0, y: 500 } };
+    expect(ownPresentation(character, 'hit', 'light')).toEqual({
+      effect: spark,
+      cue: 'placeholder/thud',
+    });
+    expect(ownPresentation(character, 'projectile-spawn', 'fireball')).toEqual({
+      cue: 'placeholder/thud',
+    });
+    expect(ownPresentation(character, 'block', 'light')).toEqual({});
+    expect(ownPresentation(character, 'land')).toEqual({});
+    expect(ownPresentation(LOADED, 'hit', 'light')).toEqual({});
+  });
+
+  it.each([
+    [
+      'a mapping for an unknown move',
+      (own: Own) => Object.assign(own.mapping.moves, { 'no-such-move': {} }),
+      'character.presentation.mapping.moves.no-such-move: unknown move "no-such-move"',
+    ],
+    [
+      'a mapping to an unknown effect',
+      (own: Own) => void (own.mapping.events.hit.effect = 'placeholder/missing'),
+      'character.presentation.mapping.events.hit.effect: unknown effect "placeholder/missing"',
+    ],
+    [
+      "a mapping to another owner's effect",
+      (own: Own) => void (own.mapping.events.hit.effect = 'core/hit-spark'),
+      'character.presentation.mapping.events.hit.effect: unknown effect "core/hit-spark"',
+    ],
+    [
+      'a move mapping to an unknown cue',
+      (own: Own) => void (own.mapping.moves.fireball['projectile-spawn'].cue = 'placeholder/hum'),
+      'character.presentation.mapping.moves.fireball.projectile-spawn.cue: unknown cue "placeholder/hum"',
+    ],
+    [
+      'a projectile texture on a move that spawns no projectile',
+      (own: Own) => Object.assign(own.projectiles, { light: 'orb' }),
+      'character.presentation.projectiles.light: move "light" spawns no projectile',
+    ],
+    [
+      'a projectile texture on an unknown move',
+      (own: Own) => Object.assign(own.projectiles, { 'no-such-move': 'orb' }),
+      'character.presentation.projectiles.no-such-move: unknown move "no-such-move"',
+    ],
+    [
+      "an effect id without the character's prefix",
+      (own: Own) => void (own.effects[0]!.id = 'core/spark'),
+      'character.presentation.effects.0.id: effect id "core/spark" must be "placeholder/<name>" in kebab-case',
+    ],
+    [
+      "a cue id without the character's prefix",
+      (own: Own) => void (own.cues[0]!.id = 'thud'),
+      'character.presentation.cues.0.id: cue id "thud" must be "placeholder/<name>" in kebab-case',
+    ],
+    [
+      'two effects of one id',
+      (own: Own) => void own.effects.push(own.effects[0]!),
+      'character.presentation.effects.1.id: duplicate effect id "placeholder/spark"',
+    ],
+    [
+      'a cue variation that is no synthesized sound',
+      (own: Own) => void (own.cues[0]!.variations[1] = 'gong'),
+      'character.presentation.cues.0.variations.1: unknown sound "gong"',
+    ],
+  ])('rejects %s, with its path', (_name, change, problem) => {
+    expect(() => loadCharacter(presented(change))).toThrow(problem);
+  });
+
+  it('rejects an event type a character cannot map and an invalid effect, by the schema', () => {
+    expect(() =>
+      loadCharacter(presented((own) => Object.assign(own.mapping.events, { land: {} }))),
+    ).toThrow(/character\.presentation\.mapping\.events(\.land)?: /);
+    expect(() => loadCharacter(presented((own) => void (own.effects[0]!.lifetimeMs = 0)))).toThrow(
+      /character\.presentation\.effects\.0\.lifetimeMs: /,
     );
   });
 });
@@ -263,6 +409,13 @@ describe('sessionOptions', () => {
     expect(LOADED.id).toBe(PLACEHOLDER_CHARACTER.id);
     expect(withCommands((commands) => commands).id).toBe('other');
   });
+
+  it("gives each loaded character its definition's display name (M4.04)", () => {
+    expect(LOADED.name).toBe(PLACEHOLDER_CHARACTER.name);
+    const renamed = loadCharacter({ ...PLACEHOLDER_CHARACTER, name: 'Second Name' });
+    expect(renamed.name).toBe('Second Name');
+    expect(renamed.id).toBe(LOADED.id);
+  });
 });
 
 describe('checkCharacterTextures', () => {
@@ -279,6 +432,14 @@ describe('checkCharacterTextures', () => {
   it('passes when the manifest has a texture for every rig attachment', () => {
     expect(ids.length).toBeGreaterThan(2);
     expect(() => checkCharacterTextures(LOADED, manifest(ids))).not.toThrow();
+  });
+
+  it('checks projectile textures: passes with them, fails naming a missing one', () => {
+    const character = loadCharacter(presented());
+    expect(() => checkCharacterTextures(character, manifest([...ids, 'orb']))).not.toThrow();
+    expect(() => checkCharacterTextures(character, manifest(ids))).toThrow(
+      'Invalid character textures (/content/character-placeholder/manifest.json): projectile of move "fireball" has no texture "orb"',
+    );
   });
 
   it('fails naming each attachment without a texture', () => {

@@ -1,0 +1,46 @@
+<!-- Thigh (both legs), in the under-robe: mostly hidden by the skirt, seen in the knee, the kicks
+     and the crouch. +x runs down the leg from the hip pivot at the origin; image up is the front
+     of the fighter. The round end is the knee cover, centred on the shin pivot (44, 0). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="40" viewBox="0 -10 52 20">
+  <defs>
+    <path id="s0" d="M0,-9 C14,-10 30,-9 40.5,-6.63 A7.5,7.5 0 1 1 40.5,6.63 C30,9 14,10 0,9Z"/>
+    <clipPath id="c0"><use href="#s0"/></clipPath>
+  </defs>
+  <use href="#s0" fill="#6b2f6f"/>
+  <g clip-path="url(#c0)">
+    <path d="M0,-10 L52,-10 L52,-5.4 C36,-5.6 16,-6.6 0,-6Z" fill="#8a4a8e"/>
+    <path d="M0,10 L52,10 L52,4.4 C36,4.8 16,6 0,5.4Z" fill="#4e2152"/>
+    <path d="M3,-8.6 C14,-9.4 28,-8.6 38,-6.6" fill="none" stroke="#a868ab" stroke-width="0.45" stroke-linecap="round"/>
+    <path d="M5,-8.6 Q5.08,-0.43 7.4,7.4" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M5.5,-8.1 Q5.58,0.07 7.9,7.9" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M11,-7.6 Q11.22,-0.43 13.4,6.4" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M11.5,-7.1 Q11.72,0.07 13.9,6.9" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M17,-8.6 Q17.22,-1.43 19.4,5.4" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M17.5,-8.1 Q17.72,-0.93 19.9,5.9" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M23,-7.6 Q23.15,0.07 25.4,7.4" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M23.5,-7.1 Q23.65,0.57 25.9,7.9" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M29,-8.6 Q29.15,-0.93 31.4,6.4" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M29.5,-8.1 Q29.65,-0.43 31.9,6.9" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M35,-7.6 Q35.29,-0.93 37.4,5.4" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M35.5,-7.1 Q35.79,-0.43 37.9,5.9" fill="none" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <path d="M0,1 C14,1.6 28,1.2 40,0.6" fill="none" stroke="#4e2152" stroke-width="0.35" stroke-linecap="round"/>
+    <line x1="2" y1="0.6" x2="2.4" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="6.2" y1="0.6" x2="6.6" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="10.4" y1="0.6" x2="10.8" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="14.6" y1="0.6" x2="15" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="18.8" y1="0.6" x2="19.2" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="23" y1="0.6" x2="23.4" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="27.2" y1="0.6" x2="27.6" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="31.4" y1="0.6" x2="31.8" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="35.6" y1="0.6" x2="36" y2="1.9" stroke="#a868ab" stroke-width="0.3" stroke-linecap="round"/>
+    <circle cx="44" cy="0" r="5.8" fill="#8a4a8e" opacity="0.5"/>
+    <path d="M39.8,3.6 A5.6,5.6 0 0 0 48.2,3.6" fill="none" stroke="#4e2152" stroke-width="0.6" stroke-linecap="round"/>
+    <path d="M40.4,-3.4 A5.2,5.2 0 0 1 47.6,-3.6" fill="none" stroke="#a868ab" stroke-width="0.4" stroke-linecap="round"/>
+    <rect x="33" y="-10" width="2.4" height="20" fill="#d4a73a"/>
+    <line x1="33" y1="-10" x2="33" y2="10" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="35.4" y1="-10" x2="35.4" y2="10" stroke="#9a7420" stroke-width="0.4" stroke-linecap="round"/>
+    <line x1="33.72" y1="-10" x2="33.72" y2="10" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s0" fill="none" stroke="#2a1a2e" stroke-width="1.4" stroke-linejoin="round"/>
+</svg>

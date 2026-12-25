@@ -1,0 +1,8 @@
+{
+  "wall": { "source": "wall.svg" },
+  "arcade-bay": { "source": "arcade-bay.svg" },
+  "pew": { "source": "pew.svg" },
+  "candle-stand": { "source": "candle-stand.svg" },
+  "floor": { "source": "floor.svg" },
+  "pillar-edge": { "source": "pillar-edge.svg" }
+}
