@@ -50,6 +50,15 @@ Nothing is consumed or suppressed: several commands can fire on one frame.
 that exceeds the history capacity. A charge's `frames` does not count: charges are tracked in the
 slice, so they can exceed the history.
 
+**Hand-paced windows.** `handPacedWindow(motion)` is `6 × (steps − 1) + 8 + 1`: 21 for the
+three-step shapes (quarter-circles, forward, down, down-forward), 33 for the five-step
+half-circle. The motion rule above means the window runs from the last frame of the first step up
+to and including the button; holding the first step longer beforehand costs nothing. A person
+holds each direction about 6 frames and presses up to 8 frames after reaching the last one, at
+60 Hz: 6 frames for each later step, 8 to press, plus the press frame itself. That reference input
+(26 frames in all for three steps) is the last press that fires; one frame later does not. The
+characters use it for every multi-step motion, so retuning the pace is one line here.
+
 ## API
 
 | Export                                                              | Purpose                                                                                                |
@@ -58,6 +67,7 @@ slice, so they can exceed the history.
 | `directionSchema`, `buttonSchema`, `Direction`, `Button`            | The step and button vocabularies                                                                       |
 | `parseCommandList(value)`                                           | Returns the list or throws a `TypeError` naming every failing path (`commands.0.trigger.buttons: …`)   |
 | `requiredHistory(definition)`                                       | History frames the definition reads                                                                    |
+| `handPacedWindow(motion)`                                           | `maxFrames` for a motion rolled by hand: 21 for three steps, 33 for five (see below)                   |
 | `createCommandsSlice(definitions, historyCapacity)`                 | Validates and builds the initial slice; throws on invalid definitions or insufficient capacity         |
 | `commandsSliceSchema`, `CommandsSlice`                              | `{ definitions, charges: [p1, p2] }`; one `{ run, since }` counter per charge definition, else `null`  |
 | `updateCommands(slice, context)`, `CommandsContext`, `Facing`       | Pure: `{ slice, events }` for `{ frame, histories, facing }`; histories already hold the current frame |

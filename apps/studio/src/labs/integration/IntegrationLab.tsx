@@ -420,9 +420,9 @@ export function IntegrationLab() {
             2).
           </li>
           <li>
-            Special timing: the motion has 12 frames (0.2 s), counted from the last frame of down
+            Special timing: the motion has 21 frames (0.35 s), counted from the last frame of down
             alone up to and including the button. From neutral, the button pressed on the same frame
-            as the first forward does nothing, and pressed after the 12 frames it is the overhead.
+            as the first forward does nothing, and pressed after the 21 frames it is the overhead.
           </li>
           <li>
             Light cancels into heavy and special on hit, heavy into special on hit or block (the

@@ -4,6 +4,7 @@ import {
   commandListSchema,
   commandsSliceSchema,
   createCommandsSlice,
+  handPacedWindow,
   parseCommandList,
   updateCommands,
   type CommandDefinition,
@@ -244,6 +245,11 @@ describe('definition schema', () => {
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((issue) => issue.path)).toContainEqual(path);
     expect(() => parseCommandList(value)).toThrow(`commands.${path.join('.')}:`);
+  });
+
+  it('gives hand-paced windows of 21 for three steps and 33 for five', () => {
+    expect(handPacedWindow(['down', 'down-forward', 'forward'])).toBe(21);
+    expect(handPacedWindow(['back', 'down-back', 'down', 'down-forward', 'forward'])).toBe(33);
   });
 
   it('accepts every generic command', () => {
