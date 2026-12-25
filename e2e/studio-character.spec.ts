@@ -240,6 +240,40 @@ test('stepping the fireball to its spawn frame names its own effect and cue', as
   expect(errors).toEqual([]);
 });
 
+// Ticket 0607: the fireball's projectile is drawn, with its texture and hitbox, from its spawn
+// frame on. The orb's colour is the one `studio-sandbox.spec.ts` counts as `P1_PROJECTILE`
+// (`characters/mannequin/art/fireball.svg`); the fireball's flash is a paler mint, outside the
+// tolerance. The screenshots are review evidence: the orb with its hitbox outline, then further
+// right.
+const FIREBALL_ORB: Rgb = [0x5c, 0xf2, 0xc0];
+
+test('the fireball projectile is drawn from its spawn frame on', async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
+  await openLab(
+    page,
+    `${CHARACTER_LAB}?character=mannequin&move=fireball&frame=12`,
+    'Character Lab',
+  );
+  await expect(readout(page, 'frame')).toHaveText('12');
+  await expectPixels(page, FIREBALL_ORB, true);
+  await expectPixels(page, HITBOX, true);
+  const poses = page.getByTestId('character-poses');
+  await poses.screenshot({ path: testInfo.outputPath('character-fireball-spawn.png') });
+
+  await stepTo(page, 18);
+  await expectPixels(page, FIREBALL_ORB, true);
+  await poses.screenshot({ path: testInfo.outputPath('character-fireball-flying.png') });
+
+  // Back before the spawn frame: no projectile.
+  for (let frame = 17; frame >= 11; frame--) {
+    await button(page, 'Step back').click();
+    await expect(readout(page, 'frame')).toHaveText(String(frame));
+  }
+  await expectPixels(page, FIREBALL_ORB, false);
+  await expectPixels(page, HITBOX, false);
+  expect(errors).toEqual([]);
+});
+
 interface AudioHost {
   __contexts: { readonly state: string }[];
   AudioContext: new () => { readonly state: string };
