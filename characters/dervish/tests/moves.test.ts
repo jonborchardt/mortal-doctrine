@@ -5,7 +5,12 @@
 import { readFileSync } from 'node:fs';
 import { moveAvailability, type AvailabilityReason } from '@mortal-doctrine/combat';
 import { describe, expect, it } from 'vitest';
-import { cells, frameDataTable, HEADER, measureAll, type FrameData } from './frame-data';
+import {
+  compareFrameDataTable,
+  measureAll,
+  type FrameData,
+} from '@mortal-doctrine/simulation/testing';
+import { FRAME_DATA } from './frame-data';
 import {
   A1,
   A2,
@@ -447,31 +452,16 @@ const DESIGN: Readonly<Record<string, Designed>> = {
   'trance-under-turn': strike([11, 13], [3, 3], [18, 22], [-8, -6], 'low', [60, 70]),
 };
 
-/** The cells of a Markdown table's rows, without its delimiter row. */
-const tableCells = (markdown: string): string[][] =>
-  markdown
-    .trim()
-    .split('\n')
-    .filter((line) => !/^\|[\s|-]+\|$/.test(line.trim()))
-    .map((line) =>
-      line
-        .split('|')
-        .slice(1, -1)
-        .map((cell) => cell.trim()),
-    );
-
 describe('frame data', () => {
-  const rows = measureAll();
+  const rows = measureAll(FRAME_DATA);
 
   it('the README table is what the scripted runs measure', () => {
     const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-    const [, table] =
-      /<!-- frame-data:start -->([\s\S]*?)<!-- frame-data:end -->/.exec(readme) ?? [];
-    const expected = frameDataTable(rows);
+    const { readme: found, measured, table } = compareFrameDataTable(readme, rows);
     expect(
-      tableCells(table ?? ''),
-      `the README's frame-data table differs from the measured one:\n\n${expected}\n`,
-    ).toEqual([[...HEADER], ...rows.map(cells)]);
+      found,
+      `the README's frame-data table differs from the measured one:\n\n${table}\n`,
+    ).toEqual(measured);
   });
 
   it('has a design range for every move', () => {

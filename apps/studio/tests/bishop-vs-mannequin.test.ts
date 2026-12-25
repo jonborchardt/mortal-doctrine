@@ -4,14 +4,7 @@
 // parts, with the command lists merged by hand (the Sandbox's drawn match of the two is in
 // `e2e/studio-sandbox.spec.ts`).
 import { BISHOP } from '@mortal-doctrine/character-bishop';
-import {
-  coreMoves,
-  createMission,
-  createPulpit,
-  planReport,
-  playMatch,
-  type Policy,
-} from '@mortal-doctrine/character-bishop/testing';
+import { createMission, createPulpit, planReport } from '@mortal-doctrine/character-bishop/testing';
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
@@ -19,6 +12,7 @@ import {
   parseCharacterDefinition,
   type InitialStateOptions,
 } from '@mortal-doctrine/simulation';
+import { coreMoves, playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 
 const bishop = parseCharacterDefinition(BISHOP).gameplay;

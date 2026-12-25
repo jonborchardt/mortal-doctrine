@@ -4,15 +4,9 @@
 // spent by use. Against the mannequin the same plans play in apps/studio/tests (a content
 // package may not depend on another one).
 import { DEFAULT_MATCH_RULES } from '@mortal-doctrine/simulation';
+import { coreMoves, playMatch } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import {
-  coreMoves,
-  createMission,
-  createPulpit,
-  planReport,
-  playMatch,
-  type PlanReport,
-} from '../src/testing';
+import { createMission, createPulpit, planReport, type PlanReport } from '../src/testing';
 import { MOVES, OPTIONS } from './harness';
 
 const MATCH = { ...OPTIONS, match: DEFAULT_MATCH_RULES };

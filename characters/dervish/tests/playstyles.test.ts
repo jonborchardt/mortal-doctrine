@@ -3,15 +3,9 @@
 // spent by use, the whirl it spent on follow-ups and its trances (with the whirl built inside
 // each: the design's "one trance follows another too soon" watch item). Against the mannequin
 // the same plans play in apps/studio/tests (a content package may not depend on another one).
+import { coreMoves, playMatch } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import {
-  coreMoves,
-  createCaravan,
-  createWhirlwind,
-  planReport,
-  playMatch,
-  type PlanReport,
-} from '../src/testing';
+import { createCaravan, createWhirlwind, planReport, type PlanReport } from '../src/testing';
 import { MATCH, MOVES } from './harness';
 
 /**
