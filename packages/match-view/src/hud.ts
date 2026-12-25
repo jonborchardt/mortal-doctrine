@@ -1,6 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { Renderable } from '@mortal-doctrine/renderer';
-import { hudStep, type HudMemory, type HudView } from './hud-model';
+import { hudStep, type HudMemory, type HudState, type HudView } from './hud-model';
 import { matchHud, type MatchHudView } from './match-hud';
 
 // Screen-space layout in logical pixels: a 60 px margin at each side and a 40 px gap around the
@@ -8,7 +8,8 @@ import { matchHud, type MatchHudView } from './match-hud';
 const MARGIN = 60;
 const BAR = { gap: 20, y: 20, height: 18 } as const;
 // Each resource a thin outlined bar, half the health bar's length, in rows under it, with its id
-// beside its inner end; the combo readout moves down one row per resource.
+// beside its inner end; the combo readout moves down one row per resource and per named-state
+// row (see `STATE`).
 const RESOURCE = { y: 44, height: 6, row: 12, labelGap: 6 } as const;
 // Each named state on its own row under the resources, from the bar's outer end: a counter as
 // square pips with its id beside them, a mode (and a counter of more than `maxPips`) as text.
@@ -54,6 +55,16 @@ const COMBO_STYLE = {
   stroke: { color: COLOURS.back, width: 4 },
 } as const;
 
+/**
+ * A named state's text: a mode's id and value name, with its whole seconds left while timed; a
+ * counter's id beside its pips, or `<id> <value>/<max>` when it has none.
+ */
+function stateText(entry: HudState, pips: boolean): string {
+  if (entry.kind === 'counter') return pips ? entry.id : `${entry.id} ${entry.value}/${entry.max}`;
+  const seconds = entry.framesLeft === undefined ? '' : ` ${Math.ceil(entry.framesLeft / 60)}`;
+  return `${entry.id} ${entry.value}${seconds}`;
+}
+
 export interface Hud extends Renderable {
   /** What the last `update` showed (the test hook); `undefined` before the first. */
   readonly view: HudView | undefined;
@@ -66,8 +77,9 @@ export interface Hud extends Renderable {
  * bars with their trailing segment, each player's resources as thin outlined bars under its
  * health bar (filled `amount / max` from the outer end, labelled with the resource id at the inner
  * end), its named state in rows under those (a counter as pips, a mode as its value's name, a
- * timed mode with its whole seconds left) and each attacker's combo readout below them, from the drawn snapshot and events through
- * `hudStep`; with `names` (player 1's, player 2's), each name above its bar; with a `match` slice
+ * timed mode with its whole seconds left) and each attacker's combo readout below them, from the
+ * drawn snapshot and events through `hudStep`; with `names` (player 1's, player 2's), each name
+ * above its bar; with a `match` slice
  * (`matchHud`), the round timer between the bars, the round-win markers under each bar's inner
  * end and the announcement centred on the stage, the timer and the announcement each on a dark
  * plate. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
@@ -188,35 +200,26 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
           const label = textOf('state', player, index);
           label.visible = true;
           // Pips only for a small range, so data never asks for unbounded drawing.
-          const pips =
+          const [pips, lit] =
             entry.kind === 'counter' && entry.max - entry.min <= STATE.maxPips
-              ? entry.max - entry.min
-              : 0;
+              ? [entry.max - entry.min, entry.value - entry.min]
+              : [0, 0];
+          // A rectangle is given by its left edge: player 2's pips run leftward from the outer
+          // end, so each starts one pip width further left.
+          const left = player === 0 ? 0 : STATE.pip;
           for (let pip = 0; pip < pips; pip++) {
-            const lit = entry.kind === 'counter' && pip < entry.value - entry.min;
             // Lit like health, unlit like the bar's back, each outlined in the frame colour.
             bars
-              .rect(
-                outer + inward * pip * STATE.step - (player === 0 ? 0 : STATE.pip),
-                y,
-                STATE.pip,
-                STATE.pip,
-              )
-              .fill(lit ? COLOURS.health : COLOURS.back)
+              .rect(outer + inward * pip * STATE.step - left, y, STATE.pip, STATE.pip)
+              .fill(pip < lit ? COLOURS.health : COLOURS.back)
               .stroke({ width: 1, color: COLOURS.frame });
           }
-          label.text =
-            entry.kind === 'mode'
-              ? `${entry.id} ${entry.value}${
-                  entry.framesLeft === undefined ? '' : ` ${Math.ceil(entry.framesLeft / 60)}`
-                }`
-              : pips > 0
-                ? entry.id
-                : `${entry.id} ${entry.value}/${entry.max}`;
-          label.position.set(
-            outer + inward * (pips > 0 ? pips * STATE.step - 3 + RESOURCE.labelGap : 0),
-            y + STATE.pip / 2,
-          );
+          label.text = stateText(entry, pips > 0);
+          // Beside the last pip's far edge (the pips' steps less the gap after the last one), or
+          // at the outer end without pips.
+          const offset =
+            pips > 0 ? pips * STATE.step - (STATE.step - STATE.pip) + RESOURCE.labelGap : 0;
+          label.position.set(outer + inward * offset, y + STATE.pip / 2);
         });
         for (const unused of texts.state[player]!.slice(named.length)) unused.visible = false;
         const text = combos[player]!;

@@ -1,5 +1,6 @@
 // Pixi-free: the combat HUD's view model. `hud.ts` draws it.
 import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+import { own } from './own';
 
 /** Frames the trailing segment holds after the last damage event's frame (`H`). */
 export const HUD_TRAIL_HOLD_FRAMES = 30;
@@ -69,10 +70,6 @@ interface HudPlayerMemory {
   /** This player's last ended combo and its `combo-end` event's frame. */
   readonly ended: (HudCombo & { readonly frame: number }) | null;
 }
-
-/** `record[id]` as an own key only: an id such as `constructor` reads no inherited property. */
-const own = (record: Readonly<Record<string, number>> | undefined, id: string) =>
-  record && Object.hasOwn(record, id) ? record[id] : undefined;
 
 /** Whether `event` lowers `player`'s health: a `hit` or `block` on that player. */
 function damages(
@@ -158,6 +155,8 @@ export function hudStep(
           return { id, kind: 'counter', value, min: entry.min, max: entry.max };
         }
         const framesLeft = own(stateTimers, id);
+        // `simulationStateSchema` keeps a mode's index inside `values`; a snapshot that did not
+        // pass through it (hand-built) with an index outside them shows the number.
         return {
           id,
           kind: 'mode',

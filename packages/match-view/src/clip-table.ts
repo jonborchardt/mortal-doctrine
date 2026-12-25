@@ -5,6 +5,7 @@ import { sample, type AnimatedPose, type Clip } from '@mortal-doctrine/animation
 import { moveFrames, type Move } from '@mortal-doctrine/combat';
 import type { FighterState } from '@mortal-doctrine/movement';
 import type { SimulationState } from '@mortal-doctrine/simulation';
+import { own } from './own';
 
 /**
  * A stun clip for each grounded stance; an airborne fighter (air blockstun) is shown in
@@ -79,18 +80,18 @@ function matchClip(table: ClipTable, key: MatchClip): Clip {
   return clip;
 }
 
-/** The neutral clips of `table` for a fighter: its mode value's (`table.neutral`), else the plain ones. */
+/**
+ * The neutral clips of `table` for a fighter: its mode value's (`table.neutral`), else the plain
+ * ones.
+ */
 function neutralClips(table: ClipTable, fighter: SimulationState['combat'][0 | 1]): NeutralClips {
   const { neutral } = table;
   if (!neutral) return table;
   const entry = fighter.data.state?.find(({ id }) => id === neutral.state);
   if (entry?.kind !== 'mode') return table;
-  const index =
-    fighter.state && Object.hasOwn(fighter.state, entry.id) ? fighter.state[entry.id] : 0;
-  const value = entry.values[index ?? 0];
-  const clips =
-    value !== undefined && Object.hasOwn(neutral.values, value) && neutral.values[value];
-  return clips || table;
+  const value = entry.values[own(fighter.state, entry.id) ?? 0];
+  const listed = value === undefined ? undefined : own(neutral.values, value);
+  return listed ?? table;
 }
 
 /** Module-internal (re-exported by `./testing`): a neutral fighter's movement state. */
@@ -110,9 +111,9 @@ export function fighterActivity(fighter: FighterState): 'idle' | 'walk' | 'crouc
  *   the `crouching` flag, air blockstun in the standing blockstun clip, the landing and wake-up
  *   clips), or the air-stun, falling, down or thrown clip at frame 0;
  * - `guarding` (the proximity guard), the blockstun clip of its stance at frame 0;
- * - otherwise neutral, the movement state: the walk clip on the simulation frame, the air clip at its last
- *   frame (`duration`), the crouch or the idle clip at frame 0; with `table.neutral`, those four
- *   of the fighter's current value of that mode when listed, sampled the same way.
+ * - otherwise neutral, the movement state: the walk clip on the simulation frame, the air clip at
+ *   its last frame (`duration`), the crouch or the idle clip at frame 0; with `table.neutral`,
+ *   those four of the fighter's current value of that mode when listed, sampled the same way.
  *
  * With a `match` slice (M4.04): in `intro`, the `intro` clip at the phase's `elapsed`, clamped
  * to its duration. In `round-end` and `match-end`, a knocked-out fighter (`ko`) in a `down` stun

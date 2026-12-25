@@ -284,16 +284,18 @@ describe('clipFor with neutral clips per mode value (#599)', () => {
   });
 
   it('leaves moves, stuns, the guard and the match phases unchanged', () => {
+    /** `state` with player 2 in the proximity guard. */
+    const guarding = (state: SimulationState): SimulationState => ({
+      ...state,
+      combat: [state.combat[0], { ...state.combat[1], guarding: true }],
+    });
     const cases: SimulationState[] = [
       posed(move('poke', 5), 'standing'),
       posed(stun('hitstun', 4), 'crouching'),
       posed(stun('landing', 4), 'standing'),
       posed(stun('down', 0), 'standing'),
       posed({ kind: 'throw', move: 'test-throw', frame: 3 }, 'standing'),
-      ((state) => ({
-        ...state,
-        combat: [state.combat[0], { ...state.combat[1], guarding: true }] as const,
-      }))(posed(NEUTRAL, 'standing')),
+      guarding(posed(NEUTRAL, 'standing')),
       { ...posed(NEUTRAL, 'standing'), match: createInitialState({ match: RULES }).match! },
       {
         ...posed(NEUTRAL, 'standing'),

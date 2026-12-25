@@ -353,8 +353,9 @@ describe('resources', () => {
 });
 
 /** The placeholder match with player 1's named state set: `marked` 1, `streak` 2, `stance` fury. */
-const WITH_STATE = ((initial: SimulationState, left: number): SimulationState =>
-  simulationStateSchema.parse({
+function withState(left: number): SimulationState {
+  const initial = createInitialState(SESSION_OPTIONS);
+  return simulationStateSchema.parse({
     ...initial,
     combat: [
       {
@@ -364,11 +365,12 @@ const WITH_STATE = ((initial: SimulationState, left: number): SimulationState =>
       },
       initial.combat[1],
     ],
-  })).bind(undefined, createInitialState(SESSION_OPTIONS));
+  });
+}
 
 describe('named state (#599)', () => {
   it("shows each player's named state from the snapshot, in data order", () => {
-    const { view } = hudStep(undefined, WITH_STATE(37), []);
+    const { view } = hudStep(undefined, withState(37), []);
     expect(view.map(({ state }) => state)).toEqual([
       [
         { id: 'marked', kind: 'counter', value: 1, min: 0, max: 1 },
@@ -388,14 +390,14 @@ describe('named state (#599)', () => {
   });
 
   it('is a function of the drawn snapshot: equal after a round trip, with no memory', () => {
-    const state = WITH_STATE(37);
+    const state = withState(37);
     const restored = simulationStateSchema.parse(JSON.parse(JSON.stringify(state)));
     const first = hudStep(undefined, state, []);
     expect(hudStep(undefined, restored, []).view.map((player) => player.state)).toEqual(
       first.view.map((player) => player.state),
     );
     // The next draw shows the next snapshot's values, whatever was drawn before.
-    const later = hudStep(first.memory, { ...WITH_STATE(36), frame: 5 }, []);
+    const later = hudStep(first.memory, { ...withState(36), frame: 5 }, []);
     expect(later.view[0].state[2]).toEqual({
       id: 'stance',
       kind: 'mode',
@@ -636,7 +638,7 @@ describe('createHud', () => {
 
   it('writes each named state under the resources: pips, a mode name, whole seconds left', () => {
     const hud = createHud(960);
-    hud.update(still(WITH_STATE(90)));
+    hud.update(still(withState(90)));
     expect(stateTexts(hud, 1)).toEqual([
       ['marked', true],
       ['streak', true],
@@ -677,7 +679,7 @@ describe('createHud', () => {
       [60, 'stance fury 1'],
       [1, 'stance fury 1'],
     ] as const) {
-      hud.update(still({ ...WITH_STATE(left), frame: 100 - left }));
+      hud.update(still({ ...withState(left), frame: 100 - left }));
       expect(labelled(hud, 'state-p1-2')?.text).toBe(text);
     }
     // The combo readout sits one row lower per resource and per named state.
