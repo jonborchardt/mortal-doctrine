@@ -68,6 +68,8 @@ async function openLab(page: Page) {
 test('integration lab is listed under Analysis and loads the seeded fixture', async ({
   page,
 }, testInfo) => {
+  // Two loads of the whole lab, each followed by canvas colour polls (four in all).
+  test.slow();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
