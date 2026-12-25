@@ -63,12 +63,7 @@ async function screenshots(page: Page, testInfo: TestInfo, screen: string) {
   await page.setViewportSize({ width: 1280, height });
 }
 
-/**
- * Player 1 holds D and repeats the lunge (J) until the round ends in a KO. The lunge's own motion
- * carries him forward, so it reaches the opponent at any press cadence: pressed every poll, each
- * press is buffered (5 frames) into the next lunge and no neutral frame is left to walk on; with
- * presses seconds apart he also walks in on D between them (ticket 0654).
- */
+/** Player 1 holds D and repeats the lunge (J) until KO; see docs/testing.md (ticket 0654). */
 async function knockOutOnKeys(page: Page) {
   await page.keyboard.down('KeyD');
   await expect
@@ -181,11 +176,7 @@ const A = 0;
 const X = 2;
 const RIGHT = 15;
 
-/**
- * Pad 0 (player 2) and pad 1 (player 1), each with its pressed button indices. Resolves after the
- * page has run an animation frame with the new state, so the game's per-frame pad poll sees every
- * state before the next one replaces it: a release and re-press never fall within one frame.
- */
+/** Sets pad 0 (player 2) and pad 1 (player 1) pressed buttons; resolves after one animation frame. */
 async function setPads(page: Page, player2: readonly number[], player1: readonly number[]) {
   await page.evaluate(
     (states) =>
@@ -202,10 +193,7 @@ async function setPads(page: Page, player2: readonly number[], player1: readonly
   );
 }
 
-/**
- * Player 1 holds right on pad 1 and taps A (the lunge) until the round ends in a KO; as in
- * `knockOutOnKeys`, the lunge carries him in, so the KO does not depend on the press cadence.
- */
+/** Player 1 holds right on pad 1 and taps A (the lunge) until KO. */
 async function knockOutOnPad(page: Page) {
   let pressed = false;
   await expect
