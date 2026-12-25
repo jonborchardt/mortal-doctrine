@@ -5,6 +5,7 @@ import { createEffectsRenderable } from '@mortal-doctrine/effects';
 import {
   BOX_COLOURS,
   createBoxOverlay,
+  createProjectileRenderable,
   matchEffects,
   poseFor,
   screenBoxes,
@@ -345,9 +346,9 @@ function Review({
               )
               .join(', ')}
             ; then the stepped pose on frame {frame} with its combat boxes (boxes on frame {frame}:{' '}
-            {kinds.join(', ')}). On a move's first frame and on its projectile's spawn frame, any
-            effect named above plays there and any cue named above sounds (after the first key or
-            pointer press on the page).
+            {kinds.join(', ')}) and, from its spawn frame on, its projectile. On a move's first
+            frame and on its projectile's spawn frame, any effect named above plays there and any
+            cue named above sounds (after the first key or pointer press on the page).
             <ul
               aria-label="Combat box colours"
               data-testid="character-box-legend"
@@ -526,7 +527,8 @@ function applyPoses(
 
 /**
  * One production renderer for `character`: three key-pose skeletons and the stepped skeleton
- * (each with its own texture handle), the combat box overlay and the match's effects, drawing
+ * (each with its own texture handle), the match's projectiles (player 1's textures borrowed from
+ * the stepped skeleton's handle), the combat box overlay and the match's effects, drawing
  * `state` and `poses`. Each new list of `events` (the stepped frame's) is played once, as a new
  * timeline: its effects spawn on the canvas and its cues play on this canvas's audio player.
  */
@@ -596,6 +598,18 @@ function PoseCanvas({
         });
         renderer.register(skeleton);
         skeletons.current.push(skeleton);
+        // The stepped skeleton's (the last) handle lends player 1 its projectile textures, as
+        // `mountMatchStage` borrows them; it outlives every drawn frame.
+        if (index === SKELETONS - 1) {
+          const projectileTextures = new Map(
+            Object.entries(character.presentation.projectiles).flatMap(([move, id]) => {
+              const texture = textures.textures[id];
+              return texture ? [[move, texture] as const] : [];
+            }),
+          );
+          // After the skeletons: the projectile is drawn over the fighters.
+          renderer.register(createProjectileRenderable([projectileTextures]));
+        }
       }
       applyPoses(skeletons.current, latest.current);
       const unsubscribe = renderer.onFrame((elapsedMs) => {

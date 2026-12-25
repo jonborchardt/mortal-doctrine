@@ -205,7 +205,9 @@ export interface Preview {
  * A hypothetical, never-stepped snapshot of a session of `character` against itself
  * (`createInitialState(sessionOptions(...))`, start positions): player 0 with `values` (resources
  * through `setResource`; a timed mode away from its default with its full timer) and, given
- * `preview`, in that move on that frame (crouching for a crouching move). Validated by
+ * `preview`, in that move on that frame (crouching for a crouching move) with, from the move's
+ * projectile spawn frame until its lifetime ends, that projectile where it would have flown
+ * unobstructed (spawn position plus velocity times the frames since). Validated by
  * `simulationStateSchema`; throws what it throws.
  */
 export function snapshot(
@@ -226,6 +228,27 @@ export function snapshot(
   );
   const move = preview && fighter.data.moves.find(({ id }) => id === preview.move);
   const [p0, p1] = initial.fighters;
+  // The move's projectile as `updateProjectiles` spawns it and moves it unobstructed: `age`
+  // frames after its spawn frame, until its lifetime removes it.
+  const spawn = move?.projectile;
+  const age = spawn && preview ? preview.frame - spawn.frame : -1;
+  const projectiles =
+    move && spawn && age >= 0 && age < spawn.lifetime
+      ? [
+          {
+            id: initial.frame,
+            move: move.id,
+            x: p0.x + p0.facing * (spawn.offset.x + age * spawn.velocity.vx),
+            y: p0.y + spawn.offset.y + age * spawn.velocity.vy,
+            // `0 - vx`, not `-vx`: a 0 stays +0, as the simulation keeps it.
+            vx: p0.facing === 1 ? spawn.velocity.vx : 0 - spawn.velocity.vx,
+            vy: spawn.velocity.vy,
+            facing: p0.facing,
+            age,
+            hits: spawn.hits,
+          },
+        ]
+      : [];
   return simulationStateSchema.parse({
     ...initial,
     fighters: [{ ...p0, crouching: move?.stance === 'crouching' }, p1],
@@ -243,6 +266,7 @@ export function snapshot(
             blocked: [],
           },
         }),
+        ...(projectiles.length > 0 && { projectiles }),
       },
       combat[1],
     ],
