@@ -1,6 +1,7 @@
 // The knock-out and the round reset on the combat slice alone (M4.02): the `ko` flag and its
 // schema rules, `knockOut` per stance and stun, a knocked-out fighter never getting up, nothing
-// connecting while one is knocked out, and `resetCombat`. Rounds and the match through `step`:
+// connecting while one is knocked out, nothing connecting once the caller says the round is
+// `decided` (ticket 0613), and `resetCombat`. Rounds and the match through `step`:
 // packages/simulation/tests/match.test.ts.
 import { describe, expect, it } from 'vitest';
 import {
@@ -15,8 +16,15 @@ import {
   type CombatAction,
   type CombatFighter,
   type CombatSlice,
+  type Projectile,
 } from '../src/index';
-import { JAB, MOVE_SET_THROW, moveSetFighter } from '../src/testing';
+import {
+  JAB,
+  MOVE_SET_FIREBALL,
+  MOVE_SET_THROW,
+  MOVE_SET_THROW_DATA,
+  moveSetFighter,
+} from '../src/testing';
 
 const FIGHTER = moveSetFighter(JAB, MOVE_SET_THROW);
 const P0: CombatFighter = { x: 40_000, y: 0, grounded: true, crouching: false, facing: 1 };
@@ -160,6 +168,122 @@ describe('the ko flag', () => {
     expect(valid([attacker, { ...p1, action: jab }])).toBe(true);
     expect(hits([{ ...p1, action: jab }, p1])).toContain('hit');
     expect(hits([attacker, { ...p1, action: jab }])).toEqual([]);
+  });
+});
+
+describe('decided (ticket 0613)', () => {
+  const ARMED = moveSetFighter(JAB, MOVE_SET_THROW, MOVE_SET_FIREBALL);
+  const [p0, p1] = initialCombat([ARMED, ARMED]);
+  const fighters = [P0, P1] as const;
+  const inMove = (move: string): CombatAction => ({
+    kind: 'move',
+    move,
+    frame: 3,
+    connected: [],
+    blocked: [],
+  });
+  /** Player 0's fireball overlapping player 1's standing hurtbox (44_000..48_000). */
+  const ball: Projectile = {
+    id: 0,
+    move: 'fireball',
+    x: 46_000,
+    y: 10_000,
+    vx: 600,
+    vy: 0,
+    facing: 1,
+    age: 0,
+    hits: 1,
+  };
+  const hits = (slice: CombatSlice, decided?: boolean) =>
+    updateCombatHits(slice, {
+      frame: 0,
+      fighters,
+      inputs: [0, 0],
+      ...(decided === undefined ? {} : { decided }),
+    });
+
+  it('phase 6: a strike, a throw or a projectile that connects without it connects not at all', () => {
+    const cases: readonly [CombatSlice, string][] = [
+      [[{ ...p0, action: inMove('jab') }, p1], 'hit'],
+      [[{ ...p0, action: inMove('throw') }, p1], 'throw'],
+      [[{ ...p0, projectiles: [ball] }, p1], 'hit'],
+    ];
+    for (const [slice, type] of cases) {
+      expect(valid(slice)).toBe(true);
+      const before = hits(slice);
+      expect(before.events.map((event) => event.type)).toContain(type);
+      expect(hits(slice, false)).toEqual(before);
+      expect(hits(slice, true)).toEqual({ slice, events: [] });
+    }
+  });
+
+  it('phase 6: the hitstop and the holds still count down', () => {
+    const frozen: CombatSlice = [
+      { ...p0, action: inMove('jab'), hitstop: 2 },
+      { ...p1, hitstop: 2 },
+    ];
+    expect(hits(frozen, true).slice.map((fighter) => fighter.hitstop)).toEqual([1, 1]);
+    const heldStun: CombatAction = {
+      kind: 'stun',
+      stun: 'hitstun',
+      frames: 18,
+      velocity: null,
+      projectile: true,
+      hold: 2,
+    };
+    const held: CombatSlice = [
+      { ...p0, projectiles: [{ ...ball, hold: 2 }] },
+      { ...p1, action: heldStun },
+    ];
+    expect(valid(held)).toBe(true);
+    const once = hits(held, true);
+    expect(once.events).toEqual([]);
+    expect(once.slice[0].projectiles?.[0]?.hold).toBe(1);
+    expect(once.slice[1].action).toEqual({ ...heldStun, hold: 1 });
+  });
+
+  it("phase 3: a throw's damage tick deals nothing; the sequence and the release still run", () => {
+    const { damageFrame, frames } = MOVE_SET_THROW_DATA;
+    const thrown = stun('thrown');
+    const run = (decided?: boolean) => {
+      let slice: CombatSlice = [
+        { ...p0, action: { kind: 'throw', move: 'throw', frame: damageFrame - 1 } },
+        { ...p1, action: thrown },
+      ];
+      const ticks = [];
+      for (let frame = damageFrame; frame <= frames; frame++) {
+        const result = updateCombatActions(slice, {
+          frame,
+          fighters,
+          commands: [],
+          ...(decided === undefined ? {} : { decided }),
+        });
+        ticks.push(result);
+        slice = result.slice;
+      }
+      return ticks;
+    };
+    const before = run();
+    expect(before[0]!.events.map((event) => event.type)).toEqual(['hit', 'combo', 'combo-end']);
+    expect(run(false)).toEqual(before);
+    const decided = run(true);
+    // The damage tick: the sequence advances, the defender loses nothing and gains nothing.
+    expect(decided[0]!.events).toEqual([]);
+    expect(decided[0]!.slice[0].action).toEqual({
+      kind: 'throw',
+      move: 'throw',
+      frame: damageFrame,
+    });
+    expect(decided[0]!.slice[1]).toEqual({ ...p1, action: thrown });
+    // The rest of the sequence is the same as without it: the release on its last tick.
+    expect(decided.slice(1).map((tick) => tick.events)).toEqual(
+      before.slice(1).map((tick) => tick.events),
+    );
+    expect(decided.at(-1)!.events.map((event) => event.type)).toEqual(['move-end', 'stun-start']);
+    expect(decided.at(-1)!.slice[1]).toMatchObject({
+      health: ARMED.maxHealth,
+      action: stun('down', { frames: MOVE_SET_THROW_DATA.knockdown }),
+    });
   });
 });
 
