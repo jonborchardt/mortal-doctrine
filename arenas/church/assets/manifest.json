@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "textures": {
+    "wall": "textures/wall@2x.png",
+    "arcade-bay": "textures/arcade-bay@2x.png",
+    "pew": "textures/pew@2x.png",
+    "candle-stand": "textures/candle-stand@2x.png",
+    "floor": "textures/floor@2x.png",
+    "pillar-edge": "textures/pillar-edge@2x.png"
+  }
+}

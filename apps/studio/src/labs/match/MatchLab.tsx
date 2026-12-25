@@ -1,11 +1,26 @@
-import type { MatchRules, SimulationEvent } from '@mortal-doctrine/simulation';
+import { createAudioPlayer } from '@mortal-doctrine/audio';
+import {
+  createHud,
+  createPresenter,
+  createTickSource,
+  mountMatchStage,
+  toneAudio,
+  type Tick,
+} from '@mortal-doctrine/match-view';
+import { TICK_MS } from '@mortal-doctrine/sim-core';
+import { createSimulationRunner, type SimulationEvent } from '@mortal-doctrine/simulation';
 import { useEffect, useRef, useState } from 'react';
-import { startSimLoop, type SimLoop } from '../simulation/sim-loop';
+import { characterPose, CHARACTERS } from '../fighters';
 import {
   formatLogLine,
+  hudReadout,
+  MATCH_LAB_CAMERA,
+  MATCH_LAB_HEALTH,
+  MATCH_LAB_NAMES,
   MATCH_LAB_OPTIONS,
   MATCH_LAB_RULES,
   MATCH_LAB_SCRIPTS,
+  MATCH_LAB_STAGE,
   MATCH_LAB_TIMERS,
   matchLabInputs,
   matchLabRules,
@@ -20,21 +35,20 @@ const EVENTS_KEPT = 40;
 const SCRIPTS = Object.keys(MATCH_LAB_SCRIPTS) as MatchLabScript[];
 const TIMERS = Object.keys(MATCH_LAB_TIMERS) as MatchLabTimer[];
 
-interface Session {
-  readonly loop: SimLoop;
-  /** The runner's options object: `runner.reset()` rebuilds the state from it, `match` included. */
-  readonly options: { match: MatchRules };
-  /** Recent log lines, oldest first. Mutated by the loop and the controls, never React state. */
-  readonly log: string[];
-  /** Writes the readouts and the log for the runner's current state. */
-  readonly show: () => void;
+/** Control actions, created with the stage inside the effect. */
+interface Actions {
+  readonly paused: () => boolean;
+  togglePause(): void;
+  step(count: number): void;
+  /** Back to the start of the match, paused or not as before; with `timer`, under its rules. */
+  reset(timer?: MatchLabTimer): void;
 }
 
 export function MatchLab() {
   const rootRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const eventsRef = useRef<HTMLOListElement>(null);
-  const sessionRef = useRef<Session | null>(null);
+  const actionsRef = useRef<Actions | null>(null);
   const scriptRef = useRef<MatchLabScript>('p1');
   const [script, setScript] = useState<MatchLabScript>('p1');
   const [timer, setTimer] = useState<MatchLabTimer>('none');
@@ -48,57 +62,135 @@ export function MatchLab() {
     const eventList = eventsRef.current;
     if (!host || !root || !eventList) return;
     let disposed = false;
-    const readouts = new Map(
-      [...root.querySelectorAll<HTMLElement>('[data-readout]')].map((el) => [
-        el.dataset.readout,
-        el,
-      ]),
-    );
-    const write = (key: string, text: string) => {
-      const element = readouts.get(key);
-      if (element && element.textContent !== text) element.textContent = text;
-    };
-    let shownLog = '';
-    const options = { ...MATCH_LAB_OPTIONS, match: matchLabRules('none') };
+    let teardown = () => {};
+    const mount = mountMatchStage(host, MATCH_LAB_STAGE);
 
-    // Per-frame work stays outside React; React only handles the controls.
-    const loop = startSimLoop(host, {
-      inputs: () => matchLabInputs(scriptRef.current, loop.runner.state),
-      runner: options,
-      renderer: { width: 960, height: 540 },
-      onFrame: ({ events }) => {
-        record(session.log, events);
-        session.show();
-      },
-    });
-    const session: Session = {
-      loop,
-      options,
-      log: [],
-      show() {
-        const { state } = loop.runner;
-        write('frame', String(state.frame));
-        const readout = matchReadout(state);
-        for (const key of Object.keys(readout) as (keyof MatchReadout)[]) write(key, readout[key]);
-        write('timer', timerReadout(state));
-        const logText = session.log.join('\n');
-        if (logText === shownLog) return;
-        shownLog = logText;
-        eventList.replaceChildren(
-          ...session.log.toReversed().map((line) => {
-            const item = document.createElement('li');
-            item.textContent = line;
-            return item;
-          }),
+    mount.ready
+      .then((stage) => {
+        // Disposed just after the stage was built: nothing may be created that outlives teardown.
+        if (!stage || disposed) return;
+        const { renderer, effects } = stage;
+        // The production HUD with the characters' names; the renderer's destroy destroys it.
+        const hud = createHud(MATCH_LAB_STAGE.viewport.width, MATCH_LAB_NAMES);
+        renderer.register(hud);
+
+        // The runner's options object: `runner.reset()` rebuilds the state from it.
+        const options = { ...MATCH_LAB_OPTIONS, match: matchLabRules('none') };
+        const runner = createSimulationRunner(options);
+        const ticks = createTickSource(
+          () => runner.state,
+          () => matchLabInputs(scriptRef.current, runner.state),
         );
-      },
-    };
-    sessionRef.current = session;
-    loop.ready
-      .then(() => {
-        if (disposed) return;
-        setPaused(loop.runner.paused);
+        // Locked until the first key or pointer press on the page.
+        const audio = createAudioPlayer({
+          ...toneAudio(new AudioContext(), CHARACTERS),
+          gestureTarget: window,
+        });
+        let presenter: ReturnType<typeof createPresenter>;
+        // Ticks run by Step and Advance 10, presented with the next display frame.
+        let pending: Tick[] = [];
+        /** A new timeline from the runner's state: nothing presented before it carries over. */
+        const restart = () => {
+          audio.clear();
+          effects.clear();
+          pending = [];
+          presenter = createPresenter({
+            camera: MATCH_LAB_CAMERA,
+            initial: runner.state,
+            pose: characterPose,
+            audio,
+            draw: stage.draw,
+          });
+        };
+        restart();
+
+        const readouts = new Map(
+          [...root.querySelectorAll<HTMLElement>('[data-readout]')].map((el) => [
+            el.dataset.readout,
+            el,
+          ]),
+        );
+        const write = (key: string, text: string) => {
+          const element = readouts.get(key);
+          if (element && element.textContent !== text) element.textContent = text;
+        };
+        // Recent log lines, oldest first; never React state.
+        const log: string[] = [];
+        let shownLog = '';
+        const record = (events: readonly SimulationEvent[]) => {
+          for (const event of events) {
+            const line = formatLogLine(event);
+            if (line !== null) log.push(line);
+          }
+          log.splice(0, Math.max(0, log.length - EVENTS_KEPT));
+        };
+        /** Writes the readouts, the HUD's match view and the log for the runner's state. */
+        const show = () => {
+          const { state } = runner;
+          write('frame', String(state.frame));
+          const readout = matchReadout(state);
+          for (const key of Object.keys(readout) as (keyof MatchReadout)[]) {
+            write(key, readout[key]);
+          }
+          write('timer', timerReadout(state));
+          const shown = hudReadout(hud.match);
+          write('hud-timer', shown.timer);
+          write('hud-markers', shown.markers);
+          write('announcement', shown.announcement);
+          const logText = log.join('\n');
+          if (logText === shownLog) return;
+          shownLog = logText;
+          eventList.replaceChildren(
+            ...log.toReversed().map((line) => {
+              const item = document.createElement('li');
+              item.textContent = line;
+              return item;
+            }),
+          );
+        };
+
+        actionsRef.current = {
+          paused: () => runner.paused,
+          togglePause() {
+            if (runner.paused) runner.resume();
+            else runner.pause();
+          },
+          step(count) {
+            for (let i = 0; i < count; i++) {
+              const stepped = ticks.run(() => runner.stepOnce(ticks.inputs));
+              record(stepped.flatMap((tick) => tick.events));
+              pending.push(...stepped);
+            }
+            show();
+          },
+          reset(next) {
+            if (next) options.match = matchLabRules(next);
+            runner.reset();
+            log.length = 0;
+            restart();
+            show();
+          },
+        };
+
+        // Per-frame work stays outside React; React only handles the controls.
+        const unsubscribe = renderer.onFrame((elapsedMs) => {
+          const advanced = ticks.run(() => runner.advance(elapsedMs, ticks.inputs).events);
+          record(advanced.flatMap((tick) => tick.events));
+          const all = pending.length ? [...pending, ...advanced] : advanced;
+          pending = [];
+          // Effects age by display time; paused, only stepped ticks age them.
+          effects.advance(runner.paused ? all.length * TICK_MS : elapsedMs);
+          presenter.present(runner.state, all);
+          show();
+        });
+
+        setPaused(runner.paused);
         setReady(true);
+        teardown = () => {
+          unsubscribe();
+          audio.dispose();
+          actionsRef.current = null;
+        };
       })
       .catch((cause: unknown) => {
         console.error(cause);
@@ -107,45 +199,26 @@ export function MatchLab() {
 
     return () => {
       disposed = true;
-      loop.destroy();
-      if (sessionRef.current === session) sessionRef.current = null;
+      teardown();
+      mount.dispose();
     };
   }, []);
 
   // Event handlers only: refs must not be read during render.
-  const control = (action: (session: Session) => void) => {
-    const session = sessionRef.current;
-    if (!session) return;
-    action(session);
-    session.show();
-    setPaused(session.loop.runner.paused);
+  const control = (action: (actions: Actions) => void) => {
+    const actions = actionsRef.current;
+    if (!actions) return;
+    action(actions);
+    setPaused(actions.paused());
   };
-  const togglePause = () =>
-    control(({ loop: { runner } }) => {
-      if (runner.paused) runner.resume();
-      else runner.pause();
-    });
-  const stepTicks = (count: number) =>
-    control(({ loop, log }) => {
-      for (let i = 0; i < count; i++) record(log, loop.stepOnce());
-    });
-  const reset = () =>
-    control(({ loop: { runner }, log }) => {
-      runner.reset();
-      log.length = 0;
-    });
   const chooseScript = (next: MatchLabScript) => {
     scriptRef.current = next;
     setScript(next);
-    reset();
+    control((actions) => actions.reset());
   };
   const chooseTimer = (next: MatchLabTimer) => {
     setTimer(next);
-    control(({ options, loop: { runner }, log }) => {
-      options.match = matchLabRules(next);
-      runner.reset();
-      log.length = 0;
-    });
+    control((actions) => actions.reset(next));
   };
 
   const buttonClass =
@@ -162,14 +235,19 @@ export function MatchLab() {
         </span>
       </header>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={buttonClass} disabled={!ready} onClick={togglePause}>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={!ready}
+          onClick={() => control((actions) => actions.togglePause())}
+        >
           {paused ? 'Resume' : 'Pause'}
         </button>
         <button
           type="button"
           className={buttonClass}
           disabled={!ready || !paused}
-          onClick={() => stepTicks(1)}
+          onClick={() => control((actions) => actions.step(1))}
         >
           Step
         </button>
@@ -177,11 +255,16 @@ export function MatchLab() {
           type="button"
           className={buttonClass}
           disabled={!ready || !paused}
-          onClick={() => stepTicks(10)}
+          onClick={() => control((actions) => actions.step(10))}
         >
           Advance 10
         </button>
-        <button type="button" className={buttonClass} disabled={!ready} onClick={reset}>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={!ready}
+          onClick={() => control((actions) => actions.reset())}
+        >
           Reset
         </button>
         <label className="ml-2 flex items-center gap-2 text-sm">
@@ -204,6 +287,7 @@ export function MatchLab() {
           <select
             className="rounded bg-neutral-800 px-2 py-1"
             value={timer}
+            disabled={!ready}
             aria-describedby="match-script-hint"
             onChange={(event) => chooseTimer(event.target.value as MatchLabTimer)}
           >
@@ -218,6 +302,15 @@ export function MatchLab() {
           (changing either resets the match)
         </span>
       </div>
+      <p className="font-mono text-sm">
+        Announcement:{' '}
+        <span
+          data-testid="match-announcement"
+          data-readout="announcement"
+          aria-live="polite"
+          className="font-semibold text-neutral-100"
+        />
+      </p>
       <h2 id="match-readouts" className="text-sm text-neutral-400">
         Match
       </h2>
@@ -237,6 +330,10 @@ export function MatchLab() {
         <dd data-testid="match-timer" data-readout="timer" />
         <dt>Result</dt>
         <dd data-testid="match-result" data-readout="result" />
+        <dt>HUD timer</dt>
+        <dd data-testid="match-hud-timer" data-readout="hud-timer" />
+        <dt>HUD round markers (lit of total)</dt>
+        <dd data-testid="match-hud-markers" data-readout="hud-markers" />
         <dt>Rules</dt>
         <dd data-testid="match-rules">
           first to {roundsToWin} rounds, intro {introFrames} frames, round end {roundEndFrames}{' '}
@@ -248,7 +345,7 @@ export function MatchLab() {
           ref={hostRef}
           data-testid="arena"
           role="img"
-          aria-label="Placeholder arena"
+          aria-label="Two mannequin fighters in the Training Hall, with the match HUD"
           className="w-full max-w-[960px]"
         />
         <section
@@ -264,13 +361,20 @@ export function MatchLab() {
         </section>
       </div>
       <p className="text-sm text-neutral-400">
-        The production simulation runner under match rules, with lab-local short phases and 100
-        health. Player 1 presses the jab (50 damage) on every 20th frame; the selected script
-        decides whether player 2 jabs too, which makes every round a double KO and the match a draw.
-        The simulation ignores inputs outside <code>fight</code>, knocks a fighter out on the tick
-        its health reaches 0 or, with a timer, ends the round by time-out when the timer reaches 0
-        (the larger health share wins; equal shares are a drawn round), resets the round after{' '}
-        <code>round-end</code> and stops at <code>match-end</code>. Reset starts the match again.
+        The production simulation runner under match rules, with lab-local short phases and{' '}
+        {MATCH_LAB_HEALTH} health, drawn on the production match stage: the mannequin for both
+        players in the Training Hall, the camera, effects, audio and the HUD (names, round timer,
+        round-win markers and announcements). Both fighters walk in until the light reaches; then
+        player 1 presses the light (30 damage) on every 20th frame, and the selected script decides
+        whether player 2 does too, which makes every round a double KO and the match a draw. The
+        simulation ignores inputs outside <code>fight</code>, knocks a fighter out on the tick its
+        health reaches 0 or, with a timer, ends the round by time-out when the timer reaches 0 (the
+        larger health share wins; equal shares are a drawn round), resets the round after{' '}
+        <code>round-end</code> and stops at <code>match-end</code>. A KO and a round&apos;s start
+        each play a tone (after the first key or pointer press) and show an effect. Reset starts the
+        match again. Both HUD names read Mannequin (a mirror match; the announcements say P1 and
+        P2), and the short phases show each announcement for about half a second (the game&apos;s
+        phases are longer).
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-400">
@@ -279,12 +383,4 @@ export function MatchLab() {
       )}
     </section>
   );
-}
-
-function record(log: string[], events: readonly SimulationEvent[]) {
-  for (const event of events) {
-    const line = formatLogLine(event);
-    if (line !== null) log.push(line);
-  }
-  log.splice(0, Math.max(0, log.length - EVENTS_KEPT));
 }

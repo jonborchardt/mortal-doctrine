@@ -1,0 +1,10 @@
+<!-- An iron candle stand, 16x120 world units: tripod foot, shaft, drip pan, one candle with a
+     dim flame (kept dark for overlay contrast). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="240" viewBox="0 0 16 120">
+  <path d="M1,120 L7,108 H9 L15,120 H12 L8,113 L4,120Z" fill="#453c36"/>
+  <rect x="7" y="34" width="2" height="76" fill="#453c36"/>
+  <rect x="5.5" y="70" width="5" height="3" fill="#453c36"/>
+  <path d="M2,32 H14 L12,36 H4Z" fill="#453c36"/>
+  <rect x="6" y="12" width="4" height="20" fill="#4c463a"/>
+  <path d="M8,1 Q11,6 8,12 Q5,6 8,1Z" fill="#683c10"/>
+</svg>

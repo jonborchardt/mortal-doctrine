@@ -120,6 +120,23 @@ test('a clip that does not loop stops on its last frame', async ({ page }) => {
   );
 });
 
+// Ticket 0538: playback moved the playhead without React, so Reset at the end changed no state.
+test('reset after a clip that does not loop played to its end returns to frame 0', async ({
+  page,
+}) => {
+  await openLab(page, ANIMATION_LAB, 'Animation Lab');
+  await page.getByLabel('Clip', { exact: true }).selectOption('raise-staff');
+  await button(page, 'Play').click();
+  await expect(page.getByTestId('animation-frame')).toHaveText('20.00');
+  await expect(page.getByTestId('animation-mode')).toHaveText('paused');
+  await expect(page).toHaveURL(/\?rig=mannequin&clip=raise-staff&frame=20$/);
+
+  await button(page, 'Reset').click();
+  await expect(page.getByTestId('animation-frame')).toHaveText('0.00');
+  await expect(angle(page, 'upper-arm-right')).toHaveText('-90.00°');
+  await expect(page).toHaveURL(/\?rig=mannequin&clip=raise-staff&frame=0$/);
+});
+
 test('blending a second clip changes the reported angle with the weight', async ({
   page,
 }, testInfo) => {
@@ -330,8 +347,9 @@ test('the canvas follows the rig picker, also when switched back without waiting
 // Ticket 0548: a character package as a "Rig" entry, its clips under their clip table keys.
 const CHARACTER_RIG = 'character-mannequin';
 // The mannequin's clip table, flattened: 18 move keys (the fixture's 17 clips and the fury-jab,
-// which reuses the light's), 2 hitstun, 2 blockstun, 2 throws and 10 single clips.
-const CHARACTER_CLIPS = 34;
+// which reuses the light's), 2 hitstun, 2 blockstun, 2 throws, 10 single clips and the 4 match
+// clips (M4.04: intro, win, timeOutLoss, ko).
+const CHARACTER_CLIPS = 38;
 
 test('a character package rig lists its clip table keys and plays them with its own textures', async ({
   page,

@@ -100,4 +100,5 @@ unregister(); // destroys the sprites and releases the textures
 hand-computed values, the ground line, schema rejection and the renderable (order, placement,
 visibility, texture ownership). Drawing is covered by Playwright through the Arena Lab
 (`/labs/arena`, `e2e/studio-arena.spec.ts`), which draws `PLACEHOLDER_ARENA` with the textures
-in `apps/studio/public/fixtures/arena/`.
+in `apps/studio/public/fixtures/arena/`, or the church content package
+(`@mortal-doctrine/arena-church`) when Church is chosen there.
