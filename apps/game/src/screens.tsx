@@ -12,8 +12,8 @@ import {
 import { createMenuInput, type MenuAction } from './menu-input';
 import { ARENAS, ROSTER, type Fighter, type Winner } from './roster';
 
-const BUTTON =
-  'rounded bg-neutral-800 px-4 py-2 hover:bg-neutral-700 focus:outline-2 focus:outline-offset-2 focus:outline-sky-300 disabled:opacity-40';
+const FOCUS = 'focus:outline-2 focus:outline-offset-2 focus:outline-sky-300';
+const BUTTON = `rounded bg-neutral-800 px-4 py-2 hover:bg-neutral-700 ${FOCUS} disabled:opacity-40`;
 /** A pressed toggle: a different fill and a ring, so the state does not rest on colour alone. */
 const PRESSED =
   'aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700';
@@ -264,7 +264,7 @@ export function MatchScreen({
         role="img"
         aria-label={`Player 1's ${picks[0].name} against player 2's ${picks[1].name}`}
         tabIndex={-1}
-        className="peer w-full max-w-[960px] focus:outline-2 focus:outline-offset-2 focus:outline-sky-300"
+        className={`peer w-full max-w-[960px] ${FOCUS}`}
       />
       {/* Until the stage's canvas is in the host. */}
       {!failed && (

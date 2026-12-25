@@ -27,16 +27,8 @@ async function violations(page: Page): Promise<string[]> {
 /** `control` has focus and draws a visible focus outline. */
 async function expectFocusRing(control: Locator) {
   await expect(control).toBeFocused();
-  const outline = await control.evaluate((element) => {
-    const style = (
-      globalThis as unknown as {
-        getComputedStyle(element: unknown): { outlineStyle: string; outlineWidth: string };
-      }
-    ).getComputedStyle(element);
-    return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
-  });
-  expect(outline.style).not.toBe('none');
-  expect(outline.width).toBeGreaterThanOrEqual(2);
+  await expect(control).not.toHaveCSS('outline-style', 'none');
+  await expect(control).toHaveCSS('outline-width', '2px');
 }
 
 /** A picked character shows by a check mark and a ring, not by its fill colour alone. */
