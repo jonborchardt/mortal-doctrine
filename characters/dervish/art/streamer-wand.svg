@@ -1,0 +1,35 @@
+<!-- Streamer wand (a prop, a weapon): a performer's short wand with a wrapped grip and a ring at
+     its tip for the ribbon. A stage prop: not a staff, not prayer beads, no symbol. +x runs from
+     the hand (the pivot at the origin) to the tip at 24. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="16" viewBox="0 -4 26 8">
+  <defs>
+    <path id="s0" d="M0,-1.7 L0,1.7 L8,1.5 L22,1 L22.6,2 L25,2 Q26,0 25,-2 L22.6,-2 L22,-1 L8,-1.5Z"/>
+    <clipPath id="c0"><use href="#s0"/></clipPath>
+  </defs>
+  <use href="#s0" fill="#5a3b26"/>
+  <g clip-path="url(#c0)">
+    <rect x="0" y="-2" width="26" height="1.1" fill="#7b573b"/>
+    <rect x="0" y="0.7" width="26" height="1.4" fill="#3b2516"/>
+    <rect x="0" y="-2" width="8.4" height="4" fill="#7f2531"/>
+    <line x1="0.8" y1="-1.6" x2="1.6" y2="1.6" stroke="#d76070" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="2.2" y1="-1.6" x2="3" y2="1.6" stroke="#d76070" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="3.6" y1="-1.6" x2="4.4" y2="1.6" stroke="#d76070" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="5" y1="-1.6" x2="5.8" y2="1.6" stroke="#d76070" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="6.4" y1="-1.6" x2="7.2" y2="1.6" stroke="#d76070" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="7.8" y1="-1.6" x2="8.6" y2="1.6" stroke="#d76070" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="8.4" y1="-1.6" x2="8.4" y2="1.6" stroke="#d4a73a" stroke-width="0.5" stroke-linecap="round"/>
+    <line x1="0.3" y1="-1.6" x2="0.3" y2="1.6" stroke="#d4a73a" stroke-width="0.5" stroke-linecap="round"/>
+    <path d="M9,-0.9 L21.6,-0.6" fill="none" stroke="#7b573b" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="11" y1="0.2" x2="12.4" y2="0.3" stroke="#3b2516" stroke-width="0.25" stroke-linecap="round"/>
+    <line x1="14" y1="0.2" x2="15.4" y2="0.3" stroke="#3b2516" stroke-width="0.25" stroke-linecap="round"/>
+    <line x1="17" y1="0.2" x2="18.4" y2="0.3" stroke="#3b2516" stroke-width="0.25" stroke-linecap="round"/>
+    <line x1="20" y1="0.2" x2="21.4" y2="0.3" stroke="#3b2516" stroke-width="0.25" stroke-linecap="round"/>
+    <rect x="22" y="-2.4" width="4.4" height="4.8" fill="#d4a73a"/>
+    <line x1="22.2" y1="-2" x2="22.2" y2="2" stroke="#9a7420" stroke-width="0.35" stroke-linecap="round"/>
+    <line x1="23.4" y1="-2" x2="23.4" y2="2" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+    <line x1="24.6" y1="-2" x2="24.6" y2="2" stroke="#9a7420" stroke-width="0.3" stroke-linecap="round"/>
+    <circle cx="24" cy="0" r="0.5" fill="#9c1f4b"/>
+  </g>
+  <!-- outside the clip so the outer half of the stroke survives -->
+  <use href="#s0" fill="none" stroke="#1f1a24" stroke-width="0.9" stroke-linejoin="round"/>
+</svg>

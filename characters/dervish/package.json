@@ -15,13 +15,18 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@mortal-doctrine/animation": "workspace:*",
     "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",
+    "@mortal-doctrine/match-view": "workspace:*",
+    "@mortal-doctrine/rig": "workspace:*",
     "@mortal-doctrine/sim-core": "workspace:*",
     "@mortal-doctrine/simulation": "workspace:*"
   },
   "devDependencies": {
+    "@mortal-doctrine/camera": "workspace:*",
     "@mortal-doctrine/movement": "workspace:*",
+    "@mortal-doctrine/renderer": "workspace:*",
     "@mortal-doctrine/replay": "workspace:*",
     "@types/node": "^24.19.4",
     "vitest": "^5.1.2"

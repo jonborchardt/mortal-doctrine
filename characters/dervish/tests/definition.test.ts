@@ -1,20 +1,20 @@
 // The Dervish's definition and the universal mechanics (docs/universal-mechanics.md), asserted
 // on the data.
+import { loadCharacter } from '@mortal-doctrine/match-view';
 import { parseCharacterDefinition } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { DERVISH } from '../src/index';
 import { GAMEPLAY, moveById, MOVES } from './harness';
 
 describe('the Dervish definition', () => {
-  it('parses as a gameplay-only character definition', () => {
+  it('parses as a character definition and loads with its presentation', () => {
     expect(parseCharacterDefinition(DERVISH).id).toBe('dervish');
-    expect(DERVISH).not.toHaveProperty('presentation');
+    expect(loadCharacter(DERVISH).id).toBe('dervish');
   });
 
   it('parses to an equal value from a JSON round trip', () => {
     const copy: unknown = JSON.parse(JSON.stringify(DERVISH));
     expect(copy).toEqual(DERVISH);
-    expect(copy).not.toHaveProperty('presentation');
     expect(parseCharacterDefinition(copy)).toEqual(parseCharacterDefinition(DERVISH));
   });
 

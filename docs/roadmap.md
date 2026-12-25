@@ -211,7 +211,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips (built)           | P1       | 08, 06         | content                  |
 | M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art      | P1       | 09, 05, 04     | content                  |
 | M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle (built)           | P1       | 01             | content                  |
-| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                      | P1       | 11, 06         | content                  |
+| M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips (built)              | P1       | 11, 06         | content                  |
 | M4.13 | #589 | Muslim fighter: move animation, effects, sounds, projectile art         | P1       | 12, 05, 04     | content                  |
 | M4.14 | #590 | Church arena: the Christian fighter's home (built)                      | P1       | —              | content                  |
 | M4.15 | #591 | The game plays the two fighters in the church                           | P1       | 07, 10, 13, 14 | application              |
@@ -305,7 +305,7 @@ Lab and the Animation Lab list him, and the Combat Sandbox lets each player pick
 mannequin (the mannequin stays the default; #618's stand-in drawing stays open). The game app's
 character choice is M4.07; in-betweens, effects, sounds and the coin purse's art are M4.10. The
 neutral clips always show the New Testament (#599). The silhouette comparison with the Dervish
-waits for his rig (M4.12).
+came with his rig (M4.12, below).
 
 M4.11 as built (#587; [character-dervish README](../characters/dervish/README.md)): the Dervish's
 gameplay as a character package without `presentation`. `DERVISH` holds the 26 moves, 13
@@ -318,10 +318,27 @@ eleven core options, an answer matrix in which every move and route loses to som
 repeat, restore, replay and mirror equivalence over one long match. No option without
 counterplay was found, and no scripted plan reached 3 whirl inside a trance (the design's watch
 item), so the design's remedy for that is not applied. `updraft`'s motion ends on a crouch, so
-its button has to come one standing tick later (#633). He is not playable in the Combat Sandbox:
-that needs a `presentation` (M4.12, M4.13) or the stand-in drawing of #618. #634 records what
-the scripted plans showed for playtesting; #632 proposes one home for the test helpers the two
-fighters repeat.
+its button has to come one standing tick later (#633). Without a `presentation` he was not
+playable in the Combat Sandbox until M4.12 (below). #634 records what the scripted plans showed
+for playtesting; #632 proposes one home for the test helpers the two fighters repeat.
+
+M4.12 as built (#588; [character-dervish README](../characters/dervish/README.md)): the Dervish's
+`presentation`, on M4.11's unchanged gameplay data and with no engine change. A rig of his own
+(20 bones, 18 slots: the hat, two skirt panels that swing apart into a bell, the wand in his
+right hand and the ribbon on a chain of three bones), 13 SVG part sources rasterized into 19
+textures, and a blocked-in clip table: a clip per move with a key pose on its first startup,
+first active and first recovery frame (77 key poses, read from the frame data), the neutral,
+stun and throw clips and the four match clips. The clips bake the hips' height, the skirt's
+length in a crouch and the streamer's angles on the floor a frame at a time. Package tests hold
+every grounded clip to the ground line on every frame, the hat and the streamer under the
+camera's headroom (jumps, the air moves, `updraft`, `streamer-lash`), every part on its joint,
+and each move's striking part in or on its first hitbox. The Character Lab and the Animation Lab
+list him, and the Combat Sandbox offers him to each player beside the mannequin (the default)
+and the Bishop, which is where the two silhouettes are compared. The one deliberate look-alike
+startup (`over-turn` and `under-turn`) is recorded in the README's authoring notes. #655
+proposes moving `air-spin`'s hitboxes up to the forearms. The game app's roster is M4.15;
+in-betweens, effects, sounds and the trance's marker are M4.13 (the neutral clips cannot show
+the trance: #599).
 
 M4.14 as built (#590; [arena-church README](../arenas/church/README.md)): the content package
 `@mortal-doctrine/arena-church` exports `CHURCH` (`{ rules, arena }`). Its rules equal the
