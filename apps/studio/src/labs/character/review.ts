@@ -24,19 +24,33 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 
+/** A character package the labs can select. */
+export interface CharacterPackage {
+  readonly id: string;
+  readonly name: string;
+  readonly load: () => Promise<unknown>;
+}
+
 /**
- * The character packages the labs can select. `load` imports the package when called, not with
- * this module, so a definition whose modules throw while they are imported rejects here, where
- * `loadPackage` catches it, and the labs re-import it after a hot update.
+ * The character packages the labs can select, the mannequin first (the default). `load` imports
+ * the package when called, not with this module, so a definition whose modules throw while they
+ * are imported rejects here, where `loadPackage` catches it, and the labs re-import it after a
+ * hot update.
  */
-export const CHARACTER_PACKAGES = [
+export const CHARACTER_PACKAGES: readonly [CharacterPackage, ...CharacterPackage[]] = [
   {
     id: 'mannequin',
     name: 'Mannequin',
     load: (): Promise<unknown> =>
       import('@mortal-doctrine/character-mannequin').then((module) => module.MANNEQUIN),
   },
-] as const;
+  {
+    id: 'bishop',
+    name: 'The Bishop',
+    load: (): Promise<unknown> =>
+      import('@mortal-doctrine/character-bishop').then((module) => module.BISHOP),
+  },
+];
 
 /** One validation problem: its definition path (`character.gameplay...`) and what is wrong. */
 export interface Problem {
@@ -83,7 +97,7 @@ export function validate(definition: unknown): Validation {
  * (a fixture loading an invalid clip or rig at its top level) is one problem at `character`
  * with that error's text.
  */
-export async function loadPackage(entry: (typeof CHARACTER_PACKAGES)[number]): Promise<Validation> {
+export async function loadPackage(entry: CharacterPackage): Promise<Validation> {
   let definition: unknown;
   try {
     definition = await entry.load();

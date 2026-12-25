@@ -208,7 +208,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.06 | #582 | Content art script for any character or arena (built)                   | P1       | —              | tooling                  |
 | M4.07 | #583 | Game flow: title, character select, match, result, rematch              | P1       | 04             | application              |
 | M4.08 | #584 | Christian fighter: gameplay data, mechanic and playstyle (built)        | P1       | 01             | content                  |
-| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips                   | P1       | 08, 06         | content                  |
+| M4.09 | #585 | Christian fighter: rig, part art and blocked-in clips (built)           | P1       | 08, 06         | content                  |
 | M4.10 | #586 | Christian fighter: move animation, effects, sounds, projectile art      | P1       | 09, 05, 04     | content                  |
 | M4.11 | #587 | Muslim fighter: gameplay data, mechanic and playstyle (built)           | P1       | 01             | content                  |
 | M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips                      | P1       | 11, 06         | content                  |
@@ -276,9 +276,23 @@ measured by a test. Headless tests show the mechanic through `moveAvailability`,
 of `meter`, every cancel edge, two scripted playstyles (also against the mannequin, in
 `apps/studio/tests`), counterplay to the nine core options, an answer matrix in which every move
 and route loses to something, and repeat, restore, replay and mirror equivalence over one long
-match. No option without counterplay was found. He is not playable in the Combat Sandbox: that
-needs a `presentation` (M4.09, M4.10) or the stand-in drawing of #618. #619 records what the
-scripted plans showed for playtesting.
+match. No option without counterplay was found. Without a `presentation` he was not playable in
+the Combat Sandbox until M4.09 (below). #619 records what the scripted plans showed for
+playtesting.
+
+M4.09 as built (#585; [character-bishop README](../characters/bishop/README.md)): the Bishop's
+`presentation`, on M4.08's unchanged gameplay data and with no engine change. A rig of his own
+(21 bones, 17 slots; the appeal pole and the collection box each have a carried and a held
+slot, chosen by pose data), 15 SVG part sources rasterized into 19 textures, and a blocked-in
+clip table: a clip per move with a key pose on its first startup, first active and first
+recovery frame (80 key poses, read from the frame data), the neutral, stun and throw clips and
+the four match clips. Package tests hold every grounded clip to the ground line on every frame,
+the mitre and the pole under the camera's headroom, and every part on its joint. The Character
+Lab and the Animation Lab list him, and the Combat Sandbox lets each player pick him or the
+mannequin (the mannequin stays the default; #618's stand-in drawing stays open). The game app's
+character choice is M4.07; in-betweens, effects, sounds and the coin purse's art are M4.10. The
+neutral clips always show the New Testament (#599). The silhouette comparison with the Dervish
+waits for his rig (M4.12).
 
 M4.11 as built (#587; [character-dervish README](../characters/dervish/README.md)): the Dervish's
 gameplay as a character package without `presentation`. `DERVISH` holds the 26 moves, 13
