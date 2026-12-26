@@ -269,7 +269,7 @@ function context(options: MatchupOptions): Context {
   };
 }
 
-const mirror = (frame: InputFrame): InputFrame =>
+export const mirror = (frame: InputFrame): InputFrame =>
   (frame & ~(LEFT | RIGHT)) | (frame & LEFT ? RIGHT : 0) | (frame & RIGHT ? LEFT : 0);
 
 /**
@@ -405,7 +405,7 @@ const settledFrom =
  * `player` can start a move on the tick about to run: it is neutral on the ground, or the tick
  * is the last of its ground move, of its throw or of a stun that returns control.
  */
-function actionable(state: SimulationState, player: 0 | 1): boolean {
+export function actionable(state: SimulationState, player: 0 | 1): boolean {
   const { action, hitstop, data } = state.combat[player];
   if (hitstop > 0) return false;
   if (action.kind === 'neutral') return state.fighters[player].grounded;
@@ -457,7 +457,7 @@ const startOf = (
       event.frame >= from,
   )?.frame;
 
-function encode(frames: readonly InputFrame[]): string {
+export function encode(frames: readonly InputFrame[]): string {
   const runs: [InputFrame, number][] = [];
   for (const frame of frames) {
     const last = runs.at(-1);
@@ -466,7 +466,7 @@ function encode(frames: readonly InputFrame[]): string {
   }
   return runs.map(([frame, count]) => (count === 1 ? `${frame}` : `${frame}x${count}`)).join(' ');
 }
-const decode = (text: string): InputFrame[] =>
+export const decode = (text: string): InputFrame[] =>
   text.split(' ').flatMap((token) => {
     if (token === '') return [];
     const [frame, count = '1'] = token.split('x');

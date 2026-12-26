@@ -3,7 +3,12 @@
 // report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
 // snapshot, for tests only: not an AI opponent. And how each move starts: its start inputs and
 // its crafted start state, which his tests and the matchup matrix share.
-import type { FighterSetup, MatchupFighter, Perception } from '@mortal-doctrine/analysis';
+import type {
+  FighterSetup,
+  MatchupFighter,
+  NamedStart,
+  Perception,
+} from '@mortal-doctrine/analysis';
 import type { Move } from '@mortal-doctrine/combat';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterState, SimulationState } from '@mortal-doctrine/simulation';
@@ -207,6 +212,17 @@ export const MATCHUP: MatchupFighter = {
   },
   setup: startSetup,
 };
+
+/**
+ * The Dervish's named-state starts in the combo explorer (`combos` of `@mortal-doctrine/analysis`):
+ * no whirl and no trance (the default), a full whirl (what `enter-trance` and the turns spend),
+ * and a trance with its whole timer.
+ */
+export const COMBO_STARTS: readonly NamedStart[] = [
+  { label: 'none', setup: {} },
+  { label: 'whirl 3', setup: { state: { whirl: 3 } } },
+  { label: 'trance', setup: { state: { trance: 1 }, stateTimers: { trance: TRANCE_FRAMES } } },
+];
 
 /**
  * What a plan decides on a tick with nothing queued: the frames to play next, written facing

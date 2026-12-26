@@ -2,17 +2,20 @@
 // and the session they play in (the game's: `sessionOptions` of the two loaded characters, the
 // production seed, the church's arena rules). Composed here because content packages never
 // depend on each other. The plans are test fixtures, not AI opponents. And the fighters' entries
-// of the matchup matrix: their start inputs and crafted start states.
-import type { Entrant, MatchupFighter } from '@mortal-doctrine/analysis';
+// of the matchup matrix (their start inputs and crafted start states) and their named-state starts
+// of the combo explorer.
+import type { Entrant, MatchupFighter, NamedStart } from '@mortal-doctrine/analysis';
 import { CHURCH } from '@mortal-doctrine/arena-church';
 import { BISHOP } from '@mortal-doctrine/character-bishop';
 import {
+  COMBO_STARTS as BISHOP_STARTS,
   MATCHUP as BISHOP_MATCHUP,
   createMission,
   createPulpit,
 } from '@mortal-doctrine/character-bishop/testing';
 import { DERVISH } from '@mortal-doctrine/character-dervish';
 import {
+  COMBO_STARTS as DERVISH_STARTS,
   MATCHUP as DERVISH_MATCHUP,
   createCaravan,
   createWhirlwind,
@@ -36,6 +39,12 @@ export const ROSTER: readonly (Entrant & { readonly character: CharacterId })[] 
 export const MATCHUPS: Readonly<Record<CharacterId, MatchupFighter>> = {
   bishop: BISHOP_MATCHUP,
   dervish: DERVISH_MATCHUP,
+};
+
+/** Each roster fighter's named-state starts in the combo explorer, the default first. */
+export const COMBO_STARTS: Readonly<Record<CharacterId, readonly NamedStart[]>> = {
+  bishop: BISHOP_STARTS,
+  dervish: DERVISH_STARTS,
 };
 
 /** The session of a match of two roster characters, without match rules. */
