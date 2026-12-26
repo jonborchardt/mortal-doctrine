@@ -62,6 +62,17 @@ export const GROUNDED_CLIPS = ALL_CLIPS.filter(([key]) => {
   return !OFF_THE_GROUND.includes(key);
 });
 
+/** The longest run of consecutive frames in `from` to `to` (exclusive) that `shown` draws the same. */
+export function longestRun(shown: (frame: number) => string, from: number, to: number): number {
+  let longest = 1;
+  let run = 1;
+  for (let frame = from + 1; frame < to; frame++) {
+    run = shown(frame) === shown(frame - 1) ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  }
+  return longest;
+}
+
 /** The frames a clip can be sampled on: 0 to its duration. */
 export const framesOf = (clip: Clip) =>
   Array.from({ length: clip.duration + 1 }, (_, frame) => frame);

@@ -7,7 +7,7 @@ import { sample, type Clip } from '@mortal-doctrine/animation';
 import { CORE_CUES } from '@mortal-doctrine/audio';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects';
 import { describe, expect, it } from 'vitest';
-import { drawnSpan, LOADED } from './poses';
+import { drawnSpan, LOADED, longestRun } from './poses';
 
 const { commands } = LOADED.gameplay;
 const { moves: MOVES } = LOADED.gameplay.combat;
@@ -112,16 +112,12 @@ const bonesOn = (move: Move, frame: number) =>
   );
 
 /** The longest run of consecutive active and recovery frames that show the same bones. */
-function hold(move: Move): number {
-  let longest = 1;
-  let run = 1;
-  const end = move.startup + move.active + move.recovery;
-  for (let frame = move.startup + 1; frame < end; frame++) {
-    run = bonesOn(move, frame) === bonesOn(move, frame - 1) ? run + 1 : 1;
-    longest = Math.max(longest, run);
-  }
-  return longest;
-}
+const hold = (move: Move) =>
+  longestRun(
+    (frame) => bonesOn(move, frame),
+    move.startup,
+    move.startup + move.active + move.recovery,
+  );
 
 /** The largest bounding-box area of the drawn bone segments over the move's key poses. */
 function size(move: Move): number {
