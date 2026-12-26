@@ -239,10 +239,17 @@ describe('presented events', () => {
     ]);
   });
 
-  it('gives a first frame its move-start, which nothing maps, and other frames nothing', () => {
+  it("gives a first frame its move-start: a special's own, a normal's unmapped; other frames nothing", () => {
     expect(at('fireball', 0)).toEqual([
       {
         event: { type: 'move-start', frame: 0, player: 0, move: 'fireball' },
+        effect: 'mannequin/fireball-charge',
+        cues: ['mannequin/fireball-charge'],
+      },
+    ]);
+    expect(at('light', 0)).toEqual([
+      {
+        event: { type: 'move-start', frame: 0, player: 0, move: 'light' },
         effect: null,
         cues: [],
       },
