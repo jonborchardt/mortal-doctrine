@@ -1,15 +1,17 @@
 // Public test fixtures (`@mortal-doctrine/character-bishop/testing`): the Bishop's two scripted
 // game plans (docs/characters/bishop.md, "Playstyles"), which the playstyle tests play (their
 // report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
-// snapshot, for tests only: not an AI opponent.
-import type { Perception } from '@mortal-doctrine/analysis';
+// snapshot, for tests only: not an AI opponent. And how each move starts: its start inputs and
+// its crafted start state, which his tests and the matchup matrix share.
+import type { FighterSetup, MatchupFighter, Perception } from '@mortal-doctrine/analysis';
 import type { Move } from '@mortal-doctrine/combat';
 import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterState, SimulationState } from '@mortal-doctrine/simulation';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
+import { COMBAT } from './moves';
 
-const { LEFT, RIGHT, DOWN, A1, A2, A3, A4, A5 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
 type Combat = SimulationState['combat'][number];
 
@@ -89,6 +91,93 @@ export const SPECIAL_INPUTS = {
   'chain-swing': [...QCB, LEFT | A3],
   'final-appeal': [...HCF, RIGHT | A3],
 } as const satisfies Record<string, readonly InputFrame[]>;
+
+const crouching = (button: InputFrame) => [DOWN, DOWN | button];
+
+/** The inputs that start each move from neutral, facing right, the button on the last frame. */
+export const START: Readonly<Record<string, readonly InputFrame[]>> = {
+  'open-hand': [A1],
+  'knuckle-rap': crouching(A1),
+  usher: [A2],
+  'shin-kick': crouching(A2),
+  'glad-hand': [A3],
+  'leg-sweep': crouching(A3),
+  'finger-wag': [RIGHT | A3],
+  'turn-old': [A4],
+  'pole-jab': [A1],
+  'pole-skim': crouching(A1),
+  'banner-swing': [A2],
+  'pole-prod': crouching(A2),
+  hoist: [A3],
+  'box-drag': crouching(A3),
+  'box-drop': [RIGHT | A3],
+  'turn-new': [A4],
+  // A neutral jump, the button on the next tick.
+  'air-knee': [UP, A1],
+  'air-kick': [UP, A2],
+  'air-stomp': [UP, A3],
+  throw: [A5],
+  'back-throw': [LEFT | A5],
+  ...SPECIAL_INPUTS,
+};
+
+/**
+ * Ticks after the jump input on which each air move's button is pressed to hit a standing
+ * defender at point blank.
+ */
+export const AIR_PRESS: Readonly<Record<string, number>> = {
+  'air-knee': 26,
+  'air-kick': 23,
+  'air-stomp': 20,
+};
+
+export type Mode = 'new' | 'old';
+
+/** The Testament a move needs (`requires`), if any. */
+export function modeOf(id: string): Mode | undefined {
+  const condition = COMBAT.moves.find((move) => move.id === id)?.requires?.[0];
+  return condition?.kind === 'mode' ? (condition.value as Mode) : undefined;
+}
+
+/**
+ * The crafted start state of a move: the Testament it needs and 100 `meter`; a guard cancel
+ * starts out of 12 frames of blockstun, in its stance, holding its 50.
+ */
+export function startSetup(id: string): FighterSetup {
+  const state = { testament: modeOf(id) === 'old' ? 1 : 0 };
+  const move = COMBAT.moves.find((entry) => entry.id === id);
+  if (!move?.fromStun) return { state, resources: { meter: 100 } };
+  return {
+    state,
+    resources: { meter: 50 },
+    action: { kind: 'stun', stun: 'blockstun', frames: 12, velocity: null },
+    crouching: move.stance === 'crouching',
+  };
+}
+
+/** A neutral jump, then the button `press` ticks after the jump input. */
+const jumpIn = (press: number, button: InputFrame): InputFrame[] => [
+  UP,
+  ...Array<InputFrame>(press - 1).fill(0),
+  button,
+];
+
+/**
+ * The Bishop in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START`, the air
+ * moves pressed to hit a standing defender, and the guard cancels' buttons.
+ */
+export const MATCHUP: MatchupFighter = {
+  character: 'bishop',
+  start: {
+    ...START,
+    ...Object.fromEntries(
+      Object.entries(AIR_PRESS).map(([id, press]) => [id, jumpIn(press, START[id]?.[1] ?? 0)]),
+    ),
+    'guard-cancel': [A3 | A4],
+    'guard-cancel-low': [DOWN | A3 | A4],
+  },
+  setup: startSetup,
+};
 
 /**
  * What a plan decides on a tick with nothing queued: the frames to play next, written facing
