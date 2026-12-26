@@ -15,8 +15,8 @@ describe('the Dervish on the ground', () => {
   it('covers the neutral, stun, move, throw and match clips', () => {
     const keys = GROUNDED_CLIPS.map(([key]) => key);
     // 22 grounded moves (26 less the four air moves), 2 throw sequences, 4 stuns, the landing,
-    // 3 neutral clips and 3 match clips.
-    expect(keys).toHaveLength(35);
+    // 3 neutral clips, the same 3 with the trance on, and 3 match clips.
+    expect(keys).toHaveLength(38);
     expect(keys).toEqual(
       expect.arrayContaining(['idle', 'walk', 'crouch', 'landing', 'intro', 'win', 'timeOutLoss']),
     );

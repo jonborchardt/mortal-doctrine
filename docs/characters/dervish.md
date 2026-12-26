@@ -1,8 +1,9 @@
 # The Dervish
 
 Design of the Muslim fighter of M4 (M4.01, #577). It is the input of the fighter tickets M4.11
-to M4.13 (#587 to #589). Its gameplay is built (M4.11), and so are its rig, part art and
-blocked-in clips (M4.12): the data, the measured frame data and the authoring notes are in
+to M4.13 (#587 to #589). It is built: the gameplay (M4.11), the rig, part art and blocked-in
+clips (M4.12) and the move animation, effects and sounds (M4.13; no projectile, so no projectile
+art): the data, the measured frame data and the authoring notes are in
 [`characters/dervish`](../../characters/dervish/README.md). Its counterpart is
 [the Bishop](bishop.md); the two were designed together so that their matchup and the parity of
 their satire can be judged side by side.
@@ -379,15 +380,18 @@ not be confused with the Bishop, whose silhouette is widest at the shoulders.
 - `enter-trance` (stops, arms crossed on the chest, head tilted, a long still beat) against every
   attack: it has no hitbox and the opponent must be able to see that it is safe to hit.
 - Each trance move against its plain move: same pose, but the trance versions are faster and the
-  trance itself shows on him (the optional face, and the state readout of #599). M4.13 decides
-  the effect that marks a running trance (M4.05, #581).
+  trance itself shows on him: the face of the trance, worn in the trance moves and in his
+  neutral clips for as long as it runs (`clips.neutral`), and the HUD's readout of its seconds
+  left (#599). A pale-gold flash and a bell mark its start (`enter-trance`); no effect follows
+  a running trance.
 
 **Deliberate look-alike startup (one):** `over-turn` and `under-turn` (and their trance versions)
 share their first 6 to 8 frames: the same turn on the spot. Reason: they are the high/low
 follow-up the opponent must guess between, and the guess is what whirl buys. After the shared
 part they separate clearly (the heel rises for 10 or more frames; the body drops for the sweep),
-so the overhead stays reactable for a prepared opponent. M4.13 records it in the moves' authoring
-notes. Every other move has a startup of its own; in particular `spin` and `reel` must not look
+so the overhead stays reactable for a prepared opponent. It is recorded at the `TURN_IN` pose
+in `characters/dervish/src/clips.ts` and in the package README's authoring notes and Review
+report. Every other move has a startup of its own; in particular `spin` and `reel` must not look
 alike, because one builds whirl when it whiffs and the other does not.
 
 ## Engine gaps
