@@ -82,6 +82,16 @@ export const commandListSchema = z
   })
   .readonly();
 
+/**
+ * The `maxFrames` in which a person rolls `motion` and presses the button by hand: the window
+ * runs from the last frame of the first step up to and including the press, so it allows 6
+ * frames for each later step plus 8 frames to press, at 60 Hz. 21 for a quarter-circle, 33 for
+ * a half-circle.
+ */
+export function handPacedWindow(motion: readonly Direction[]): number {
+  return 6 * (motion.length - 1) + 8 + 1;
+}
+
 /** Input-history frames a definition reads (its own window, or the trigger's edge lookback). */
 export function requiredHistory(definition: CommandDefinition): number {
   const { buttons, chordWindow } = definition.trigger;

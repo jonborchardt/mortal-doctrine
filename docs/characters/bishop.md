@@ -74,20 +74,24 @@ on the opponent; it is one `enter` at `onStart`.
 Commands (the definitions `characters/bishop` will declare; a motion command also fires its
 button's plain command, so the move list orders specials first):
 
-| Command id     | Input                                                  |
-| -------------- | ------------------------------------------------------ |
-| `light`        | A1                                                     |
-| `medium`       | A2                                                     |
-| `heavy`        | A3                                                     |
-| `testament`    | A4                                                     |
-| `throw`        | A5                                                     |
-| `back-throw`   | back + A5 (direction read on the press frame)          |
-| `overhead`     | forward + A3 (direction read on the press frame)       |
-| `qcf-light`    | down, down-forward, forward + A1 (within 12 frames)    |
-| `qcf-medium`   | down, down-forward, forward + A2 (within 12 frames)    |
-| `qcb-heavy`    | down, down-back, back + A3 (within 12 frames)          |
-| `hcf-heavy`    | back, down-back, down, down-forward, forward + A3 (20) |
-| `guard-cancel` | A3 + A4 pressed within 3 frames of each other          |
+| Command id     | Input                                                                |
+| -------------- | -------------------------------------------------------------------- |
+| `light`        | A1                                                                   |
+| `medium`       | A2                                                                   |
+| `heavy`        | A3                                                                   |
+| `testament`    | A4                                                                   |
+| `throw`        | A5                                                                   |
+| `back-throw`   | back + A5 (direction read on the press frame)                        |
+| `overhead`     | forward + A3 (direction read on the press frame)                     |
+| `qcf-light`    | down, down-forward, forward + A1 (within 21 frames)                  |
+| `qcf-medium`   | down, down-forward, forward + A2 (within 21 frames)                  |
+| `qcb-heavy`    | down, down-back, back + A3 (within 21 frames)                        |
+| `hcf-heavy`    | back, down-back, down, down-forward, forward + A3 (within 33 frames) |
+| `guard-cancel` | A3 + A4 pressed within 3 frames of each other                        |
+
+A motion's window (21 frames, 33 for the half-circle) counts from the last frame of its first
+step up to and including the button, not the whole input: holding the first step longer costs
+nothing (`handPacedWindow` in `@mortal-doctrine/commands`, a hand pace of about 6 frames a step).
 
 No charge input and no full circle. The hardest motion is the half-circle.
 

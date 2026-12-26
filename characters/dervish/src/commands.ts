@@ -2,7 +2,7 @@
 // `back-throw` and `guard-cancel` are defined exactly as the mannequin's, and `light`, `medium`,
 // `qcf-medium`, `qcb-heavy` and `hcf-heavy` as the Bishop's, so a session that merges command
 // lists is consistent.
-import type { CommandDefinition } from '@mortal-doctrine/commands';
+import { handPacedWindow, type CommandDefinition } from '@mortal-doctrine/commands';
 
 type Button = CommandDefinition['trigger']['buttons'][number];
 type Motion = NonNullable<CommandDefinition['motion']>;
@@ -13,7 +13,10 @@ const press = (id: string, button: Button): CommandDefinition => ({
   maxFrames: 1,
 });
 
-/** `motion` then `button`, the whole input within `maxFrames` frames. */
+/**
+ * `motion` then `button`, the steps in order among the last `maxFrames` frames (press included):
+ * the window runs from the last frame of the first step up to and including the press.
+ */
 const motion = (
   id: string,
   steps: Motion,
@@ -25,6 +28,10 @@ const motion = (
   trigger: { buttons: [button], edge: 'press', chordWindow: 0 },
   maxFrames,
 });
+
+/** A multi-step motion at a hand pace: 21 frames for three steps, 33 for the half-circle. */
+const special = (id: string, steps: Motion, button: Button): CommandDefinition =>
+  motion(id, steps, button, handPacedWindow(steps));
 
 const QCB: Motion = ['down', 'down-back', 'back'];
 
@@ -40,12 +47,12 @@ export const COMMANDS: readonly CommandDefinition[] = [
   press('throw', 'A5'),
   // With `maxFrames: 1` a motion reads only the press frame: exactly back.
   motion('back-throw', ['back'], 'A5', 1),
-  motion('qcf-medium', ['down', 'down-forward', 'forward'], 'A2', 12),
-  motion('qcb-light', QCB, 'A1', 12),
-  motion('qcb-heavy', QCB, 'A3', 12),
-  motion('qcb-whirl', QCB, 'A4', 12),
-  motion('fdf-heavy', ['forward', 'down', 'down-forward'], 'A3', 14),
-  motion('hcf-heavy', ['back', 'down-back', 'down', 'down-forward', 'forward'], 'A3', 20),
+  special('qcf-medium', ['down', 'down-forward', 'forward'], 'A2'),
+  special('qcb-light', QCB, 'A1'),
+  special('qcb-heavy', QCB, 'A3'),
+  special('qcb-whirl', QCB, 'A4'),
+  special('fdf-heavy', ['forward', 'down', 'down-forward'], 'A3'),
+  special('hcf-heavy', ['back', 'down-back', 'down', 'down-forward', 'forward'], 'A3'),
   {
     id: 'guard-cancel',
     trigger: { buttons: ['A3', 'A4'], edge: 'press', chordWindow: 3 },

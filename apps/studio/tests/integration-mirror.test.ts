@@ -11,9 +11,9 @@ import { expect, it } from 'vitest';
 import { SESSION } from '../src/labs/fighters';
 import { scriptedInputs } from '../src/labs/integration/session';
 
-// The seeded script's blocks in these frames fall on 389 and 5801 (`integration-soak`'s run); the
-// first burst starts on 1789, the guard cancel on 5220 (out of a throw tech's blockstun), and
-// fireballs spawn on 92, 3222 (player 1's, which leaves the arena), 3475 and 7395.
+// The seeded script's blocks in these frames fall on 1085 and 3629 (`integration-soak`'s run); the
+// first burst starts on 600, the guard cancel on 1081 (out of a throw tech's blockstun), and
+// fireballs spawn on 575, 1280 (player 1's) and 4040.
 const FRAMES = 7800;
 
 const swap = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);
