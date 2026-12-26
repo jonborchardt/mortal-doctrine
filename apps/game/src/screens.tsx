@@ -18,20 +18,27 @@ const BUTTON = `rounded bg-neutral-800 px-4 py-2 hover:bg-neutral-700 ${FOCUS} d
 const PRESSED =
   'aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700';
 
+/**
+ * Polls (animation frames, about 1 s at 60 Hz) after the result screen mounts during which an
+ * attack button does not confirm, so a tap just after the KO does not start a rematch. A design
+ * call from ticket 0653; `e2e/game-flow.spec.ts` waits for it and follows this value.
+ */
+const RESULT_CONFIRM_GRACE_FRAMES = 60;
+
 /** Menu input while the calling screen is mounted; created before paint, so no press is lost. */
-function useMenu(onAction: (player: 0 | 1, action: MenuAction) => void) {
+function useMenu(onAction: (player: 0 | 1, action: MenuAction) => void, confirmGraceFrames = 0) {
   const act = useEffectEvent(onAction);
   useLayoutEffect(() => {
-    const menu = createMenuInput((player, action) => act(player, action));
+    const menu = createMenuInput((player, action) => act(player, action), { confirmGraceFrames });
     return () => menu.dispose();
-  }, []);
+  }, [confirmGraceFrames]);
 }
 
 /**
  * Either player's directions move focus between the enabled buttons in `ref` and an attack
  * button activates the focused one (or focuses the first when focus is elsewhere).
  */
-function useFocusMenu(ref: RefObject<HTMLElement | null>) {
+function useFocusMenu(ref: RefObject<HTMLElement | null>, confirmGraceFrames = 0) {
   useMenu((_player, action) => {
     const controls = [...(ref.current?.querySelectorAll<HTMLElement>('button:enabled') ?? [])];
     const index = controls.findIndex((control) => control === document.activeElement);
@@ -43,7 +50,7 @@ function useFocusMenu(ref: RefObject<HTMLElement | null>) {
     const step = action === 'next' ? 1 : -1;
     const target = index < 0 ? (step > 0 ? 0 : controls.length - 1) : index + step;
     controls[(target + controls.length) % controls.length]?.focus();
-  });
+  }, confirmGraceFrames);
 }
 
 export function TitleScreen({ onStart }: { onStart: () => void }) {
@@ -336,7 +343,7 @@ export function ResultScreen({
   onSelect: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useFocusMenu(ref);
+  useFocusMenu(ref, RESULT_CONFIRM_GRACE_FRAMES);
   const text = winner === null ? 'Draw' : `Player ${winner + 1} wins`;
   // Written into the live region after it mounts, so screen readers announce it (focus is on
   // Rematch, not the heading).

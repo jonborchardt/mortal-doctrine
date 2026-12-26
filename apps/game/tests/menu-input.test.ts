@@ -1,7 +1,8 @@
 // `createMenuInput` turns both players' newly pressed directions and attack buttons into menu
-// actions, ignores keys held when the menu opened, and releases its two captures, its key
-// listeners and its animation-frame poll on `dispose`. The captures and the frame clock are fakes
-// the test drives; the bindings and the bits are the real ones.
+// actions, ignores keys held when the menu opened and attacks pressed inside an optional grace
+// period, and releases its two captures, its key listeners and its animation-frame poll on
+// `dispose`. The captures and the frame clock are fakes the test drives; the bindings and the
+// bits are the real ones.
 import { InputBit } from '@mortal-doctrine/sim-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMenuInput, type MenuAction } from '../src/menu-input';
@@ -56,9 +57,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function open() {
+function open(options?: { confirmGraceFrames?: number }) {
   const actions: [0 | 1, MenuAction][] = [];
-  const menu = createMenuInput((player, action) => actions.push([player, action]));
+  const menu = createMenuInput((player, action) => actions.push([player, action]), options);
   const [p1, p2] = fakes.captures.slice(-2) as [
     (typeof fakes.captures)[0],
     (typeof fakes.captures)[0],
@@ -127,6 +128,46 @@ describe('createMenuInput', () => {
     p1.held = InputBit.A1;
     tick();
     expect(actions).toEqual([[0, 'confirm']]);
+  });
+
+  it('does not confirm on an attack newly pressed inside the grace period', () => {
+    const { actions, p1, p2 } = open({ confirmGraceFrames: 3 });
+    tick();
+    p2.held = InputBit.A1;
+    tick();
+    p2.held = 0;
+    p1.held = InputBit.A4;
+    tick();
+    expect(actions).toEqual([]);
+  });
+
+  it('consumes a press begun inside the grace period until it is released and pressed again', () => {
+    const { actions, p1 } = open({ confirmGraceFrames: 3 });
+    p1.held = InputBit.A1;
+    tick();
+    tick();
+    tick();
+    // Past the period, still held: nothing new.
+    tick();
+    tick();
+    expect(actions).toEqual([]);
+    p1.held = 0;
+    tick();
+    p1.held = InputBit.A1;
+    tick();
+    tick();
+    expect(actions).toEqual([[0, 'confirm']]);
+  });
+
+  it('reports directions inside the grace period', () => {
+    const { actions, p1, p2 } = open({ confirmGraceFrames: 3 });
+    p1.held = InputBit.RIGHT;
+    p2.held = InputBit.UP;
+    tick();
+    expect(actions).toEqual([
+      [0, 'next'],
+      [1, 'previous'],
+    ]);
   });
 
   it('releases both captures, its key listeners and its frame poll on dispose', () => {
