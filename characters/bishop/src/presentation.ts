@@ -1,6 +1,6 @@
 // The Bishop's own presentation: what his hits, his specials and his Testament switches show and
 // play, and the art his coin purse is drawn with. Everything he does not map here uses the
-// match's core defaults (a `block`, the start of a normal).
+// match's core defaults (a `block`, the command flash and tone of every press).
 import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
 
 type Presentation = FullCharacterDefinitionData['presentation'];
@@ -13,56 +13,78 @@ const LILAC = 0xa868ab;
 const CREAM = 0xfbf5e0;
 /** The box's grey steel: the chain. */
 const STEEL = 0xc3c9cf;
-/** Where a move start's effect is drawn, above his feet (sub-units): his chest, his raised hand. */
+/** Where a move start's effect is drawn, above his feet (sub-units): his chest, his skirt. */
 const CHEST = { x: 0, y: 11_000 };
-const RAISED_HAND = { x: 0, y: 21_000 };
+const SKIRT = { x: 0, y: 5000 };
 /** Player 2's vestments in a mirror match: every colour multiplied toward a cool blue-grey. */
 const COOL = 0xb0bce0;
 
 /**
  * His effects and cues (cues on the audio package's `TONES`) and their mapping. Every hit he lands
- * glints gold with a thump and a clack (`events.hit`); his specials have their own:
- * `collection` a jingle as the purse leaves the hand and a burst of coins where it lands,
- * `chain-swing` a clank of steel, `outreach` and `box-drop` a heavy thud, `finger-wag` a tut as
- * it starts, `final-appeal` a sting as it starts and a big gold burst on its hits. The two
- * switches differ: `turn-old` a lilac flash and a low boom, `turn-new` a cream flash and a bell.
- * The effects keep off the purse's russet (`art/coin-purse.svg`), which the sandbox e2e test
- * counts. `coin-purse` under `projectiles` is the texture id in `assets/manifest.json`.
+ * glints gold with a thump and a clack (`events.hit`), his normals' hits included. Every special
+ * has its own start and its own hit, bigger than anything a normal shows and on tones no normal
+ * plays (docs/content-conventions.md, "Specials and normals"): `outreach` surges cream with a
+ * whoosh as it starts and lands a heavy cream thud; `collection` flashes gold with a call as it
+ * starts, rings a bell as the purse leaves the hand and bursts coins where it lands; `chain-swing`
+ * whirls steel with a sting as it starts and clanks steel on its hits; `final-appeal` flashes
+ * gold with a sting as it starts and bursts gold with a boom on its hits. The two switches
+ * differ: `turn-old` a lilac flash and a low boom, `turn-new` a cream flash and a bell. His
+ * normals start with the match's command flash and tone alone. The effects keep off the purse's
+ * russet (`art/coin-purse.svg`), which the sandbox e2e test counts. `coin-purse` under
+ * `projectiles` is the texture id in `assets/manifest.json`.
  */
 export const PRESENTATION = {
   effects: [
     { id: 'bishop/hit-glint', kind: 'sprite', lifetimeMs: 300, colour: GOLD, size: 46 },
     { id: 'bishop/turn-old', kind: 'sprite', lifetimeMs: 500, colour: LILAC, size: 120 },
     { id: 'bishop/turn-new', kind: 'sprite', lifetimeMs: 500, colour: CREAM, size: 120 },
-    { id: 'bishop/purse-toss', kind: 'sprite', lifetimeMs: 250, colour: GOLD, size: 30 },
     {
-      id: 'bishop/coin-burst',
+      id: 'bishop/outreach-surge',
       kind: 'particles',
-      lifetimeMs: 500,
-      colour: GOLD,
-      size: 6,
+      lifetimeMs: 450,
+      colour: CREAM,
+      size: 9,
       count: 16,
-      distance: 70,
-    },
-    {
-      id: 'bishop/chain-clank',
-      kind: 'particles',
-      lifetimeMs: 350,
-      colour: STEEL,
-      size: 5,
-      count: 10,
-      distance: 50,
+      distance: 75,
     },
     {
       id: 'bishop/heavy-thud',
       kind: 'particles',
       lifetimeMs: 450,
       colour: CREAM,
-      size: 8,
-      count: 12,
+      size: 9,
+      count: 14,
+      distance: 90,
+    },
+    { id: 'bishop/collection-call', kind: 'sprite', lifetimeMs: 450, colour: GOLD, size: 110 },
+    { id: 'bishop/purse-toss', kind: 'sprite', lifetimeMs: 250, colour: GOLD, size: 30 },
+    {
+      id: 'bishop/coin-burst',
+      kind: 'particles',
+      lifetimeMs: 500,
+      colour: GOLD,
+      size: 7,
+      count: 18,
       distance: 80,
     },
-    { id: 'bishop/wag-flash', kind: 'sprite', lifetimeMs: 300, colour: CREAM, size: 36 },
+    {
+      id: 'bishop/chain-whirl',
+      kind: 'particles',
+      lifetimeMs: 450,
+      colour: STEEL,
+      size: 8,
+      count: 16,
+      distance: 70,
+    },
+    {
+      id: 'bishop/chain-clank',
+      kind: 'particles',
+      lifetimeMs: 400,
+      colour: STEEL,
+      size: 7,
+      count: 14,
+      distance: 70,
+    },
     { id: 'bishop/appeal-flash', kind: 'sprite', lifetimeMs: 600, colour: GOLD, size: 140 },
     {
       id: 'bishop/appeal-burst',
@@ -78,12 +100,15 @@ export const PRESENTATION = {
     { id: 'bishop/hit', bus: 'sfx', variations: ['hit-thump', 'block-clack'] },
     { id: 'bishop/turn-old', bus: 'sfx', variations: ['ko-boom'] },
     { id: 'bishop/turn-new', bus: 'sfx', variations: ['round-bell'] },
-    { id: 'bishop/jingle', bus: 'sfx', variations: ['command-high'] },
-    { id: 'bishop/coins', bus: 'sfx', variations: ['command-high', 'block-clack'] },
-    { id: 'bishop/clank', bus: 'sfx', variations: ['block-clack'] },
+    { id: 'bishop/surge', bus: 'sfx', variations: ['jump-voice'] },
     { id: 'bishop/thud', bus: 'sfx', variations: ['land-thud'] },
-    { id: 'bishop/tut', bus: 'voice', variations: ['command-mid'] },
+    { id: 'bishop/call', bus: 'voice', variations: ['jump-voice'] },
+    { id: 'bishop/jingle', bus: 'sfx', variations: ['round-bell'] },
+    { id: 'bishop/coins', bus: 'sfx', variations: ['round-bell', 'land-thud'] },
+    { id: 'bishop/chain-whirl', bus: 'sfx', variations: ['wall-sting'] },
+    { id: 'bishop/clank', bus: 'sfx', variations: ['land-thud', 'wall-sting'] },
     { id: 'bishop/appeal', bus: 'sfx', variations: ['wall-sting'] },
+    { id: 'bishop/appeal-hit', bus: 'sfx', variations: ['ko-boom', 'land-thud'] },
   ],
   mapping: {
     events: { hit: { effect: 'bishop/hit-glint', cue: 'bishop/hit' } },
@@ -94,19 +119,22 @@ export const PRESENTATION = {
       'turn-new': {
         'move-start': { effect: 'bishop/turn-new', offset: CHEST, cue: 'bishop/turn-new' },
       },
+      outreach: {
+        'move-start': { effect: 'bishop/outreach-surge', offset: SKIRT, cue: 'bishop/surge' },
+        hit: { effect: 'bishop/heavy-thud', cue: 'bishop/thud' },
+      },
       collection: {
+        'move-start': { effect: 'bishop/collection-call', offset: CHEST, cue: 'bishop/call' },
         'projectile-spawn': { effect: 'bishop/purse-toss', cue: 'bishop/jingle' },
         hit: { effect: 'bishop/coin-burst', cue: 'bishop/coins' },
       },
-      'chain-swing': { hit: { effect: 'bishop/chain-clank', cue: 'bishop/clank' } },
-      outreach: { hit: { effect: 'bishop/heavy-thud', cue: 'bishop/thud' } },
-      'finger-wag': {
-        'move-start': { effect: 'bishop/wag-flash', offset: RAISED_HAND, cue: 'bishop/tut' },
+      'chain-swing': {
+        'move-start': { effect: 'bishop/chain-whirl', offset: CHEST, cue: 'bishop/chain-whirl' },
+        hit: { effect: 'bishop/chain-clank', cue: 'bishop/clank' },
       },
-      'box-drop': { hit: { effect: 'bishop/heavy-thud', cue: 'bishop/thud' } },
       'final-appeal': {
         'move-start': { effect: 'bishop/appeal-flash', offset: CHEST, cue: 'bishop/appeal' },
-        hit: { effect: 'bishop/appeal-burst' },
+        hit: { effect: 'bishop/appeal-burst', cue: 'bishop/appeal-hit' },
       },
     },
   },

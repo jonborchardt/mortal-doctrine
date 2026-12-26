@@ -315,6 +315,12 @@ interface MovePoses {
   readonly hits?: readonly Pose[];
   /** The first recovery frame. Unused by a move with no recovery. */
   readonly recovery: Pose;
+  /**
+   * How many frames, from the first recovery frame, the recovery pose is held still: a special's
+   * finishing pose (docs/content-conventions.md, "Specials and normals"). By default 1: a normal
+   * settles at once.
+   */
+  readonly hold?: number;
   /** The stance the move ends in. */
   readonly end: Pose;
 }
@@ -334,8 +340,8 @@ function hitFrames(data: (typeof COMBAT.moves)[number]): number[] {
  * its hit group and `recovery` on the first recovery frame. Between them, in-betweens: the
  * anticipation (the wind-up, through `mid` when there is one), a breakdown a frame before the
  * strike, so the strike snaps in; the follow-through, the last strike carried on to the last
- * active frame; and the recovery settling into the stance, fast first. A move with no recovery
- * ends on its active pose.
+ * active frame; and the recovery settling into the stance, fast first, after its `hold` (a
+ * special's finishing pose). A move with no recovery ends on its active pose.
  */
 function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   const data = COMBAT.moves.find((entry) => entry.id === id);
@@ -364,10 +370,19 @@ function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   if (last > keys.at(-1)![0]) keys.push([last, mix(from, strike, 1 + FOLLOW_THROUGH)]);
   if (recovery === 0) return clip(id, total, [...keys, [total, strike]], options);
   keys.push([startup + active, poses.recovery]);
-  const settled = startup + active + Math.ceil(recovery / 2);
+  const held = startup + active + (poses.hold ?? 1) - 1;
+  if (held >= total) throw new Error(`Move "${id}" holds its recovery pose past its end`);
+  if (held > startup + active) keys.push([held, poses.recovery]);
+  const settled = held + Math.ceil((total - held) / 2);
   if (settled < total) keys.push([settled, mix(poses.recovery, poses.end, SETTLE)]);
   return clip(id, total, [...keys, [total, poses.end]], options);
 }
+
+/**
+ * How many frames a special holds its finishing pose, the first recovery pose, before it settles
+ * (docs/content-conventions.md, "Specials and normals"): longer than any normal holds a pose.
+ */
+const FINISH = 10;
 
 // New Testament: unarmed strikes with the left hand, the near one. The right hand wears the
 // ring (costume only) and carries the pole.
@@ -448,7 +463,7 @@ const NEW_MOVES: Record<string, ClipData> = {
     recovery: pose(STAND, { x: 4, spine: 80, armL: [-40, -40] }),
     end: STAND,
   }),
-  /** 13 / 5 / 18: the shoulder dropped and the head down, then driven forward. */
+  /** 13 / 5 / 18: the shoulder dropped and the head down, then driven forward, and a held finish. */
   outreach: move('outreach', {
     startup: pose(STAND, {
       x: -8,
@@ -467,7 +482,20 @@ const NEW_MOVES: Record<string, ClipData> = {
       legL: [-45, -95],
       legR: [-125, -110],
     }),
-    recovery: pose(STAND, { x: 6, spine: 66, nod: -8, armL: [-100, 0], legL: [-65, -95] }),
+    // The finish, held: still in the lunge, the left hand reaching far out in front, palm open,
+    // the pole tipped back over his shoulder and the cope flying behind him.
+    recovery: pose(STAND, {
+      x: 12,
+      spine: 72,
+      nod: 6,
+      cope: -160,
+      armL: [-4, 8],
+      armR: [-110, 30],
+      crook: 160,
+      legL: [-48, -95],
+      legR: [-128, -112],
+    }),
+    hold: FINISH,
     end: STAND,
   }),
   /**
@@ -618,7 +646,8 @@ const OLD_MOVES: Record<string, ClipData> = {
   ),
   /**
    * 16 / 2 / 30: the reach back to the belt (shared with `chain-swing` for its first 8 frames),
-   * the arm cocked high behind the head, then the purse thrown from chest height on frame 16.
+   * the arm cocked high behind the head, then the purse thrown from chest height on frame 16,
+   * and a held finish.
    */
   collection: move(
     'collection',
@@ -627,7 +656,18 @@ const OLD_MOVES: Record<string, ClipData> = {
       windup: REACH_DEEP,
       mid: [11, pose(STAND_OLD, { spine: 97, armR: [150, 70] })],
       active: pose(STAND_OLD, { x: 5, spine: 80, armR: [-40, -20] }),
-      recovery: pose(STAND_OLD, { x: 4, spine: 76, armR: [-60, -50] }),
+      // The finish, held: the throwing hand left out in front, palm up, the pole swung back in the
+      // other, slanting up behind him.
+      recovery: pose(STAND_OLD, {
+        x: 6,
+        spine: 82,
+        nod: 6,
+        armR: [-12, 4],
+        armL: [-115, -125],
+        pole: 150,
+        grip: 28,
+      }),
+      hold: FINISH,
       end: STAND_OLD,
     },
     { attachments: BELT_REACH },
@@ -635,7 +675,8 @@ const OLD_MOVES: Record<string, ClipData> = {
   /**
    * 18 / 7 / 24: the reach back to the belt (shared with `collection` for its first 8 frames),
    * the box drawn out behind him on its chain, then swung to the front at chest height (the
-   * first hit, frame 18) and on, up over the front in a high arc (the second, frame 22).
+   * first hit, frame 18) and on, up over the front in a high arc (the second, frame 22), and a
+   * held finish.
    */
   'chain-swing': move(
     'chain-swing',
@@ -645,7 +686,9 @@ const OLD_MOVES: Record<string, ClipData> = {
       mid: [11, pose(STAND_OLD, { x: -4, spine: 97, armR: [-160, -170], chain: 185 })],
       active: pose(STAND_OLD, { x: 6, spine: 82, armR: [-30, -10], chain: -15 }),
       hits: [pose(STAND_OLD, { x: 8, spine: 86, nod: 4, armR: [0, 25], chain: 70 })],
-      recovery: pose(STAND_OLD, { x: 4, spine: 80, armR: [-50, -40], chain: -70 }),
+      // The finish, held: the box dangled out at arm's length in front of him on its chain.
+      recovery: pose(STAND_OLD, { x: 8, spine: 84, nod: 4, armR: [0, 6], chain: -30 }),
+      hold: FINISH,
       end: STAND_OLD,
     },
     {
@@ -665,7 +708,7 @@ const OLD_MOVES: Record<string, ClipData> = {
   /**
    * 10 / 14 / 38: both props raised behind him, the pole chopped down to the front on the first
    * hit (frame 10), swung back up in front on the second (frame 15), and the box brought down
-   * over it on the third (frame 20); after it he stands bowed over the dropped box.
+   * over it on the third (frame 20); after it he holds a bow over the dropped box.
    */
   'final-appeal': move(
     'final-appeal',
@@ -718,6 +761,7 @@ const OLD_MOVES: Record<string, ClipData> = {
         armR: [-40, -50],
         chain: -80,
       }),
+      hold: FINISH,
       end: STAND_OLD,
     },
     { attachments: OLD },

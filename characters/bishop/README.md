@@ -253,6 +253,16 @@ meshes (match-view README, Character definition), so the poses are forward angle
   fast first. No startup is one held pose. Where a pose of the rule needs its own value, the move
   gives it: the shared reach of `collection` and `chain-swing` (`REACH_DEEP`, below), and
   `leg-sweep`'s cope, lifted so its follow-through stays off the floor.
+- **Finishing poses** (ticket 0671, [Specials and normals](../../docs/content-conventions.md#specials-and-normals)):
+  every special holds its first recovery pose still for 10 frames (`FINISH`, the `hold` of
+  `move`), then settles over the rest of its recovery; no normal holds a pose that long (the
+  longest is `knuckle-rap`'s 8, whose recovery pose is the crouch itself). Each finishing pose is
+  bigger than the moves on the special's button (the size measure of the rule): `outreach` stays
+  in the lunge, the left hand reaching far out in front, the pole tipped back over his shoulder
+  and the cope flying; `collection` leaves the throwing hand out in front, palm up, the pole
+  swung back and slanting up behind him; `chain-swing` dangles the box out at arm's length on
+  its chain; `final-appeal` holds its bow over the dropped box. Only the 4 poses and holds of the
+  specials changed, inside the moves' durations: no frame data, and no normal's clip.
 - **Testament.** The 20 moves with a `requires` show it on every frame: the 8 New moves the pole
   in the crook of his right arm, the box at his belt and the smug `head`; the 10 Old moves the
   pole in his left hand, the box on its chain in his right and `head-stern`, except that
@@ -335,6 +345,11 @@ New normal (upright). The three air moves start from the same airborne
 stance and differ in their legs on frame 0; the guard cancels start from the guard, standing
 and crouching.
 
+**Specials and normals (ticket 0671).** A special's finishing pose (Finishing poses, above) is
+its read after the strike: no normal holds still as long, and no normal's largest key pose is as
+big as a special's on the same button (both Testaments' normals count). Measured by
+`tests/specials.test.ts`; sizes in the docs rule's check results.
+
 **Review report (M4.10).** From the key-pose screenshots and frame strips of the final clips
 (Review evidence, below): `open-hand` and `usher` could not be told apart on frame 0 (the left
 hand at the chest in both), so `open-hand`'s startup now cocks the palm up beside the ear.
@@ -376,29 +391,58 @@ can be made again the same way:
   `pole-jab`'s and with the purse in flight (Old), and on move frame 7 of `turn-old` and of
   `turn-new` (mid-switch).
 
+The ticket 0671 evidence (its job artifacts, `evidence/`, with the script `evidence.mjs`) is made
+the same way:
+
+- **Per special, beside its normal:** the frame strip of every move frame of the special (from
+  `/labs/character?character=bishop&move=<special>&frame=0`, Step once per frame, the stepped
+  pose captured) beside the strip of the standing normal on its button in the special's own
+  Testament (`outreach` beside `usher`, `collection` beside `pole-jab`, `chain-swing` and
+  `final-appeal` beside `hoist`).
+- **A normal, then the special:** `/labs/sandbox`, "P1 The Bishop" and "P2 The Bishop", Pause,
+  Reset, both walk in (D and Numpad 4), then P1 `usher` (I) and, once free, `outreach` (S, S+D,
+  D, D+I), both hitting; the canvas every second tick, and on `outreach`'s start tick and hit
+  tick. Listen to it live at `/labs/sandbox` for the cues: the capture has no sound.
+
 ## Effects and sounds
 
 `src/presentation.ts` (M4.10, the format of M4.05): his own effects (ids `bishop/<name>`) and
 cues (on the audio package's `TONES`) and what each event of his maps to. Everything else uses
-the match's core defaults (a block, the start of a normal, a command). `alternate` is player
+the match's core defaults (a block, a command: the command flash and tone of every press, a
+special's included). `alternate` is player
 2's colours in a mirror match: the mitre, cope, robe and upper sleeves multiplied by `0xb0bce0`,
 cream to a darker blue-grey (`tests/alternate.test.ts`).
 
-| Event                                   | Effect                                    | Cue                                    |
-| --------------------------------------- | ----------------------------------------- | -------------------------------------- |
-| Any hit of his (`events.hit`)           | `bishop/hit-glint`: a gold glint          | `bishop/hit`: a thump or a clack       |
-| `turn-old` start                        | `bishop/turn-old`: a lilac flash at chest | `bishop/turn-old`: a low boom          |
-| `turn-new` start                        | `bishop/turn-new`: a cream flash at chest | `bishop/turn-new`: a bell              |
-| `collection`: the purse leaves the hand | `bishop/purse-toss`: a small gold flash   | `bishop/jingle`: a high tone           |
-| `collection`: the purse hits            | `bishop/coin-burst`: gold coins           | `bishop/coins`: a high tone or a clack |
-| `chain-swing` hit                       | `bishop/chain-clank`: grey steel sparks   | `bishop/clank`: a clack                |
-| `outreach` hit, `box-drop` hit          | `bishop/heavy-thud`: a cream burst        | `bishop/thud`: a low thud              |
-| `finger-wag` start                      | `bishop/wag-flash`: at the raised hand    | `bishop/tut`: a mid tone (voice bus)   |
-| `final-appeal` start                    | `bishop/appeal-flash`: a big gold flash   | `bishop/appeal`: a long sting          |
-| `final-appeal` hit                      | `bishop/appeal-burst`: a big gold burst   | his hit cue                            |
+| Event                                            | Effect                                              | Cue                                   |
+| ------------------------------------------------ | --------------------------------------------------- | ------------------------------------- |
+| Any hit of his (`events.hit`), his normals' hits | `bishop/hit-glint`: a gold glint                    | `bishop/hit`: a thump or a clack      |
+| `turn-old` start                                 | `bishop/turn-old`: a lilac flash at chest           | `bishop/turn-old`: a low boom         |
+| `turn-new` start                                 | `bishop/turn-new`: a cream flash at chest           | `bishop/turn-new`: a bell             |
+| `outreach` start                                 | `bishop/outreach-surge`: a big cream burst at skirt | `bishop/surge`: a rising tone         |
+| `outreach` hit                                   | `bishop/heavy-thud`: a big cream burst              | `bishop/thud`: a low thud             |
+| `collection` start                               | `bishop/collection-call`: a big gold flash at chest | `bishop/call`: a rising tone (voice)  |
+| `collection`: the purse leaves the hand          | `bishop/purse-toss`: a small gold flash             | `bishop/jingle`: a bell               |
+| `collection`: the purse hits                     | `bishop/coin-burst`: gold coins                     | `bishop/coins`: a bell or a low thud  |
+| `chain-swing` start                              | `bishop/chain-whirl`: a big steel burst at chest    | `bishop/chain-whirl`: a long sting    |
+| `chain-swing` hit                                | `bishop/chain-clank`: grey steel sparks             | `bishop/clank`: a low thud or a sting |
+| `final-appeal` start                             | `bishop/appeal-flash`: a big gold flash             | `bishop/appeal`: a long sting         |
+| `final-appeal` hit                               | `bishop/appeal-burst`: a big gold burst             | `bishop/appeal-hit`: a boom or a thud |
 
-The tones are a small set, so some events share one (the purse's jingle and coins). The effects
-keep off the purse's russet, which the sandbox e2e test counts. `projectiles: { collection:
+**Specials and normals** (ticket 0671, [the rule](../../docs/content-conventions.md#specials-and-normals)):
+every special has its own start and its own hit; each start effect is at least twice his hit
+glint (a sprite's size, a burst's reach both ways: 110 to 150 against 46), bigger and no
+shorter-lived than anything a normal shows (the command flash, 40 and 400 ms; the glint), and
+its cues use none of a normal's tones: no command tone (every press plays one), no thump and no
+clack. They share the five left (`jump-voice`, `land-thud`, `wall-sting`, `round-bell`,
+`ko-boom`) among themselves and with the switches. His normals map nothing: they start with
+the command flash and tone alone and hit with his glint. Changed by the ticket: `finger-wag`
+lost its start (the cream `wag-flash` at the raised hand and the `tut`, both removed; the raised
+hand is still its tell) and `box-drop` no longer shares `outreach`'s heavy thud (it hits with
+the glint); `outreach`, `collection` and `chain-swing` gained a start, `final-appeal` a hit cue;
+`heavy-thud`, `coin-burst` and `chain-clank` grew; `bishop/jingle` (a high command tone) and
+`bishop/coins` (a high command tone or a clack) moved to the bell (`coins`: or a low thud), and
+`bishop/clank` (a clack) to a low thud or a sting. The effects keep off the purse's russet, which
+the sandbox e2e test counts. `projectiles: { collection:
 'coin-purse' }` names the purse's texture.
 
 ## Combat Sandbox
@@ -433,9 +477,18 @@ cannot block in the air there either. His controls are listed under the lab's bi
   New set; the Old walk loops over the plain walk's 32 frames; every Old move that ends in the
   Old Testament (and `turn-old`) ends in the pose of the Old idle or crouch; and in a session
   each player is shown in the four clips of his own Testament, through `turn-new` and `turn-old`.
+- `tests/specials.test.ts` (ticket 0671): the rule of
+  [Specials and normals](../../docs/content-conventions.md#specials-and-normals), driven by the
+  definition (specials from the commands' motions, the command tones and flash from the core
+  `command` cue and effect): every special starts and hits with his own effect and cue, on none
+  of a normal's ids or tones, and shares no mark with another move; no normal starts with one;
+  every start effect is twice his hit glint, lives at least 400 ms and outsizes and outlives
+  every normal's effect; every special holds a pose at least 6 frames, longer than any grounded
+  normal; and its largest key pose outsizes the moves on its button, in both Testaments.
 - `tests/effects.test.ts`: a headless Bishop-against-Bishop run through `matchEffects`,
   `toneAudio` (fake audio context) and `createPresenter`: his `turn-old` start, purse spawn,
-  purse hit and a `pole-jab` hit each spawn his effect and play his cue once; presenting a frame
+  purse hit, a `pole-jab` hit, his `turn-new` start and the start and hit of `outreach` each
+  spawn his effect and play his cue once; presenting a frame
   again adds none; the recording played back with `@mortal-doctrine/replay` gives the same.
 - `tests/grounded.test.ts`: on every frame of every grounded clip (the Old idle, walk and crouch
   among them) the lowest drawn point is on the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
@@ -458,4 +511,4 @@ cannot block in the air there either. His controls are listed under the lab's bi
   cancels, the frame-data measurer, the mirror helpers, `coreMoves`) are
   `@mortal-doctrine/simulation/testing`'s;
   `tests/poses.ts` is the pose tests' (the loaded character, its clips by table key, the drawn
-  span of a pose).
+  span of a pose, up and across).

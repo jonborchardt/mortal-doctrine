@@ -366,6 +366,12 @@ interface MovePoses {
   readonly hits?: readonly Pose[];
   /** The first recovery frame. Unused by a move with no recovery. */
   readonly recovery: Pose;
+  /**
+   * How many frames, from the first recovery frame, the recovery pose is held still: a special's
+   * finishing pose (docs/content-conventions.md, "Specials and normals"). By default 1: a normal
+   * settles at once.
+   */
+  readonly hold?: number;
   /** The stance the move ends in. */
   readonly end: Pose;
 }
@@ -386,8 +392,8 @@ function hitFrames(data: (typeof COMBAT.moves)[number]): number[] {
  * anticipation (the wind-up, through `mid` when there is one, and a `mid` held for a beat is
  * drawn a little further back while it is held); a breakdown a frame before the strike, so the
  * strike snaps in; the follow-through, the last strike carried on to the last active frame; and
- * the recovery settling into the stance, fast first. A move with no recovery ends on its active
- * pose.
+ * the recovery settling into the stance, fast first, after its `hold` (a special's finishing
+ * pose). A move with no recovery ends on its active pose.
  */
 function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   const data = COMBAT.moves.find((entry) => entry.id === id);
@@ -422,7 +428,10 @@ function move(id: string, poses: MovePoses, options?: ClipOptions): ClipData {
   }
   if (recovery === 0) return clip(id, total, [...keys, [total, lastStrike]], options);
   keys.push([startup + active, poses.recovery]);
-  const settled = startup + active + Math.ceil(recovery / 2);
+  const held = startup + active + (poses.hold ?? 1) - 1;
+  if (held >= total) throw new Error(`Move "${id}" holds its recovery pose past its end`);
+  if (held > startup + active) keys.push([held, poses.recovery]);
+  const settled = held + Math.ceil((total - held) / 2);
   if (settled < total) keys.push([settled, mix(poses.recovery, poses.end, SETTLE)]);
   return clip(id, total, [...keys, [total, poses.end]], options);
 }
@@ -586,6 +595,12 @@ const NORMALS: Record<string, ClipData> = {
   ),
 };
 
+/**
+ * How many frames a special holds its finishing pose, the first recovery pose, before it settles
+ * (docs/content-conventions.md, "Specials and normals"): longer than any normal holds a pose.
+ */
+const FINISH = 10;
+
 // The spins. A turn cannot be drawn in a side view: the skirt's bell, the hat's lag and the
 // ribbon circling behind him show it.
 
@@ -641,7 +656,7 @@ const SPIN: MovePoses = {
   end: STAND,
 };
 /** `reel`: leaning into a run with both arms opening, then both arms out, front and back, for
- *  two hits (`trance-reel`: three). */
+ *  two hits (`trance-reel`: three), and a held finish. */
 const REEL: MovePoses = {
   startup: pose(STAND, {
     spine: 68,
@@ -697,15 +712,22 @@ const REEL: MovePoses = {
       legR: [-112, -90],
     }),
   ],
+  // The finish, held: the spin stopped dead, both arms flung out level front and back, the skirt
+  // still a bell and the ribbon streaming out behind him.
   recovery: pose(STAND, {
-    x: 4,
-    spine: 80,
-    skirt: SWAY,
-    armL: [-55, -40],
-    armR: [-120, -110],
-    wand: -130,
-    ribbon: [-150, -160, -140],
+    x: 6,
+    spine: 84,
+    nod: 10,
+    tilt: -10,
+    skirt: FLARE,
+    armL: [-2, 4],
+    armR: [-178, -182],
+    wand: -178,
+    ribbon: [-182, -186, -190],
+    legL: [-72, -98],
+    legR: [-108, -84],
   }),
+  hold: FINISH,
   end: STAND,
 };
 /**
@@ -737,7 +759,8 @@ const TURN: Pose = pose(STAND, {
   legL: [-97, -90],
   legR: [-83, -90],
 });
-/** `over-turn`: from the turn, the left leg rises high for a long beat, then the heel drops. */
+/** `over-turn`: from the turn, the left leg rises high for a long beat, then the heel drops into
+ *  a held lunge. */
 const OVER_TURN: MovePoses = {
   startup: TURN_IN,
   windup: TURN,
@@ -764,10 +787,26 @@ const OVER_TURN: MovePoses = {
     ribbon: [150, 130, 150],
     legL: [38, 16],
   }),
-  recovery: pose(STAND, { x: 4, spine: 92, armL: [-110, -70], legL: [-30, -60] }),
+  // The finish, held: the heel planted in a long lunge, the left arm thrown up in front and the
+  // streamer flung out behind him.
+  recovery: pose(STAND, {
+    x: 6,
+    spine: 84,
+    nod: 8,
+    tilt: -6,
+    skirt: FLARE,
+    armL: [55, 75],
+    armR: [-184, -180],
+    wand: -182,
+    ribbon: [-186, -182, -178],
+    legL: [-42, -82],
+    legR: [-118, -96],
+  }),
+  hold: FINISH,
   end: STAND,
 };
-/** `under-turn`: from the turn, the body drops over the right knee, then the left shin sweeps. */
+/** `under-turn`: from the turn, the body drops over the right knee, then the left shin sweeps,
+ *  and he half rises into a held finish. */
 const UNDER_TURN: MovePoses = {
   startup: TURN_IN,
   windup: TURN,
@@ -795,7 +834,23 @@ const UNDER_TURN: MovePoses = {
     legL: [-15, -10],
     legR: [12, -124],
   }),
-  recovery: pose(CROUCH, { x: -12, skirt: SWAY, legL: [-20, -70] }),
+  // The finish, held: half risen on the right knee, the swept leg still out along the floor, the
+  // left arm thrown straight up and the streamer flung out level behind him, the skirt flat.
+  recovery: pose(CROUCH, {
+    x: -8,
+    hips: 96,
+    spine: 92,
+    nod: 10,
+    tilt: -8,
+    skirt: [-10, -160],
+    armL: [80, 88],
+    armR: [-182, -178],
+    wand: -180,
+    ribbon: [-184, -180, -178],
+    legL: [-40, -42],
+    legR: [-35, -115],
+  }),
+  hold: FINISH,
   end: STAND,
 };
 
@@ -868,7 +923,7 @@ const SPINS: Record<string, ClipData> = {
   reel: move('reel', REEL),
   'trance-reel': move('trance-reel', REEL, { attachments: TRANCE }),
   /** 6 / 9 / 32: coiled low, head tucked and arms drawn in, then risen tall on his toes, the
-   *  left forearm upright in front of him. */
+   *  left forearm upright in front of him, and both arms flung open at the top. */
   updraft: move('updraft', {
     startup: pose(STAND, {
       x: -10,
@@ -895,16 +950,21 @@ const SPINS: Record<string, ClipData> = {
       legL: [-88, -90],
       legR: [-93, -91],
     }),
+    // The finish, held at the top of the gust: both arms flung out level, front and back, the
+    // skirt a full bell and the ribbon streaming out behind him.
     recovery: pose(STAND, {
-      spine: 90,
-      skirt: SWAY,
-      armL: [-70, 20],
-      armR: [-105, -95],
-      wand: -110,
-      ribbon: [-140, -160, 170],
-      legL: [-72, -100],
-      legR: [-100, -88],
+      spine: 92,
+      nod: 12,
+      tilt: 8,
+      skirt: FLARE,
+      armL: [4, 10],
+      armR: [-184, -180],
+      wand: -180,
+      ribbon: [-184, -188, -192],
+      legL: [-80, -96],
+      legR: [-100, -86],
     }),
+    hold: FINISH,
     end: STAND,
   }),
   'over-turn': move('over-turn', OVER_TURN, FOLLOW_UP),
@@ -913,7 +973,8 @@ const SPINS: Record<string, ClipData> = {
   'trance-under-turn': move('trance-under-turn', UNDER_TURN, { ...FOLLOW_UP, attachments: TRANCE }),
   /**
    * 35 frames, no hitbox: he stops with his arms crossed on his chest, a long still beat, then
-   * tilts his head back with his eyes shut. From frame 17 he wears the face of the trance.
+   * tilts his head back with his eyes shut and opens into the whirler's pose. From frame 17 he
+   * wears the face of the trance.
    */
   'enter-trance': move(
     'enter-trance',
@@ -935,15 +996,21 @@ const SPINS: Record<string, ClipData> = {
         wand: 84,
         ribbon: [-95, -90, -85],
       }),
+      // The finish, held: the whirler's pose, head tilted back, the right hand raised up and back
+      // with the streamer, the left held out low in front, palm down, the skirt a bell.
       recovery: pose(STAND, {
         spine: 94,
         nod: 18,
         tilt: 8,
-        armL: [-82, 116],
-        armR: [-98, 68],
-        wand: 84,
-        ribbon: [-92, -88, -92],
+        skirt: FLARE,
+        armL: [-12, -18],
+        armR: [-220, -205],
+        wand: -195,
+        ribbon: [-182, -172, -165],
+        legL: [-97, -90],
+        legR: [-83, -90],
       }),
+      hold: FINISH,
       end: STAND,
     },
     {
@@ -958,7 +1025,7 @@ const SPINS: Record<string, ClipData> = {
   /**
    * 10 / 16 / 36: both arms flung up and wide, a showman's flourish; both arms out on the first
    * hit (frame 10); the left forearm high, low and high again as he turns (13, 16, 19); the left
-   * heel thrust out level, leaning back (22); and after it he ends in a deep bow.
+   * heel thrust out level, leaning back (22); and after it he holds a deep bow.
    */
   'grand-finale': move(
     'grand-finale',
@@ -1047,6 +1114,7 @@ const SPINS: Record<string, ClipData> = {
         legL: [-78, -92],
         legR: [-102, -90],
       }),
+      hold: FINISH,
       end: STAND,
     },
     // The left leg is behind the skirt until the heel kick (the last hit, frame 22), then over it,

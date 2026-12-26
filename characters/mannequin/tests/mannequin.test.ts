@@ -164,6 +164,19 @@ describe('mannequin presentation', () => {
     expect(ownPresentation(LOADED, 'hit', 'light')).toEqual({});
     expect(ownPresentation(LOADED, 'move-start', 'fireball')).toEqual({});
   });
+
+  // docs/content-conventions.md, "Specials and normals" (ticket 0671): a normal (a move whose
+  // command has no motion of two or more steps) starts with the core command flash and tone only.
+  it('starts no normal with an effect or a cue of its own', () => {
+    const { commands, combat } = LOADED.gameplay;
+    const special = (command: string) =>
+      (commands.find(({ id }) => id === command)?.motion?.length ?? 0) >= 2;
+    const normals = combat.moves.filter((move) => !special(move.command));
+    expect(normals.length).toBeGreaterThan(0);
+    for (const { id } of normals) {
+      expect(LOADED.presentation.mapping.moves[id]?.['move-start'], id).toBeUndefined();
+    }
+  });
 });
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;

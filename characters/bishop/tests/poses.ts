@@ -67,18 +67,22 @@ export const framesOf = (clip: Clip) =>
   Array.from({ length: clip.duration + 1 }, (_, frame) => frame);
 
 /**
- * The lowest and highest y, rig space, of the bone segments under the drawn slots (a slot with
- * an attachment), and the ids of those slots.
+ * The lowest and highest y and the leftmost and rightmost x, rig space, of the bone segments
+ * under the drawn slots (a slot with an attachment), and the ids of those slots.
  */
 export function drawnSpan(pose: Pose) {
   const drawn = evaluate(RIG, pose).slots.filter((slot) => slot.attachment !== null);
-  const ys = drawn.flatMap(({ bone, transform: { b, ty } }) => {
+  const ends = drawn.map(({ bone, transform: { a, b, tx, ty } }) => {
     const length = RIG.bones.find((candidate) => candidate.id === bone)?.length ?? 0;
-    return [ty, ty + b * length];
+    return { xs: [tx, tx + a * length], ys: [ty, ty + b * length] };
   });
+  const xs = ends.flatMap(({ xs }) => xs);
+  const ys = ends.flatMap(({ ys }) => ys);
   return {
     lowest: Math.min(...ys),
     highest: Math.max(...ys),
+    left: Math.min(...xs),
+    right: Math.max(...xs),
     slots: drawn.map(({ id }) => id),
   };
 }
