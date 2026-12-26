@@ -59,10 +59,15 @@ export interface ResourceStats {
   };
 }
 
-/** One named state: its changes; for a mode, per value name its entries and fight ticks. */
+/**
+ * One named state: its changes; for a mode, per value name its entries and fight ticks; for a
+ * counter, its changes to a higher value (`up`) and to a lower one (`down`): `changes = up + down`.
+ */
 export interface StateStats {
   readonly changes: number;
   readonly values?: Readonly<Record<string, { readonly entries: number; readonly ticks: number }>>;
+  readonly up?: number;
+  readonly down?: number;
 }
 
 export interface PlayerStats {
@@ -195,7 +200,7 @@ function emptyPlayer(data: FighterCombatData): Writable<PlayerStats> {
               entry.values.map((name) => [name, { entries: 0, ticks: 0 }]),
             ),
           }
-        : { changes: 0 };
+        : { changes: 0, up: 0, down: 0 };
   }
   return {
     moves,
@@ -250,15 +255,21 @@ export function createMatchStats(
   let dealt: [number, number] = [0, 0];
   let ko: [boolean, boolean] = [false, false];
 
-  const resetModes = () => {
+  // Per player and counter: the value held (the round reset returns its `start`, with no event).
+  const counterValue: [Record<string, number>, Record<string, number>] = [{}, {}];
+
+  const resetState = () => {
     for (const player of [0, 1] as const) {
+      for (const entry of data[player].state ?? []) {
+        if (entry.kind === 'counter') counterValue[player][entry.id] = entry.start;
+      }
       for (const mode of modes(player)) {
         modeValue[player][mode.id] = 0;
         pendingTicks[player][mode.id] = mode.values.map(() => 0);
       }
     }
   };
-  resetModes();
+  resetState();
 
   const judge = (player: Player, instance: Instance) => {
     if (!instance.ended || instance.projectiles.size > 0) return;
@@ -304,7 +315,7 @@ export function createMatchStats(
           shots[player].clear();
           starter[player] = null;
         }
-        resetModes();
+        resetState();
         fight = null;
         health = [data[0].maxHealth, data[1].maxHealth];
         dealt = [0, 0];
@@ -474,7 +485,14 @@ export function createMatchStats(
         if (!stats) return;
         stats.changes += 1;
         const mode = modes(player).find(({ id }) => id === event.state);
-        if (!mode) return;
+        if (!mode) {
+          // A `state-change` is always a change of value: up or down from the value held.
+          const before = counterValue[player][event.state] ?? value;
+          if (value > before) stats.up = (stats.up ?? 0) + 1;
+          else if (value < before) stats.down = (stats.down ?? 0) + 1;
+          counterValue[player][event.state] = value;
+          return;
+        }
         if (fight !== null) {
           // The ticks before this one count for the old value; this tick for the new one.
           holdModes(player, frame, mode.id);

@@ -3,7 +3,12 @@
 // another one, even in its tests. Headless: the session is built from the two parsed gameplay
 // parts, with the command lists merged by hand (`sandbox-fighters.test.ts` mounts the two in the
 // Sandbox's drawn match).
-import type { PlayerStats } from '@mortal-doctrine/analysis';
+import {
+  PLAYSTYLE_DISTANCE_THRESHOLD,
+  profileDistance,
+  usageProfile,
+  type PlayerStats,
+} from '@mortal-doctrine/analysis';
 import { checkMatch } from '@mortal-doctrine/analysis/testing';
 import { DERVISH } from '@mortal-doctrine/character-dervish';
 import { createCaravan, createWhirlwind } from '@mortal-doctrine/character-dervish/testing';
@@ -15,7 +20,7 @@ import {
   type InitialStateOptions,
   type SimulationEvent,
 } from '@mortal-doctrine/simulation';
-import { coreMoves, type Policy } from '@mortal-doctrine/simulation/testing';
+import type { Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 
 const dervish = parseCharacterDefinition(DERVISH).gameplay;
@@ -126,7 +131,8 @@ it('the command ids the two characters share are defined identically', () => {
 describe('the Dervish plans against the mannequin', () => {
   const play = (name: string, plan: Policy) => {
     const { state, events, result, violations } = checkMatch(MATCH, [plan, walkInAndPress]);
-    return { name, state, events, report: result.players[0], violations };
+    const profile = usageProfile(result, 0);
+    return { name, state, events, report: result.players[0], profile, violations };
   };
   const caravan = play('Caravan', createCaravan());
   const whirlwind = play('Whirlwind', createWhirlwind());
@@ -161,10 +167,12 @@ describe('the Dervish plans against the mannequin', () => {
     expect(whirlwind.report.moves['enter-trance']?.starts).toBe(0);
   });
 
-  it('the moves that make up 80% of each plan share fewer than half with the other', () => {
-    const [a, b] = [coreMoves(startsOf(caravan.report)), coreMoves(startsOf(whirlwind.report))];
-    const both = a.filter((move) => b.includes(move));
-    expect(both.length * 2).toBeLessThan(a.length);
-    expect(both.length * 2).toBeLessThan(b.length);
+  it('the plans are different playstyles: their move-start distance is at least the threshold', () => {
+    const distance = profileDistance(caravan.profile, whirlwind.profile);
+    console.log(
+      `Caravan against Whirlwind, each against the mannequin: distance ${JSON.stringify(distance)}, ` +
+        `threshold ${PLAYSTYLE_DISTANCE_THRESHOLD}`,
+    );
+    expect(distance.moves).toBeGreaterThanOrEqual(PLAYSTYLE_DISTANCE_THRESHOLD);
   });
 });

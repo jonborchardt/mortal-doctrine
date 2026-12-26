@@ -54,8 +54,7 @@ Every simulation-layer subsystem must show:
   `FrameDataOptions`: moves, start inputs, start state per move, air presses, the blocked move
   of the guard cancels and the optional Reference texts; `cells`, `HEADER`, `frameDataTable`),
   the README table check (`compareFrameDataTable(readme, rows)`: the test reads the README),
-  the mirrored-match helpers (`play`, `mirrorOf`, `mirrorCombat`, `sorted`) and
-  `coreMoves(report)`.
+  and the mirrored-match helpers (`play`, `mirrorOf`, `mirrorCombat`, `sorted`).
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and

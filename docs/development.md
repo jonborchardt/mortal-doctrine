@@ -329,9 +329,38 @@ How to read the result (`{ players: [p0, p1], rounds }`):
   and per player the `damage` dealt and the `health` at the end. A session without match rules
   has no rounds.
 
-Events only: nothing is sampled per tick (time in neutral and distances are M5.02). Its one limit
-(a cost-free `fromStun` start on the tick a stun ran out counts as a stun start) is in the
-README.
+- `players[p].states[id]` of a counter also has `up` and `down`: its changes to a higher and to a
+  lower value.
+
+Events only: nothing is sampled per tick (time in neutral and positions are not measured). Its
+one limit (a cost-free `fromStun` start on the tick a stun ran out counts as a stun start) is in
+the README.
+
+### Usage profiles and playstyle distance
+
+How differently two players, or two scripted plans, used a character (M5.02).
+`usageProfile(stats, player)` normalizes a player's statistics into four components (move starts;
+damage by source and by move; resource spending by use; mode time and counter direction), and
+`profileDistance(a, b)` returns, per component and `combined` (their mean), a number from 0 (the
+same shares) to 1 (nothing in common): the share of play that differs. `mergeProfiles` joins the
+profiles of several matches, `profileDiversity` gives the mean pairwise distance and the most
+similar pair of a set, and `replayProfiles(replay)` returns both players' profiles of a replay.
+
+There is no runner: the report is the log of the playstyle tests. Run them with output:
+
+```sh
+pnpm --filter @mortal-doctrine/character-bishop exec vitest run tests/playstyles.test.ts --silent=false
+pnpm --filter @mortal-doctrine/character-dervish exec vitest run tests/playstyles.test.ts --silent=false
+pnpm --filter @mortal-doctrine/studio exec vitest run tests/bishop-vs-mannequin.test.ts tests/dervish-vs-mannequin.test.ts --silent=false
+```
+
+Each run prints one line such as `Pulpit against Mission distance {"moves":0.847...,
+"damage":0.453...,"resources":1,"states":0.884...,"combined":0.796...}, threshold 0.7`. The test
+fails only when `moves` is below `PLAYSTYLE_DISTANCE_THRESHOLD`: the two plans then start much
+the same moves, which is a finding for a person to look at, not a verdict on the fighter. Never
+change a plan, a fighter's data or the threshold to move the number. The measured distances of
+the roster and the reason for the threshold are in the
+[README](../packages/analysis/README.md#measured-distances).
 
 ## Diagnostics and performance
 
