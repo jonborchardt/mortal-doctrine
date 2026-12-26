@@ -2180,14 +2180,18 @@ export function updateCombatActions(
       // The first move in move-list order whose command is a candidate and that can start
       // (`moveStart`: stance, `requires`, cost, and the cancel or `fromStun` entry's conditions),
       // unless a move that holds the tick (`holdsTick`) comes first: then nothing starts.
-      const first = data.moves.find((move) => {
+      let start: Move | undefined;
+      for (const move of data.moves) {
         if (!fired.includes(move.command) && !buffered.some((e) => e.command === move.command)) {
-          return false;
+          continue;
         }
         const { reasons } = moveStart(selection, move);
-        return reasons.length === 0 || holdsTick(selection, move, reasons, definitions);
-      });
-      const start = first && moveStart(selection, first).reasons.length === 0 ? first : undefined;
+        if (reasons.length === 0) {
+          start = move;
+          break;
+        }
+        if (holdsTick(selection, move, reasons, definitions)) break;
+      }
       if (start) {
         if (current.kind === 'move') {
           events.push(
