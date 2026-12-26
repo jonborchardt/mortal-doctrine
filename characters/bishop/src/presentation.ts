@@ -5,10 +5,10 @@ import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
 
 type Presentation = FullCharacterDefinitionData['presentation'];
 
-/** The robe's gold trim: his hit glint and the coins. */
-const GOLD = 0xf2c84b;
-/** The robe's lilac: the Old Testament's stern flash. */
-const LILAC = 0xa868ab;
+/** A light gold, after the robe's trim: his hit glint and the coins (tests/alternate.test.ts). */
+const GOLD = 0xffe070;
+/** A pale lilac, after the robe: the Old Testament's stern flash (tests/alternate.test.ts). */
+const LILAC = 0xd9a8dc;
 /** The pale cream of his collar: the New Testament's smile. */
 const CREAM = 0xfbf5e0;
 /** The box's grey steel: the chain. */
@@ -28,16 +28,17 @@ const COOL = 0xb0bce0;
  * starts, rings a bell as the purse leaves the hand and bursts coins where it lands; `chain-swing`
  * whirls steel with a sting as it starts and clanks steel on its hits; `final-appeal` flashes
  * gold with a sting as it starts and bursts gold with a boom on its hits. The two switches
- * differ: `turn-old` a lilac flash and a low boom, `turn-new` a cream flash and a bell. His
- * normals start with the match's command flash and tone alone. The effects keep off the purse's
+ * differ: `turn-old` a lilac flash and a short low tone, `turn-new` a cream flash and a short high
+ * tone, on tones nothing else plays; each flash is gone when the switch ends.
+ * His normals start with the match's command flash and tone alone. The effects keep off the purse's
  * russet (`art/coin-purse.svg`), which the sandbox e2e test counts. `coin-purse` under
  * `projectiles` is the texture id in `assets/manifest.json`.
  */
 export const PRESENTATION = {
   effects: [
     { id: 'bishop/hit-glint', kind: 'sprite', lifetimeMs: 300, colour: GOLD, size: 46 },
-    { id: 'bishop/turn-old', kind: 'sprite', lifetimeMs: 500, colour: LILAC, size: 120 },
-    { id: 'bishop/turn-new', kind: 'sprite', lifetimeMs: 500, colour: CREAM, size: 120 },
+    { id: 'bishop/turn-old', kind: 'sprite', lifetimeMs: 250, colour: LILAC, size: 76 },
+    { id: 'bishop/turn-new', kind: 'sprite', lifetimeMs: 250, colour: CREAM, size: 76 },
     {
       id: 'bishop/outreach-surge',
       kind: 'particles',
@@ -98,8 +99,8 @@ export const PRESENTATION = {
   ],
   cues: [
     { id: 'bishop/hit', bus: 'sfx', variations: ['hit-thump', 'block-clack'] },
-    { id: 'bishop/turn-old', bus: 'sfx', variations: ['ko-boom'] },
-    { id: 'bishop/turn-new', bus: 'sfx', variations: ['round-bell'] },
+    { id: 'bishop/turn-old', bus: 'sfx', variations: ['switch-low'] },
+    { id: 'bishop/turn-new', bus: 'sfx', variations: ['switch-high'] },
     { id: 'bishop/surge', bus: 'sfx', variations: ['jump-voice'] },
     { id: 'bishop/thud', bus: 'sfx', variations: ['land-thud'] },
     { id: 'bishop/call', bus: 'voice', variations: ['jump-voice'] },
