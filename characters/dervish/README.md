@@ -112,7 +112,8 @@ Plain data in `src/`, one file per part:
   - `grand-finale` relaunches an airborne defender low, so its later hits reach.
   - `under-turn` and `trance-under-turn` knock down for 14 frames (soft), `heel-sweep` and the
     last hit of `grand-finale` for 40 (hard).
-  - `scaling` and `maxAirHits` are absent, as in the mannequin's data.
+  - `scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` and `maxAirHits` is 4, the Bishop's values too
+    (the mannequin authors neither).
 
 Nothing in the design needed a field the schemas reject: the box behind him, a `motion` range
 with `vx` 0, the hurtbox replacement, a negative `throw.x` and `onHit` on one hit group of two

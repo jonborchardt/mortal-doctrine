@@ -96,7 +96,8 @@ Plain data in `src/`, one file per part:
   nothing hits a fighter that is down and the design cancels it into `final-appeal` on hit.
   `chain-swing` and `final-appeal` relaunch an airborne defender low, so their later hits reach
   after a `hoist`. The air moves' proximity boxes reach down to the ground from the top of a
-  jump. `scaling` and `maxAirHits` are absent, as in the mannequin's data.
+  jump. `scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` and `maxAirHits` is 4, the Dervish's values
+  too (the mannequin authors neither).
 
 Nothing in the design needed a field the schemas reject.
 

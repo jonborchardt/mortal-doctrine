@@ -246,8 +246,10 @@ match, as universal-mechanics.md decides. That is match flow's rule (#578), not 
 data. The Bishop has no character resource beyond `meter`, so #578 needs no per-round resource
 field for him.
 
-`airBlock` is absent (off). `throwProtection`, `buffer`, `scaling` and `maxAirHits` start from
-the mannequin's values and are tuned in M4.08.
+`airBlock` is absent (off). `throwProtection` and `buffer` start from the mannequin's values.
+`scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` (a combo's eighth and later hits deal 30 %) and
+`maxAirHits` is 4, the fewest that keep `hoist` > `chain-swing` > `final-appeal` whole (five
+hits, the last four on an airborne defender); the Dervish has the same values (#697).
 
 ## Playstyles
 
