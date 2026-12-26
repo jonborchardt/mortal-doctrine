@@ -507,7 +507,9 @@ const chainHit = (group: number, hitstun: number): Hitbox =>
 /**
  * Quarter-circle back + A3: 18 / 7 / 24, the collection box swung on its chain: two hits (groups
  * 0 and 1, move frames 18..20 and 22..24). After the second, on hit it cancels into
- * `final-appeal` (50 `meter`), and on hit or block into `turn-new` for 25.
+ * `final-appeal` (50 `meter`), and on hit or block into `turn-new` for 25. That window opens late
+ * (move frame 28): `turn-new` leaves him +4 on hit, too little for `open-hand` to link, so the
+ * switch out of Old is one-way (#695).
  */
 const CHAIN_SWING: Move = {
   id: 'chain-swing',
@@ -523,7 +525,7 @@ const CHAIN_SWING: Move = {
   hurtboxes: [],
   cancels: [
     cancel('final-appeal', 23, 34, 'hit'),
-    { ...cancel('turn-new', 23, 34, 'either'), ...SWITCH_COST },
+    { ...cancel('turn-new', 28, 34, 'either'), ...SWITCH_COST },
   ],
   proximity: proximity(14_000),
   requires: OLD,

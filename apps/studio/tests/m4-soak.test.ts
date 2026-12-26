@@ -48,11 +48,10 @@ const PLANS: Readonly<Record<FighterId, readonly (readonly [string, () => Policy
  * coverage of plan-driven play (and noise) against raw input.
  */
 const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
-  // No Bishop plan presses up + A3 in the air, and the noise did not. The Dervish's air-lash,
-  // air-knee and back-throw, which no Dervish plan presses either (#680), are started by the noise
-  // since the fighters' damage scaling and juggle limit changed every match's length (#697).
-  bishop: ['air-stomp'],
-  dervish: [],
+  // No Bishop plan or noise presses up + A3 (#695, #702). Under the fighters' damage scaling and
+  // juggle limit (#697) the noise also misses the Bishop's air A2 and both back throws (#680).
+  bishop: ['air-stomp', 'air-kick', 'back-throw'],
+  dervish: ['back-throw'],
 };
 
 // Every match is simulated four times (live, restored, recorded and played back), which takes
