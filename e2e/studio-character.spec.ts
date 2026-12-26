@@ -213,10 +213,15 @@ test('stepping the fireball to its spawn frame names its own effect and cue', as
 }, testInfo) => {
   const errors = collectErrors(page);
   await openLab(page, CHARACTER_LAB, 'Character Lab');
-  await page.getByRole('combobox', { name: 'Move' }).selectOption('fireball');
-  // The first frame is the move's start, which neither the mannequin nor the core maps.
+  const move = page.getByRole('combobox', { name: 'Move' });
+  // The first frame is the move's start, which neither the mannequin nor the core maps for a
+  // normal; a special has its own (docs/content-conventions.md, "Specials and normals").
+  await move.selectOption('light');
   await expect(readout(page, 'effect')).toHaveText('move-start: none');
   await expect(readout(page, 'cue')).toHaveText('move-start: none');
+  await move.selectOption('fireball');
+  await expect(readout(page, 'effect')).toHaveText('move-start: mannequin/fireball-charge');
+  await expect(readout(page, 'cue')).toHaveText('move-start: mannequin/fireball-charge');
   await expectPixels(page, BODY_PLAIN, true);
 
   await stepTo(page, 11);

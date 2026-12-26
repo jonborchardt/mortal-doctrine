@@ -66,6 +66,14 @@ const CROUCHED = { scale: [key(0, { x: 1, y: 0.6 })] };
 const at = (x: number, y: number) => ({ x, y });
 
 /**
+ * How many frames a special holds its finishing pose, the first recovery pose, before it settles
+ * (docs/content-conventions.md, "Specials and normals"): longer than any normal holds a pose.
+ */
+const FINISH = 10;
+/** The two equal keys of a special's finishing pose: on frame `from` and `FINISH - 1` later. */
+const finish = <T>(from: number, value: T) => [key(from, value), key(from + FINISH - 1, value)];
+
+/**
  * 3 / 2 / 20: a throw's whiff, both hands grabbing forward at chest height (the staff with
  * them), held through the active frames, then a slow return. The forward and back throws share it.
  */
@@ -105,7 +113,11 @@ const MOVES: Record<string, ClipData> = {
     },
     attachments: STAFF,
   }),
-  /** 6 / 3 / 20: a lunge. Active: about (62, 69) to (118, 69), the face angry throughout. */
+  /**
+   * 6 / 3 / 20: a lunge. Active: about (62, 69) to (118, 69), the face angry throughout. Its
+   * finish, held: risen out of the lunge on the front leg, the staff still level, the left arm thrown up and
+   * the back leg trailing off the floor.
+   */
   special: defineClip('special', 29, {
     bones: {
       hips: {
@@ -113,18 +125,27 @@ const MOVES: Record<string, ClipData> = {
           key(0, at(-10, 88)),
           key(6, at(25, 80)),
           key(8, at(25, 80)),
+          ...finish(9, at(25, 90)),
           key(29, at(0, 90)),
         ],
       },
-      spine: { rotation: [key(0, 15), key(6, -30), key(8, -30), key(29, 0)] },
-      'upper-arm-right': { rotation: [key(0, -210), key(6, -140), key(8, -140), key(29, -150)] },
-      'hand-right': { rotation: [key(0, 105), key(6, 80), key(8, 80), key(29, 60)] },
+      spine: { rotation: [key(0, 15), key(6, -30), key(8, -30), ...finish(9, -10), key(29, 0)] },
+      // At rest (90, 180) up to the last active frame: only the finish moves them.
+      'upper-arm-left': { rotation: [key(0, 90), key(8, 90), ...finish(9, 10), key(29, 90)] },
+      'thigh-left': { rotation: [key(0, 180), key(8, 180), ...finish(9, 140), key(29, 180)] },
+      'upper-arm-right': {
+        rotation: [key(0, -210), key(6, -140), key(8, -140), ...finish(9, -80), key(29, -150)],
+      },
+      'hand-right': {
+        rotation: [key(0, 105), key(6, 80), key(8, 80), ...finish(9, 0), key(29, 60)],
+      },
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
   /**
    * 8 / 4 / 24: a two-handed overhead swing, wound up behind the head and brought down level at
-   * chest height through the active frames, the face angry throughout.
+   * chest height through the active frames, the face angry throughout. Its finish, held: the
+   * left arm thrown up and back, the staff swung on down to the floor in front.
    */
   super: defineClip('super', 36, {
     bones: {
@@ -133,13 +154,20 @@ const MOVES: Record<string, ClipData> = {
           key(0, at(-15, 90)),
           key(8, at(20, 82)),
           key(11, at(20, 82)),
+          ...finish(12, at(25, 78)),
           key(36, at(0, 90)),
         ],
       },
-      spine: { rotation: [key(0, 20), key(8, -30), key(11, -30), key(36, 0)] },
-      'upper-arm-left': { rotation: [key(0, -10), key(8, -95), key(11, -95), key(36, -170)] },
-      'upper-arm-right': { rotation: [key(0, -10), key(8, -100), key(11, -100), key(36, -150)] },
-      'hand-right': { rotation: [key(0, 40), key(8, 85), key(11, 85), key(36, 60)] },
+      spine: { rotation: [key(0, 20), key(8, -30), key(11, -30), ...finish(12, -35), key(36, 0)] },
+      'upper-arm-left': {
+        rotation: [key(0, -10), key(8, -95), key(11, -95), ...finish(12, 70), key(36, -170)],
+      },
+      'upper-arm-right': {
+        rotation: [key(0, -10), key(8, -100), key(11, -100), ...finish(12, -75), key(36, -150)],
+      },
+      'hand-right': {
+        rotation: [key(0, 40), key(8, 85), key(11, 85), ...finish(12, 20), key(36, 60)],
+      },
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
@@ -307,7 +335,8 @@ const MOVES: Record<string, ClipData> = {
   }),
   /**
    * 12 / 2 / 28: both hands drawn back to the hip, then pushed out together at chest height on
-   * frame 12, when the projectile leaves them; held through the active frames, then a slow return.
+   * frame 12, when the projectile leaves them; held through the active frames. Its finish, held:
+   * the arms thrown wide, the left up and back, the staff up and forward.
    */
   fireball: defineClip('fireball', 42, {
     bones: {
@@ -316,18 +345,44 @@ const MOVES: Record<string, ClipData> = {
           key(0, at(0, 90)),
           key(8, at(-8, 86)),
           key(12, at(10, 84)),
-          key(14, at(10, 84)),
+          key(13, at(10, 84)),
+          ...finish(14, at(14, 86)),
           key(42, at(0, 90)),
         ],
       },
-      spine: { rotation: [key(0, 0), key(8, 15), key(12, -20), key(14, -20), key(42, 0)] },
+      spine: {
+        rotation: [
+          key(0, 0),
+          key(8, 15),
+          key(12, -20),
+          key(13, -20),
+          ...finish(14, -10),
+          key(42, 0),
+        ],
+      },
       'upper-arm-left': {
-        rotation: [key(0, -170), key(8, -200), key(12, -95), key(14, -95), key(42, -170)],
+        rotation: [
+          key(0, -170),
+          key(8, -200),
+          key(12, -95),
+          key(13, -95),
+          ...finish(14, 80),
+          key(42, -170),
+        ],
       },
       'upper-arm-right': {
-        rotation: [key(0, -150), key(8, -200), key(12, -95), key(14, -95), key(42, -150)],
+        rotation: [
+          key(0, -150),
+          key(8, -200),
+          key(12, -95),
+          key(13, -95),
+          ...finish(14, -50),
+          key(42, -150),
+        ],
       },
-      'hand-right': { rotation: [key(0, 60), key(8, 90), key(12, 20), key(14, 20), key(42, 60)] },
+      'hand-right': {
+        rotation: [key(0, 60), key(8, 90), key(12, 20), key(13, 20), ...finish(14, 0), key(42, 60)],
+      },
     },
     attachments: { ...STAFF, ...ANGRY },
   }),
