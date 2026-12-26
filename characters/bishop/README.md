@@ -259,19 +259,26 @@ meshes (match-view README, Character definition), so the poses are forward angle
   `collection` keeps the box at the belt (he throws the purse) and `chain-swing` draws it out on
   frame 8. `turn-old` changes to the stern face on frame 7 with the pole planted in his hands from
   frame 0; `turn-new` tucks the pole into his arm from frame 0 and smiles again on frame 7.
-- **Other clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
-  `walk`), `crouch`, `air`, `landing`, hitstun and blockstun (standing, crouching), `airStun`,
+- **Neutral clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
+  `walk`), `crouch` and `air`, twice: the plain four show the New Testament, and
+  `clips.neutral: { state: 'testament', values: { old: { idle, walk, crouch, air } } }` gives the
+  Old Testament its own (`idle-old`, `walk-old`, `crouch-old`, `air-old`, #663): the stances his
+  Old moves end in (`STAND_OLD`, `CROUCH_OLD`), the plain walk's legs over the same 32 frames and
+  an air pose with the pole upright in his left hand. `new` is not listed, so it uses the plain
+  four.
+- **Other clips.** `landing`, hitstun and blockstun (standing, crouching), `airStun`,
   `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
   `intro`, `win`, `timeOutLoss` and `ko`.
-- **Known limit.** A clip is chosen by move id or by movement, never by the Testament, so two
-  things always show the New Testament (pole in the crook of his arm, box at his belt, the smug
-  face): the neutral, movement and stun clips, and the seven moves that work in both Testaments
-  (`air-knee`, `air-kick`, `air-stomp`, `throw`, `back-throw`, `guard-cancel`,
-  `guard-cancel-low`, with the two throw sequences). An Old Testament move ends in the Old stance
-  and then pops back. Since #599 the HUD shows the current Testament (`testament new` /
-  `testament old`) and the clip table can pick the neutral clips by it
-  (`clips.neutral: { state: 'testament', values: { old: { idle, walk, crouch, air } } }`); the
-  Old neutral clips are not authored yet, and stun clips and the seven moves stay New.
+- **Known limit.** Idle, walk, crouch and air follow the Testament (#663), as the HUD's readout
+  does (`testament new` / `testament old`, #599), and an Old Testament move ends in the pose of
+  the Old neutral clip that follows it. Every other clip is chosen by move id or by stun, never
+  by the Testament (the clip table has no per-mode entry for them), so in the Old Testament
+  these still show the New one (pole in the crook of his arm, box at his belt, the smug face)
+  for as long as they last: the stun clips (hitstun, blockstun, `airStun`), `landing` and the
+  other single clips (`falling`, `down`, `wakeup`, `thrown`, the match clips), and the seven
+  moves that work in both Testaments (`air-knee`, `air-kick`, `air-stomp`,
+  `throw`, `back-throw`, `guard-cancel`, `guard-cancel-low`, with the two throw sequences). An
+  air move out of an Old jump therefore changes to the New props and back.
 - **Non-move clips** are M4.09's: review found no defect in them, so none was changed.
 
 ### Authoring notes: startups
@@ -421,15 +428,21 @@ cannot block in the air there either. His controls are listed under the lab's bi
   rig's 19 attachments and the purse, and every file exists.
 - `tests/attachments.test.ts`: on every frame of every move clip, exactly one pole slot and one
   box slot, and the props and face of the move's Testament (the two switches changing over).
+  The neutral clips: `clips.neutral` is keyed by `testament` with `old` only; the four Old clips
+  show the held pole, the held box and the stern face on every frame and the four plain ones the
+  New set; the Old walk loops over the plain walk's 32 frames; every Old move that ends in the
+  Old Testament (and `turn-old`) ends in the pose of the Old idle or crouch; and in a session
+  each player is shown in the four clips of his own Testament, through `turn-new` and `turn-old`.
 - `tests/effects.test.ts`: a headless Bishop-against-Bishop run through `matchEffects`,
   `toneAudio` (fake audio context) and `createPresenter`: his `turn-old` start, purse spawn,
   purse hit and a `pole-jab` hit each spawn his effect and play his cue once; presenting a frame
   again adds none; the recording played back with `@mortal-doctrine/replay` gives the same.
-- `tests/grounded.test.ts`: on every frame of every grounded clip the lowest drawn point is on
-  the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
+- `tests/grounded.test.ts`: on every frame of every grounded clip (the Old idle, walk and crouch
+  among them) the lowest drawn point is on the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
 - `tests/headroom.test.ts`: under the production camera the mitre and the pole stay below the
-  viewport top standing, through full jumps, in the three air moves and through `turn-old`.
-- `tests/limbs.test.ts`: on every frame of every clip each part's pivot is on its parent's
+  viewport top standing, through full jumps, in the three air moves and through `turn-old`; and
+  with both in the Old Testament, the pole in his hand, standing and through full jumps.
+- `tests/limbs.test.ts`: on every frame of every clip (the four Old neutral clips too) each part's pivot is on its parent's
   joint, the pole is in the left hand or the crook of the right arm, and the box is in the right
   hand or at the belt.
 - `tests/moves.test.ts`: every move starts; the cancel graph; the two links; the frame-data
