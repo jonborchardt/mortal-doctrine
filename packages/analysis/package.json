@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@mortal-doctrine/combat": "workspace:*",
+    "@mortal-doctrine/replay": "workspace:*",
     "@mortal-doctrine/simulation": "workspace:*"
   },
   "devDependencies": {

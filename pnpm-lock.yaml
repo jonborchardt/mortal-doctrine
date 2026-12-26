@@ -579,6 +579,9 @@ importers:
       '@mortal-doctrine/combat':
         specifier: workspace:*
         version: link:../combat
+      '@mortal-doctrine/replay':
+        specifier: workspace:*
+        version: link:../replay
       '@mortal-doctrine/simulation':
         specifier: workspace:*
         version: link:../simulation

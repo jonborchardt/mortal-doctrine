@@ -1,4 +1,17 @@
 export {
+  mergeProfiles,
+  PLAYSTYLE_DISTANCE_THRESHOLD,
+  profileDistance,
+  profileDiversity,
+  replayProfiles,
+  SIDE_TOLERANCE,
+  usageProfile,
+  type Distribution,
+  type ProfileDistance,
+  type ProfileDiversity,
+  type UsageProfile,
+} from './profile';
+export {
   createMatchStats,
   matchStats,
   type ComboStats,
