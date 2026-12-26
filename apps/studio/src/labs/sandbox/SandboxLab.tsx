@@ -626,12 +626,30 @@ export function SandboxLab() {
           breaks; a column narrower than the table scrolls it sideways, like the Character Lab's. */}
       <div className="space-y-4 text-sm text-neutral-400">
         {moveLists.map(({ name, rows }, player) => (
-          <div key={player} className="overflow-x-auto">
+          // A tab stop named by the caption, so the keyboard can scroll to the Now column. End
+          // and Home are handled here: the browser scrolls the page with them, and the arrow
+          // keys are player 1's.
+          <div
+            key={player}
+            role="region"
+            aria-labelledby={`sandbox-p${player + 1}-moves-caption`}
+            tabIndex={0}
+            onKeyDown={(event) => {
+              if (event.key !== 'End' && event.key !== 'Home') return;
+              event.preventDefault();
+              event.currentTarget.scrollLeft =
+                event.key === 'End' ? event.currentTarget.scrollWidth : 0;
+            }}
+            className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-100"
+          >
             <table
               data-testid={`sandbox-p${player + 1}-moves`}
               className="w-full min-w-176 text-left align-top font-mono text-xs [&_td]:pr-3 [&_td:not(:last-child)]:whitespace-nowrap [&_th]:pr-3 [&_th]:whitespace-nowrap"
             >
-              <caption className="text-left font-sans text-sm font-semibold">
+              <caption
+                id={`sandbox-p${player + 1}-moves-caption`}
+                className="text-left font-sans text-sm font-semibold"
+              >
                 P{player + 1} moves: {name}
               </caption>
               <thead>
@@ -673,7 +691,9 @@ export function SandboxLab() {
         reads ok when the move could start on the fighter&apos;s next tick, else no and every
         reason: its own stance, conditions and cost in neutral; during a move only that move&apos;s
         cancels count (no cancel into it, outside the cancel window). A move that starts out of a
-        stun also reads ok in neutral, where an earlier move on the same buttons starts instead.
+        stun also reads ok in neutral, where an earlier move on the same buttons starts instead. On
+        a narrow screen a list scrolls sideways: with the list focused, End shows the Now column and
+        Home goes back.
       </p>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
         Diagnostics (world values in sub-units, 100 per world unit; health as a fraction of full)

@@ -1645,6 +1645,27 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
     }),
   ).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('sandbox-375-bishop.png'), fullPage: true });
+
+  // By keyboard: each block is a named tab stop with a focus ring (Tab from the lab's last
+  // button reaches player 1's, one more Tab player 2's), End brings its Now column into view
+  // and Home takes it back.
+  const lastButton = lab.getByRole('button').last();
+  await lastButton.focus();
+  await expect(lastButton).toBeFocused();
+  for (const player of [1, 2]) {
+    const region = page.getByRole('region', { name: new RegExp(`^P${player} moves: `) });
+    const now = readout(page, `p${player}-move-${player === 1 ? 'outreach' : 'special'}`);
+    await expect(now).toHaveText(/\S/);
+    await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    await expect(region).toHaveCSS('outline-style', 'solid');
+    await expect(now).not.toBeInViewport();
+    await page.keyboard.press('End');
+    await expect(now).toBeInViewport();
+    await page.keyboard.press('Home');
+    await expect(now).not.toBeInViewport();
+  }
+  await page.screenshot({ path: testInfo.outputPath('sandbox-375-focus.png') });
 });
 
 // Ticket 0585 (M4.09): each player picks a loaded character package; the mannequin stays the
