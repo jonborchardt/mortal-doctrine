@@ -145,11 +145,14 @@ Every simulation-layer subsystem must show:
   against the Dervish) and once on stubbed gamepads (`navigator.getGamepads`, the Bishop twice).
 - A scripted fight must leave neutral frames to walk on, since a press repeated inside the input
   buffer chains move into move. The game's fight (player 1, the Bishop) walks in holding forward
-  and presses the heavy alone on every tenth poll (at least 450 ms apart, longer than the move):
+  and presses the heavy alone once every 2 s of wall clock, not every so many polls, so a slow
+  runner's slow polls neither starve the fight into `Time up` nor leave no walk between presses:
   the press poll releases forward, because forward + heavy is his overhead (ticket 0591; the
   mannequin's lunge, which advanced by itself, did this before). A stubbed pad state must last one
   animation frame, as the game polls pads once per frame (`setPads`, `e2e/game-flow.spec.ts`,
-  ticket 0654).
+  ticket 0654). `KO` shows for 90 frames only, so the fight records every announcement in the
+  page (a `MutationObserver`) and waits for `KO` among them, not for a poll to land on it
+  (ticket 0671).
 
 ## Visual evidence
 
