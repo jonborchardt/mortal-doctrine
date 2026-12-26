@@ -700,9 +700,8 @@ const GUARD_CANCEL_LOW = guardCancel('guard-cancel-low', 'crouching');
  * forward + A3) over an overhead; the Testament switches before the heavies, so A3 + A4 from
  * neutral switches; `back-throw` before `throw`; the guard cancels last, so they start only out
  * of blockstun. Buffer, throw protection and hurtboxes are the mannequin's values. Combo damage
- * scales from 100 % on the first hit down by 10 a hit to 30 % from the eighth; a combo has at
- * most 4 air hits (`hoist` > `chain-swing` > `final-appeal`), the Dervish's values too. No
- * `airBlock`, no `gainOnWhiff`.
+ * scaling and the juggle limit are below (4 air hits: `hoist` > `chain-swing` >
+ * `final-appeal`), the Dervish's values too. No `airBlock`, no `gainOnWhiff`.
  */
 export const COMBAT: FighterCombatData = {
   maxHealth: 1000,
