@@ -185,11 +185,12 @@ const message = (cause: unknown): string =>
  * the cross-checks: every clip's bone channels name bones of the rig, and `clipCoverage` reports
  * no gap for the definition's moves, and `clips.neutral` names a mode of the definition and
  * values of it, and `clips.stateAttachment` names a counter of the definition, values in its
- * range, a slot of the rig and attachments of that slot; then the presentation data: own effect and cue ids start
- * with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the mapping names moves
- * of the definition and effects and cues of its own, and `projectiles` names moves that spawn a
- * projectile, and `alternate` names attachments of the rig. Throws one error listing every problem of the first stage
- * that fails, each with its definition path (`character.presentation.clips.moves.<moveId>: ...`).
+ * range, a slot of the rig and attachments of that slot; then the presentation data: own effect
+ * and cue ids start with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the
+ * mapping names moves of the definition and effects and cues of its own, and `projectiles` names
+ * moves that spawn a projectile, and `alternate` names attachments of the rig. Throws one error
+ * listing every problem of the first stage that fails, each with its definition path
+ * (`character.presentation.clips.moves.<moveId>: ...`).
  */
 export function loadCharacter(data: unknown): LoadedCharacter {
   parseCharacterDefinition(data);
@@ -291,6 +292,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
       problems.push(`${path}.slot: unknown slot "${slot}"`);
     }
     for (const [value, attachment] of Object.entries(values)) {
+      // Canonical decimal only ("1", not "01" or "1.0"): `poseFor` looks up `String(value)`.
       if (
         entry?.kind === 'counter' &&
         !(/^(0|-?[1-9]\d*)$/.test(value) && +value >= entry.min && +value <= entry.max)

@@ -155,7 +155,7 @@ describe('the whirl count on the fighter (#664)', () => {
       .attachment;
   /** The slot's attachment by whirl count. */
   const TAILS = [null, 'sash-tails-1', 'sash-tails-2', 'sash-tails-3'] as const;
-  /** A session with player 0 at `whirl`, stepped by `inputs` until he is in the neutral state asked. */
+  /** The inputs that put a fighter in each neutral state, from standing. */
   const NEUTRAL_INPUTS: Readonly<Record<(typeof NEUTRAL)[number], readonly InputFrame[]>> = {
     idle: [0],
     walk: [LEFT, LEFT, LEFT, LEFT],

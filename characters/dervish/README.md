@@ -286,15 +286,17 @@ above the hips, under the jacket's sash, so a leaning torso opens no gap.
 | `shin-left`, `shin-right`           | One slot each, one source (`shin.svg`), with the soft boot.                                                                                                                                 |
 | `streamer-wand`                     | `streamer-wand`, on a bone at the right hand.                                                                                                                                               |
 | `streamer-ribbon`                   | A chain of three bones from the wand's tip, one slot each: `streamer-ribbon`, `streamer-ribbon-mid` (the same source) and `streamer-ribbon-tip` (its swallowtail end, a source of its own). |
-
-| (the whirl count, #664) | `sash-tails`, on the `pelvis` bone, drawn over the skirt's front panel and under the jacket: empty at 0 whirl, `sash-tails-1`, `sash-tails-2` or `sash-tails-3` at 1, 2 or 3. Costume only. |
+| `sash-tails`                        | The whirl count (#664), on the `pelvis` bone, over the skirt's front panel and under the jacket: empty at 0 whirl, `sash-tails-1`, `-2` or `-3` at 1, 2 or 3. Costume only.                 |
 
 So the design's 16 parts are 18 slots (the ribbon is three) and one more for the whirl count,
 and one slot, `head`, has an alternative attachment.
 
 **The whirl count on him.** The crimson sash has tails that hang from his waist down the front of
 the skirt, each ending in a gold tuft: none at 0 whirl, one at 1, two at 2 and three at 3, side
-by side, so the count is the number of tails (and of tufts). The `pelvis` bone carries them, so
+by side, so the count is the number of tails (and of tufts). The first hangs straight down the
+middle of the front panel, behind where his near hand rests in idle, so the whole tail shows at
+1; the second and third fan out to his front, where the hand covers their tops and their lower
+halves and tufts show. The `pelvis` bone carries them, so
 they follow his waist in every pose and are mirrored with him. The clip table's
 `stateAttachment` (`{ state: 'whirl', slot: 'sash-tails', values }`, `src/clips.ts`) sets the
 slot from the counter in every pose `poseFor` returns: neutral, moves, stuns and match clips,
@@ -382,8 +384,8 @@ character definition carries no constraints or meshes, so the poses are forward 
 - **Known limit.** Since #599 the HUD shows the whirl count as pips and a running trance with
   its seconds left, and the clip table picks the neutral clips by the trance (`clips.neutral`):
   a Dervish in a trance wears its face standing, walking, crouching and in the air, in the four
-  trance moves and from frame 17 of `enter-trance`. What of whirl and the trance is still not
-  visible on the fighter:
+  trance moves and from frame 17 of `enter-trance`. Since #664 the whirl count is on him too, as
+  the tails of his sash ([Rig and art](#rig-and-art)). What is still not shown:
   - **The trance outside neutral and the trance moves.** The clip table has one clip per stun,
     per match clip and per move, so inside a running trance he wears his everyday face in the
     stun clips (hitstun, blockstun, the air stun, `landing`, `falling`, `down`, `wakeup`,
@@ -395,11 +397,10 @@ character definition carries no constraints or meshes, so the poses are forward 
     clips, and the round reset returns the trance to `off`. The gold flash on `enter-trance`
     marks the start of a trance, not that one is running: an effect does not follow the
     fighter or the trance's timer.
-  - **The whirl count (0 to 3)** is on him since #664: the tails of his sash ([Rig and art](#rig-and-art)).
-    The marks (Effects and sounds) still name a kind of move, a "building move" and a
-    "follow-up", not a count: the build mark also shows when the counter is already at 3, and
-    `reel`'s gain (its first hit group only, on hit) has no mark, because a mapping cannot single
-    out one hit group; the tails show that gain.
+  - **The marks name a kind of move, not a count.** The marks (Effects and sounds) name a
+    "building move" and a "follow-up": the build mark also shows when the counter is already at
+    3, and `reel`'s gain (its first hit group only, on hit) has no mark, because a mapping cannot
+    single out one hit group. The tails of his sash show the count, that gain included.
 - **Non-move clips** are M4.12's: the review of the played round's frame strips (walk, crouch,
   jump, hitstun, blockstun, down, wake-up) found no defect in them, so none was changed; the
   neutral clips of the trance are the same four with the other face. The match samples one
