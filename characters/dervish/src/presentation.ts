@@ -18,6 +18,10 @@ const CREAM = 0xefe6cf;
 /** Where a move start's effect is drawn, above his feet (sub-units): his chest, his skirt. */
 const CHEST = { x: 0, y: 11_000 };
 const SKIRT = { x: 0, y: 5000 };
+/** Player 2's skirt in a mirror match: the cream multiplied down to a slate grey. */
+const SLATE = 0x8094c0;
+/** Player 2's jacket in a mirror match: the teal multiplied down to a navy blue. */
+const NAVY = 0xff80ff;
 
 /** The building move's mark and its cue, on the one event that is the move's whirl gain. */
 const BUILD = { effect: 'dervish/whirl-build', cue: 'dervish/whirl-build' };
@@ -128,4 +132,15 @@ export const PRESENTATION = {
       },
     },
   },
-} satisfies Pick<Presentation, 'effects' | 'cues' | 'mapping'>;
+  // Player 2 of a mirror match: a slate skirt for the cream one and a navy jacket for the teal
+  // one, both darker and not only another hue. The forearms (sleeve ends and hands), the head,
+  // the hat, the legs and the streamer stay as they are. Colour only: no symbol, no new garment.
+  alternate: {
+    'skirt-left': SLATE,
+    'skirt-right': SLATE,
+    pelvis: SLATE,
+    torso: NAVY,
+    'upper-arm-left': NAVY,
+    'upper-arm-right': NAVY,
+  },
+} satisfies Pick<Presentation, 'effects' | 'cues' | 'mapping' | 'alternate'>;

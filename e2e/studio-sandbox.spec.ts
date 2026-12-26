@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { arenaCanvas, contrast, countPixels, expectColours, type Rgb } from './canvas';
+import {
+  arenaCanvas,
+  contrast,
+  countPixels,
+  expectColours,
+  sampleColours,
+  type Rgb,
+} from './canvas';
 import { expectArrowKeysDoNotScroll, expectFitsAcross, restingPushboxes } from './playground';
 
 const SANDBOX = '/labs/sandbox';
@@ -30,10 +37,15 @@ const FIXTURE = {
 
 // The mannequins' body attachments at rest on the 960 px canvas, as in `game.spec.ts`.
 const BODY_PLAIN: Rgb = [0x4f, 0x8f, 0xd9];
+// Player 2 of a mirror match wears the mannequin's alternate colours (ticket 0670): the body's
+// blue multiplied by its tint `0xc070ff` (`characters/mannequin/src/presentation.ts`).
+const BODY_ALTERNATE: Rgb = [0x3b, 0x3f, 0xd9];
 const BOTH_MANNEQUINS = [
   { point: { x: 151, y: 282 }, colour: BODY_PLAIN },
-  { point: { x: 809, y: 282 }, colour: BODY_PLAIN },
+  { point: { x: 809, y: 282 }, colour: BODY_ALTERNATE },
 ];
+// Player 2's mannequin opposite another character: not a mirror match, so in its own colours.
+const P2_MANNEQUIN_PLAIN = [{ point: { x: 809, y: 282 }, colour: BODY_PLAIN }];
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const readout = (page: Page, key: string) => page.getByTestId(`sandbox-${key}`);
@@ -1679,7 +1691,7 @@ test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves
 
   // He is drawn, with the mannequin still opposite; the readouts are his own.
   await expect.poll(() => countPixels(page, BISHOP_ROBE), { timeout: 15_000 }).toBeGreaterThan(100);
-  await expectColours(page, BOTH_MANNEQUINS.slice(1));
+  await expectColours(page, P2_MANNEQUIN_PLAIN);
   await expectReadouts(page, {
     'p1-resources': 'meter 0/100',
     'p1-named-state': 'testament new',
@@ -1774,7 +1786,7 @@ test('fighters: the Dervish mounts as player 1, is drawn and starts his own move
   await expect
     .poll(() => countPixels(page, DERVISH_JACKET), { timeout: 15_000 })
     .toBeGreaterThan(before + 100);
-  await expectColours(page, BOTH_MANNEQUINS.slice(1));
+  await expectColours(page, P2_MANNEQUIN_PLAIN);
   await expectReadouts(page, {
     'p1-resources': 'meter 0/100',
     'p1-named-state': 'whirl 0/3 trance off',
@@ -1897,5 +1909,71 @@ test('a failed Bishop special shows in his input display and his move list', asy
     fullPage: true,
   });
   await expect(readout(page, 'fps')).toHaveText(/^\d+$/);
+  expect(errors).toEqual([]);
+});
+
+// Ticket 0670: in a mirror match player 2 wears the character's alternate colours. The Dervish's
+// reference part is his skirt (`characters/dervish/tests/alternate.test.ts`): paused on frame 0,
+// the shaded cream of player 1's front panel is at (140, 390) and player 2's, mirrored about
+// the canvas centre, at (820, 390).
+const DERVISH_SKIRT: Rgb = [0xd2, 0xc6, 0xa6];
+const P1_SKIRT = { x: 140, y: 390 };
+const P2_SKIRT = { x: 960 - P1_SKIRT.x, y: P1_SKIRT.y };
+
+test('mirror match: player 2 is drawn in the alternate colours, in both arenas', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  const canvas = arenaCanvas(page);
+  await openLab(page);
+  for (const fighter of ['P1 The Dervish', 'P2 The Dervish']) {
+    await button(page, fighter).click();
+    await expect(button(page, fighter)).toHaveAttribute('aria-pressed', 'true');
+    await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  }
+  // A new stage (a fighter or an arena chosen) starts a new, running match: pause it on frame 0
+  // with the box overlay on.
+  const boxes = button(page, 'Combat boxes');
+  const pausedAtStart = async () => {
+    await pause(page);
+    if ((await boxes.getAttribute('aria-pressed')) !== 'true') await boxes.click();
+    await expect(boxes).toHaveAttribute('aria-pressed', 'true');
+    await button(page, 'Reset').click();
+    await expect(readout(page, 'frame')).toHaveText('0');
+  };
+
+  for (const arena of ['Placeholder', 'Church']) {
+    if (arena === 'Church') {
+      await button(page, arena).click();
+      await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+    }
+    await expect(button(page, arena)).toHaveAttribute('aria-pressed', 'true');
+    await pausedAtStart();
+    await expectColours(page, [
+      { point: P1_SKIRT, colour: DERVISH_SKIRT },
+      { point: P2_SKIRT, colour: DERVISH_SKIRT, not: true },
+    ]);
+    // The two schemes differ in lightness, not in hue alone.
+    const [one = DERVISH_SKIRT, two = DERVISH_SKIRT] = await sampleColours(page, [
+      P1_SKIRT,
+      P2_SKIRT,
+    ]);
+    expect(contrast(one, two)).toBeGreaterThanOrEqual(1.5);
+    await canvas.screenshot({
+      path: testInfo.outputPath(`sandbox-mirror-dervish-${arena.toLowerCase()}.png`),
+    });
+  }
+
+  // Review evidence: the Bishop's mirror match (church arena, boxes on).
+  for (const fighter of ['P1 The Bishop', 'P2 The Bishop']) {
+    await button(page, fighter).click();
+    await expect(button(page, fighter)).toHaveAttribute('aria-pressed', 'true');
+    await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  }
+  await pausedAtStart();
+  await expect.poll(() => countPixels(page, BISHOP_ROBE), { timeout: 15_000 }).toBeGreaterThan(100);
+  await canvas.screenshot({ path: testInfo.outputPath('sandbox-mirror-bishop-church.png') });
+  await expect(canvas).toHaveCount(1);
   expect(errors).toEqual([]);
 });

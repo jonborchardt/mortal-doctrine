@@ -510,7 +510,9 @@ made again the same way:
 `src/presentation.ts` (M4.13, the format of M4.05): his own effects (ids `dervish/<name>`) and
 cues (on the audio package's `TONES`) and what each event of his maps to. Everything else uses
 the match's core defaults (a block, the start of a normal, a command). He has no projectile, so
-`projectiles` is absent.
+`projectiles` is absent. `alternate` is player 2's colours in a mirror match: the skirt
+multiplied by `0x8094c0` (cream to slate) and the jacket by `0xff80ff` (teal to navy)
+(`tests/alternate.test.ts`).
 
 | Event                                                             | Effect                                                  | Cue                                   |
 | ----------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------- |

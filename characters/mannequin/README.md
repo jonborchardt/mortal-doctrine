@@ -60,7 +60,11 @@ slumping forward with the arms hanging) and `ko` (one held pose lying on the bac
 as `down`, the face blank). `match-view`'s `clipFor` shows them in `intro`, `round-end` and
 `match-end`.
 
-`src/presentation.ts` is the mannequin's own presentation (M4.05), all of it the fireball's:
+`alternate` in `src/presentation.ts` is player 2's colours in a mirror match: the tunic (the body,
+plain and robe, and the hips) multiplied by `0xc070ff`, blue to a darker indigo (`tests/alternate.test.ts`).
+
+The rest of `src/presentation.ts` is the mannequin's own presentation (M4.05), all of it the
+fireball's:
 
 | Event of the `fireball` move | Effect                                                                                     | Cue                                                                          |
 | ---------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |

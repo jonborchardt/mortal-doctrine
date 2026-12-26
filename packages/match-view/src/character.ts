@@ -89,8 +89,10 @@ type PresentationTargets = z.infer<typeof targetsSchema>;
  * and `clips` in their authored form (degrees) and, optionally, the character's own `effects`
  * and `cues` (ids `<character>/<name>`; a cue's `variations` are sound ids of the audio
  * package's `TONES`), the `mapping` of its events (and, under `moves`, of one move's events) to
- * them, and under `projectiles` the manifest texture id a projectile-spawning move's projectile
- * is drawn with. Strict at every level it adds.
+ * them, under `projectiles` the manifest texture id a projectile-spawning move's projectile
+ * is drawn with, and under `alternate` the colour (24-bit) each listed rig attachment's texture
+ * is multiplied by when the character is player 2 of a mirror match. Strict at every level it
+ * adds.
  */
 export const fullCharacterDefinitionSchema = characterDefinitionSchema
   .unwrap()
@@ -120,6 +122,7 @@ export const fullCharacterDefinitionSchema = characterDefinitionSchema
           .readonly()
           .optional(),
         projectiles: z.record(z.string(), z.string().min(1)).readonly().optional(),
+        alternate: z.record(z.string(), z.int().min(0).max(0xffffff)).readonly().optional(),
       })
       .readonly(),
   })
@@ -140,6 +143,11 @@ export interface CharacterPresentation {
   };
   /** Projectile-spawning move id → the manifest texture id its projectile is drawn with. */
   readonly projectiles: Readonly<Record<string, string>>;
+  /**
+   * Rig attachment id → the 24-bit colour its texture is multiplied by when this character is
+   * player 2 of a mirror match (`mountMatchStage`).
+   */
+  readonly alternate: Readonly<Record<string, number>>;
 }
 
 /** What `loadCharacter` returns: the runtime values a match is built from. */
@@ -171,7 +179,7 @@ const message = (cause: unknown): string =>
  * values of it; then the presentation data: own effect and cue ids start
  * with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the mapping names moves
  * of the definition and effects and cues of its own, and `projectiles` names moves that spawn a
- * projectile. Throws one error listing every problem of the first stage
+ * projectile, and `alternate` names attachments of the rig. Throws one error listing every problem of the first stage
  * that fails, each with its definition path (`character.presentation.clips.moves.<moveId>: ...`).
  */
 export function loadCharacter(data: unknown): LoadedCharacter {
@@ -279,6 +287,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     moves: presentation.mapping?.moves ?? {},
   };
   const projectiles = presentation.projectiles ?? {};
+  const alternate = presentation.alternate ?? {};
   const own = (kind: 'effect' | 'cue', list: readonly { readonly id: string }[]): Set<string> => {
     const ids = new Set<string>();
     list.forEach((entry, index) => {
@@ -324,6 +333,13 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     }
   }
 
+  const attachments = new Set(presentation.rig.attachments.map((attachment) => attachment.id));
+  for (const attachment of Object.keys(alternate)) {
+    if (!attachments.has(attachment)) {
+      problems.push(`${at}.alternate.${attachment}: unknown attachment "${attachment}"`);
+    }
+  }
+
   if (!rig || problems.length > 0) {
     throw new Error(`Invalid character definition: ${problems.join('; ')}`);
   }
@@ -333,7 +349,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     gameplay,
     rig,
     clips,
-    presentation: { effects, cues, mapping, projectiles },
+    presentation: { effects, cues, mapping, projectiles, alternate },
     manifestUrl: `/content/character-${id}/manifest.json`,
   };
 }

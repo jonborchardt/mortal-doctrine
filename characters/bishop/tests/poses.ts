@@ -37,10 +37,23 @@ export const ALL_CLIPS: readonly (readonly [key: string, clip: Clip])[] = [
       'ko',
     ] as const
   ).map((key) => [key, CLIPS[key]!] as const),
+  // The neutral clips of each listed Testament: `neutral.old.idle`.
+  ...Object.entries(CLIPS.neutral?.values ?? {}).flatMap(([value, clips]) =>
+    Object.entries(clips).map(([key, clip]) => [`neutral.${value}.${key}`, clip] as const),
+  ),
 ];
 
 /** The clips shown off the ground or on the way up from the floor: not held to the ground line. */
-const OFF_THE_GROUND = ['airStun', 'falling', 'thrown', 'air', 'down', 'ko', 'wakeup'];
+const OFF_THE_GROUND = [
+  'airStun',
+  'falling',
+  'thrown',
+  'air',
+  'neutral.old.air',
+  'down',
+  'ko',
+  'wakeup',
+];
 /** The clips of a fighter standing or crouching on the ground: neutral, stuns, grounded moves,
  *  throw sequences and match clips. */
 export const GROUNDED_CLIPS = ALL_CLIPS.filter(([key]) => {
