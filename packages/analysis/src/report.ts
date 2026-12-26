@@ -80,13 +80,16 @@ export interface CharacterReport {
   }[];
 }
 
-export type FlagKind =
-  | 'dominant plan'
-  | 'dominated plan'
-  | 'stalemate pairing'
-  | 'unused move'
-  | 'one-move damage'
-  | 'unbought use';
+/** The flag kinds, in the order the report lists them. */
+const FLAG_KINDS = [
+  'dominant plan',
+  'dominated plan',
+  'stalemate pairing',
+  'unused move',
+  'one-move damage',
+  'unbought use',
+] as const;
+export type FlagKind = (typeof FLAG_KINDS)[number];
 
 /** A finding for a person to look at. `matches` are the matches behind it, to replay. */
 export interface Flag {
@@ -198,11 +201,10 @@ export function tournamentReport(
   });
 
   // Dominant and dominated: against every other entrant, with at least one to play.
-  for (const [kind, holds, words] of [
-    ['dominant plan', (rate: number) => rate >= DOMINANT_WIN_RATE, 'at least'],
-    ['dominated plan', (rate: number) => rate <= DOMINATED_WIN_RATE, 'at most'],
+  for (const [kind, bar, holds, words] of [
+    ['dominant plan', DOMINANT_WIN_RATE, (rate: number) => rate >= DOMINANT_WIN_RATE, 'at least'],
+    ['dominated plan', DOMINATED_WIN_RATE, (rate: number) => rate <= DOMINATED_WIN_RATE, 'at most'],
   ] as const) {
-    const bar = kind === 'dominant plan' ? DOMINANT_WIN_RATE : DOMINATED_WIN_RATE;
     for (const { entrant, versus } of plans) {
       const played = versus.filter(({ matches: count }) => count > 0);
       if (played.length === 0 || played.length < versus.length) continue;
@@ -322,14 +324,6 @@ export function tournamentReport(
     },
   );
 
-  const KINDS: readonly FlagKind[] = [
-    'dominant plan',
-    'dominated plan',
-    'stalemate pairing',
-    'unused move',
-    'one-move damage',
-    'unbought use',
-  ];
   return {
     error: setup.error,
     seeds: setup.seeds,
@@ -340,7 +334,7 @@ export function tournamentReport(
     plans,
     characters,
     // By kind, each kind in the order found (entrant, pairing or character order).
-    flags: KINDS.flatMap((kind) => flags.filter((flag) => flag.kind === kind)),
+    flags: FLAG_KINDS.flatMap((kind) => flags.filter((flag) => flag.kind === kind)),
     notEnded: matches.filter(({ ended }) => !ended).map(ref),
     thresholds: {
       dominantWinRate: DOMINANT_WIN_RATE,

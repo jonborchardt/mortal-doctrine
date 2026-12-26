@@ -56,14 +56,11 @@ export function createPerception(
   seed: number,
 ): Perception {
   let rng = createRngState(seed);
-  let history: { readonly frame: number; readonly seen: SeenOpponent }[] = [];
+  const history: { readonly frame: number; readonly seen: SeenOpponent }[] = [];
   return {
     opponent(state, player) {
       const other = player === 0 ? 1 : 0;
-      const last = history.at(-1)?.frame ?? -1;
-      // An earlier tick than the last one seen: another run, start over.
-      if (last > state.frame) history = [];
-      if (last !== state.frame) {
+      if (history.at(-1)?.frame !== state.frame) {
         const seen = { fighter: state.fighters[other], combat: state.combat[other] };
         history.push({ frame: state.frame, seen });
       }

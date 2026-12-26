@@ -51,15 +51,17 @@ export function run(args: readonly string[]): CommandResult {
     const value = rest[index + 1];
     if (value === undefined) return failure(`${flag} needs a value.`);
     if (flag === '--characters') characters = value.split(',');
-    else if (flag === '--seeds') seeds = /^[1-9]\d*$/.test(value) ? Number(value) : NaN;
-    else if (flag === '--error') error = value;
+    else if (flag === '--seeds') {
+      if (!/^[1-9]\d*$/.test(value))
+        return failure(`--seeds "${value}" is not a positive integer.`);
+      seeds = Number(value);
+    } else if (flag === '--error') error = value;
     else return failure(`Unknown option "${flag}".`);
-    if (Number.isNaN(seeds)) return failure(`--seeds "${value}" is not a positive integer.`);
   }
   const unknown = characters.find((id) => !(CHARACTERS as readonly string[]).includes(id));
   if (unknown !== undefined) return failure(`Unknown character "${unknown}".`);
-  const preset = PRESETS.find((name) => name === error);
-  if (!preset) return failure(`Unknown error preset "${error}".`);
+  const preset = error as keyof typeof ERROR_PRESETS;
+  if (!PRESETS.includes(preset)) return failure(`Unknown error preset "${error}".`);
   const options = {
     entrants: ROSTER.filter(({ character }) => characters.includes(character)),
     session,
