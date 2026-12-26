@@ -159,7 +159,8 @@ export function replayed(
 /**
  * The three scripted matches of the M4.16 acceptance, each over exactly three rounds. Bishop v
  * Dervish: Whirlwind against Mission, Pulpit in round 2, then Mission (player 1, player 0,
- * player 1 win by KO; under the fighters' damage scaling Mission alone loses 2-0).
+ * player 1 win by KO). Under the fighters' damage scaling (#697) Mission alone lost 2-0; since a
+ * hit reel's follow-up is a reset (#696) it takes round 2 on its own too, and Pulpit keeps it.
  * Bishop v Bishop: Mission against a fighter who does nothing, then the other way round, then
  * Mission against Mission: the match is mirror-symmetric in round 3, which ends in a double KO
  * (a draw). Dervish v Dervish: Whirlwind against nothing, then nothing against Caravan, then one
