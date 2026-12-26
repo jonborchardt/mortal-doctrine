@@ -11,7 +11,7 @@
 import { defineClip, key, loadClip, sample, type ClipData } from '@mortal-doctrine/animation';
 import { evaluate, loadRig } from '@mortal-doctrine/rig';
 import { COMBAT } from './moves';
-import { DRAW_ORDER, LENGTHS, RIG, STREAMER, WHIRL_SLOT, WHIRL_TAILS } from './rig';
+import { LENGTHS, RIG, SLOT_ORDER, STREAMER, WHIRL_SLOT, WHIRL_TAILS } from './rig';
 
 /** Two world angles: a limb's upper and lower bone, or the skirt's front and back panel. */
 type Pair = readonly [first: number, second: number];
@@ -303,7 +303,7 @@ const STREAMER_BACK: Partial<Pose> = {
 
 /** The left leg in front of the skirt, for a kick: every slot, the leg after the panels. */
 const LEG_OVER_SKIRT = [
-  ...DRAW_ORDER.filter((slot) => slot !== 'thigh-left' && slot !== 'shin-left').flatMap((slot) =>
+  ...SLOT_ORDER.filter((slot) => slot !== 'thigh-left' && slot !== 'shin-left').flatMap((slot) =>
     slot === 'skirt-left' ? [slot, 'thigh-left', 'shin-left'] : [slot],
   ),
 ];

@@ -40,9 +40,18 @@ export const STREAMER = [
 ] as const;
 
 /**
- * One slot per bone that is drawn, back to front. A slot's id is its bone's and its default
- * attachment's (the one other slot is `WHIRL_SLOT`). The skirt's panels are named as the design names them: `skirt-left` is the one
- * that swings to his front, `skirt-right` the one that swings behind him.
+ * The slot of the sash's tails, on the `pelvis` bone: empty by default, it shows one, two or three
+ * tails (`WHIRL_TAILS`) for 1, 2 or 3 whirl (`clips.ts`, `stateAttachment`). No clip keys it.
+ */
+export const WHIRL_SLOT = 'sash-tails';
+/** The attachments of `WHIRL_SLOT` by whirl count; nothing is drawn at 0. */
+export const WHIRL_TAILS = { 1: 'sash-tails-1', 2: 'sash-tails-2', 3: 'sash-tails-3' } as const;
+
+/**
+ * Every slot, back to front: one per bone that is drawn, its id its bone's and its default
+ * attachment's, and `WHIRL_SLOT` over the skirt's front panel. The skirt's panels are named as
+ * the design names them: `skirt-left` is the one that swings to his front, `skirt-right` the one
+ * that swings behind him.
  */
 export const SLOT_ORDER: readonly string[] = [
   'streamer-ribbon-tip',
@@ -58,25 +67,13 @@ export const SLOT_ORDER: readonly string[] = [
   'pelvis',
   'skirt-right',
   'skirt-left',
+  WHIRL_SLOT,
   'torso',
   'head',
   'hat',
   'upper-arm-left',
   'forearm-left',
 ];
-
-/**
- * The slot of the sash's tails, on the `pelvis` bone: empty by default, it shows one, two or three
- * tails (`WHIRL_TAILS`) for 1, 2 or 3 whirl (`clips.ts`, `stateAttachment`). No clip keys it.
- */
-export const WHIRL_SLOT = 'sash-tails';
-/** The attachments of `WHIRL_SLOT` by whirl count; nothing is drawn at 0. */
-export const WHIRL_TAILS = { 1: 'sash-tails-1', 2: 'sash-tails-2', 3: 'sash-tails-3' } as const;
-
-/** Every slot, back to front: `SLOT_ORDER` with the sash's tails over the skirt's front panel. */
-export const DRAW_ORDER: readonly string[] = SLOT_ORDER.flatMap((slot) =>
-  slot === 'skirt-left' ? [slot, WHIRL_SLOT] : [slot],
-);
 
 const L = LENGTHS;
 
@@ -116,13 +113,13 @@ export const RIG: RigData = {
     bone('skirt-left', 'hips', 6, -2, 186, L.skirt),
     bone('skirt-right', 'hips', 6, 2, 174, L.skirt),
   ],
-  slots: DRAW_ORDER.map((id, drawOrder) =>
+  slots: SLOT_ORDER.map((id, drawOrder) =>
     id === WHIRL_SLOT
       ? { id, bone: 'pelvis', drawOrder }
       : { id, bone: id, drawOrder, attachment: id },
   ),
   attachments: [
-    ...SLOT_ORDER.map((id) => ({ id, slot: id })),
+    ...SLOT_ORDER.filter((id) => id !== WHIRL_SLOT).map((id) => ({ id, slot: id })),
     // The face of the trance: eyes shut, smiling.
     { id: 'head-trance', slot: 'head' },
     ...Object.values(WHIRL_TAILS).map((id) => ({ id, slot: WHIRL_SLOT })),
