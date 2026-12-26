@@ -580,7 +580,7 @@ interface Press {
   readonly frames: readonly InputFrame[];
 }
 
-interface Node {
+interface SearchNode {
   /** The state before tick `tick`, the one after its move's press. */
   readonly state: SimulationState;
   readonly tick: number;
@@ -588,7 +588,7 @@ interface Node {
   readonly moves: readonly string[];
   readonly presses: readonly Press[];
   readonly spent: number;
-  readonly parent: Node | null;
+  readonly parent: SearchNode | null;
   readonly loop: string;
   readonly damage: number;
   readonly order: number;
@@ -596,7 +596,7 @@ interface Node {
 
 /** A route found: its node's moves and presses, the tick its combo ended, its totals. */
 interface Reached {
-  readonly node: Node;
+  readonly node: SearchNode;
   readonly end: number;
   readonly damage: number;
   readonly order: number;
@@ -604,14 +604,14 @@ interface Reached {
 
 /** Max-heap on damage so far, ties first in. */
 class Frontier {
-  private readonly items: Node[] = [];
+  private readonly items: SearchNode[] = [];
   get size() {
     return this.items.length;
   }
-  private before(a: Node, b: Node) {
+  private before(a: SearchNode, b: SearchNode) {
     return a.damage > b.damage || (a.damage === b.damage && a.order < b.order);
   }
-  push(node: Node) {
+  push(node: SearchNode) {
     const { items } = this;
     items.push(node);
     for (let at = items.length - 1; at > 0;) {
@@ -621,7 +621,7 @@ class Frontier {
       at = up;
     }
   }
-  pop(): Node | undefined {
+  pop(): SearchNode | undefined {
     const { items } = this;
     const top = items[0];
     const last = items.pop();
@@ -672,7 +672,7 @@ function search(ctx: Context, situation: Situation, found: Found) {
   const bests = new Map<number, number>();
   let meterless: Reached | undefined;
   const rootState = prelude.states[press + 1]!;
-  const root: Node = {
+  const root: SearchNode = {
     state: rootState,
     tick: press + 1,
     depth: 0,
@@ -800,7 +800,7 @@ function search(ctx: Context, situation: Situation, found: Found) {
           event.frame === tick,
       );
       if (!started || events.some((event) => event.type === 'combo-end')) continue;
-      const child: Node = {
+      const child: SearchNode = {
         state,
         tick: tick + 1,
         depth: node.depth + 1,
@@ -815,7 +815,7 @@ function search(ctx: Context, situation: Situation, found: Found) {
       const memoKey = key(state, false);
       if (memo.has(memoKey)) continue;
       memo.add(memoKey);
-      let ancestor: Node | null = node;
+      let ancestor: SearchNode | null = node;
       while (ancestor && ancestor.loop !== child.loop) ancestor = ancestor.parent;
       if (ancestor) {
         loop ??= { moves: child.moves, kind: 'revisit' };
