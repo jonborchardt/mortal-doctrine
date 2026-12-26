@@ -8,7 +8,7 @@ import { createSkeletonRenderable } from '@mortal-doctrine/skeleton-renderer';
 import type { Fighter } from './roster';
 
 /** Canvas size in logical pixels. */
-export const PORTRAIT_SIZE = { width: 160, height: 220 } as const;
+const PORTRAIT_SIZE = { width: 160, height: 220 } as const;
 /** The fighter's feet, in canvas pixels from the left and from the bottom. */
 const FEET = { x: 80, y: 12 } as const;
 /** Logical pixels per world unit: the Bishop, his raised appeal pole included, stands 226 tall. */

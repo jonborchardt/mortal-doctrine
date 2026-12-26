@@ -10,7 +10,7 @@ const DRAWN: readonly (readonly [id: string, colour: Rgb])[] = [
 ];
 
 /** The portrait canvas of fighter `id` on the select screen. */
-export const portraitCanvas = (page: Page, id: string) =>
+const portraitCanvas = (page: Page, id: string) =>
   page.getByTestId(`portrait-${id}`).locator('canvas');
 
 /** Waits until both portraits are drawn: each canvas shows its fighter's garment colour. */
