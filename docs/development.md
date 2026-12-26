@@ -404,7 +404,20 @@ contract is missing something: raise a separate ticket.
   through the same path, paused only), Reset (start positions, full health, cleared effects and
   audio) and a Combat boxes toggle; readouts show the frame, each fighter's x, y, state, health and
   combo (the HUD's own view model), counts of hits, blocks, effects spawned and audio cues, render
-  FPS and frame CPU time. Both players' bindings are on screen. Its composition also runs headless
+  FPS and frame CPU time. Both players' bindings are on screen: a Controls table with walk, jump,
+  crouch and one row per button `A1` to `A6` (each player's key, the name that player's fighter
+  has for the button, and the pad button). Under the canvas each player has an input display
+  (`inputs.ts`; `apps/studio/tests/sandbox-inputs.test.ts`): the input history the simulation
+  keeps (`state.input.history`) as runs, newest first, each a facing-relative arrow (`→` is
+  forward), the buttons by name and the frames held, the whole history read with the fighter's
+  current facing; a run that reaches the oldest kept frame of a full history reads as a lower
+  bound (`60+`). Under the Controls table each player has a move list (`moves.ts`;
+  `apps/studio/tests/sandbox-moves.test.ts`) built from the chosen character's definition, never
+  written by hand: one row per move in priority order with its command's motion as arrows, its
+  buttons by name, the player's keys, its stance, and what it needs (`requires`, `cost`,
+  `fromStun`); the Now column is `moveAvailability` for the fighter's current action, `ok` or `no`
+  and every reason as text, unfiltered (during a move only that move's cancels count). Both are
+  written by the frame loop only when the snapshot changed. Its composition also runs headless
   in `apps/studio/tests/sandbox-fight.test.ts`. Training tools, all lab-local and headless-tested
   (`dummy.ts`, `readouts.ts`; `apps/studio/tests/sandbox-dummy.test.ts`,
   `sandbox-readouts.test.ts`): a Player 2 dummy replaces player 2's device with ordinary input

@@ -17,10 +17,16 @@ import {
   toneAudio,
 } from '@mortal-doctrine/match-view/testing';
 import { TICK_MS, type InputFrame } from '@mortal-doctrine/sim-core';
-import { createSimulationRunner } from '@mortal-doctrine/simulation';
+import {
+  createSimulationRunner,
+  playerFacing,
+  type SimulationState,
+} from '@mortal-doctrine/simulation';
 import { LAB_ARENA_IDS, LAB_ARENAS, type LabArenaId } from '../arenas';
 import { createDummy, walkToCorner, type DummyBehaviour } from './dummy';
 import { DEFAULT_FIGHTERS, fightersLabel, playground, SANDBOX_FIGHTERS } from './fighters';
+import { BUTTONS, inputRuns, runText } from './inputs';
+import { buttonKeys, buttonNames, moveListRows, moveStatuses, PAD_BUTTONS } from './moves';
 import { createReadouts, foldReadouts, readoutTexts } from './readouts';
 
 /** What drives player 2: its own keys and pad, or a dummy behaviour. */
@@ -34,6 +40,10 @@ const P2_SOURCES: readonly (readonly [P2Source, string])[] = [
   ['block-after-first-hit', 'Block after first hit'],
   ['playback', 'Playback'],
 ];
+
+const PLAYERS = [0, 1] as const;
+/** The input runs shown per player, newest first. */
+const RUNS_SHOWN = 10;
 
 /** Control actions, created with the runner inside the effect. */
 interface Actions {
@@ -71,6 +81,16 @@ export function SandboxLab() {
   const { characters, session } = useMemo(() => playground(fighterIds), [fighterIds]);
   /** Each player's resource ids, in data order, for the training controls. */
   const resourceIds = session.combat.map((data) => data.resources?.map(({ id }) => id) ?? []);
+  /** Each player's button names, keys and move list: they change only with the fighter choice. */
+  const moveLists = useMemo(() => {
+    const list = (player: 0 | 1) => ({
+      name: characters[player].name,
+      names: buttonNames(characters[player]),
+      keys: buttonKeys(player),
+      rows: moveListRows(characters[player], player),
+    });
+    return [list(0), list(1)] as const;
+  }, [characters]);
   const [ready, setReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const [boxes, setBoxes] = useState(false);
@@ -215,6 +235,9 @@ export function SandboxLab() {
           if (element && element.textContent !== text) element.textContent = text;
         };
 
+        /** The snapshot the input displays and move statuses were last written from. */
+        let shown: SimulationState | undefined;
+
         // Per-frame work stays outside React.
         const unsubscribe = renderer.onFrame((elapsedMs) => {
           const advanced = ticks.run(() => runner.advance(elapsedMs, ticks.inputs).events);
@@ -255,6 +278,24 @@ export function SandboxLab() {
           });
           for (const [key, text] of Object.entries(readoutTexts(frameData, state)))
             write(key, text);
+          // Derived from the snapshot alone: nothing to do until it changes (a tick, a reset, a
+          // resource set).
+          if (state !== shown) {
+            shown = state;
+            const facing = playerFacing(state);
+            for (const player of PLAYERS) {
+              const { history, capacity } = state.input;
+              const runs = inputRuns(history[player], capacity, facing[player]);
+              const { names, rows } = moveLists[player];
+              for (let index = 0; index < RUNS_SHOWN; index++) {
+                const run = runs[index];
+                write(`p${player + 1}-input-${index}`, run ? runText(run, names) : '');
+              }
+              moveStatuses(state, player).forEach((text, index) =>
+                write(`p${player + 1}-move-${rows[index]?.id}`, text),
+              );
+            }
+          }
           write('recording', take ? `recording ${take.length}` : String(recorded.length));
           write('hits', String(counts.hits));
           write('blocks', String(counts.blocks));
@@ -284,7 +325,7 @@ export function SandboxLab() {
       teardown();
       mount.dispose();
     };
-  }, [arena, arenaManifest, characters, session]);
+  }, [arena, arenaManifest, characters, session, moveLists]);
 
   /** A new stage and a new match: every control returns to its state on load. */
   const restartMatch = () => {
@@ -502,6 +543,24 @@ export function SandboxLab() {
         aria-describedby="sandbox-diagnostics"
         className="w-full max-w-[960px]"
       />
+      <div className="grid grid-cols-2 gap-4 text-sm text-neutral-400">
+        {PLAYERS.map((player) => (
+          <section key={player} aria-labelledby={`sandbox-p${player + 1}-inputs-title`}>
+            <h2 id={`sandbox-p${player + 1}-inputs-title`} className="font-semibold">
+              P{player + 1} inputs (newest first, frames held)
+            </h2>
+            <ol data-testid={`sandbox-p${player + 1}-inputs`} className="font-mono text-xs">
+              {Array.from({ length: RUNS_SHOWN }, (_, index) => (
+                <li
+                  key={index}
+                  className="empty:hidden"
+                  data-readout={`p${player + 1}-input-${index}`}
+                />
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
       <div data-testid="bindings" className="space-y-2 text-sm text-neutral-400">
         <table className="text-left [&_td]:pr-6 [&_th]:pr-6">
           <caption className="text-left font-semibold">Controls</caption>
@@ -532,91 +591,78 @@ export function SandboxLab() {
               <td>Numpad 5</td>
               <td>Down</td>
             </tr>
-            <tr>
-              <th scope="row">Light (low when crouching)</th>
-              <td>U</td>
-              <td>1</td>
-              <td>X</td>
-            </tr>
-            <tr>
-              <th scope="row">Overhead (jump attack in the air)</th>
-              <td>I</td>
-              <td>2</td>
-              <td>Y</td>
-            </tr>
-            <tr>
-              <th scope="row">Heavy (sweep when crouching)</th>
-              <td>O</td>
-              <td>3</td>
-              <td>RB</td>
-            </tr>
-            <tr>
-              <th scope="row">Lunge (moves forward; wall bounce when crouching)</th>
-              <td>J</td>
-              <td>4</td>
-              <td>A</td>
-            </tr>
-            <tr>
-              <th scope="row">Launcher (ground bounce when crouching)</th>
-              <td>L</td>
-              <td>6</td>
-              <td>RT</td>
-            </tr>
-            <tr>
-              <th scope="row">Throw (back throw when holding back)</th>
-              <td>K</td>
-              <td>5</td>
-              <td>B</td>
-            </tr>
+            {BUTTONS.map((button) => (
+              <tr key={button}>
+                <th scope="row">{button}</th>
+                {moveLists.map(({ names, keys }, player) => (
+                  <td key={player}>
+                    {keys[button]}
+                    {names[button] !== button && ` ${names[button]}`}
+                  </td>
+                ))}
+                <td>{PAD_BUTTONS[button]}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
         <p>
-          Special: down, down-forward, forward, then the overhead button. Super: the same motion,
-          then the light button, with 50 meter (without it, the light). The special cancels into the
-          super; the heavy cancels into the special out of its recovery for 30 meter. Fireball:
-          down, down-forward, forward, then the heavy button; it throws a projectile that flies
-          across the arena (one on screen at a time) and is blocked like a mid. Block: hold back
-          (away from the opponent). Throw: close in; it beats a block. Pressing throw within the
-          throw&apos;s tech window after being thrown breaks it (a throw tech): both fighters are
-          pushed apart. Burst: lunge + launcher together while in hitstun from a standing stance,
-          for 1 focus; it hits all around, knocks down and ends the combo against you. Guard cancel:
-          heavy + lunge together while in blockstun from a standing guard, for 25 meter. Neither
-          starts from neutral (the lunge or the heavy does), and both are punishable when blocked.
-          Player 2&apos;s attack buttons are the top-row digits 1 to 6; the numpad drives walk, jump
-          and crouch. Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
-          after the first key or pointer press.
+          Each button row gives the key and the name that player&apos;s fighter has for the button;
+          the move lists below give each fighter&apos;s moves. Block: hold back (away from the
+          opponent). Pressing throw within the throw&apos;s tech window after being thrown breaks it
+          (a throw tech): both fighters are pushed apart. Player 2&apos;s attack buttons are the
+          top-row digits 1 to 6; the numpad drives walk, jump and crouch. Gamepads: the first pad
+          drives player 2, the second pad player 1. Sound plays after the first key or pointer
+          press.
         </p>
-        <p>
-          The table and the paragraph above name the mannequin&apos;s moves. The Bishop uses the
-          same buttons: light (U / 1), medium (I / 2), heavy (O / 3; forward + heavy is his
-          overhead), Testament switch (J / 4) and throw (K / 5). His New Testament strikes unarmed;
-          his Old Testament uses the appeal pole and the collection box. Motions, then the button:
-          down, down-forward, forward + medium (New: the advancing shoulder) or + light (Old: a coin
-          purse); down, down-back, back + heavy (Old: the box on its chain); back, down-back, down,
-          down-forward, forward + heavy (Old, 50 meter: the finishing move). Guard cancel: heavy +
-          Testament together in blockstun, for 50 meter. His frame data is in the Character Lab.
-        </p>
-        <p>
-          The Dervish uses the same buttons: light (U / 1), medium (I / 2), heavy (O / 3), spin (J /
-          4) and throw (K / 5). The medium and the heavy strike with his streamer; a ground spin
-          builds whirl (0 to 3). His motions, then the button:
-        </p>
-        <ul className="list-disc pl-5">
-          <li>Down, down-forward, forward + medium: the advancing spin.</li>
-          <li>Forward, down, down-forward + heavy: the anti-air.</li>
-          <li>Down, down-back, back + heavy (the overhead) or + light (the low): 1 whirl each.</li>
-          <li>
-            Down, down-back, back + spin, at 3 whirl: the trance. While it lasts, the spin, the
-            advancing spin, the overhead and the low are each replaced by a faster one, and the
-            overhead and the low need no whirl.
-          </li>
-          <li>
-            Back, down-back, down, down-forward, forward + heavy, for 50 meter: the finishing move.
-          </li>
-          <li>Heavy + spin together in blockstun, for 50 meter: the guard cancel.</li>
-        </ul>
-        <p>His frame data is in the Character Lab.</p>
       </div>
+      <div className="grid gap-4 text-sm text-neutral-400 lg:grid-cols-2">
+        {moveLists.map(({ name, rows }, player) => (
+          <table
+            key={player}
+            data-testid={`sandbox-p${player + 1}-moves`}
+            className="h-fit text-left align-top font-mono text-xs [&_td]:pr-3 [&_th]:pr-3"
+          >
+            <caption className="text-left font-sans text-sm font-semibold">
+              P{player + 1} moves: {name}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Move</th>
+                <th scope="col">Input</th>
+                <th scope="col">Keys</th>
+                <th scope="col">Stance</th>
+                <th scope="col">Needs</th>
+                <th scope="col">Now</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ id, motion, buttons, keys, stance, requires, cost, fromStun }) => (
+                <tr key={id}>
+                  <th scope="row">{id}</th>
+                  <td>{[motion, buttons].filter(Boolean).join(' ')}</td>
+                  <td>{keys}</td>
+                  <td>{stance}</td>
+                  <td>{[requires, cost, fromStun].filter(Boolean).join(', ')}</td>
+                  <td
+                    data-testid={`sandbox-p${player + 1}-move-${id}`}
+                    data-readout={`p${player + 1}-move-${id}`}
+                  />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </div>
+      <p className="text-sm text-neutral-400">
+        Move lists come from each character&apos;s definition, in priority order: when one input
+        fits several moves, the first that can start does. Input is the motion, then the button; →
+        is forward, the way the fighter faces. Needs lists the move&apos;s conditions and cost, and
+        the stun it can start out of (from hitstun, from blockstun) with that start&apos;s cost. Now
+        reads ok when the move could start on the fighter&apos;s next tick, else no and every
+        reason: its own stance, conditions and cost in neutral; during a move only that move&apos;s
+        cancels count (no cancel into it, outside the cancel window). A move that starts out of a
+        stun also reads ok in neutral, where an earlier move on the same buttons starts instead.
+      </p>
       <h2 id="sandbox-diagnostics" className="text-sm text-neutral-400">
         Diagnostics (world values in sub-units, 100 per world unit; health as a fraction of full)
       </h2>
