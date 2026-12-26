@@ -92,7 +92,7 @@ Plain data in `src/`, one file per part:
   fires), each trance move before its plain one, a follow-up with no whirl falls through to its
   button (`qcb-heavy` starts `streamer-lash`), `back-throw` before `throw`, the guard cancels
   last (they start only out of blockstun; A3 + A4 from neutral starts `spin`).
-- **Cancel routes** are the 31 entries of dervish.md: the 19 plain edges and 8 trance edges of
+- **Cancel routes** are the 35 entries of dervish.md: the 21 plain edges and 10 trance edges of
   its graph and the 4 it does not draw (`palm` and `streamer-snap` into `trance-spin` and
   `trance-reel`, with the same `on` as the plain entry). No entry has a condition of its own:
   whirl and the trance are the target's `requires`.
@@ -105,6 +105,12 @@ Plain data in `src/`, one file per part:
   - The six 25-`meter` cancel windows open late in their source move (for `spin`, on move frame
     17 of 31), so that a blocked one leaves the gap the design names ("a gap of `reel`'s
     startup"): the defender is free 5 frames before the first hit of the `reel` arrives.
+  - `reel` and `trance-reel` have two entries into each follow-up (#696): on block from the
+    frame after the last hit (`reel` 19, `trance-reel` 20, to 30), a string; on hit later, so
+    the opponent's hitstun ends first and the follow-up is a reset he can guard: `reel` into
+    `over-turn` from 21 to 30 and `under-turn` from 28 to 34, `trance-reel` into
+    `trance-over-turn` from 24 to 30 and `trance-under-turn` from 30 to 36. The block entry
+    comes first. The engine takes the first entry into a target that can be taken.
   - `air-spin` is one hit group with two boxes, in front of him and behind him.
   - `updraft` lifts him with `motion` (`vy` 600 on move frames 6 to 10; he lands again inside
     its recovery), launches a grounded defender (`launchGrounded`) into a soft knockdown on
@@ -189,12 +195,21 @@ test.
   taken with 24.
 - **Moves and routes** (`tests/moves.test.ts`): every move starts from each start state the
   design gives it (43 scripted starts: in and out of a trance where the move has no trance
-  condition, the guard cancels out of standing and crouching blockstun). Each of the 31 cancel
+  condition, the guard cancels out of standing and crouching blockstun). Each of the 35 cancel
   entries is taken when its `on` holds, and `moveAvailability` names `on` when it does not,
   `cost` one `meter` short, and `requires` when the target's whirl or trance condition fails.
   Also: `updraft` rises, its startup is passed by `streamer-snap` and hit by `toe-tap`;
   `air-spin` hits behind him after a jump over the opponent; `reel` stops when its hits begin
   and `trance-reel` travels further; `reel` into `grand-finale` is one combo of seven hits.
+- **Reset after a hit reel** (`tests/reel-reset.test.ts`, #696): `reel` into `over-turn` and
+  `under-turn`, and `trance-reel` into the trance versions, played as early as they are taken
+  after a hit: the reel's combo ends (2 or 3 hits) before the follow-up hits, which is hit 1 of
+  a new combo; a guard taken after the last reel hit blocks the follow-up when it is the right
+  one (standing against the high, crouching against the low) and is hit when it is not; blocked,
+  the cancel is taken on the same move frame as before (19, 20), on hit later. Over the
+  production roster, the combo explorer finds no route against a standing or crouching defender
+  with a follow-up straight after `reel` or `trance-reel`
+  (`apps/studio/tests/balance-combos-dervish-reel.test.ts`).
 - **Two playstyles** (`tests/playstyles.test.ts`, `apps/studio/tests/dervish-vs-mannequin.test.ts`):
   the Caravan and Whirlwind plans each play a full match (default rules) against each other,
   from each side, and against the mannequin. Each run logs the plan's move starts, the `meter`

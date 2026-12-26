@@ -158,7 +158,8 @@ export function replayed(
 
 /**
  * The three scripted matches of the M4.16 acceptance, each over exactly three rounds. Bishop v
- * Dervish: Mission against Whirlwind as they play (player 1, player 0, player 1 win by KO).
+ * Dervish: Mission against Whirlwind as they play (player 0, player 1, player 0 win by KO; since
+ * a hit reel's follow-up is a reset, #696, Mission takes the match).
  * Bishop v Bishop: Mission against a fighter who does nothing, then the other way round, then
  * Mission against Mission: the match is mirror-symmetric in round 3, which ends in a double KO
  * (a draw). Dervish v Dervish: Whirlwind against nothing, then nothing against Caravan, then one
@@ -170,11 +171,11 @@ export const MATCHES = [
     fighters: ['bishop', 'dervish'],
     policies: (): [Policy, Policy] => [createMission(), createWhirlwind()],
     rounds: [
-      { round: 1, end: 'ko', winner: 1 },
-      { round: 2, end: 'ko', winner: 0 },
-      { round: 3, end: 'ko', winner: 1 },
+      { round: 1, end: 'ko', winner: 0 },
+      { round: 2, end: 'ko', winner: 1 },
+      { round: 3, end: 'ko', winner: 0 },
     ],
-    winner: 1,
+    winner: 0,
   },
   {
     name: 'Bishop v Bishop',

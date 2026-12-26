@@ -116,9 +116,10 @@ type On = 'hit' | 'block' | 'either';
 type Outcome = 'hit' | 'block' | 'whiff';
 
 /**
- * dervish.md's cancel graph: the 19 plain edges, the 8 trance edges and the 4 entries it does
- * not draw (`palm` and `streamer-snap` into the trance version of each special), each with the
- * `meter` it takes in all and the whirl the target needs.
+ * dervish.md's cancel graph: the 21 plain entries, the 10 trance entries and the 4 entries it
+ * does not draw (`palm` and `streamer-snap` into the trance version of each special), each with
+ * the `meter` it takes in all and the whirl the target needs. `reel` and `trance-reel` have two
+ * entries into each follow-up: on block a string, on hit, later, a reset (ticket 0696).
  */
 const EDGES: readonly (readonly [source: string, into: string, on: On, meter: number])[] = [
   ['palm', 'streamer-snap', 'either', 0],
@@ -132,8 +133,10 @@ const EDGES: readonly (readonly [source: string, into: string, on: On, meter: nu
   ['spin', 'under-turn', 'either', 0],
   ['spin', 'enter-trance', 'hit', 0],
   ['spin', 'reel', 'either', 25],
-  ['reel', 'over-turn', 'either', 0],
-  ['reel', 'under-turn', 'either', 0],
+  ['reel', 'over-turn', 'block', 0],
+  ['reel', 'over-turn', 'hit', 0],
+  ['reel', 'under-turn', 'block', 0],
+  ['reel', 'under-turn', 'hit', 0],
   ['reel', 'grand-finale', 'hit', 50],
   ['over-turn', 'reel', 'either', 25],
   ['under-turn', 'reel', 'block', 25],
@@ -143,8 +146,10 @@ const EDGES: readonly (readonly [source: string, into: string, on: On, meter: nu
   ['trance-spin', 'trance-over-turn', 'either', 0],
   ['trance-spin', 'trance-under-turn', 'either', 0],
   ['trance-spin', 'trance-reel', 'either', 25],
-  ['trance-reel', 'trance-over-turn', 'either', 0],
-  ['trance-reel', 'trance-under-turn', 'either', 0],
+  ['trance-reel', 'trance-over-turn', 'block', 0],
+  ['trance-reel', 'trance-over-turn', 'hit', 0],
+  ['trance-reel', 'trance-under-turn', 'block', 0],
+  ['trance-reel', 'trance-under-turn', 'hit', 0],
   ['trance-reel', 'grand-finale', 'hit', 50],
   ['trance-over-turn', 'trance-reel', 'either', 25],
   ['trance-under-turn', 'trance-reel', 'block', 25],
@@ -222,14 +227,15 @@ interface WindowTick {
 
 /**
  * The entry's reasons and player 0's `meter` and whirl on each tick its window covers the move
- * frame.
+ * frame. With `on`, the entry into `into` with that `on` (`reel` has two into each follow-up).
  */
-function inWindow({ states }: Run, source: string, into: string): WindowTick[] {
+function inWindow({ states }: Run, source: string, into: string, on?: On): WindowTick[] {
+  const cancels = moveById(source).cancels;
   return states.flatMap((state) => {
     const { action } = state.combat[0];
     if (action.kind !== 'move' || action.move !== source) return [];
     const entry = moveAvailability(state.combat, state.fighters, 0).cancels.find(
-      (cancel) => cancel.into === into,
+      (cancel) => cancel.into === into && (on === undefined || cancels[cancel.index]?.on === on),
     );
     return !entry || entry.reasons.some(({ kind }) => kind === 'window')
       ? []
@@ -242,7 +248,7 @@ const conditionIndex = (into: string, kind: 'mode' | 'counter') =>
   moveById(into).requires?.findIndex((condition) => condition.kind === kind) ?? -1;
 
 describe('the cancel graph', () => {
-  it('is the 31 entries of the design, with their conditions and costs', () => {
+  it('is the 35 entries of the design, with their conditions and costs', () => {
     const authored = MOVES.flatMap((move) =>
       move.cancels.map(
         ({ into, on, cost, requires }) =>
@@ -253,7 +259,7 @@ describe('the cancel graph', () => {
     const designed = EDGES.map(
       ([source, into, on, meter]) => `${source} > ${into} on ${on} for ${meter}`,
     );
-    expect(designed).toHaveLength(19 + 8 + 4);
+    expect(designed).toHaveLength(21 + 10 + 4);
     expect(authored.sort()).toEqual([...designed].sort());
   });
 
@@ -274,11 +280,17 @@ describe('the cancel graph', () => {
       );
     });
 
-    it.each(OUTCOMES.filter((outcome) => !HOLDS[on].includes(outcome)))(
+    // An outcome another entry into the same target holds (`reel`'s other follow-up entry) takes
+    // that entry instead: the reel-reset tests time the two.
+    const sibling = (outcome: Outcome) =>
+      EDGES.some(
+        ([s, i, o]) => s === source && i === into && o !== on && HOLDS[o].includes(outcome),
+      );
+    it.each(OUTCOMES.filter((outcome) => !HOLDS[on].includes(outcome) && !sibling(outcome)))(
       'is closed on %s: its `on` does not hold',
       (outcome) => {
         const result = cancelRun(source, into, outcome);
-        const ticks = inWindow(result, source, into);
+        const ticks = inWindow(result, source, into, on);
         expect(ticks.length).toBeGreaterThan(0);
         for (const { reasons } of ticks) expect(reasons).toEqual([{ kind: 'on' }]);
         expect(cancelFrame(result, source, into)).toBeUndefined();

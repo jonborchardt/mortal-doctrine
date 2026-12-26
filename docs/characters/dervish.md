@@ -180,6 +180,9 @@ target move's own condition and effect, "50 meter" the target's own `cost`, and 
 cancel entry's (`cost: { resource: 'meter', amount: 25 }`). `palm` and `streamer-snap` also
 carry an entry for the trance version of each target (`trance-spin`, `trance-reel`), not drawn:
 the target's `requires` picks. `under-turn` cancels on block only because on hit it knocks down.
+`reel` and `trance-reel` carry two entries into each follow-up: on block a string (the window
+opens on the frame after the last hit), on hit a reset (the window opens later, so the follow-up
+arrives after the opponent's hitstun has ended and can be guarded).
 
 ```mermaid
 flowchart LR
@@ -194,8 +197,10 @@ flowchart LR
   spin -->|either, 1 whirl| under-turn
   spin -->|hit, 3 whirl| enter-trance
   spin -->|either, 25 meter| reel
-  reel -->|either, 1 whirl| over-turn
-  reel -->|either, 1 whirl| under-turn
+  reel -->|block, 1 whirl| over-turn
+  reel -->|hit, reset, 1 whirl| over-turn
+  reel -->|block, 1 whirl| under-turn
+  reel -->|hit, reset, 1 whirl| under-turn
   reel -->|hit, 50 meter| grand-finale
   over-turn -->|either, 25 meter| reel
   under-turn -->|block, 25 meter| reel
@@ -206,8 +211,10 @@ flowchart LR
     trance-spin -->|either| trance-over-turn
     trance-spin -->|either| trance-under-turn
     trance-spin -->|either, 25 meter| trance-reel
-    trance-reel -->|either| trance-over-turn
-    trance-reel -->|either| trance-under-turn
+    trance-reel -->|block| trance-over-turn
+    trance-reel -->|hit, reset| trance-over-turn
+    trance-reel -->|block| trance-under-turn
+    trance-reel -->|hit, reset| trance-under-turn
     trance-reel -->|hit, 50 meter| grand-finale
     trance-over-turn -->|either, 25 meter| trance-reel
     trance-under-turn -->|block, 25 meter| trance-reel
@@ -221,14 +228,16 @@ string.
 The branches that make these routes and not scripts:
 
 - **`reel`** branches on hit or block, on whirl and on `meter`. On hit its first hit has just
-  built 1 whirl, so `over-turn` or `under-turn` is always open (a mix-up after a hit is a reset,
-  not a combo: the opponent has recovered and must guess), and `grand-finale` is open with 50
-  `meter` (a true combo). On block it built nothing: a follow-up is open only with whirl banked
-  earlier, and without it he is −8 to −6.
+  built 1 whirl, so `over-turn` or `under-turn` is always open, late (a mix-up after a hit is a
+  reset, not a combo: the combo ends, the opponent has recovered and must guess, standing against
+  `over-turn`, crouching against `under-turn`), and `grand-finale` is open with 50 `meter` (a
+  true combo). On block it built nothing: a follow-up is open only with whirl banked earlier (a
+  string, from the frame after the last hit), and without it he is −8 to −6. `trance-reel` is
+  the same in a trance.
 - **`spin`** branches the same way and adds a third exit at 3 whirl: `enter-trance` on hit.
-- **`over-turn` / `under-turn`** branch on `meter`: with 25, back into `reel` to keep going
-  (which on hit builds the whirl for the next follow-up); without it the string is over and both
-  are negative.
+- **`over-turn` / `under-turn`** branch on `meter`: with 25, back into `reel` (which on hit
+  builds the whirl for the next follow-up, whose own hit is then a reset again: another guess);
+  without it the string is over and both are negative.
 - **`streamer-lash`** branches on whirl: at 3 a hit confirms into `enter-trance` safely;
   otherwise into `reel`.
 

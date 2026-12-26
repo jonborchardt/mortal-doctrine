@@ -391,6 +391,8 @@ const reelHit = (group: number, hitstun: number, blockstun: number, extra?: Part
  * forward on move frames 1..12 and then stops him. Two hits (groups 0 and 1, move frames 13..16
  * and 18..21); only the first builds whirl, on hit. After the second it cancels into the
  * follow-ups (their own whirl condition) and, on hit, into `grand-finale` (its own 50 `meter`).
+ * Blocked, a follow-up comes at once (a string); on hit, late enough that the defender's hitstun
+ * has ended: a reset he can guard, not a combo.
  */
 const REEL: Move = {
   id: 'reel',
@@ -405,8 +407,10 @@ const REEL: Move = {
   ],
   hurtboxes: [],
   cancels: [
-    cancel('over-turn', 19, 30, 'either'),
-    cancel('under-turn', 19, 30, 'either'),
+    cancel('over-turn', 19, 30, 'block'),
+    cancel('under-turn', 19, 30, 'block'),
+    cancel('over-turn', 21, 30, 'hit'),
+    cancel('under-turn', 28, 34, 'hit'),
     cancel('grand-finale', 19, 30, 'hit'),
   ],
   motion: [
@@ -615,7 +619,8 @@ const tranceReelHit = (group: number): Hitbox =>
 
 /**
  * Quarter-circle forward + A2 in a trance: 11 / 11 / 16, three hits (move frames 11, 15 and 19)
- * and 8000 of travel on move frames 1..10.
+ * and 8000 of travel on move frames 1..10. Its follow-ups are timed as `reel`'s: a string on
+ * block, a reset on hit.
  */
 const TRANCE_REEL: Move = {
   id: 'trance-reel',
@@ -631,8 +636,10 @@ const TRANCE_REEL: Move = {
   ],
   hurtboxes: [],
   cancels: [
-    cancel('trance-over-turn', 20, 30, 'either'),
-    cancel('trance-under-turn', 20, 30, 'either'),
+    cancel('trance-over-turn', 20, 30, 'block'),
+    cancel('trance-under-turn', 20, 30, 'block'),
+    cancel('trance-over-turn', 24, 30, 'hit'),
+    cancel('trance-under-turn', 30, 36, 'hit'),
     cancel('grand-finale', 20, 30, 'hit'),
   ],
   motion: [
