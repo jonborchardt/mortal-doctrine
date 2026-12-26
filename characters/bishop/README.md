@@ -36,12 +36,15 @@ game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 
 `./testing`:
 
-| Export                                | Meaning                                                                                                                                                        |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createPulpit()`, `createMission()`   | A fresh `Policy` for each playstyle of bishop.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                 |
-| `planPolicy(create)`, `Plan`, `guard` | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards by level while stunned and techs a throw. |
-| `view(state, player)`, `View`         | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                    |
-| `SPECIAL_INPUTS`                      | The input frames of the four motion specials, facing right.                                                                                                    |
+| Export                                | Meaning                                                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createPulpit()`, `createMission()`   | A fresh `Policy` for each playstyle of bishop.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                 |
+| `planPolicy(create)`, `Plan`, `guard` | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards by level while stunned and techs a throw.                                 |
+| `view(state, player)`, `View`         | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                                                    |
+| `SPECIAL_INPUTS`                      | The input frames of the four motion specials, facing right.                                                                                                                                    |
+| `START`, `AIR_PRESS`                  | The inputs that start each move from neutral, facing right; and, per air move, the tick after the jump its button is pressed on to hit a standing defender.                                    |
+| `startSetup(id)`, `modeOf(id)`        | The crafted start state of a move (the Testament it needs, 100 `meter`; a guard cancel out of blockstun with 50), as a `FighterSetup` of `@mortal-doctrine/analysis`; and the Testament alone. |
+| `MATCHUP`                             | The Bishop in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START` with the air moves timed and the guard cancels' buttons, and `startSetup`.                                |
 
 Each plan factory (`createPulpit`, `createMission`, and what `planPolicy` returns) and `view` take an optional
 `Perception` of `@mortal-doctrine/analysis` (human error, M5.03): the plan then sees its opponent
@@ -99,7 +102,7 @@ Nothing in the design needed a field the schemas reject.
 ## Frame data
 
 Measured by `tests/moves.test.ts` from scripted runs (`measure` of
-`@mortal-doctrine/simulation/testing`, with his start inputs and states in `tests/frame-data.ts`)
+`@mortal-doctrine/simulation/testing`, with his start inputs in `src/testing.ts` and his start states in `tests/frame-data.ts`)
 and compared with this table: the test fails, printing the measured table, when they differ.
 Frames at 60 Hz. "On hit" and "On block" are his advantage: the tick the defender's last stun
 ends minus the tick his move ends (`KD`: the hit knocks down or launches into a knockdown). "Level" is which guard
@@ -510,10 +513,11 @@ cannot block in the air there either. His controls are listed under the lab's bi
 - `tests/testament.test.ts`: the Testament and the three uses of `meter`.
 - `tests/playstyles.test.ts`: the two plans against each other.
 - `tests/counterplay.test.ts`: counterplay, the answer matrix, the plans against their
-  counter-policies.
+  counter-policies; and the matchup matrix of the mirror (`@mortal-doctrine/analysis`) against
+  both: every move-based answer has its cell, and what has none is listed by name (#688).
 - `tests/determinism.test.ts`: repeat, restore, replay and mirror over one long match.
 - `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers: his crafted start
-  states, start inputs and the measurer's parameters. The character-independent helpers
+  states and the measurer's parameters (the start inputs are `./testing`'s `START`). The character-independent helpers
   (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
   cancels, the frame-data measurer, the mirror helpers) are
   `@mortal-doctrine/simulation/testing`'s;

@@ -7,8 +7,9 @@ Match statistics: one character-independent, pure function family that turns a m
 (plus the two fighters' combat data) into a plain record of what each player did; and, on top of
 them, usage profiles and the distance between two of them (below, "Usage profiles"), and a
 seeded model of human error for scripted policies with a tournament and its findings report
-(below, "Human error and the tournament"). The home of the M5 balance and expression tooling
-(`docs/roadmap.md`, "M5 backlog"); M5.04 and M5.05 add modules here. Pure and headless: no
+(below, "Human error and the tournament"), and the matchup matrix (below, "The matchup matrix").
+The home of the M5 balance and expression tooling (`docs/roadmap.md`, "M5 backlog"); M5.05 adds a
+module here. Pure and headless: no
 clocks, DOM or Node APIs, and no randomness but the error model's own seeded generator; it never
 names a character, move or state.
 
@@ -262,6 +263,113 @@ behind them (`matches`: pairing, seed and ticks, enough to play each again); `un
 `unbought use` name the character's entrants and the number of matches covered. The thresholds
 are heuristics: the report prints the ones it used, and no data is tuned to quiet a flag.
 
+## The matchup matrix
+
+For every move of an attacker against a defender: what the defender can do about it (M5.04).
+Each cell is one short run through `step` with input frames only, from a crafted start state:
+nothing forces a move to start or edits state mid-run, so every reported punish, link, row and
+flag carries the **script** that reproduces it. **Tools find problems; they do not prove depth**:
+a flag is a finding for a person, never a verdict, and no data is tuned to quiet one.
+
+| Export                                                                                                  | What it is                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `matchup(options)`                                                                                      | The matrix (`Matchup`, plain JSON): one `MatchupRow` per attacker move, in move-list order. Deterministic; with `side: 1` (the attacker as player 1) the cells are the same.                                                                                 |
+| `MatchupOptions`                                                                                        | `attacker`, `defender` (`MatchupFighter`), `session` (as the tournament's, free play), and optionally `moves` (the attacker moves computed), `side` and `reactionFrames`.                                                                                    |
+| `MatchupFighter`, `FighterSetup`                                                                        | What the caller supplies per fighter: `character`, `start` (per move the inputs that start it, facing right, the button last) and `setup(move)`, its crafted start state (named state, timers, resources, an `action` for a start out of a stun, crouching). |
+| `MatchupRow`, `BlockedCell`, `GuardCancelCell`, `OnHitCell`, `WhiffCell`, `ThrowCell`, `Punish`, `Link` | The cells (below).                                                                                                                                                                                                                                           |
+| `Script`, `replayScript(options, script)`                                                               | A run from its crafted start state (`side`, `gap`, both setups, both players' run-length encoded frames) and the events of playing it again.                                                                                                                 |
+| `matchupFlags(matchup)`, `rosterFlags(matchups)`                                                        | The four flags of one matchup, and the roster forms over every ordered pair (below).                                                                                                                                                                         |
+| `matchupMarkdown(matchup)`, `rosterMarkdown(matchups)`                                                  | One pair's table, flags and scripts; and the flags of every pair with the roster forms. Both print the thresholds used.                                                                                                                                      |
+| `DEFAULT_REACTION_FRAMES`, `PUNISH_DAMAGE_SHARE`, `RANGE_STEP`, `CELL_TICK_CAP`                         | The thresholds: 12 ticks (the `strong` preset's reaction), 0.2, 500 and 200. Each constant's comment says why.                                                                                                                                               |
+
+The package names no character and holds no character measurement: the roster's entries are in
+the characters' `./testing` (`MATCHUP`) and are composed in `apps/studio/src/balance/`
+(`pnpm balance matchup`: `docs/development.md`, "Matchup matrix"). A move without `start` inputs
+is left out, as a row and as an answer; a move whose inputs do not start it from its crafted
+state throws.
+
+### The rules of a run
+
+- **Gap** is the distance between the fighters' x. **Point blank** is where the two standing
+  pushboxes touch (half of each width, from the session's movement parameters). The **furthest**
+  connecting range is the largest gap, on `RANGE_STEP` from point blank up to the distance the
+  fighters start a round at, at which the move connects on a defender standing still; **outside**
+  is the next step. A move that connects at no gap whiffs at point blank and has no blocked or
+  on-hit cell; one that connects at every gap has no whiff cell.
+- **First actionable tick**: the tick a fighter can first start a move: neutral on the ground, or
+  the last tick of a ground move, of a throw or of a stun that returns control, with no hitstop.
+  **Advantage** is the defender's minus the attacker's: positive, the attacker is first.
+- **Guard.** The defender holds the standing guard from the tick the move's button is pressed,
+  or the crouching one where only that blocks (a tick throw is taken crouching: a standing guard
+  walks back once its stun ends). The attacker "holds guard" from its first actionable tick:
+  crouching, standing against a `high`.
+- **Starting an answer on a first actionable tick**: the button on that tick with the inputs
+  before it played inside the stun or move; if the move does not start so, each later start; and
+  last one neutral tick first, because a fighter keeps its stance through a stun and needs a tick
+  to stand up or crouch. The first way that starts the move is the one played.
+- Every move, the attacker's or an answer, starts from its own crafted start state. A defender
+  move that starts out of a stun (its setup has an `action`) is not an answer; the guard cancel
+  has its own cell.
+
+### The cells of a row
+
+- **`blocked.pointBlank`, `blocked.furthest`**: the advantage, and the **punishers**: each
+  defender move that, started on the defender's first actionable tick while the attacker guards,
+  lands a `hit`: a strike, a projectile, or a throw the attacker cannot tech. When a throw
+  connects, the attacker presses its own throw input (the last frame of its throw's start
+  inputs) on the first tick it is thrown, as the defender does for `techable`; a throw that
+  breaks is no punisher, one that still deals its damage is (the attacker has no throw input).
+  The engine lets a thrown fighter tech out of a move's recovery, so a throw punishes no
+  attacker that has a throw of its own. Each punisher has its first hit's `frame` and `damage`
+  and the run's `total`; `fastest` is the earliest hit, `mostDamaging` the largest total.
+- **`guardCancel`**: the defender's move with a `fromStun.blockstun` entry and the stance of its
+  guard, holding exactly that entry's cost, pressed on the earliest tick after the move's last
+  blocked hit on which it starts (between two hits of a move the second would beat it). One row
+  per cancel entry of the move that can be taken on block (the attacker starts it on the earliest
+  tick it can, from a start state in which both moves hold), and one with no follow-up (the
+  attacker guards). `beats`: the guard cancel hits and the attacker lands nothing after the
+  block; `trades`: both land; `loses`: the guard cancel does not hit. A follow-up that cannot
+  start from the crafted state has `outcome: null`.
+- **`onHit`**: the advantage against a defender that did nothing, whether it was knocked down,
+  the damage, and the **links**: the attacker moves that, started on its first actionable tick,
+  hit as the second or later hit of the same combo.
+- **`whiff`**: at the outside gap the attacker whiffs and guards from its first actionable tick.
+  The defender waits `reactionFrames` ticks from the move's start, walks forward (not before the
+  move's active frames are over) and starts each move: the cell lists each move that hits with
+  the fewest ticks of walk. The search stops when the attacker can act again. A throw counts
+  as for a blocked move: only when the attacker cannot tech it.
+- **`tickThrow`**: after the move is blocked at point blank the attacker starts its throw on its
+  first actionable tick without walking, or, while the defender's throw protection would make
+  that whiff, the fewest ticks later (`delay`). `reaches`: it connects. `techable`: the
+  defender's throw input on the first tick it is thrown breaks it. **`throw`**: the same for a
+  move that is a throw.
+- **`freePressure`**: present when, after the move is blocked at point blank, the attacker's
+  fastest-startup ground strike started on its first actionable tick hits and the attacker is not
+  hit, against every defender move started on the defender's first actionable tick. Holding the
+  guard and the guard cancel are not among them.
+
+No run is longer than `CELL_TICK_CAP` ticks.
+
+### The flags
+
+| Flag                | Raised for a move when                                                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `unpunishable-plus` | blocked at point blank and at its furthest range it has no punisher and a positive advantage. Roster form: against every defender.       |
+| `no-whiff-punish`   | it has a whiff cell and no defender move hits it.                                                                                        |
+| `always-punished`   | at both ranges a punisher's run deals at least `PUNISH_DAMAGE_SHARE` of the attacker's `maxHealth`. Roster form: against every defender. |
+| `free-pressure`     | the row has `freePressure`.                                                                                                              |
+
+`rosterFlags` takes every ordered pair of a roster and gives, per attacker, the moves flagged
+against each of its defenders.
+
+### Limits
+
+It reports single moves: no combo after a punish (M5.05), no movement but the walk on whiff, no
+answer started on sight (a startup interrupt), no read, jump or anti-air. The fighters'
+hand-written counterplay scenarios cover those; their tests compare each move-based answer they
+assert with its cell (`characters/*/tests/counterplay.test.ts`) and hold the rest in named lists
+(ticket #688). One ordered pair of the M4 roster takes about 30 seconds.
+
 ## Usage
 
 ```ts
@@ -287,7 +395,20 @@ profileDistance(usageProfile(result, 0), usageProfile(result, 1)).moves;
 profileDistance(replayProfiles(replayA)[0], replayProfiles(replayB)[0]).combined;
 ```
 
-Consumers today: the Bishop's and the Dervish's playstyle and counterplay tests and
+The matchup of two fighters:
+
+```ts
+import { matchup, matchupFlags, replayScript } from '@mortal-doctrine/analysis';
+
+const options = { attacker, defender, session }; // two `MatchupFighter`s
+const { rows } = matchup({ ...options, moves: ['some-move'] });
+const [punish] = rows[0]?.blocked.pointBlank?.punishers ?? [];
+// The reported hit, played again from its script:
+replayScript(options, punish.script).find((event) => event.type === 'hit');
+```
+
+Consumers today: the Bishop's and the Dervish's playstyle and counterplay tests,
+`apps/studio/src/balance/` (the tournament and the matchup matrix) and
 `apps/studio/tests/*-vs-mannequin.test.ts`. The playstyle and `*-vs-mannequin` tests assert that
 their two plans' move-start distance is at least `PLAYSTYLE_DISTANCE_THRESHOLD` and log the
 distances and the threshold (`--silent=false`; the commands are in `docs/development.md`, "Usage

@@ -428,6 +428,64 @@ report prints the ones it used. The model (what a sequence is, the seeds, the ti
 command live in `apps/studio/src/balance/` (`roster.ts`: add a character's plans there);
 `scripts/balance.ts` is the Node entry, which loads them through Vite.
 
+### Matchup matrix
+
+`pnpm balance matchup <attacker> <defender>` prints, for every move of the attacker, what the
+defender can do about it on block, with its guard cancel, on hit, on whiff and against a tick
+throw (M5.04), computed by simulation with real inputs. Without arguments it prints only the
+flags of every ordered pair of the roster and the flags that hold against the whole roster. It
+is a command, not part of `pnpm check`; `pnpm check` runs the fixture test
+(`packages/analysis/tests/matchup.test.ts`), the fighters' comparison with their hand-written
+answers (`characters/*/tests/counterplay.test.ts`) and a smoke test
+(`apps/studio/tests/balance-matchup.test.ts`).
+
+```sh
+pnpm -s balance matchup bishop dervish > matchup.md       # one pair: table, flags, scripts
+pnpm -s balance matchup                                   # every ordered pair: flags only
+```
+
+An unknown character, or one argument, exits with code 1 and the usage. One pair of the M4
+roster takes about 30 seconds, all four about two minutes.
+
+**Reading a row.** Gaps are distances between the fighters' x; point blank (printed) is where
+the standing pushboxes touch.
+
+| Column                 | Meaning                                                                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Furthest / outside gap | The largest gap at which the move still connects, and the next step, where it whiffs. `-`: it connects nowhere (it then whiffs at point blank) or everywhere.                                                                       |
+| Blocked, point blank   | The advantage (positive: the attacker acts first) and the guard that blocks it; the defender moves that, started on its first actionable tick, hit while the attacker guards; the fastest and the most damaging (its run's damage). |
+| Blocked, furthest      | The same at the furthest gap: pushback decides most punishes.                                                                                                                                                                       |
+| Guard cancel           | The defender's guard cancel against each cancel the attacker can take on block, and against none: `beats` (it hits, the attacker lands nothing), `trades`, `loses` (it does not hit: the cost is spent for nothing).                |
+| On hit                 | The advantage (`KD`: the hit knocks down) and the attacker moves that link.                                                                                                                                                         |
+| Whiff punished by      | The defender moves that hit the whiffed move, started 12 ticks after it starts, each with the ticks it walks forward first.                                                                                                         |
+| Throw                  | Whether the attacker's throw after the blocked move reaches (for a throw: the move itself), and whether the defender's tech on its first tick breaks it.                                                                            |
+
+A defender's throw is a punisher only when the attacker cannot tech it (see
+`packages/analysis/README.md`), so against an attacker that has a throw a plus move inside throw
+reach can be flagged `unpunishable-plus`.
+
+**Reading the flags.** As with the tournament, a flag is a finding for a person: it names the
+move and what was measured, and the pair's table prints, under "Scripts", the run behind every
+cell (`replayScript` of `@mortal-doctrine/analysis` plays one again). Never change a fighter's
+data or a threshold to quiet a flag: a finding becomes a new ticket.
+
+- **unpunishable-plus**: blocked at point blank and at its furthest range, no move of this
+  defender punishes the move and the attacker acts first. Is there another answer (a guard
+  cancel, a jump, backing off)? Under "Against the whole roster" when it holds for every defender.
+- **no-whiff-punish**: no move of this defender hits the whiffed move on a 12-tick reaction.
+  Expected of the fastest buttons; a slow move here is safe to throw out.
+- **always-punished**: at both ranges this defender punishes the blocked move for at least 20%
+  of the attacker's health. A move too risky to use is also a finding. The punisher starts from
+  its own crafted state (its mode, its `meter`), so check that the state is one a match reaches.
+- **free-pressure**: after the blocked move the attacker's fastest move beats every move of this
+  defender started on its first actionable tick. The guard and the guard cancel are its answers.
+
+What the matrix cannot see (answers started on sight, reads, jumps, anti-airs, routes) stays in
+the fighters' counterplay scenarios. The cell rules and the thresholds are in the
+[README](../packages/analysis/README.md#the-matchup-matrix). A new roster fighter needs a
+`MATCHUP` entry in its `./testing` (its start inputs and crafted start states) and a line in
+`apps/studio/src/balance/roster.ts`.
+
 ## Diagnostics and performance
 
 - The Simulation Lab shows target and measured tick rate, render FPS, simulation update time per

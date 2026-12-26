@@ -3,7 +3,7 @@
 // content package may not depend on another one.
 import type { Move } from '@mortal-doctrine/combat';
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
-import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
+import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
   DEFAULT_MATCH_RULES,
@@ -15,7 +15,9 @@ import {
 } from '@mortal-doctrine/simulation';
 import { route as playRoute, type Policy } from '@mortal-doctrine/simulation/testing';
 import { DERVISH } from '../src/index';
-import { guard, SPECIAL_INPUTS, view } from '../src/testing';
+import { guard, needs, START, TRANCE_FRAMES, view } from '../src/testing';
+
+export { airStart as jumpIn, needs, START, TRANCE_FRAMES } from '../src/testing';
 
 export {
   from,
@@ -40,9 +42,6 @@ export const OPTIONS = {
 } satisfies InitialStateOptions;
 /** `OPTIONS` as a match under the default rules. */
 export const MATCH = { ...OPTIONS, match: DEFAULT_MATCH_RULES };
-
-/** The trance's length in unfrozen ticks. */
-export const TRANCE_FRAMES = 420;
 
 export function moveById(id: string): Move {
   const move = MOVES.find((entry) => entry.id === id);
@@ -93,47 +92,6 @@ export function session(setup: Setup = {}): SimulationState {
       combat: [action ? { ...p0, action } : p0, fighter(1)],
     }),
   );
-}
-
-const crouching = (button: InputFrame) => [DOWN, DOWN | button];
-
-/** The inputs that start each move from neutral, facing right, the button on the last frame. */
-export const START: Readonly<Record<string, readonly InputFrame[]>> = {
-  palm: [A1],
-  'toe-tap': crouching(A1),
-  'streamer-snap': [A2],
-  'streamer-skim': crouching(A2),
-  'streamer-lash': [A3],
-  'heel-sweep': crouching(A3),
-  spin: [A4],
-  'trance-spin': [A4],
-  'low-spin': crouching(A4),
-  // A neutral jump, the button on the next tick.
-  'air-knee': [UP, A1],
-  'air-heel': [UP, A2],
-  'air-lash': [UP, A3],
-  'air-spin': [UP, A4],
-  throw: [A5],
-  'back-throw': [LEFT | A5],
-  ...SPECIAL_INPUTS,
-};
-
-/** A neutral jump, then air move `id`'s button `press` ticks after the jump input. */
-export const jumpIn = (id: string, press: number): InputFrame[] => [
-  UP,
-  ...Array<InputFrame>(press - 1).fill(0),
-  START[id]?.[1] ?? 0,
-];
-
-/** The start state a move's own conditions need: the trance, and the least whirl. */
-export function needs(id: string): { trance: boolean | undefined; whirl: number } {
-  let trance: boolean | undefined;
-  let whirl = 0;
-  for (const condition of moveById(id).requires ?? []) {
-    if (condition.kind === 'mode') trance = condition.value === 'on';
-    if (condition.kind === 'counter') whirl = condition.value;
-  }
-  return { trance, whirl };
 }
 
 /** A setup in which player 0 can start `id`: its trance value, its whirl, `meter` for its cost. */
