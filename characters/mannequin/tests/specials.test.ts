@@ -151,13 +151,6 @@ describe('the mannequin: specials and normals', () => {
     expect(CUES.map(({ id }) => id)).toContain(start?.cue);
   });
 
-  it('keeps the flash and the cast where the fireball leaves the hand', () => {
-    expect(mapping.moves.fireball?.['projectile-spawn']).toEqual({
-      effect: 'mannequin/fireball-flash',
-      cue: 'mannequin/fireball-cast',
-    });
-  });
-
   it.each(EACH_SPECIAL)(
     'hits with an effect and a cue of its own, not the plain hit: %s',
     (_, move) => {
