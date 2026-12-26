@@ -112,12 +112,18 @@ export function moveListRows(character: LoadedCharacter, player: Player): MoveLi
  * `moveAvailability`'s answer for the fighter's current action, unfiltered. `ok`, or `no: ` and
  * every reason as text (`reasonText`).
  */
-export function moveStatuses(state: SimulationState, player: Player): string[] {
+export function moveStatuses(
+  state: SimulationState,
+  player: Player,
+): { readonly id: string; readonly text: string }[] {
   const available = moveAvailability(state.combat, state.fighters, player).moves;
   return state.combat[player].data.moves.map((move, index) => {
     const reasons = available[index]?.reasons ?? [];
-    return reasons.length
-      ? `no: ${reasons.map((reason) => reasonText(reason, move)).join('; ')}`
-      : 'ok';
+    return {
+      id: move.id,
+      text: reasons.length
+        ? `no: ${reasons.map((reason) => reasonText(reason, move)).join('; ')}`
+        : 'ok',
+    };
   });
 }

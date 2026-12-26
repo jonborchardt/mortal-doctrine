@@ -118,9 +118,9 @@ describe('the sandbox move list status', () => {
   const ids = bishop.gameplay.combat.moves.map(({ id }) => id);
   /** The Bishop's (player 1's) status by move id. */
   const statuses = (state: SimulationState) => {
-    const texts = moveStatuses(state, 0);
-    expect(texts).toHaveLength(ids.length);
-    return Object.fromEntries(ids.map((id, index) => [id, texts[index]]));
+    const list = moveStatuses(state, 0);
+    expect(list.map(({ id }) => id)).toEqual(ids);
+    return Object.fromEntries(list.map(({ id, text }) => [id, text]));
   };
   /** `state` after the Bishop's `frames`, then `idle` ticks of nothing. */
   const after = (state: SimulationState, frames: readonly InputFrame[], idle = 0) => {

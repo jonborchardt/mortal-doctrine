@@ -1580,13 +1580,58 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
   for (const row of [header, list]) await expectFitsAcross(row, () => lab.boundingBox());
   await page.screenshot({ path: testInfo.outputPath('sandbox-375.png'), fullPage: true });
 
-  // The Bishop's move list, the longest, and the mannequin's fit the column too.
+  // The Bishop's move list, the longest, and the mannequin's: each scrolls sideways inside its
+  // own block, which lies in the column, and the page itself does not scroll sideways.
   await button(page, 'P1 The Bishop').click();
   await expect(page.getByTestId('sandbox-p1-moves')).toContainText('P1 moves: The Bishop');
   await expect(readout(page, 'p1-move-outreach')).toHaveText(/\S/, { timeout: 30_000 });
   for (const player of [1, 2]) {
-    await expectFitsAcross(page.getByTestId(`sandbox-p${player}-moves`), () => lab.boundingBox());
+    const table = page.getByTestId(`sandbox-p${player}-moves`);
+    const scroller = table.locator('xpath=..');
+    await expect(scroller).toHaveCSS('overflow-x', 'auto');
+    await expect
+      .poll(async () => {
+        const [box, outer] = await Promise.all([scroller.boundingBox(), lab.boundingBox()]);
+        return !!box && !!outer && box.x >= outer.x && box.x + box.width <= outer.x + outer.width;
+      })
+      .toBe(true);
+    // No move name, input, key or stance breaks across lines: each is one line box.
+    const cells = await table
+      .locator('tbody tr > :not(:nth-child(n + 5))')
+      .evaluateAll((elements: unknown[]) => {
+        const { document } = globalThis as unknown as {
+          document: {
+            createRange(): {
+              selectNodeContents(node: unknown): void;
+              getClientRects(): { length: number };
+            };
+          };
+        };
+        return elements.map((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return {
+            text: (element as { textContent: string }).textContent,
+            lines: range.getClientRects().length,
+          };
+        });
+      });
+    expect(cells.filter(({ lines }) => lines > 1)).toEqual([]);
+    if (player === 1) {
+      expect(cells).toContainEqual({ text: 'outreach', lines: 1 });
+      expect(cells).toContainEqual({ text: 'final-appeal', lines: 1 });
+    }
   }
+  expect(
+    await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = (
+        globalThis as unknown as {
+          document: { documentElement: { scrollWidth: number; clientWidth: number } };
+        }
+      ).document.documentElement;
+      return scrollWidth <= clientWidth;
+    }),
+  ).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('sandbox-375-bishop.png'), fullPage: true });
 });
 

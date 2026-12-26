@@ -293,15 +293,14 @@ export function SandboxLab() {
             for (const player of PLAYERS) {
               const { history, capacity } = state.input;
               const runs = inputRuns(history[player], capacity, facing[player]);
-              const { names, rows } = moveLists[player];
+              const { names } = moveLists[player];
               for (let index = 0; index < RUNS_SHOWN; index++) {
                 const run = runs[index];
                 write(`p${player + 1}-input-${index}`, run ? runText(run, names) : '');
               }
-              const statuses = moveStatuses(state, player);
-              rows.forEach(({ id }, index) =>
-                write(`p${player + 1}-move-${id}`, statuses[index] ?? ''),
-              );
+              for (const { id, text } of moveStatuses(state, player)) {
+                write(`p${player + 1}-move-${id}`, text);
+              }
             }
           }
           write('recording', take ? `recording ${take.length}` : String(recorded.length));
@@ -623,46 +622,47 @@ export function SandboxLab() {
           second pad player 1. Sound plays after the first key or pointer press.
         </p>
       </div>
-      {/* One list per row at the lab's full width: from lg up only the Now column wraps, so a
-          reason fits on a line or two; below it every cell wraps, so the table fits the column. */}
+      {/* One list per row at the lab's full width. Only the Now column wraps, so no name or key
+          breaks; a column narrower than the table scrolls it sideways, like the Character Lab's. */}
       <div className="space-y-4 text-sm text-neutral-400">
         {moveLists.map(({ name, rows }, player) => (
-          <table
-            key={player}
-            data-testid={`sandbox-p${player + 1}-moves`}
-            className="w-full text-left align-top font-mono text-xs max-lg:wrap-anywhere [&_td]:pr-3 lg:[&_td:not(:last-child)]:whitespace-nowrap [&_th]:pr-3 lg:[&_th]:whitespace-nowrap"
-          >
-            <caption className="text-left font-sans text-sm font-semibold">
-              P{player + 1} moves: {name}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Move</th>
-                <th scope="col">Input</th>
-                <th scope="col">Keys</th>
-                <th scope="col">Stance</th>
-                <th scope="col">Needs</th>
-                <th scope="col" className="lg:w-full">
-                  Now
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ id, motion, buttons, keys, stance, requires, cost, fromStun }) => (
-                <tr key={id}>
-                  <th scope="row">{id}</th>
-                  <td>{[motion, buttons].filter(Boolean).join(' ')}</td>
-                  <td>{keys}</td>
-                  <td>{stance}</td>
-                  <td>{[requires, cost, fromStun].filter(Boolean).join(', ')}</td>
-                  <td
-                    data-testid={`sandbox-p${player + 1}-move-${id}`}
-                    data-readout={`p${player + 1}-move-${id}`}
-                  />
+          <div key={player} className="overflow-x-auto">
+            <table
+              data-testid={`sandbox-p${player + 1}-moves`}
+              className="w-full min-w-176 text-left align-top font-mono text-xs [&_td]:pr-3 [&_td:not(:last-child)]:whitespace-nowrap [&_th]:pr-3 [&_th]:whitespace-nowrap"
+            >
+              <caption className="text-left font-sans text-sm font-semibold">
+                P{player + 1} moves: {name}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Move</th>
+                  <th scope="col">Input</th>
+                  <th scope="col">Keys</th>
+                  <th scope="col">Stance</th>
+                  <th scope="col">Needs</th>
+                  <th scope="col" className="w-full">
+                    Now
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map(({ id, motion, buttons, keys, stance, requires, cost, fromStun }) => (
+                  <tr key={id}>
+                    <th scope="row">{id}</th>
+                    <td>{[motion, buttons].filter(Boolean).join(' ')}</td>
+                    <td>{keys}</td>
+                    <td>{stance}</td>
+                    <td>{[requires, cost, fromStun].filter(Boolean).join(', ')}</td>
+                    <td
+                      data-testid={`sandbox-p${player + 1}-move-${id}`}
+                      data-readout={`p${player + 1}-move-${id}`}
+                    />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ))}
       </div>
       <p className="text-sm text-neutral-400">
