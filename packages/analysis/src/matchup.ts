@@ -439,8 +439,14 @@ const hits = (ctx: Context, trace: Trace, role: Role, from = 0) =>
 const filled = <K extends string>(key: K, record: Readonly<Record<string, number>>) =>
   Object.keys(record).length > 0 ? ({ [key]: record } as Record<K, typeof record>) : {};
 /** The tick `role` started `move` on, from tick `from` on. */
-const startOf = (ctx: Context, trace: Trace, role: Role, move: string, from = 0) =>
-  trace.events.find(
+const startOf = (
+  ctx: Context,
+  events: readonly SimulationEvent[],
+  role: Role,
+  move: string,
+  from = 0,
+) =>
+  events.find(
     (event) =>
       event.type === 'move-start' &&
       event.player === ctx.players[role] &&
@@ -596,14 +602,7 @@ const overOrUnstarted =
   ): Stop =>
   (state, events) =>
     state.frame >= tick &&
-    (over(state) ||
-      !events.some(
-        (event) =>
-          event.type === 'move-start' &&
-          event.player === ctx.players[role] &&
-          event.move === move &&
-          event.frame >= tick - 1,
-      ));
+    (over(state) || startOf(ctx, events, role, move, tick - 1) === undefined);
 
 /**
  * `base` with the defender starting `answer` from its first actionable tick after tick `after`
@@ -632,7 +631,7 @@ function respond(
       [attacker.play, at(tick, frames, (state) => (state.frame < tick ? base.plays[1](state) : 0))],
       overOrUnstarted(ctx, 1, answer.id, tick + frames.length, over),
     );
-    if (startOf(ctx, trace, 1, answer.id, tick) !== undefined) return trace;
+    if (startOf(ctx, trace.events, 1, answer.id, tick) !== undefined) return trace;
   }
   return undefined;
 }
@@ -718,7 +717,7 @@ function earliestStart(
       role === 0 ? [play, base.plays[1]] : [base.plays[0], play],
       (state) => state.frame > press + 1,
     );
-    if (startOf(ctx, trace, role, move, press) !== undefined) return press;
+    if (startOf(ctx, trace.events, role, move, press) !== undefined) return press;
   }
   return undefined;
 }
@@ -851,7 +850,8 @@ function follow(ctx: Context, base: Trace, next: Move, free: number, started: nu
       [play, base.plays[1]],
       overOrUnstarted(ctx, 0, next.id, tick + frames.length, settled),
     );
-    if (startOf(ctx, trace, 0, next.id, tick) !== undefined) return { play, from: tick, trace };
+    if (startOf(ctx, trace.events, 0, next.id, tick) !== undefined)
+      return { play, from: tick, trace };
   }
   return undefined;
 }
@@ -1053,7 +1053,7 @@ function row(ctx: Context, move: Move, gaps: readonly number[]): MatchupRow {
     );
   const pointBlank = gaps[0] ?? 0;
   const close = reach(pointBlank);
-  const started = startOf(ctx, close, 0, move.id);
+  const started = startOf(ctx, close.events, 0, move.id);
   if (started === undefined) {
     throw new Error(`${attacker.character}'s "${move.id}" does not start from its crafted state`);
   }

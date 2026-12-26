@@ -132,7 +132,7 @@ const blockedText = (cell: BlockedCell | null): string =>
     : `${signed(cell.advantage)} (${cell.guard}); punished by ${list(cell.punishers.map(({ move }) => move))}${
         cell.fastest === null
           ? ''
-          : `; fastest \`${cell.fastest}\`, most damaging \`${cell.mostDamaging}\` (${Math.max(...cell.punishers.map(({ total }) => total))})`
+          : `; fastest \`${cell.fastest}\`, most damaging \`${cell.mostDamaging}\` (${cell.punishers.find(({ move }) => move === cell.mostDamaging)?.total})`
       }`;
 
 /** One row's cells, in `HEADER` order. */

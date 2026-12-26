@@ -87,7 +87,7 @@ export function run(args: readonly string[], fighters = MATCHUPS): CommandResult
     } else if (flag === '--error') error = value;
     else return failure(`Unknown option "${flag}".`);
   }
-  const unknown = characters.find((id) => !(CHARACTERS as readonly string[]).includes(id));
+  const unknown = characters.find((id) => !isCharacter(id));
   if (unknown !== undefined) return failure(`Unknown character "${unknown}".`);
   const preset = error as keyof typeof ERROR_PRESETS;
   if (!PRESETS.includes(preset)) return failure(`Unknown error preset "${error}".`);

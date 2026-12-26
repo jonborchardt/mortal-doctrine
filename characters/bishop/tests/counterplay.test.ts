@@ -404,17 +404,18 @@ const NOT_APPLICABLE = ['block standing', 'block crouching', 'neutral jump', 'an
 /** Whether `row` has the cell an answer of `ANSWERS` stands for. */
 function reproduced(row: MatchupRow, answer: string): boolean {
   const [, kind = answer, move = ''] = /^(.*?) \((.*)\)$/.exec(answer) ?? [];
-  const { blocked, whiff, guardCancel, tickThrow } = row;
+  const { blocked, guardCancel, tickThrow } = row;
   switch (kind) {
     case 'block, then punish':
-      return punishers(blocked.pointBlank).includes(move);
+      return blockedPunish(move)(row);
     case 'guard cancel':
       return guardCancel?.rows.some(({ outcome }) => outcome === 'beats') === true;
     case 'fast poke':
     case 'long poke':
       return (
-        [...punishers(blocked.pointBlank), ...punishers(blocked.furthest)].includes(move) ||
-        whiff?.punishers.some((punish) => punish.move === move) === true
+        blockedPunish(move)(row) ||
+        punishers(blocked.furthest).includes(move) ||
+        whiffPunish(move)(row)
       );
     case 'throw tech':
       return (tickThrow ?? row.throw)?.techable === true;
