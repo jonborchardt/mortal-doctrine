@@ -381,11 +381,11 @@ const CONTROLS: readonly (readonly [string, string, string, string])[] = [
   ['Walk', 'A / D or ← →', 'Numpad 4 / 6', 'D-pad or left stick'],
   ['Jump', 'W or ↑', 'Numpad 8', 'Up'],
   ['Crouch', 'S or ↓', 'Numpad 5', 'Down'],
-  ['Light (low when crouching)', 'U', '1', 'X'],
-  ['Overhead (jump attack in the air)', 'I', '2', 'Y'],
-  ['Heavy (sweep when crouching)', 'O', '3', 'RB'],
-  ['Lunge (moves forward; wall bounce when crouching)', 'J', '4', 'A'],
-  ['Launcher (ground bounce when crouching)', 'L', '6', 'RT'],
+  ['Light', 'U', '1', 'X'],
+  ['Medium', 'I', '2', 'Y'],
+  ['Heavy', 'O', '3', 'RB'],
+  ['Mechanic (Bishop: Testament switch; Dervish: whirl spin)', 'J', '4', 'A'],
+  ['Throw (back throw when holding back)', 'K', '5', 'B'],
 ];
 const COLUMNS = ['Player 1', 'Player 2', 'Gamepad'] as const;
 
@@ -443,9 +443,9 @@ function Bindings() {
         ))}
       </ul>
       <p>
-        Special: down, down-forward, forward, then the overhead button. Block: hold back (away from
-        the opponent). Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
-        after the first key or pointer press.
+        Block: hold back (away from the opponent). Guard cancel: heavy + mechanic while blocking.
+        Gamepads: the first pad drives player 2, the second pad player 1. Sound plays after the
+        first key or pointer press.
       </p>
     </div>
   );
