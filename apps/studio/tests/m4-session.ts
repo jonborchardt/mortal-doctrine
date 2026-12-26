@@ -59,7 +59,7 @@ export const freePlay = (one: FighterId, two: FighterId): InitialStateOptions =>
 });
 
 /** A policy per round: `rounds[0]` in round 1, and so on (the last for any later round). */
-export const byRound =
+const byRound =
   (...rounds: readonly Policy[]): Policy =>
   (state, player) => {
     const policy = rounds[Math.min(state.match?.round ?? 1, rounds.length) - 1];
@@ -70,7 +70,7 @@ export const byRound =
  * Walks in to arm's length, presses A1 (the light) once, then does nothing: a round that runs to
  * time-out, won on health by one hit.
  */
-export function jabOnce(): Policy {
+function jabOnce(): Policy {
   let pressed = false;
   return (state, player) => {
     if (pressed || state.match?.phase !== 'fight') return 0;
@@ -83,7 +83,7 @@ export function jabOnce(): Policy {
 }
 
 /** A match played to its end: every tick's inputs, state hash, events and match phase. */
-export interface PlayedMatch {
+interface PlayedMatch {
   readonly inputs: readonly FrameInputs[];
   /** The hash after each tick; `undefined` where `hashAt` skipped it (never the last tick). */
   readonly hashes: readonly (string | undefined)[];

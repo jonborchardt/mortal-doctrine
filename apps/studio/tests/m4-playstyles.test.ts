@@ -110,9 +110,7 @@ describe('the Bishop plans against the Dervish plans', { timeout: 120_000 }, () 
   /** Per plan, the matches it won, and whether it won every pairing it played. */
   const record = (Object.keys(PLANS) as Plan[]).map((plan) => {
     const played = matches.filter(({ plans }) => plans.includes(plan));
-    const won = played.filter(
-      ({ plans, winner }) => winner !== null && plans[winner ?? 0] === plan,
-    );
+    const won = played.filter(({ plans, winner }) => winner === plans.indexOf(plan));
     const rounds = played.reduce(
       (total, { plans, rounds: byPlayer }) => total + (byPlayer[plans.indexOf(plan)] ?? 0),
       0,
