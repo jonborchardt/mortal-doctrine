@@ -1659,11 +1659,18 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
     await page.keyboard.press('Tab');
     await expect(region).toBeFocused();
     await expect(region).toHaveCSS('outline-style', 'solid');
-    await expect(now).not.toBeInViewport();
+    // Measured across only, against the block: the list can be taller than the viewport (it is
+    // with Linux's fonts), so whether this row is on screen top to bottom says nothing here.
+    const nowShown = async () => {
+      const [cell, block] = await Promise.all([now.boundingBox(), region.boundingBox()]);
+      if (!cell || !block) return null;
+      return cell.x >= block.x - 1 && cell.x + cell.width <= block.x + block.width + 1;
+    };
+    await expect.poll(nowShown).toBe(false);
     await page.keyboard.press('End');
-    await expect(now).toBeInViewport();
+    await expect.poll(nowShown).toBe(true);
     await page.keyboard.press('Home');
-    await expect(now).not.toBeInViewport();
+    await expect.poll(nowShown).toBe(false);
   }
   await page.screenshot({ path: testInfo.outputPath('sandbox-375-focus.png') });
 });
