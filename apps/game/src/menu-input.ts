@@ -23,10 +23,15 @@ function bitsOf(player: 0 | 1, codes: ReadonlySet<string>): number {
  * Calls `onAction` for each newly pressed direction or attack button of either player: left or
  * up is `previous`, right or down `next`, any attack button `confirm`. A key or button already
  * held when the menu opens does not act until it is released and pressed again (a held key
- * reaches the captures only as auto-repeat, which is ignored). `dispose` stops polling, removes
- * the listeners and releases both captures.
+ * reaches the captures only as auto-repeat, which is ignored). An attack pressed on one of the
+ * first `confirmGraceFrames` polls never confirms, even when still held after them: it must be
+ * released and pressed again. `dispose` stops polling, removes the listeners and releases both
+ * captures.
  */
-export function createMenuInput(onAction: (player: 0 | 1, action: MenuAction) => void): {
+export function createMenuInput(
+  onAction: (player: 0 | 1, action: MenuAction) => void,
+  { confirmGraceFrames = 0 }: { confirmGraceFrames?: number } = {},
+): {
   dispose(): void;
 } {
   const captures = [
@@ -53,14 +58,16 @@ export function createMenuInput(onAction: (player: 0 | 1, action: MenuAction) =>
 
   const last: [number, number] = [captures[0].sample(), captures[1].sample()];
   let frame = 0;
+  let polls = 0;
   const poll = () => {
+    polls++;
     for (const player of [0, 1] as const) {
       const now = captures[player].sample() & ~bitsOf(player, stale);
       const pressed = now & ~last[player];
       last[player] = now;
       if (pressed & PREVIOUS) onAction(player, 'previous');
       else if (pressed & NEXT) onAction(player, 'next');
-      if (pressed & ATTACKS) onAction(player, 'confirm');
+      if (pressed & ATTACKS && polls > confirmGraceFrames) onAction(player, 'confirm');
     }
     for (const code of released) stale.delete(code);
     released.clear();
