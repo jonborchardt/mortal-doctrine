@@ -129,8 +129,8 @@ Decided by the owner on 2026-12-25 after playtesting the Dervish (ticket 0671), 
 fighter: **all special moves should look special, and all basic moves should look pretty
 basic.** A normal is a plain, quick strike; a special is unmistakable, from its pose, its hold,
 an effect and a sound that no normal has. The rule binds every fighter, and the M5 fighter
-designs (#643) follow it. **(implemented: the Bishop and the Dervish, `tests/specials.test.ts`
-of each; the mannequin's normals, `tests/mannequin.test.ts`)**
+designs (#643) follow it. **(implemented: the Bishop, the Dervish and the mannequin,
+`tests/specials.test.ts` of each)**
 
 - **Classes.** A **special** is a move whose command has a motion of two or more steps (a
   quarter circle, a dragon punch, a half circle). A **mechanic move** is a move on the A4 press,
@@ -181,7 +181,10 @@ of each; the mannequin's normals, `tests/mannequin.test.ts`)**
   between two equal keys). A move's **pose size** is the largest, over the key frames of its
   clip (the frames keyed for the torso), of the bounding-box area, in rig space, of the bone
   segments under the drawn slots, body and props (the x and y extent of `drawnSpan` in the
-  character's `tests/poses.ts`).
+  character's `tests/poses.ts`). The mannequin has no bone keyed in every clip, so its key
+  frames are the frames keyed on any bone track of the clip. A fighter without an `events.hit`
+  (the mannequin) is measured against the match default it shows: `core/hit-spark` (120) and the
+  `hit` cue.
 
 **Check results (2026-12-26, ticket 0671).** Pose holds: every special of the Bishop and the
 Dervish holds 10 frames; every grounded normal 1, but the Bishop's `knuckle-rap`, 8 (its
@@ -200,6 +203,15 @@ against its comparison moves:
 | Bishop  | `collection`                      | 46.7 | `open-hand` (17.3), `pole-jab` (37.3)                        |
 | Bishop  | `chain-swing`                     | 37.9 | `glad-hand` (26.2), `hoist` (32.1), `finger-wag`, `box-drop` |
 | Bishop  | `final-appeal`                    | 44.2 | as `chain-swing`                                             |
+
+The mannequin (2026-12-26, ticket 0684): every special holds 10 frames; every grounded normal 2
+(`light`, `fury-jab`, the throws) or 3.
+
+| Fighter   | Special    | Size | Comparison moves (size)    |
+| --------- | ---------- | ---- | -------------------------- |
+| Mannequin | `special`  | 30.8 | `overhead` (25.6)          |
+| Mannequin | `super`    | 22.0 | `light`, `fury-jab` (20.5) |
+| Mannequin | `fireball` | 23.7 | `heavy` (20.5)             |
 
 - **The Dervish.** Every special gained the finishing pose and its 10-frame hold; `updraft`,
   `under-turn` and `enter-trance` needed it to outsize their comparison moves. `reel`,
@@ -220,8 +232,12 @@ against its comparison moves:
   and `box-drop` no longer shares `outreach`'s heavy thud and its cue (it hits with his glint).
   No normal's clip changed.
 - **The mannequin.** Its normals map no start and no effect or cue of their own: nothing
-  changed. Its own specials (`special`, `super`, `fireball`) do not yet have what a special
-  must; they were outside the ticket and are a follow-up.
+  changed. Its specials (`special`, `super`, `fireball`; ticket 0684) each gained a start (a
+  pale mint burst from the chest, 240 across or more, and a cue), `special` and `super` a hit
+  effect and cue, the fireball a hit cue off the core thump, and each the finishing pose with
+  its 10-frame hold, which all three needed to outsize their comparison moves. Its A4 moves
+  (`lunge`, `wall-bounce`) are in the mechanic move class and unchanged. No frame data, hitbox
+  or strike pose changed.
 
 ## Moves and boxes
 

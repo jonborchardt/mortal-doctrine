@@ -143,26 +143,67 @@ describe('mannequin assets', () => {
 describe('mannequin presentation', () => {
   const { effects, cues } = LOADED.presentation;
 
-  it('declares its own effects and cue, under its id', () => {
+  it('declares its own effects and cues, under its id', () => {
     expect(effects.map(({ id }) => id)).toEqual([
       'mannequin/fireball-flash',
       'mannequin/fireball-burst',
+      'mannequin/fireball-charge',
+      'mannequin/special-rush',
+      'mannequin/special-crash',
+      'mannequin/super-flare',
+      'mannequin/super-crash',
     ]);
-    expect(cues.map(({ id }) => id)).toEqual(['mannequin/fireball-cast']);
+    expect(cues.map(({ id }) => id)).toEqual([
+      'mannequin/fireball-cast',
+      'mannequin/fireball-charge',
+      'mannequin/fireball-burst',
+      'mannequin/special-rush',
+      'mannequin/special-crash',
+      'mannequin/super-flare',
+      'mannequin/super-crash',
+    ]);
   });
 
-  it("maps the fireball's spawn and hit, and nothing else", () => {
+  it("maps the start and the hit of its three specials, the fireball's spawn, and nothing else", () => {
+    const chest = { x: 0, y: 11_000 };
     expect(ownPresentation(LOADED, 'projectile-spawn', 'fireball')).toEqual({
       effect: { effect: 'mannequin/fireball-flash' },
       cue: 'mannequin/fireball-cast',
     });
-    // The hit keeps the core cue.
+    // The hit has its own cue, off the core thump (Specials and normals, ticket 0684).
     expect(ownPresentation(LOADED, 'hit', 'fireball')).toEqual({
       effect: { effect: 'mannequin/fireball-burst' },
+      cue: 'mannequin/fireball-burst',
     });
+    expect(ownPresentation(LOADED, 'move-start', 'fireball')).toEqual({
+      effect: { effect: 'mannequin/fireball-charge', offset: chest },
+      cue: 'mannequin/fireball-charge',
+    });
+    expect(ownPresentation(LOADED, 'move-start', 'special')).toEqual({
+      effect: { effect: 'mannequin/special-rush', offset: chest },
+      cue: 'mannequin/special-rush',
+    });
+    expect(ownPresentation(LOADED, 'hit', 'special')).toEqual({
+      effect: { effect: 'mannequin/special-crash' },
+      cue: 'mannequin/special-crash',
+    });
+    expect(ownPresentation(LOADED, 'move-start', 'super')).toEqual({
+      effect: { effect: 'mannequin/super-flare', offset: chest },
+      cue: 'mannequin/super-flare',
+    });
+    expect(ownPresentation(LOADED, 'hit', 'super')).toEqual({
+      effect: { effect: 'mannequin/super-crash' },
+      cue: 'mannequin/super-crash',
+    });
+    expect(Object.keys(LOADED.presentation.mapping.moves).sort()).toEqual([
+      'fireball',
+      'special',
+      'super',
+    ]);
+    expect(LOADED.presentation.mapping.events).toEqual({});
     expect(ownPresentation(LOADED, 'block', 'fireball')).toEqual({});
     expect(ownPresentation(LOADED, 'hit', 'light')).toEqual({});
-    expect(ownPresentation(LOADED, 'move-start', 'fireball')).toEqual({});
+    expect(ownPresentation(LOADED, 'move-start', 'light')).toEqual({});
   });
 
   // docs/content-conventions.md, "Specials and normals" (ticket 0671): a normal (a move whose
