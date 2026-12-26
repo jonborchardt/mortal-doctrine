@@ -11,6 +11,7 @@ import { checkCharacterTextures, clipCoverage, loadCharacter } from '@mortal-doc
 import { parseTextureManifest } from '@mortal-doctrine/renderer';
 import { describe, expect, it } from 'vitest';
 import { DERVISH } from '../src/index';
+import { longestRun } from './poses';
 
 const LOADED = loadCharacter(DERVISH);
 const { moves: MOVES } = LOADED.gameplay.combat;
@@ -158,12 +159,7 @@ describe('the Dervish move animation', () => {
     (id, move) => {
       expect(keyed(clipOf(id)).length, id).toBeGreaterThan(keyFrames(move).length);
       // The longest run of startup frames that show the same bones.
-      let longest = 1;
-      let run = 1;
-      for (let frame = 1; frame < move.startup; frame++) {
-        run = bonesOn(id, frame) === bonesOn(id, frame - 1) ? run + 1 : 1;
-        longest = Math.max(longest, run);
-      }
+      const longest = longestRun((frame) => bonesOn(id, frame), 0, move.startup);
       expect(longest, `${id}: longest held run`).toBeLessThanOrEqual(move.startup / 2);
     },
   );

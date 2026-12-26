@@ -335,6 +335,18 @@ character definition carries no constraints or meshes, so the poses are forward 
   recovery settled 75% toward the stance halfway through, fast first. No startup is one held
   pose. Where a pose of the rule needs its own value, the move gives it: the shared turn of the
   four follow-ups (`TURN_IN` to `TURN`, below).
+- **Finishing poses** (ticket 0671, [Specials and normals](../../docs/content-conventions.md#specials-and-normals)):
+  every special holds its first recovery pose still for 10 frames (`FINISH`, the `hold` of
+  `move`), then settles over the rest of its recovery; no normal holds a pose for more than one
+  frame of its active and recovery frames. Each finishing pose is bigger than the moves on the
+  special's button (the size measure of the rule): `reel` and `trance-reel` stop dead with both
+  arms flung out level, front and back, the skirt a bell and the ribbon streaming behind him;
+  `updraft` hangs at the top of the gust in the same open pose; `over-turn` lands its heel in a
+  long lunge with the left arm thrown up and the streamer flung back; `under-turn` half rises on
+  the right knee, the swept leg still out, the left arm thrown up in front; `enter-trance` takes the
+  whirler's pose, head back, the streamer hand raised up and back, the left hand out low in front;
+  `grand-finale` holds its bow. The trance versions share the poses. Only the 13 poses and holds
+  of the specials changed, inside the moves' durations: no frame data, and no normal's clip.
 - **A turn** cannot be drawn in a side view. The spins show it with the skirt's bell (the two
   panels swing apart), the hat's lag (it tips one way, then the other on the next hit) and the
   ribbon circling behind him and over the top.
@@ -438,6 +450,11 @@ both arms on his chest from frame 0 until he lets go in the recovery) against ev
 stance and differ on frame 0 in their legs (`air-knee`, `air-heel`) or arms (`air-lash`,
 `air-spin`); the guard cancels start from the guard, standing and crouching.
 
+**Specials and normals (ticket 0671).** A special's finishing pose (Finishing poses, above) is
+its read after the strike: no normal holds still, and no normal's largest key pose is as big as
+a special's on the same button. Measured by `tests/specials.test.ts` (holds: every special 10,
+every normal 1; sizes in the docs rule's check results).
+
 **Review report (M4.13).** From the key-pose screenshots, the sheet of every move's frame 0 and
 the frame strips of the final clips (Review evidence, below). No pair of different moves was
 found with the same startup, and no pose was changed after the review. Hard to tell apart at
@@ -512,39 +529,70 @@ made again the same way:
   (the building move's teal burst) and eight ticks after `under-turn` starts (the follow-up's
   crimson burst). An effect ages with the stepped ticks, so it is still spreading there.
 
+The ticket 0671 evidence (its job artifacts, `evidence/`, with the script `evidence.mjs`) is made
+the same way:
+
+- **Per special, beside its normal:** the frame strip of every move frame of the special (from
+  `/labs/character?character=dervish&move=<special>&frame=0`, Step once per frame, the stepped
+  pose captured) beside the strip of the standing normal on its button (`reel` beside
+  `streamer-snap`, `updraft`, `over-turn` and `grand-finale` beside `streamer-lash`,
+  `under-turn` beside `palm`, `enter-trance` beside `spin`; the trance versions beside the same).
+- **A normal, then the special:** `/labs/sandbox`, "P1 The Dervish" and "P2 The Dervish", Pause,
+  Reset, both walk in (D and Numpad 4), then P1 `streamer-snap` (I) and, once free, `reel`
+  (S, S+D, D, D+I), both hitting; the canvas every second tick, and on `reel`'s start tick and
+  its hit ticks. Listen to it live at `/labs/sandbox` for the cues: the capture has no sound.
+
 ## Effects and sounds
 
 `src/presentation.ts` (M4.13, the format of M4.05): his own effects (ids `dervish/<name>`) and
 cues (on the audio package's `TONES`) and what each event of his maps to. Everything else uses
-the match's core defaults (a block, the start of a normal, a command). He has no projectile, so
+the match's core defaults (a block, a command: the command flash and tone of every press, a
+special's included). He has no projectile, so
 `projectiles` is absent. `alternate` is player 2's colours in a mirror match: the skirt
 multiplied by `0x8094c0` (cream to slate) and the jacket by `0xff80ff` (teal to navy)
 (`tests/alternate.test.ts`).
 
-| Event                                                             | Effect                                                  | Cue                                   |
-| ----------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------- |
-| Any hit of his (`events.hit`)                                     | `dervish/hit-spark`: a teal spark                       | `dervish/hit`: a thump                |
-| `spin` start (a building move)                                    | `dervish/whirl-build`: a teal burst at his skirt        | `dervish/whirl-build`: a high tone    |
-| `low-spin` start (a building move)                                | `dervish/whirl-build`                                   | `dervish/whirl-build`                 |
-| `air-spin` hit (a building move)                                  | `dervish/whirl-build`, where it lands                   | `dervish/whirl-build`                 |
-| `updraft` hit (a building move)                                   | `dervish/whirl-build`, where it lands                   | `dervish/updraft-hit`: a low thud     |
-| `updraft` start                                                   | `dervish/updraft-gust`: a cream gust at his skirt       | `dervish/updraft`: a rising tone      |
-| `over-turn` start, `under-turn` start (a follow-up)               | `dervish/whirl-spend`: a crimson burst at his skirt     | `dervish/whirl-spend`: a low tone     |
-| `enter-trance` start (the trance marker)                          | `dervish/trance`: a big pale-gold flash at his chest    | `dervish/trance`: a bell              |
-| `reel` hit, `trance-reel` hit                                     | `dervish/reel-burst`: a cream burst                     | `dervish/reel`: a thump or a low thud |
-| `streamer-snap`, `streamer-skim`, `streamer-lash`, `air-lash` hit | `dervish/ribbon-snap`: pink sparks, the ribbon's colour | `dervish/ribbon`: a clack             |
-| `grand-finale` start                                              | `dervish/finale-flash`: a big pale-gold flash           | `dervish/finale`: a long sting        |
-| `grand-finale` hit                                                | `dervish/finale-burst`: a big pale-gold burst           | his hit cue                           |
+| Event                                                             | Effect                                                     | Cue                                         |
+| ----------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------- |
+| Any hit of his (`events.hit`), his normals' hits                  | `dervish/hit-spark`: a teal spark                          | `dervish/hit`: a thump                      |
+| `streamer-snap`, `streamer-skim`, `streamer-lash`, `air-lash` hit | `dervish/ribbon-snap`: pink sparks, the ribbon's colour    | `dervish/ribbon`: a clack                   |
+| `spin` start (a building move)                                    | `dervish/whirl-build`: a teal burst at his skirt           | `dervish/whirl-build`: a high tone          |
+| `low-spin` start (a building move)                                | `dervish/whirl-build`                                      | `dervish/whirl-build`                       |
+| `air-spin` hit (a building move)                                  | `dervish/whirl-build`, where it lands                      | `dervish/whirl-build`                       |
+| `reel` start, `trance-reel` start                                 | `dervish/reel-rush`: a big cream burst at his skirt        | `dervish/reel-rush`: a rising tone          |
+| `reel` hit, `trance-reel` hit                                     | `dervish/reel-burst`: a big cream burst                    | `dervish/reel`: a low thud or a sting       |
+| `updraft` start                                                   | `dervish/updraft-gust`: a big cream gust at his skirt      | `dervish/updraft`: a rising tone            |
+| `updraft` hit (a building move)                                   | `dervish/whirl-build`, where it lands                      | `dervish/updraft-hit`: a low thud           |
+| `over-turn` start, `under-turn` start (a follow-up)               | `dervish/whirl-spend`: a big crimson burst at his skirt    | `dervish/whirl-spend`: a long sting         |
+| `trance-over-turn` start, `trance-under-turn` start               | `dervish/trance-flare`: a big pale-gold flash at his skirt | `dervish/trance-turn`: a bell               |
+| The four follow-ups' hits                                         | `dervish/turn-crash`: a crimson burst                      | `dervish/turn-hit`: a low thud              |
+| `enter-trance` start (the trance marker)                          | `dervish/trance`: a big pale-gold flash at his chest       | `dervish/trance`: a bell                    |
+| `grand-finale` start                                              | `dervish/finale-flash`: a big pale-gold flash              | `dervish/finale`: a long sting              |
+| `grand-finale` hit                                                | `dervish/finale-burst`: a big pale-gold burst              | `dervish/finale-hit`: a low thud or a sting |
 
 The two marks name a kind of move, not a count (see the Known limit under [Clips](#clips)). A
 **building move** shows its mark on the one event that is its whirl gain: `spin` and `low-spin`
 when they start, also on a whiff; `air-spin` and `updraft` when they hit, and nothing when they
 are blocked (a block uses the core default). `reel` has no mark. A **follow-up** shows its mark
-when it starts, which is when it spends whirl; the trance follow-ups spend none and show none.
-The tones are a small set, so some cues share one: the trance's bell is the round bell's tone,
-the finale's sting the wall's, and `dervish/hit` and `dervish/reel` share the thump. The effects
-are colour flashes and bursts in his costume's colours only: no symbol, no lettering and no
-devotional object.
+when it starts, which is when it spends whirl; the trance follow-ups spend none and flare gold
+instead.
+
+**Specials and normals** (ticket 0671, [the rule](../../docs/content-conventions.md#specials-and-normals)):
+every special has its own start and its own hit; each start effect is at least twice his hit
+spark (a sprite's size, a burst's reach both ways: 120 to 170 against 42), bigger and no
+shorter-lived than anything a normal shows (the command flash, 40 and 400 ms; the ribbon snap,
+100), and its cues use none of a normal's tones: no command tone (every press plays one), no
+thump and no clack. They share the five left (`jump-voice`, `land-thud`, `wall-sting`,
+`round-bell`, `ko-boom`) among themselves and with the A4 moves: the trance's bell is the round
+bell's tone, the stings the wall's. One recorded exception: `updraft` hits with the build mark
+(it is a building move) and its own cue. His normals map no start: they start with the command
+flash and tone alone, and hit with his teal spark or, the streamer's, the pink snap. Changed by
+the ticket: `reel`, `trance-reel`, `trance-over-turn` and `trance-under-turn` gained a start;
+the follow-ups and `grand-finale` a hit cue and the follow-ups a hit effect; `updraft-gust`
+grew (90 to 130, 350 to 450 ms), `reel-burst` grew (a 140 reach to 180) and `whirl-spend` grew
+(150 to 170, 500 ms); `dervish/reel` moved off the thump (to a low thud or a sting) and
+`dervish/whirl-spend` off the low command tone (to the sting). The effects are colour flashes and
+bursts in his costume's colours only: no symbol, no lettering and no devotional object.
 
 ## Combat Sandbox
 
@@ -579,8 +627,17 @@ The game app's roster lists him since M4.15.
   Dervish shows `head` before `enter-trance`, the `on` clips with `head-trance` standing,
   walking, crouching and in the air while the trance runs, and `head` again once its timer has
   run out, while the opponent shows `head` throughout.
+- `tests/specials.test.ts` (ticket 0671): the rule of
+  [Specials and normals](../../docs/content-conventions.md#specials-and-normals), driven by the
+  definition (specials from the commands' motions, the command tones and flash from the core
+  `command` cue and effect): every special starts and hits with his own effect and cue, on none
+  of a normal's ids or tones; no normal starts with one; every start effect is twice his hit
+  spark, lives at least 400 ms and outsizes and outlives every normal's effect; every special
+  holds a pose at least 6 frames, longer than any grounded normal; and its largest key pose
+  outsizes the moves on its button.
 - `tests/effects.test.ts`: a headless Dervish-against-Dervish run through `matchEffects`,
-  `toneAudio` (fake audio context) and `createPresenter`: the start of `enter-trance`, of two
+  `toneAudio` (fake audio context) and `createPresenter`: the start and both hits of `reel`, the
+  start of `enter-trance`, of two
   `spin`s, a `low-spin` and an `under-turn`, an `updraft` hit and a `palm` hit each spawn his
   effect and play his cue once, and a blocked `updraft` shows none of his; presenting a frame
   again adds none; the recording played back with `@mortal-doctrine/replay` gives the same.
@@ -605,4 +662,4 @@ The game app's roster lists him since M4.15.
   (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
   cancels, the frame-data measurer, the mirror helpers) are
   `@mortal-doctrine/simulation/testing`'s. `tests/poses.ts` is the pose tests' (the loaded
-  character, its clips by table key, the drawn span of a pose).
+  character, its clips by table key, the drawn span of a pose, up and across).
