@@ -1776,6 +1776,8 @@ test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves
 // Ticket 0588 (M4.12): the Dervish is the third choice. His jacket's teal is the flat fill of
 // his torso and sleeves.
 const DERVISH_JACKET: Rgb = [0x1f, 0x6f, 0x78];
+/** His `spin`: 11 + 4 + 16 frames after its start tick. */
+const SPIN_FRAMES = 31;
 
 test('fighters: the Dervish mounts as player 1, is drawn and starts his own moves', async ({
   page,
@@ -1829,13 +1831,32 @@ test('fighters: the Dervish mounts as player 1, is drawn and starts his own move
   await stepHolding(page, ['KeyU'], 1);
   await expectReadouts(page, { 'p1-action': 'move palm 0', 'p2-action': 'neutral' });
   await stepHolding(page, [], 14);
-  await expectReadouts(page, { 'p1-action': 'neutral' });
+  // Ticket 0664: the standing Dervish at each whirl count, 0 to 3 (the tails of his sash).
+  const standing = async (whirl: number) => {
+    await expectReadouts(page, {
+      'p1-action': 'neutral',
+      'p1-named-state': `whirl ${whirl}/3 trance off`,
+    });
+    await arenaCanvas(page).screenshot({
+      path: testInfo.outputPath(`sandbox-dervish-whirl-${whirl}.png`),
+    });
+  };
+  await standing(0);
   await stepHolding(page, ['KeyJ'], 1);
   await expectReadouts(page, {
     'p1-action': 'move spin 0',
     'p1-named-state': 'whirl 1/3 trance off',
   });
   await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-dervish.png') });
+  // The spin is 31 frames; whirl has no decay, so the count holds once he stands again.
+  await stepHolding(page, [], SPIN_FRAMES);
+  await standing(1);
+  for (const whirl of [2, 3]) {
+    await stepHolding(page, ['KeyJ'], 1);
+    await expectReadouts(page, { 'p1-action': 'move spin 0' });
+    await stepHolding(page, [], SPIN_FRAMES);
+    await standing(whirl);
+  }
 
   // Beside the Bishop: both M4 fighters in one match.
   await button(page, 'P2 The Bishop').click();

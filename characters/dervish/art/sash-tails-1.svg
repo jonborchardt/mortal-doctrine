@@ -1,0 +1,24 @@
+<!-- Sash tails, whirl 1 (costume only): one tail of the crimson sash hanging down the front of
+     the skirt, each ending in a gold tuft. Abstract trim: no symbol, no lettering. Drawn on the
+     `pelvis` bone: +x runs down from its pivot at the origin (under the sash); image up is his
+     front. The count of tails is his whirl count; none is drawn at 0. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="104" viewBox="0 -26 48 52">
+  <path d="M0,-13.5 L38,-22.5 L38,-17.5 L0,-8.5Z" fill="#b23a48" stroke="#1f1a24" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M0,-10.4 L38,-19.4 L38,-17.8 L0,-8.8Z" fill="#7f2531"/>
+  <line x1="1" y1="-12.84" x2="37" y2="-21.36" stroke="#d76070" stroke-width="0.45" stroke-linecap="round"/>
+  <line x1="4" y1="-12.95" x2="5.2" y2="-13.23" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="8" y1="-13.89" x2="9.2" y2="-14.18" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="12" y1="-14.84" x2="13.2" y2="-15.13" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="16" y1="-15.79" x2="17.2" y2="-16.07" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="20" y1="-16.74" x2="21.2" y2="-17.02" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="24" y1="-17.68" x2="25.2" y2="-17.97" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="28" y1="-18.63" x2="29.2" y2="-18.92" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="32" y1="-19.58" x2="33.2" y2="-19.86" stroke="#f6e08a" stroke-width="0.3" stroke-linecap="round"/>
+  <path d="M39.5,-23 L45.5,-24 L45.5,-16.8 L39.5,-17.2Z" fill="#d4a73a" stroke="#1f1a24" stroke-width="1.2" stroke-linejoin="round"/>
+  <line x1="41" y1="-21.8" x2="45" y2="-22.1" stroke="#9a7420" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="41" y1="-20.4" x2="45" y2="-20.7" stroke="#9a7420" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="41" y1="-19" x2="45" y2="-19.3" stroke="#9a7420" stroke-width="0.3" stroke-linecap="round"/>
+  <line x1="40.8" y1="-22.2" x2="44.8" y2="-22.9" stroke="#f6e08a" stroke-width="0.4" stroke-linecap="round"/>
+  <circle cx="38.6" cy="-20" r="2.7" fill="#d4a73a" stroke="#1f1a24" stroke-width="1.2"/>
+  <circle cx="37.9" cy="-20.8" r="0.8" fill="#f6e08a"/>
+</svg>

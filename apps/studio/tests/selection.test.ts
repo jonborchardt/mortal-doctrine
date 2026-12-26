@@ -103,6 +103,15 @@ describe('clipEntries', () => {
     expect(added).toEqual({ id: 'neutral.fury.idle', clip: walk, last: walk.duration });
     expect(added?.clip).not.toBe(idle);
   });
+
+  it('lists no entry for the slot attachment per counter value: it is not a clip (#664)', () => {
+    const { character } = validate(MANNEQUIN);
+    if (!character) throw new Error('the mannequin does not load');
+    const stateAttachment = { state: 'whirl', slot: 'sash-tails', values: { '1': 'sash-tails-1' } };
+    expect(clipEntries({ ...character.clips, stateAttachment })).toEqual(
+      clipEntries(character.clips),
+    );
+  });
 });
 
 describe('loadPackage', () => {

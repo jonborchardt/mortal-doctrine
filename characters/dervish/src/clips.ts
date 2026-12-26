@@ -11,7 +11,7 @@
 import { defineClip, key, loadClip, sample, type ClipData } from '@mortal-doctrine/animation';
 import { evaluate, loadRig } from '@mortal-doctrine/rig';
 import { COMBAT } from './moves';
-import { LENGTHS, RIG, SLOT_ORDER, STREAMER } from './rig';
+import { LENGTHS, RIG, SLOT_ORDER, STREAMER, WHIRL_SLOT, WHIRL_TAILS } from './rig';
 
 /** Two world angles: a limb's upper and lower bone, or the skirt's front and back panel. */
 type Pair = readonly [first: number, second: number];
@@ -1395,6 +1395,8 @@ export const CLIPS = {
   ),
   ...neutral(),
   neutral: { state: 'trance', values: { on: neutral('-trance', { attachments: TRANCE }) } },
+  // The whirl count on the fighter (#664): one, two or three tails of his sash, in every pose.
+  stateAttachment: { state: 'whirl', slot: WHIRL_SLOT, values: WHIRL_TAILS },
   /**
    * The match clips (M4.04). The intro: 30 frames, a deep stage bow to an audience that is not
    * there, the left arm swept out behind him, upright again by frame 30.
