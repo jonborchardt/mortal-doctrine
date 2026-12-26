@@ -3,19 +3,13 @@
 // at least one of a fixed set of scripted answers; each plan loses a round to the counter-policy
 // of its "Loses to" line. What loses to nothing is a finding: listed in FINDINGS and in the
 // README, logged as a ticket, and never hidden by changing the data.
+import { matchStats } from '@mortal-doctrine/analysis';
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import type { InputFrame } from '@mortal-doctrine/sim-core';
 import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 import { playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import {
-  createCaravan,
-  createWhirlwind,
-  guard,
-  planPolicy,
-  planReport,
-  SPECIAL_INPUTS,
-} from '../src/testing';
+import { createCaravan, createWhirlwind, guard, planPolicy, SPECIAL_INPUTS } from '../src/testing';
 import {
   A1,
   A2,
@@ -158,13 +152,29 @@ function exchange({ events, state }: Run): Exchange {
       (sum, e) => sum + (e.type === 'hit' && e.attacker === attacker ? e.damage : 0),
       0,
     );
-  const report = planReport(events, 0, MOVES);
-  const { guardCancel, advancingCancel, grandFinale } = report.spent;
+  const { moves, resources } = matchStats([state.combat[0].data, state.combat[1].data], events)
+    .players[0];
+  // The guard cancels' `fromStun` cost, the advancing cancel's entry cost, `grand-finale`'s cost.
+  const { stun, cancel, move } = resources.meter?.spent ?? { stun: {}, cancel: {}, move: {} };
+  const total = (record: Readonly<Record<string, number>>) =>
+    Object.values(record).reduce((sum, amount) => sum + amount, 0);
+  // Whirl on the plain follow-ups: each start times its move's negative `onStart` whirl.
+  const whirlSpent = MOVES.reduce(
+    (sum, { id, onStart = [] }) =>
+      onStart.reduce(
+        (paid, effect) =>
+          effect.op === 'add' && effect.state === 'whirl' && effect.amount < 0
+            ? paid - effect.amount * (moves[id]?.starts ?? 0)
+            : paid,
+        sum,
+      ),
+    0,
+  );
   return {
     taken: damage(1),
     dealt: damage(0),
-    spent: guardCancel + advancingCancel + grandFinale,
-    whirlSpent: report.whirlSpent,
+    spent: total(stun) + total(cancel) + (move['grand-finale'] ?? 0),
+    whirlSpent,
     events,
     state,
   };

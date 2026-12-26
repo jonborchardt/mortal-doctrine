@@ -340,6 +340,16 @@ describe('throw sequence (combat README frame table)', () => {
       },
       { type: 'combo', frame: 23, attacker: 0, defender: 1, hits: 1, damage: THROW.damage },
       { type: 'combo-end', frame: 23, attacker: 0, defender: 1, hits: 1, damage: THROW.damage },
+      // The thrown fighter's `gainOnBeingHit` (ticket 0635).
+      {
+        type: 'resource-change',
+        frame: 23,
+        player: 1,
+        resource: 'meter',
+        amount: 5,
+        value: 5,
+        cause: 'being-hit',
+      },
     ]);
     expect(ticks[H + THROW.damageFrame - 1]!.state.combat[1].health).toBe(1000);
     expect(ticks[H + THROW.damageFrame]!.state.combat[1].health).toBe(1000 - THROW.damage);
@@ -598,6 +608,7 @@ describe('simultaneous throws and strike versus throw', () => {
     expect(throws(ticks)).toEqual([]);
     expect(labels(ticks[H]!.events)).toEqual([
       'hit',
+      'resource-change P1',
       'move-end P1',
       'stun-start hitstun P1',
       'combo',

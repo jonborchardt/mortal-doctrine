@@ -298,6 +298,37 @@ below names what it does. [`characters/bishop`](../characters/bishop/README.md) 
 Adding a character must not require engine changes for ordinary behavior. If it does, the engine
 contract is missing something: raise a separate ticket.
 
+## Match statistics
+
+`@mortal-doctrine/analysis` turns a match's events into what each player did, for any character
+(M5.01; [README](../packages/analysis/README.md)). In a test, play the match with `checkMatch`
+from `@mortal-doctrine/analysis/testing` (it also returns the conservation invariants the result
+breaks: assert `violations` is `[]`), or fold events you already have with
+`matchStats([data0, data1], events)` (`createMatchStats` for a live run: `add(events)` each tick,
+`result()` at any point). The playstyle tests of the Bishop and the Dervish and
+`apps/studio/tests/*-vs-mannequin.test.ts` log their numbers; run them with output, for example
+`pnpm --filter @mortal-doctrine/character-bishop exec vitest run tests/playstyles.test.ts --silent=false`.
+
+How to read the result (`{ players: [p0, p1], rounds }`):
+
+- `players[p].moves[id]`: `starts` = `neutral` + the `cancel` starts (by the move cancelled from)
+  - `stun`; for a move that can connect, `starts` = `hit` + `blocked` + `whiffed` + `pending`
+    (`pending`: judged later, a projectile still flying); `damage`, `chip`, `counterHits`.
+- `players[p].damage`: `strike`, `throw`, `projectile` and `chip` totals. `combos`: each
+  `combo-end` (`hits`, `damage`, `starter`), the `count` and the `largest`. `throws`: `landed`,
+  `techedByOpponent`, `teched`.
+- `players[p].resources[id]`: `start + gained - overflow - spent = final`; `spent.move`,
+  `spent.cancel` and `spent.stun` hold the move's own cost, a cancel entry's and a `fromStun`
+  entry's, by move id.
+- `players[p].states[id]`: `changes`; for a mode, per value its `entries` and its `fight` ticks.
+- `rounds[i]`: `end` (`ko`, `double-ko`, `time-up`, `draw`), `winner`, `ticks` (fight ticks),
+  and per player the `damage` dealt and the `health` at the end. A session without match rules
+  has no rounds.
+
+Events only: nothing is sampled per tick (time in neutral and distances are M5.02). Its one limit
+(a cost-free `fromStun` start on the tick a stun ran out counts as a stun start) is in the
+README.
+
 ## Diagnostics and performance
 
 - The Simulation Lab shows target and measured tick rate, render FPS, simulation update time per

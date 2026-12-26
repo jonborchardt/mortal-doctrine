@@ -4,6 +4,7 @@
 // one of nine scripted answers; each plan loses a round to the counter-policy of its "Loses to"
 // line. What loses to nothing is a finding: listed in FINDINGS and in the README, logged as a
 // ticket, and never hidden by changing the data.
+import { matchStats } from '@mortal-doctrine/analysis';
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import type { InputFrame } from '@mortal-doctrine/sim-core';
 import {
@@ -13,7 +14,7 @@ import {
 } from '@mortal-doctrine/simulation';
 import { playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import { createMission, createPulpit, guard, planPolicy, planReport } from '../src/testing';
+import { createMission, createPulpit, guard, planPolicy } from '../src/testing';
 import {
   A1,
   A2,
@@ -95,13 +96,22 @@ interface Exchange {
   readonly events: readonly SimulationEvent[];
 }
 
-function exchange({ events }: Run): Exchange {
+function exchange({ events, state }: Run): Exchange {
   const damage = (attacker: 0 | 1) =>
     events.reduce(
       (sum, e) => sum + (e.type === 'hit' && e.attacker === attacker ? e.damage : 0),
       0,
     );
-  const { guardCancel, testamentCancel, finalAppeal } = planReport(events, 0, MOVES).spent;
+  // The guard cancels' `fromStun` cost, the Testament cancels' entry cost, `final-appeal`'s cost.
+  const data = [state.combat[0].data, state.combat[1].data] as const;
+  const { stun, cancel, move } = matchStats(data, events).players[0].resources.meter?.spent ?? {
+    stun: {},
+    cancel: {},
+    move: {},
+  };
+  const guardCancel = Object.values(stun).reduce((sum, amount) => sum + amount, 0);
+  const testamentCancel = (cancel['turn-old'] ?? 0) + (cancel['turn-new'] ?? 0);
+  const finalAppeal = move['final-appeal'] ?? 0;
   return {
     taken: damage(1),
     dealt: damage(0),

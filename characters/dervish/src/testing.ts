@@ -1,10 +1,10 @@
 // Public test fixtures (`@mortal-doctrine/character-dervish/testing`): the Dervish's two scripted
-// game plans (docs/characters/dervish.md, "Playstyles") and the report the playstyle tests
-// share (the match runner is `playMatch` of `@mortal-doctrine/simulation/testing`). Policies
-// that read the snapshot, for tests only: not an AI opponent.
+// game plans (docs/characters/dervish.md, "Playstyles"), which the playstyle tests play (their
+// report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
+// snapshot, for tests only: not an AI opponent.
 import type { Move } from '@mortal-doctrine/combat';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
-import type { FighterState, SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+import type { FighterState, SimulationState } from '@mortal-doctrine/simulation';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
@@ -289,101 +289,3 @@ export const createWhirlwind = planPolicy(() => ({
     }
   },
 }));
-
-/** A trance a player entered. */
-export interface Trance {
-  /** The frame `enter-trance` started on, and its round, from 1. */
-  readonly frame: number;
-  readonly round: number;
-  /** The highest whirl reached while it ran. */
-  readonly peakWhirl: number;
-  /** The whirl held on the frame it returned to `off` (or the round or the run ended). */
-  readonly endWhirl: number;
-  /** How it ended: its own timer, the round reset, or the end of the run. */
-  readonly ended: 'timer' | 'round' | 'run';
-}
-
-/** What one Dervish did in a run: his move starts, the `meter` and the whirl he spent. */
-export interface PlanReport {
-  /** Move starts by move id. */
-  readonly starts: Readonly<Record<string, number>>;
-  /** `meter` spent, by use. */
-  readonly spent: {
-    readonly guardCancel: number;
-    readonly advancingCancel: number;
-    readonly grandFinale: number;
-  };
-  /** Whirl spent on the plain follow-ups (`over-turn`, `under-turn`: 1 each). */
-  readonly whirlSpent: number;
-  readonly trances: readonly Trance[];
-}
-
-/**
- * `player`'s report from a run's events. `moves` is that player's move list: the prices are
- * read from it (the guard cancel's `fromStun` cost, the cancel entry's cost, the move's cost,
- * a follow-up's whirl effect).
- */
-export function planReport(
-  events: readonly SimulationEvent[],
-  player: 0 | 1,
-  moves: readonly Move[],
-): PlanReport {
-  const starts: Record<string, number> = {};
-  const spent = { guardCancel: 0, advancingCancel: 0, grandFinale: 0 };
-  const trances: Trance[] = [];
-  let whirlSpent = 0;
-  let round = 1;
-  let whirl = 0;
-  let running: { frame: number; round: number; peakWhirl: number } | undefined;
-  const end = (ended: Trance['ended']) => {
-    if (running) trances.push({ ...running, endWhirl: whirl, ended });
-    running = undefined;
-  };
-  events.forEach((event, index) => {
-    if (event.type === 'round-start') {
-      // The round reset returns whirl to 0 and the trance to `off`, with no `state-change`.
-      if (event.round !== round) {
-        end('round');
-        whirl = 0;
-      }
-      round = event.round;
-    }
-    if (event.type === 'state-change' && event.player === player) {
-      if (event.state === 'whirl') {
-        whirl = event.value;
-        if (running) running.peakWhirl = Math.max(running.peakWhirl, whirl);
-      } else if (event.state === 'trance') {
-        if (event.value === 1) running = { frame: event.frame, round, peakWhirl: whirl };
-        else end('timer');
-      }
-    }
-    if (event.type !== 'move-start' || event.player !== player) return;
-    starts[event.move] = (starts[event.move] ?? 0) + 1;
-    const move = moves.find(({ id }) => id === event.move);
-    // The player's own events earlier on this tick: phase 3 puts its `move-end` or `stun-end`
-    // before its `move-start`.
-    const earlier: SimulationEvent[] = [];
-    for (let i = index - 1; i >= 0 && events[i]?.frame === event.frame; i--) {
-      const other = events[i];
-      if (other && 'player' in other && other.player === player) earlier.push(other);
-    }
-    const cancelled = earlier.flatMap((other) =>
-      other.type === 'move-end' && other.reason === 'cancelled' ? [other.move] : [],
-    )[0];
-    const entry = moves
-      .find(({ id }) => id === cancelled)
-      ?.cancels.find(({ into }) => into === event.move);
-    spent.advancingCancel += entry?.cost?.amount ?? 0;
-    if (move?.fromStun && earlier.some((other) => other.type === 'stun-end')) {
-      spent.guardCancel += move.fromStun.blockstun?.cost?.amount ?? 0;
-    }
-    if (event.move === 'grand-finale') spent.grandFinale += move?.cost?.amount ?? 0;
-    for (const effect of move?.onStart ?? []) {
-      if (effect.op === 'add' && effect.state === 'whirl' && effect.amount < 0) {
-        whirlSpent -= effect.amount;
-      }
-    }
-  });
-  end('run');
-  return { starts, spent, whirlSpent, trances };
-}

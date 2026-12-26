@@ -66,7 +66,8 @@ it(
 
     // The script exercises every subsystem that emits events: commands, movement and, with the
     // fixture move set (ticket 0248), every combat event (throws, a throw tech, a rebound and
-    // projectiles and, since ticket 0542, named-state changes included).
+    // projectiles and, since ticket 0542, named-state changes included; since ticket 0635 the
+    // resource changes).
     const types = new Set(events.flat().map((event) => event.type));
     expect([...types].sort()).toEqual([
       'block',
@@ -81,6 +82,7 @@ it(
       'move-start',
       'projectile-remove',
       'projectile-spawn',
+      'resource-change',
       'state-change',
       'stun-end',
       'stun-start',

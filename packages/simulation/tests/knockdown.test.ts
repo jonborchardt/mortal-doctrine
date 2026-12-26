@@ -133,7 +133,13 @@ describe('transitions', () => {
   const launch = trace(at(), LAUNCH, 80);
 
   it('hit → down (`on: hit`, grounded): on the hit tick, with the pushback pending', () => {
-    expect(labels(sweep[7]!.events)).toEqual(['hit', 'stun-start down', 'combo', 'combo-end']);
+    expect(labels(sweep[7]!.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start down',
+      'combo',
+      'combo-end',
+    ]);
     expect(actionOf(sweep[7])).toEqual({
       kind: 'stun',
       stun: 'down',
@@ -144,7 +150,12 @@ describe('transitions', () => {
   });
 
   it('hit → falling (launched): `launchGrounded` with either `on` value', () => {
-    expect(labels(launch[6]!.events)).toEqual(['hit', 'stun-start falling', 'combo']);
+    expect(labels(launch[6]!.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start falling',
+      'combo',
+    ]);
     expect(actionOf(launch[6])).toEqual({
       kind: 'stun',
       stun: 'falling',
@@ -157,7 +168,12 @@ describe('transitions', () => {
       LAUNCH,
       7,
     );
-    expect(labels(onHit[6]!.events)).toEqual(['hit', 'stun-start falling', 'combo']);
+    expect(labels(onHit[6]!.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start falling',
+      'combo',
+    ]);
     // It lifts off on the first unfrozen tick (hitstop 5: tick 12).
     expect(launch[11]!.state.fighters[1].grounded).toBe(true);
     expect(launch[12]!.state.fighters[1]).toMatchObject({ grounded: false, y: 1800 });
@@ -172,14 +188,24 @@ describe('transitions', () => {
       7,
     );
     expect(ticks[6]!.state.fighters[1].grounded).toBe(false);
-    expect(labels(ticks[6]!.events)).toEqual(['hit', 'stun-start falling', 'combo']);
+    expect(labels(ticks[6]!.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start falling',
+      'combo',
+    ]);
     expect(actionOf(ticks[6])).toMatchObject({ stun: 'falling', down: 12 });
   });
 
   it('`on: landing` on a grounded, unlaunched defender → hitstun', () => {
     const data = launcherWith({ launchGrounded: undefined });
     const ticks = trace(at(86_000, 93_000, withData(data)), LAUNCH, 7);
-    expect(labels(ticks[6]!.events)).toEqual(['hit', 'stun-start hitstun', 'combo']);
+    expect(labels(ticks[6]!.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start hitstun',
+      'combo',
+    ]);
     expect(actionOf(ticks[6])).toMatchObject({ stun: 'hitstun', frames: 16 });
   });
 
@@ -221,7 +247,12 @@ describe('transitions', () => {
   it('re-hit of falling without a knockdown → air → landing', () => {
     // The light hits the falling defender on 44: air stun; it lands on 70 into landing recovery.
     const ticks = trace(at(), script({ 0: A6, 41: A1 }), 80);
-    expect(labels(ticks[44]!.events)).toEqual(['hit', 'stun-start air', 'combo']);
+    expect(labels(ticks[44]!.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start air',
+      'combo',
+    ]);
     expect(actionOf(ticks[44])).not.toHaveProperty('down');
     expect(labels(ticks[70]!.events)).toEqual(['land', 'stun-start landing']);
     expect(labels(ticks[77]!.events)).toEqual(['stun-end', 'combo-end']);

@@ -136,11 +136,22 @@ describe('who blocks in the air', () => {
     expect(types(slice(HEAVY, NEUTRAL), RIGHT)).toEqual(['block', 'stun-start air-blockstun']);
     // Off, absent or `false`: the hit of before.
     for (const data of [FIGHTER, { ...AIR_BLOCK, airBlock: false }]) {
-      expect(types(slice(HEAVY, NEUTRAL, data), RIGHT)).toEqual(['hit', 'stun-start air', 'combo']);
+      // `resource-change`: the defender's `gainOnBeingHit` (ticket 0635).
+      expect(types(slice(HEAVY, NEUTRAL, data), RIGHT)).toEqual([
+        'hit',
+        'resource-change',
+        'stun-start air',
+        'combo',
+      ]);
     }
     // The attacker's flag is not the defender's.
     const [a, b] = initialCombat([AIR_BLOCK, FIGHTER]);
-    expect(types([{ ...a, action: HEAVY }, b], RIGHT)).toEqual(['hit', 'stun-start air', 'combo']);
+    expect(types([{ ...a, action: HEAVY }, b], RIGHT)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start air',
+      'combo',
+    ]);
   });
 
   it('needs back without forward; down does not matter and neither does the level', () => {
@@ -162,6 +173,7 @@ describe('who blocks in the air', () => {
     expect(types(slice(HEAVY, stun('blockstun', 3)), RIGHT)).toContain('hit');
     expect(types(slice(HEAVY, inMove('jump-attack', 2)), RIGHT)).toEqual([
       'hit',
+      'resource-change',
       'move-end',
       'stun-start air',
       'combo',
@@ -178,6 +190,7 @@ describe('who blocks in the air', () => {
     const high: CombatFighter = { ...AIRBORNE, x: 48_000, y: 4900 };
     expect(types(slice(overhead, NEUTRAL), RIGHT, [P0, high])).toEqual([
       'hit',
+      'resource-change',
       'stun-start air',
       'combo',
     ]);
