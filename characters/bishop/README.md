@@ -146,7 +146,8 @@ he lands (`landing`), and their advantage varies with the height of the hit (`-`
 <!-- frame-data:end -->
 
 A 25-`meter` `turn-old` out of `outreach` leaves him +9 on hit (enough to link `pole-jab`, 7)
-and +2 on block. Every value is inside bishop.md's range (`tests/moves.test.ts` holds the ranges).
+and +2 on block. A 25-`meter` `turn-new` out of `chain-swing` leaves him +4 on hit (too little
+to link `open-hand`, 4: the switch out of Old is one-way) and -4 on block. Every value is inside bishop.md's range (`tests/moves.test.ts` holds the ranges).
 
 ## Evidence
 
@@ -162,8 +163,9 @@ content package may not depend on another one; the mannequin is the opponent in 
   costed Testament cancel is taken with 25, spends exactly 25, and is not taken with 24.
 - **Moves and routes** (`tests/moves.test.ts`): every move starts from each start state the
   design gives it; each of the 21 cancel edges is taken when its `on` holds and
-  `moveAvailability` names `on` (or `cost`, one `meter` short) when it is closed; the two links
-  (`turn-old` into `pole-jab`, `turn-new` into `open-hand`) continue the combo.
+  `moveAvailability` names `on` (or `cost`, one `meter` short) when it is closed; the one link
+  (`turn-old` into `pole-jab`) continues the combo, and `turn-new` out of a landed `chain-swing`
+  does not link into `open-hand`.
 - **Two playstyles** (`tests/playstyles.test.ts`, `apps/studio/tests/bishop-vs-mannequin.test.ts`):
   the Pulpit and Mission plans each play a full match (default rules) against each other, from
   each side, and against the mannequin. Each run logs the plan's move starts and the `meter` it
@@ -509,7 +511,7 @@ cannot block in the air there either. His controls are listed under the lab's bi
 - `tests/limbs.test.ts`: on every frame of every clip (the four Old neutral clips too) each part's pivot is on its parent's
   joint, the pole is in the left hand or the crook of the right arm, and the box is in the right
   hand or at the belt.
-- `tests/moves.test.ts`: every move starts; the cancel graph; the two links; the frame-data
+- `tests/moves.test.ts`: every move starts; the cancel graph; the one link; the frame-data
   table above and the design's ranges.
 - `tests/testament.test.ts`: the Testament and the three uses of `meter`.
 - `tests/playstyles.test.ts`: the two plans against each other.
