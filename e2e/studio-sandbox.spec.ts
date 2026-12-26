@@ -181,8 +181,8 @@ async function expectMove(
 
 /**
  * The on-screen bindings with two mannequins: the direction rows, one row per button with each
- * player's key and the mannequin's name for the button, and the pad; the moves the old table's
- * rows and paragraph named are rows of the move lists.
+ * player's key and the mannequin's name for the button, and the pad; and in each player's move
+ * list the mannequin's normals and specials with that player's keys and their stance.
  */
 async function expectSandboxBindings(page: Page) {
   const bindings = page.getByTestId('bindings');
@@ -208,7 +208,7 @@ async function expectSandboxBindings(page: Page) {
   );
   await expect(bindings).toContainText('Block: hold back (away from the opponent).');
   await expect(bindings).toContainText('the first pad drives player 2, the second pad player 1');
-  // What the old rows said in brackets, and the special's motion, for each player's keys.
+  // Each move's button, key and stance, and the specials' motion, for each player's keys.
   for (const [player, punch, kick, heavy] of [
     [1, 'U', 'I', 'O'],
     [2, '1', '2', '3'],
@@ -1579,6 +1579,15 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
   const lab = page.locator('section', { has: heading });
   for (const row of [header, list]) await expectFitsAcross(row, () => lab.boundingBox());
   await page.screenshot({ path: testInfo.outputPath('sandbox-375.png'), fullPage: true });
+
+  // The Bishop's move list, the longest, and the mannequin's fit the column too.
+  await button(page, 'P1 The Bishop').click();
+  await expect(page.getByTestId('sandbox-p1-moves')).toContainText('P1 moves: The Bishop');
+  await expect(readout(page, 'p1-move-outreach')).toHaveText(/\S/, { timeout: 30_000 });
+  for (const player of [1, 2]) {
+    await expectFitsAcross(page.getByTestId(`sandbox-p${player}-moves`), () => lab.boundingBox());
+  }
+  await page.screenshot({ path: testInfo.outputPath('sandbox-375-bishop.png'), fullPage: true });
 });
 
 // Ticket 0585 (M4.09): each player picks a loaded character package; the mannequin stays the

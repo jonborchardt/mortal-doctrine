@@ -26,7 +26,14 @@ import { LAB_ARENA_IDS, LAB_ARENAS, type LabArenaId } from '../arenas';
 import { createDummy, walkToCorner, type DummyBehaviour } from './dummy';
 import { DEFAULT_FIGHTERS, fightersLabel, playground, SANDBOX_FIGHTERS } from './fighters';
 import { BUTTONS, inputRuns, runText } from './inputs';
-import { buttonKeys, buttonNames, moveListRows, moveStatuses, PAD_BUTTONS } from './moves';
+import {
+  buttonKeys,
+  buttonNames,
+  moveListRows,
+  moveStatuses,
+  PAD_BUTTONS,
+  type Player,
+} from './moves';
 import { createReadouts, foldReadouts, readoutTexts } from './readouts';
 
 /** What drives player 2: its own keys and pad, or a dummy behaviour. */
@@ -41,7 +48,7 @@ const P2_SOURCES: readonly (readonly [P2Source, string])[] = [
   ['playback', 'Playback'],
 ];
 
-const PLAYERS = [0, 1] as const;
+const PLAYERS: readonly Player[] = [0, 1];
 /** The input runs shown per player, newest first. */
 const RUNS_SHOWN = 10;
 
@@ -60,9 +67,9 @@ interface Actions {
   /** Shows or hides the combat debug overlay (hitboxes, hurtboxes, pushboxes). */
   showBoxes(visible: boolean): void;
   /** Sets every resource of `player` to its max (`full`) or to 0 (`empty`). */
-  setResources(player: 0 | 1, level: 'full' | 'empty'): void;
+  setResources(player: Player, level: 'full' | 'empty'): void;
   /** Sets `player`'s resource `id` to `amount` (clamped to its `0..max`). */
-  setResource(player: 0 | 1, id: string, amount: number): void;
+  setResource(player: Player, id: string, amount: number): void;
 }
 
 /**
@@ -83,7 +90,7 @@ export function SandboxLab() {
   const resourceIds = session.combat.map((data) => data.resources?.map(({ id }) => id) ?? []);
   /** Each player's button names, keys and move list: they change only with the fighter choice. */
   const moveLists = useMemo(() => {
-    const list = (player: 0 | 1) => ({
+    const list = (player: Player) => ({
       name: characters[player].name,
       names: buttonNames(characters[player]),
       keys: buttonKeys(player),
@@ -291,8 +298,9 @@ export function SandboxLab() {
                 const run = runs[index];
                 write(`p${player + 1}-input-${index}`, run ? runText(run, names) : '');
               }
-              moveStatuses(state, player).forEach((text, index) =>
-                write(`p${player + 1}-move-${rows[index]?.id}`, text),
+              const statuses = moveStatuses(state, player);
+              rows.forEach(({ id }, index) =>
+                write(`p${player + 1}-move-${id}`, statuses[index] ?? ''),
               );
             }
           }
@@ -546,7 +554,7 @@ export function SandboxLab() {
       <div className="grid grid-cols-2 gap-4 text-sm text-neutral-400">
         {PLAYERS.map((player) => (
           <section key={player} aria-labelledby={`sandbox-p${player + 1}-inputs-title`}>
-            <h2 id={`sandbox-p${player + 1}-inputs-title`} className="font-semibold">
+            <h2 id={`sandbox-p${player + 1}-inputs-title`}>
               P{player + 1} inputs (newest first, frames held)
             </h2>
             <ol data-testid={`sandbox-p${player + 1}-inputs`} className="font-mono text-xs">
@@ -606,21 +614,23 @@ export function SandboxLab() {
           </tbody>
         </table>
         <p>
-          Each button row gives the key and the name that player&apos;s fighter has for the button;
-          the move lists below give each fighter&apos;s moves. Block: hold back (away from the
-          opponent). Pressing throw within the throw&apos;s tech window after being thrown breaks it
-          (a throw tech): both fighters are pushed apart. Player 2&apos;s attack buttons are the
-          top-row digits 1 to 6; the numpad drives walk, jump and crouch. Gamepads: the first pad
-          drives player 2, the second pad player 1. Sound plays after the first key or pointer
-          press.
+          A1 to A6 are the six attack buttons, in the order the move lists use them. Each button row
+          gives the key and the name that player&apos;s fighter has for the button; the move lists
+          below give each fighter&apos;s moves. Block: hold back (away from the opponent). Pressing
+          throw within the throw&apos;s tech window after being thrown breaks it (a throw tech):
+          both fighters are pushed apart. Player 2&apos;s attack buttons are the top-row digits 1 to
+          6; the numpad drives walk, jump and crouch. Gamepads: the first pad drives player 2, the
+          second pad player 1. Sound plays after the first key or pointer press.
         </p>
       </div>
-      <div className="grid gap-4 text-sm text-neutral-400 lg:grid-cols-2">
+      {/* One list per row at the lab's full width: from lg up only the Now column wraps, so a
+          reason fits on a line or two; below it every cell wraps, so the table fits the column. */}
+      <div className="space-y-4 text-sm text-neutral-400">
         {moveLists.map(({ name, rows }, player) => (
           <table
             key={player}
             data-testid={`sandbox-p${player + 1}-moves`}
-            className="h-fit text-left align-top font-mono text-xs [&_td]:pr-3 [&_th]:pr-3"
+            className="w-full text-left align-top font-mono text-xs max-lg:wrap-anywhere [&_td]:pr-3 lg:[&_td:not(:last-child)]:whitespace-nowrap [&_th]:pr-3 lg:[&_th]:whitespace-nowrap"
           >
             <caption className="text-left font-sans text-sm font-semibold">
               P{player + 1} moves: {name}
@@ -632,7 +642,9 @@ export function SandboxLab() {
                 <th scope="col">Keys</th>
                 <th scope="col">Stance</th>
                 <th scope="col">Needs</th>
-                <th scope="col">Now</th>
+                <th scope="col" className="lg:w-full">
+                  Now
+                </th>
               </tr>
             </thead>
             <tbody>

@@ -10,7 +10,7 @@ import type { SimulationState } from '@mortal-doctrine/simulation';
 import { conditionText, reasonText } from '../character/review';
 import { ARROWS, BUTTONS } from './inputs';
 
-type Player = 0 | 1;
+export type Player = 0 | 1;
 
 const perButton = (text: (button: Button) => string) =>
   Object.fromEntries(BUTTONS.map((button) => [button, text(button)])) as Record<Button, string>;
