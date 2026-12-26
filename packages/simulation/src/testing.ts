@@ -122,7 +122,6 @@ export {
   type FrameDataOptions,
 } from './testing-frame-data';
 export {
-  coreMoves,
   from,
   guardFrom,
   hold,

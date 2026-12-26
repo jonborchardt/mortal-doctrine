@@ -43,8 +43,8 @@ game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 | `view(state, player)`, `View`          | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                             |
 | `SPECIAL_INPUTS`                       | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                            |
 
-The `Policy` type and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
-`@mortal-doctrine/simulation/testing`'s; what each plan did is the match statistics of
+The `Policy` type is `@mortal-doctrine/simulation/testing`'s; how differently the two plans play
+is `profileDistance` of `@mortal-doctrine/analysis`; what each plan did is the match statistics of
 `@mortal-doctrine/analysis` (`checkMatch` of its `./testing` plays the match and checks their
 conservation invariants): move starts by id and how each started, the `meter` spent by use
 (`resources.meter.spent`: the guard cancels under `stun`, the advancing cancel under `cancel`,
@@ -192,8 +192,10 @@ test.
   it spent by use, the whirl it spent on follow-ups and its trances. Caravan enters a trance
   (three in the plan match, two against the mannequin), spends no whirl on a plain follow-up and
   spends `meter` on the guard cancel; Whirlwind never enters a trance, spends its whirl on
-  follow-ups and its `meter` on the advancing cancel and `grand-finale`; the moves that make up
-  80% of each plan's starts share fewer than half with the other's.
+  follow-ups and its `meter` on the advancing cancel and `grand-finale`; the plans' move-start
+  distance (`profileDistance` of `@mortal-doctrine/analysis`) is at least
+  `PLAYSTYLE_DISTANCE_THRESHOLD`, and each run logs the four component distances, the combined
+  number and the threshold.
 - **Counterplay** (`tests/counterplay.test.ts`): each of the eleven core options of dervish.md's
   Counterplay table loses to an answer the table names, in a scripted scenario. Where a row names
   a projectile, its other answer is used (the opponent is a second Dervish).
@@ -596,6 +598,6 @@ The game app's roster lists him since M4.15.
 - `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers: his crafted start
   states, start inputs and the measurer's parameters. The character-independent helpers
   (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
-  cancels, the frame-data measurer, the mirror helpers, `coreMoves`) are
+  cancels, the frame-data measurer, the mirror helpers) are
   `@mortal-doctrine/simulation/testing`'s. `tests/poses.ts` is the pose tests' (the loaded
   character, its clips by table key, the drawn span of a pose).
