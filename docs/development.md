@@ -625,6 +625,28 @@ frame's value read once a second, not an average; GPU time is not included; othe
 the machine were not controlled. One desktop's numbers say nothing about lower-end hardware. No
 CI job checks these numbers.
 
+### M4.13 Dervish (2026-12-25, Combat Sandbox)
+
+Ticket 0589, on its branch, with its final clips and effects. Same machine as the baseline:
+Intel Core i7-4930K, Windows 10 Pro 10.0.19045, Node v24.19.0, Playwright 1.65.1 Chromium,
+headed dev build of the Studio with vsync. The Combat Sandbox with both players the Dervish
+(`P1 The Dervish`, `P2 The Dervish`) on the placeholder arena: his animated clips and his own
+effects and cues.
+
+| Measurement                                                        | Result                        |
+| ------------------------------------------------------------------ | ----------------------------- |
+| Combat Sandbox, live play, both Dervishes walking in and attacking | 60 FPS in all ten samples     |
+| Frame CPU (`renderer.frameCpuMs`), ten samples about 1 s apart     | 1.1 to 1.7 ms, median 1.15 ms |
+
+Frame CPU is within the range of the M4.10 run (1.2 to 2.7 ms, median 1.6 ms) and of the M4.14
+placeholder-arena run (0.9 to 2.4 ms, median 1.35 ms), and every sample is under 11% of the
+16.7 ms frame budget. The samples came from a script that held both players' forward keys for
+4 s, then pressed lights, mediums, heavies, A4 (both built whirl to 3) and jumps for both four
+times a second (22 hits and 107 effects in the 10 s sampled). Caveats as in M3: each sample is
+one display frame's value read once a second, not an average; GPU time is not included; other
+processes on the machine were not controlled; one run only. One desktop's numbers say nothing
+about lower-end hardware. No CI job checks these numbers.
+
 ### Bench re-baseline (2026-12-23, ticket 0561)
 
 `pnpm bench` at `83df93b` (current `main` integrated into the ticket branch). Same machine as the

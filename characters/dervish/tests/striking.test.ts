@@ -53,7 +53,7 @@ const STRIKES_WITH: Record<string, readonly Part[] | null> = {
   'under-turn': [SHIN_LEFT],
   'trance-under-turn': [SHIN_LEFT],
   'enter-trance': null,
-  // Its first hits are the forearms; the heel is its last hit, with no pose of its own (M4.13).
+  // Its first hits are the forearm; the heel is its last hit (its own pose, on frame 22).
   'grand-finale': [FOREARM_LEFT],
 };
 const COSTUME = ['hat', 'torso', 'pelvis', 'skirt-left', 'skirt-right', 'head'];

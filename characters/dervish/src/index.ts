@@ -1,11 +1,12 @@
 // The Dervish, the Muslim fighter of M4 (docs/characters/dervish.md): his character definition.
 // The package owns its data: commands (`commands.ts`), combat data (`moves.ts`), rig (`rig.ts`)
-// and clips (`clips.ts`, a blocked-in first pass: M4.12). Move animation, effects and sounds
-// come with M4.13.
+// and clips (`clips.ts`: blocked in by M4.12, the moves animated by M4.13) and his own effects
+// and cues (`presentation.ts`, M4.13).
 import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
 import { CLIPS } from './clips';
 import { COMMANDS } from './commands';
 import { COMBAT } from './moves';
+import { PRESENTATION } from './presentation';
 import { RIG } from './rig';
 
 /**
@@ -35,5 +36,5 @@ export const DERVISH = {
       },
     },
   },
-  presentation: { rig: RIG, clips: CLIPS },
+  presentation: { rig: RIG, clips: CLIPS, ...PRESENTATION },
 } satisfies FullCharacterDefinitionData;
