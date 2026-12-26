@@ -24,6 +24,9 @@ const FINDINGS: readonly string[] = [
   'Pulpit in Whirlwind v Pulpit: pole-jab 120/153 starts (#679)',
   'Caravan in Mission v Caravan: streamer-lash 148/166 starts (#679)',
   'Caravan in Caravan v Mission: streamer-lash 148/166 starts (#679)',
+  // Since Mission's chain-swing > turn-new opens on frame 28 (#695).
+  'Whirlwind in Mission v Whirlwind: reel 39/73 starts (#679)',
+  'Whirlwind in Whirlwind v Mission: reel 39/73 starts (#679)',
 ];
 
 /** The share of a plan's move starts at or above which one move dominates its usage. */
