@@ -3,6 +3,7 @@ export {
   commandDefinitionSchema,
   commandListSchema,
   directionSchema,
+  handPacedWindow,
   parseCommandList,
   requiredHistory,
   type Button,
