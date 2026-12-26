@@ -495,16 +495,6 @@ for (const { id, keys, startup, box } of MOVES) {
   });
 }
 
-const HUD_READOUTS = [
-  'hud-p1-health',
-  'hud-p2-health',
-  'hud-p1-trail',
-  'hud-p2-trail',
-  'hud-p1-combo-hits',
-  'hud-p1-combo-damage',
-  'hud-p2-combo-hits',
-  'hud-p2-combo-damage',
-];
 // The HUD after the chain's special. Player one took nothing and has the only combo.
 const HUD_AFTER_CHAIN: Record<string, string> = {
   'hud-p1-health': '1.000',
@@ -567,7 +557,7 @@ test('the HUD shows the chain on player two: health, trail and combo', async ({
   await openLab(page);
   const evidence = (name: string) =>
     page.screenshot({ path: testInfo.outputPath(name), fullPage: true });
-  for (const key of HUD_READOUTS) {
+  for (const key of Object.keys(HUD_AFTER_CHAIN)) {
     await expect(readout(page, key), key).toHaveText(key.includes('combo') ? '-' : '1.000');
   }
   await evidence('hud-full-health.png');
@@ -590,8 +580,8 @@ test('the HUD shows the chain on player two: health, trail and combo', async ({
 
   // The special hits on tick 24.
   await stepChain(page, start, 12, 25);
-  for (const key of HUD_READOUTS) {
-    await expect(readout(page, key), key).toHaveText(HUD_AFTER_CHAIN[key]!);
+  for (const [key, text] of Object.entries(HUD_AFTER_CHAIN)) {
+    await expect(readout(page, key), key).toHaveText(text);
   }
 });
 
@@ -608,7 +598,8 @@ test('the HUD shows the same chain in the replay of its recording', async ({ pag
   await expect(readout(page, 'mode')).toHaveText('live');
   await expect(readout(page, 'recorded-frame')).toHaveText(String(start + 25));
   const recorded: Record<string, string> = {};
-  for (const key of HUD_READOUTS) recorded[key] = (await readout(page, key).textContent()) ?? '';
+  for (const key of Object.keys(HUD_AFTER_CHAIN))
+    recorded[key] = (await readout(page, key).textContent()) ?? '';
   expect(recorded).toEqual(HUD_AFTER_CHAIN);
 
   // The replay starts from frame 0 (the HUD starts over) and runs in display-sized batches, not
@@ -616,7 +607,9 @@ test('the HUD shows the same chain in the replay of its recording', async ({ pag
   await button(page, 'Play replay').click();
   await expect(readout(page, 'played-frame')).toHaveText(String(start + 25), { timeout: 30_000 });
   await expect(readout(page, 'frame')).toHaveText(String(start + 25));
-  for (const key of HUD_READOUTS) await expect(readout(page, key), key).toHaveText(recorded[key]!);
+  for (const [key, text] of Object.entries(recorded)) {
+    await expect(readout(page, key), key).toHaveText(text);
+  }
 });
 
 test('a hit and a block each show their own spark and play their own cue', async ({
