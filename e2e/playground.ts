@@ -14,36 +14,6 @@ export const restingPushboxes = (not: boolean) =>
     { x: 768, y: 378 },
   ].map((point) => ({ point, colour: PUSHBOX, not }));
 
-/** The on-screen bindings: both players' keys and the pad buttons, by move name. */
-export async function expectBindings(page: Page) {
-  const bindings = page.getByTestId('bindings');
-  await expect(bindings).toBeVisible();
-  // Per row: player 1's keys, player 2's keys, the pad.
-  const rows: [RegExp, string[]][] = [
-    [/^Walk/, ['A / D or ← →', 'Numpad 4 / 6', 'D-pad or left stick']],
-    [/^Jump/, ['W or ↑', 'Numpad 8', 'Up']],
-    [/^Crouch/, ['S or ↓', 'Numpad 5', 'Down']],
-    [/^Light \(low when crouching\)/, ['U', '1', 'X']],
-    [/^Overhead \(jump attack in the air\)/, ['I', '2', 'Y']],
-    [/^Heavy \(sweep when crouching\)/, ['O', '3', 'RB']],
-    [/^Lunge/, ['J', '4', 'A']],
-    [/^Launcher/, ['L', '6', 'RT']],
-  ];
-  for (const [name, cells] of rows) {
-    await expect(bindings.getByRole('row', { name }).getByRole('cell'), String(name)).toHaveText(
-      cells,
-    );
-  }
-  await expect(bindings.getByRole('row', { name: /^Action/ }).getByRole('columnheader')).toHaveText(
-    ['Action', 'Player 1', 'Player 2', 'Gamepad'],
-  );
-  await expect(bindings).toContainText(
-    'Special: down, down-forward, forward, then the overhead button.',
-  );
-  await expect(bindings).toContainText('Block: hold back (away from the opponent).');
-  await expect(bindings).toContainText('the first pad drives player 2, the second pad player 1');
-}
-
 interface Scrollable {
   readonly scrollY: number;
   readonly innerHeight: number;
