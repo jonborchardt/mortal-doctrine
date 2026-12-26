@@ -18,6 +18,7 @@ import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { InitialStateOptions, SimulationState } from '@mortal-doctrine/simulation';
 import { MATCH_ARENA, SHORT_MATCH_RULES, type Policy } from '@mortal-doctrine/simulation/testing';
+import type { Perception } from '../src/index';
 
 const { LEFT, RIGHT, DOWN, A1, A2, A3, A4, A5, A6 } = InputBit;
 
@@ -63,10 +64,15 @@ const facing = (state: SimulationState, player: 0 | 1, frame: InputFrame) =>
 /**
  * A fixture plan: its rotation of attacks (the fireball, the super, the special, a throw...)
  * when it attacks, and its guard (with the guard cancel and the burst) when it does not. It
- * attacks in the rounds `attacks` returns true for.
+ * attacks in the rounds `attacks` returns true for. With a `perception` it techs a throw when it
+ * sees the opponent in it (with none: on the first tick it is thrown) and each answer of its
+ * rotation or its neutral guard may be dropped.
  */
-function plan(attacks: (round: number) => boolean, rotation: readonly (readonly InputFrame[])[]) {
-  return (): Policy => {
+export function plan(
+  attacks: (round: number) => boolean,
+  rotation: readonly (readonly InputFrame[])[],
+) {
+  return (perception?: Perception): Policy => {
     let queue: InputFrame[] = [];
     let count = 0;
     return (state, player) => {
@@ -75,9 +81,10 @@ function plan(attacks: (round: number) => boolean, rotation: readonly (readonly 
         return 0;
       }
       const { action, resources } = state.combat[player];
+      const seen = perception?.opponent(state, player).combat ?? state.combat[player === 0 ? 1 : 0];
       if (queue.length === 0) {
         if (action.kind === 'stun') {
-          if (action.stun === 'thrown') queue = [A5];
+          if (action.stun === 'thrown') queue = [seen.action.kind === 'throw' ? A5 : LEFT];
           else if (action.stun === 'blockstun' && (resources?.meter ?? 0) >= 25) queue = [A3 | A4];
           else if (action.stun === 'hitstun' && (resources?.focus ?? 0) >= 1) queue = [A4 | A6];
           else queue = [LEFT];
@@ -85,6 +92,7 @@ function plan(attacks: (round: number) => boolean, rotation: readonly (readonly 
           queue = attacks(state.match?.round ?? 1)
             ? [...(rotation[count++ % rotation.length] ?? [0])]
             : [LEFT, LEFT, LEFT];
+          if (perception?.drops()) queue = queue.map(() => 0);
         } else {
           queue = [0];
         }

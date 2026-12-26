@@ -17,11 +17,11 @@
   "dependencies": {
     "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/replay": "workspace:*",
+    "@mortal-doctrine/sim-core": "workspace:*",
     "@mortal-doctrine/simulation": "workspace:*"
   },
   "devDependencies": {
     "@mortal-doctrine/movement": "workspace:*",
-    "@mortal-doctrine/sim-core": "workspace:*",
     "vitest": "^5.1.2"
   }
 }
