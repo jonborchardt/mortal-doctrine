@@ -426,13 +426,14 @@ cues (on the audio package's `TONES`) and what each event of his maps to. Everyt
 the match's core defaults (a block, a command: the command flash and tone of every press, a
 special's included). `alternate` is player
 2's colours in a mirror match: the mitre, cope, robe and upper sleeves multiplied by `0xb0bce0`,
-cream to a darker blue-grey (`tests/alternate.test.ts`).
+cream to a darker blue-grey (`tests/alternate.test.ts`, which also measures his lilac and gold
+effect colours against the placeholder arena's purple and green blocks and its sky, ticket 0660).
 
 | Event                                            | Effect                                              | Cue                                   |
 | ------------------------------------------------ | --------------------------------------------------- | ------------------------------------- |
 | Any hit of his (`events.hit`), his normals' hits | `bishop/hit-glint`: a gold glint                    | `bishop/hit`: a thump or a clack      |
-| `turn-old` start                                 | `bishop/turn-old`: a lilac flash at chest           | `bishop/turn-old`: a low boom         |
-| `turn-new` start                                 | `bishop/turn-new`: a cream flash at chest           | `bishop/turn-new`: a bell             |
+| `turn-old` start                                 | `bishop/turn-old`: a lilac flash at chest           | `bishop/turn-old`: a short low tone   |
+| `turn-new` start                                 | `bishop/turn-new`: a cream flash at chest           | `bishop/turn-new`: a short high tone  |
 | `outreach` start                                 | `bishop/outreach-surge`: a big cream burst at skirt | `bishop/surge`: a rising tone         |
 | `outreach` hit                                   | `bishop/heavy-thud`: a big cream burst              | `bishop/thud`: a low thud             |
 | `collection` start                               | `bishop/collection-call`: a big gold flash at chest | `bishop/call`: a rising tone (voice)  |
@@ -449,7 +450,9 @@ glint (a sprite's size, a burst's reach both ways: 110 to 150 against 46), bigge
 shorter-lived than anything a normal shows (the command flash, 40 and 400 ms; the glint), and
 its cues use none of a normal's tones: no command tone (every press plays one), no thump and no
 clack. They share the five left (`jump-voice`, `land-thud`, `wall-sting`, `round-bell`,
-`ko-boom`) among themselves and with the switches. His normals map nothing: they start with
+`ko-boom`) among themselves. The two switches (ticket 0660) have tones of their own,
+`switch-low` and `switch-high`, which nothing else plays, and flashes that end with the switch
+(250 ms, the switch's 15 frames; 76 across). His normals map nothing: they start with
 the command flash and tone alone and hit with his glint. Changed by the ticket: `finger-wag`
 lost its start (the cream `wag-flash` at the raised hand and the `tut`, both removed; the raised
 hand is still its tell) and `box-drop` no longer shares `outreach`'s heavy thud (it hits with
@@ -499,7 +502,9 @@ cannot block in the air there either. His controls are listed under the lab's bi
   of a normal's ids or tones, and shares no mark with another move; no normal starts with one;
   every start effect is twice his hit glint, lives at least 400 ms and outsizes and outlives
   every normal's effect; every special holds a pose at least 6 frames, longer than any grounded
-  normal; and its largest key pose outsizes the moves on its button, in both Testaments.
+  normal; and its largest key pose outsizes the moves on its button, in both Testaments. And
+  (ticket 0660) the two switches: each flash lasts no longer than its move, both the same size,
+  and each cue is one short tone on `sfx` that no other cue of his and no press plays.
 - `tests/effects.test.ts`: a headless Bishop-against-Bishop run through `matchEffects`,
   `toneAudio` (fake audio context) and `createPresenter`: his `turn-old` start, purse spawn,
   purse hit, a `pole-jab` hit, his `turn-new` start and the start and hit of `outreach` each

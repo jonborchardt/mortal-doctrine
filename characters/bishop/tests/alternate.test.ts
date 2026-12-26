@@ -1,7 +1,7 @@
 // The Bishop's alternate colours (ticket 0670): the scheme player 2 is drawn in when both players
 // use this character. Measured on one reference part: its base colour multiplied by its tint (what
 // the renderer draws) differs from the base in lightness, and stays clear of the renderer's
-// clear colour.
+// clear colour. And (ticket 0660) his lilac and gold effect colours against the placeholder arena.
 import { loadCharacter } from '@mortal-doctrine/match-view';
 import { describe, expect, it } from 'vitest';
 import { BISHOP } from '../src/index';
@@ -48,5 +48,43 @@ describe("Bishop's alternate colours", () => {
     const drawn = multiplied(BASE, rgb(alternate[REFERENCE] ?? 0xffffff));
     expect(contrast(drawn, BASE)).toBeGreaterThanOrEqual(1.5);
     expect(contrast(drawn, CLEAR)).toBeGreaterThanOrEqual(1.5);
+  });
+});
+
+// Ticket 0660: the colours of his flashes against the placeholder arena's blocks and its sky.
+describe("Bishop's effect colours on the placeholder arena", () => {
+  const { effects } = loadCharacter(BISHOP).presentation;
+  const colourOf = (id: string) => rgb(effects.find((effect) => effect.id === id)!.colour);
+  const PURPLE = rgb(0x6e50a0);
+  const GREEN = rgb(0x3c966e);
+
+  it('draws the Old Testament flash in a lilac 3:1 clear of the purple block and the sky', () => {
+    const lilac = colourOf('bishop/turn-old');
+    expect(contrast(lilac, PURPLE)).toBeGreaterThanOrEqual(3);
+    expect(contrast(lilac, CLEAR)).toBeGreaterThanOrEqual(3);
+    expect(contrast(lilac, GREEN)).toBeGreaterThanOrEqual(1.1);
+    const [red, green, blue] = lilac;
+    expect(Math.min(red, blue)).toBeGreaterThan(green);
+  });
+
+  it('draws his gold 2.75:1 clear of the green block, 3:1 of the purple block and the sky', () => {
+    const gold = colourOf('bishop/hit-glint');
+    expect(contrast(gold, GREEN)).toBeGreaterThanOrEqual(2.75);
+    expect(contrast(gold, PURPLE)).toBeGreaterThanOrEqual(3);
+    expect(contrast(gold, CLEAR)).toBeGreaterThanOrEqual(3);
+    const [red, green, blue] = gold;
+    expect(red).toBeGreaterThanOrEqual(green);
+    expect(green).toBeGreaterThan(blue);
+    // Clearly yellower than the cream of his collar (blue 0xe0).
+    expect(blue).toBeLessThanOrEqual(0x90);
+    for (const id of [
+      'collection-call',
+      'purse-toss',
+      'coin-burst',
+      'appeal-flash',
+      'appeal-burst',
+    ]) {
+      expect(colourOf(`bishop/${id}`), id).toEqual(gold);
+    }
   });
 });

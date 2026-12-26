@@ -92,6 +92,9 @@ export const TONES: Readonly<Record<string, { frequency: number; durationMs: num
   'block-clack': { frequency: 880, durationMs: 70 },
   'ko-boom': { frequency: 80, durationMs: 600 },
   'round-bell': { frequency: 990, durationMs: 350 },
+  // A short pair for a fighter's mode switch: one direction low, the other high.
+  'switch-low': { frequency: 185, durationMs: 150 },
+  'switch-high': { frequency: 740, durationMs: 150 },
 };
 
 /** Every bus, a multi-variation cue, and one cue per movement event type, on `TONES`. */

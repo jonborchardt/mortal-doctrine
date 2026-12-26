@@ -168,7 +168,8 @@ designs (#643) follow it. **(implemented: the Bishop, the Dervish and the manneq
   `variations`; a **normal's effects** are `core/command-flash` and its hit effect (its own, else
   `events.hit`). No tone of a cue a special maps (`move-start`, `hit`, `projectile-spawn`) may be
   a normal's tone. With the synthesized `TONES` of today that leaves five tones to the specials
-  (`jump-voice`, `land-thud`, `wall-sting`, `round-bell`, `ko-boom`).
+  (`jump-voice`, `land-thud`, `wall-sting`, `round-bell`, `ko-boom`); `switch-low` and
+  `switch-high` are a mechanic move's (the Bishop's two Testament switches).
 - **Sharing allowed.** A trance move may share effects, cues and tones with its plain move;
   `over-turn` and `under-turn` share the whirl spend mark; specials share tones with each other
   and with mechanic moves. The other core cues (a block, a landing, a jump, a KO) play for every

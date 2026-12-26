@@ -4,7 +4,7 @@
 // every other move is a normal; the command tones and flash every press plays come from the core
 // cue and effect mapping of the `command` event.
 import { sample, type Clip } from '@mortal-doctrine/animation';
-import { CORE_CUES } from '@mortal-doctrine/audio';
+import { CORE_CUES, TONES } from '@mortal-doctrine/audio';
 import { CORE_EFFECTS, CORE_MAPPING } from '@mortal-doctrine/effects';
 import { describe, expect, it } from 'vitest';
 import { drawnSpan, LOADED, longestRun } from './poses';
@@ -247,4 +247,43 @@ describe('the Bishop: specials and normals', () => {
       }
     },
   );
+});
+
+// Ticket 0660: the two Testament switches (mechanic moves, outside the rule above).
+describe('the Bishop: the Testament switches', () => {
+  const SWITCHES = ['turn-old', 'turn-new'].map((id) => {
+    const move = MOVES.find((candidate) => candidate.id === id)!;
+    const start = targetsOf(move)['move-start'];
+    return { move, effect: effectOf(start?.effect)!, cue: cueOf(start?.cue)! };
+  });
+  const [OLD, NEW] = SWITCHES as [(typeof SWITCHES)[number], (typeof SWITCHES)[number]];
+
+  it('flashes no longer than the switch lasts, the same small size for both', () => {
+    for (const { move, effect } of SWITCHES) {
+      const switchMs = ((move.startup + move.active + move.recovery) * 1000) / 60;
+      expect(effect.lifetimeMs, move.id).toBe(250);
+      expect(effect.lifetimeMs, move.id).toBeLessThanOrEqual(switchMs);
+      expect(extent(effect.id), move.id).toBeGreaterThanOrEqual(70);
+      expect(extent(effect.id), move.id).toBeLessThanOrEqual(80);
+    }
+    expect(extent(OLD.effect.id)).toBe(extent(NEW.effect.id));
+  });
+
+  it('plays one short tone of its own on each, the lower for turn-old, on sfx', () => {
+    const taken = [
+      'ko-boom',
+      'round-bell',
+      ...COMMAND_TONES,
+      ...CUES.filter((cue) => cue !== OLD.cue && cue !== NEW.cue).flatMap((cue) => cue.variations),
+    ];
+    for (const { move, cue } of SWITCHES) {
+      expect(cue.bus, move.id).toBe('sfx');
+      expect(cue.variations, move.id).toHaveLength(1);
+      expect(taken, move.id).not.toContain(cue.variations[0]);
+      expect(TONES[cue.variations[0]!]!.durationMs, move.id).toBeLessThanOrEqual(200);
+    }
+    expect(TONES[OLD.cue.variations[0]!]!.frequency).toBeLessThan(
+      TONES[NEW.cue.variations[0]!]!.frequency,
+    );
+  });
 });
