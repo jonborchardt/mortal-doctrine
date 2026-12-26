@@ -258,7 +258,7 @@ export function createMatchStats(
   // Per player and counter: the value held (the round reset returns its `start`, with no event).
   const counterValue: [Record<string, number>, Record<string, number>] = [{}, {}];
 
-  const resetModes = () => {
+  const resetState = () => {
     for (const player of [0, 1] as const) {
       for (const entry of data[player].state ?? []) {
         if (entry.kind === 'counter') counterValue[player][entry.id] = entry.start;
@@ -269,7 +269,7 @@ export function createMatchStats(
       }
     }
   };
-  resetModes();
+  resetState();
 
   const judge = (player: Player, instance: Instance) => {
     if (!instance.ended || instance.projectiles.size > 0) return;
@@ -315,7 +315,7 @@ export function createMatchStats(
           shots[player].clear();
           starter[player] = null;
         }
-        resetModes();
+        resetState();
         fight = null;
         health = [data[0].maxHealth, data[1].maxHealth];
         dealt = [0, 0];

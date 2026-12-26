@@ -5,10 +5,11 @@ import { createMatchStats, type MatchStats } from './stats';
 
 /**
  * The move-start distance from which two plans count as meaningfully different playstyles.
- * 0.7: the smallest move-start distance measured between the two scripted plans of a roster
- * fighter is 0.7657 (README, "Measured distances"), rounded down to one decimal, so the plans
- * that were designed as two playstyles pass and the bar is not above what they show. A heuristic
- * for a person to read, not a verdict.
+ * 0.7: the smallest move-start distance in the README's table ("Measured distances") of the
+ * roster fighters' scripted plans is 0.7657 (Pulpit and Mission, each against the mannequin; the
+ * same pair in one match measures 0.8473), rounded down to one decimal, so the plans that were
+ * designed as two playstyles pass and the bar is not above what they show. A heuristic for a
+ * person to read, not a verdict.
  */
 export const PLAYSTYLE_DISTANCE_THRESHOLD = 0.7;
 

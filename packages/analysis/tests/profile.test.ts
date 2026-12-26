@@ -186,12 +186,18 @@ describe('profileDiversity', () => {
   });
 });
 
-/** The fixture match of the two policies, recorded as a replay. */
+/** `checkMatch`'s default tick cap: a match that never ends stops the loop instead of hanging. */
+const MAX_TICKS = 40_000;
+
+/**
+ * The fixture match of the two policies, recorded as a replay. Its own loop, not `checkMatch`:
+ * the recorder has to provide the inputs.
+ */
 function record(policies: readonly [Policy, Policy]): Replay {
   let state = createInitialState(MATCH);
   const recorder = createReplayRecorder({ options: MATCH, getState: () => state });
   const inputs = recorder.provider(() => [policies[0](state, 0), policies[1](state, 1)]);
-  while (state.match?.phase !== 'match-end' && state.frame < 40_000) {
+  while (state.match?.phase !== 'match-end' && state.frame < MAX_TICKS) {
     state = step(state, inputs(state.frame)).state;
   }
   return recorder.finish();
