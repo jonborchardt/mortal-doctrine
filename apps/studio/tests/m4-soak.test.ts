@@ -49,9 +49,10 @@ const PLANS: Readonly<Record<FighterId, readonly (readonly [string, () => Policy
  */
 const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
   // No Bishop plan or noise presses up + A3 (#695, #702). Under the fighters' damage scaling and
-  // juggle limit (#697) the noise also misses the Bishop's air A2 and both back throws (#680).
-  bishop: ['air-stomp', 'air-kick', 'back-throw'],
-  dervish: ['back-throw'],
+  // juggle limit (#697), and since a hit reel's follow-up is a reset (#696), the noise also misses
+  // the Bishop's back + A5 and the Dervish's A1 in the air, which no plan presses (#680).
+  bishop: ['air-stomp', 'back-throw'],
+  dervish: ['air-knee'],
 };
 
 // Every match is simulated four times (live, restored, recorded and played back), which takes
