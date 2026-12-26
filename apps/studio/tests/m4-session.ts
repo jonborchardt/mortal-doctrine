@@ -5,7 +5,7 @@
 import type { PlayerStats } from '@mortal-doctrine/analysis';
 import { CHURCH } from '@mortal-doctrine/arena-church';
 import { BISHOP } from '@mortal-doctrine/character-bishop';
-import { createMission } from '@mortal-doctrine/character-bishop/testing';
+import { createMission, createPulpit } from '@mortal-doctrine/character-bishop/testing';
 import { DERVISH } from '@mortal-doctrine/character-dervish';
 import { createCaravan, createWhirlwind } from '@mortal-doctrine/character-dervish/testing';
 import { loadCharacter, SEED, sessionOptions } from '@mortal-doctrine/match-view';
@@ -158,7 +158,8 @@ export function replayed(
 
 /**
  * The three scripted matches of the M4.16 acceptance, each over exactly three rounds. Bishop v
- * Dervish: Mission against Whirlwind as they play (player 1, player 0, player 1 win by KO).
+ * Dervish: Whirlwind against Mission, Pulpit in round 2, then Mission (player 1, player 0,
+ * player 1 win by KO; under the fighters' damage scaling Mission alone loses 2-0).
  * Bishop v Bishop: Mission against a fighter who does nothing, then the other way round, then
  * Mission against Mission: the match is mirror-symmetric in round 3, which ends in a double KO
  * (a draw). Dervish v Dervish: Whirlwind against nothing, then nothing against Caravan, then one
@@ -168,7 +169,10 @@ export const MATCHES = [
   {
     name: 'Bishop v Dervish',
     fighters: ['bishop', 'dervish'],
-    policies: (): [Policy, Policy] => [createMission(), createWhirlwind()],
+    policies: (): [Policy, Policy] => [
+      byRound(createMission(), createPulpit(), createMission()),
+      createWhirlwind(),
+    ],
     rounds: [
       { round: 1, end: 'ko', winner: 1 },
       { round: 2, end: 'ko', winner: 0 },
