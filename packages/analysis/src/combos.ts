@@ -956,12 +956,7 @@ function situationResult(ctx: Context, situation: Situation): SituationResult {
   }
   const after = found.attempt.line.states[found.attempt.line.states.length - 1]!;
   const routes = ranked.slice(0, ctx.top).map((entry) => materialize(ctx, kind, setup, run, entry));
-  const meterless = run.meterless
-    ? (routes.find(
-        (route) =>
-          route.moves.join(' ') === run.meterless!.node.moves.join(' ') && route.meterSpent === 0,
-      ) ?? materialize(ctx, kind, setup, run, run.meterless))
-    : null;
+  const meterless = run.meterless ? materialize(ctx, kind, setup, run, run.meterless) : null;
   return {
     situation,
     unbuilt: null,
