@@ -7,12 +7,7 @@ import {
   sampleColours,
   type Rgb,
 } from './canvas';
-import {
-  expectArrowKeysDoNotScroll,
-  expectBindings,
-  expectFitsAcross,
-  restingPushboxes,
-} from './playground';
+import { expectArrowKeysDoNotScroll, expectFitsAcross, restingPushboxes } from './playground';
 
 const SANDBOX = '/labs/sandbox';
 // Both fighters standing at their start positions at full health. The lab starts running, so
@@ -163,6 +158,83 @@ function collectErrors(page: Page) {
     if (message.type() === 'error') errors.push(message.text());
   });
   return errors;
+}
+
+/** The Controls table's cells for button `id` (`A1`..`A6`): player 1, player 2, the pad. */
+const buttonCells = (page: Page, id: string) =>
+  page
+    .getByTestId('bindings')
+    .getByRole('row', { name: new RegExp(`^${id} `) })
+    .getByRole('cell');
+
+/** `player`'s move list row for `move`. */
+const moveRow = (page: Page, player: 1 | 2, move: string) =>
+  page.getByTestId(`sandbox-p${player}-moves`).getByRole('row', { name: new RegExp(`^${move} `) });
+
+/**
+ * `player`'s move list row for `move` shows `input` (the motion, then the button), `keys` and
+ * `stance`, and `needs` when given; its live status is not checked here.
+ */
+async function expectMove(
+  page: Page,
+  player: 1 | 2,
+  move: string,
+  [input, keys, stance]: readonly [string, string, string],
+  needs: string | RegExp = /.*/,
+) {
+  await expect(moveRow(page, player, move).getByRole('cell'), move).toHaveText([
+    input,
+    keys,
+    stance,
+    needs,
+    /.*/,
+  ]);
+}
+
+/**
+ * The on-screen bindings with two mannequins: the direction rows, one row per button with each
+ * player's key and the mannequin's name for the button, and the pad; and in each player's move
+ * list the mannequin's normals and specials with that player's keys and their stance.
+ */
+async function expectSandboxBindings(page: Page) {
+  const bindings = page.getByTestId('bindings');
+  await expect(bindings).toBeVisible();
+  const rows: [RegExp, string[]][] = [
+    [/^Walk/, ['A / D or ← →', 'Numpad 4 / 6', 'D-pad or left stick']],
+    [/^Jump/, ['W or ↑', 'Numpad 8', 'Up']],
+    [/^Crouch/, ['S or ↓', 'Numpad 5', 'Down']],
+    [/^A1 /, ['U punch', '1 punch', 'X']],
+    [/^A2 /, ['I kick', '2 kick', 'Y']],
+    [/^A3 /, ['O heavy', '3 heavy', 'RB']],
+    [/^A4 /, ['J lunge', '4 lunge', 'A']],
+    [/^A5 /, ['K throw', '5 throw', 'B']],
+    [/^A6 /, ['L launcher', '6 launcher', 'RT']],
+  ];
+  for (const [name, cells] of rows) {
+    await expect(bindings.getByRole('row', { name }).getByRole('cell'), String(name)).toHaveText(
+      cells,
+    );
+  }
+  await expect(bindings.getByRole('row', { name: /^Action/ }).getByRole('columnheader')).toHaveText(
+    ['Action', 'Player 1', 'Player 2', 'Gamepad'],
+  );
+  await expect(bindings).toContainText('Block: hold back (away from the opponent).');
+  await expect(bindings).toContainText('the first pad drives player 2, the second pad player 1');
+  // Each move's button, key and stance, and the specials' motion, for each player's keys.
+  for (const [player, punch, kick, heavy] of [
+    [1, 'U', 'I', 'O'],
+    [2, '1', '2', '3'],
+  ] as const) {
+    await expectMove(page, player, 'light', ['punch', punch, 'standing']);
+    await expectMove(page, player, 'low', ['punch', punch, 'crouching']);
+    await expectMove(page, player, 'overhead', ['kick', kick, 'standing']);
+    await expectMove(page, player, 'jump-attack', ['kick', kick, 'airborne']);
+    await expectMove(page, player, 'heavy', ['heavy', heavy, 'standing']);
+    await expectMove(page, player, 'sweep', ['heavy', heavy, 'crouching']);
+    await expectMove(page, player, 'special', ['↓ ↘ → kick', kick, 'standing']);
+    await expectMove(page, player, 'super', ['↓ ↘ → punch', punch, 'standing'], '50 meter');
+    await expectMove(page, player, 'fireball', ['↓ ↘ → heavy', heavy, 'standing']);
+  }
 }
 
 const labsNav = (page: Page) => page.getByRole('navigation', { name: 'Labs' });
@@ -435,12 +507,8 @@ test('the lunge carries player one forward with its boxes, in open space and int
   const errors = collectErrors(page);
   const canvas = arenaCanvas(page);
   await openPaused(page);
-  await expect(
-    page
-      .getByTestId('bindings')
-      .getByRole('row', { name: /^Lunge/ })
-      .getByRole('cell'),
-  ).toHaveText(['J', '4', 'A']);
+  await expect(buttonCells(page, 'A4')).toHaveText(['J lunge', '4 lunge', 'A']);
+  await expectMove(page, 1, 'lunge', ['lunge', 'J', 'standing']);
   const toggle = button(page, 'Combat boxes');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -1148,17 +1216,7 @@ test('shows the bindings, and the first gamepad drives player two', async ({ pag
     host.navigator.getGamepads = () => host.__pads;
   });
   await openPaused(page);
-  // The sandbox still describes the mannequin's moves.
-  await expectBindings(page, [
-    [/^Light \(low when crouching\)/, ['U', '1', 'X']],
-    [/^Overhead \(jump attack in the air\)/, ['I', '2', 'Y']],
-    [/^Heavy \(sweep when crouching\)/, ['O', '3', 'RB']],
-    [/^Lunge/, ['J', '4', 'A']],
-    [/^Launcher/, ['L', '6', 'RT']],
-  ]);
-  await expect(page.getByTestId('bindings')).toContainText(
-    'Special: down, down-forward, forward, then the overhead button.',
-  );
+  await expectSandboxBindings(page);
 
   // Pad 0, d-pad left (button 14): player two walks left, player one stays.
   const LEFT = 14;
@@ -1198,12 +1256,8 @@ test('a sweep knocks player two down; it wakes up and the advantage shows', asyn
   const errors = collectErrors(page);
   const canvas = arenaCanvas(page);
   await openPausedWithBoxes(page);
-  await expect(
-    page
-      .getByTestId('bindings')
-      .getByRole('row', { name: /^Launcher/ })
-      .getByRole('cell'),
-  ).toHaveText(['L', '6', 'RT']);
+  await expect(buttonCells(page, 'A6')).toHaveText(['L launcher', '6 launcher', 'RT']);
+  await expectMove(page, 1, 'launcher', ['launcher', 'L', 'standing']);
   await button(page, 'Reset right corner').click();
   await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000', advantage: '-' });
 
@@ -1282,12 +1336,12 @@ test('a throw beats the block dummy and puts it down, a back throw behind; out o
   const canvas = arenaCanvas(page);
   await openPausedWithBoxes(page);
   const bindings = page.getByTestId('bindings');
-  await expect(
-    bindings
-      .getByRole('row', { name: /^Throw \(back throw when holding back\)/ })
-      .getByRole('cell'),
-  ).toHaveText(['K', '5', 'B']);
-  await expect(bindings.getByRole('row', { name: /^Back throw/ })).toHaveCount(0);
+  await expect(buttonCells(page, 'A5')).toHaveText(['K throw', '5 throw', 'B']);
+  // The back throw is the same button with back held: a move list row, not a row of its own in
+  // the Controls table.
+  await expect(bindings.getByRole('row', { name: /^Back throw/i })).toHaveCount(0);
+  await expectMove(page, 1, 'throw', ['throw', 'K', 'standing']);
+  await expectMove(page, 1, 'back-throw', ['← throw', 'K', 'standing']);
   await bindings.screenshot({ path: testInfo.outputPath('sandbox-throw-help.png') });
   await page
     .getByText(/active throw boxes \(pink\)/)
@@ -1362,13 +1416,9 @@ test('a crouching lunge counter-hits player two in its overhead startup and wall
   const errors = collectErrors(page);
   const canvas = arenaCanvas(page);
   await openPausedWithBoxes(page);
-  const bindings = page.getByTestId('bindings');
-  await expect(
-    bindings.getByRole('row', { name: /^Lunge \(moves forward; wall bounce when crouching\)/ }),
-  ).toHaveCount(1);
-  await expect(
-    bindings.getByRole('row', { name: /^Launcher \(ground bounce when crouching\)/ }),
-  ).toHaveCount(1);
+  // The lunge and launcher buttons, crouching: the wall bounce and the ground bounce.
+  await expectMove(page, 1, 'wall-bounce', ['lunge', 'J', 'crouching']);
+  await expectMove(page, 1, 'ground-bounce', ['launcher', 'L', 'crouching']);
   await button(page, 'Reset right corner').click();
   await expectReadouts(page, { 'p1-x': '87000', 'p2-x': '93000' });
 
@@ -1443,11 +1493,21 @@ test('player two bursts out of hitstun for 1 focus and guard cancels out of bloc
   const errors = collectErrors(page);
   const canvas = arenaCanvas(page);
   await openPausedWithBoxes(page);
-  await expect(page.getByTestId('bindings')).toContainText(
-    'Burst: lunge + launcher together while in hitstun from a standing stance, for 1 focus;',
+  // Burst: lunge + launcher together in hitstun, standing, for 1 focus. Guard cancel: heavy +
+  // lunge together in blockstun, standing, for 25 meter.
+  await expectMove(
+    page,
+    2,
+    'burst',
+    ['lunge + launcher', '4 + 6', 'standing'],
+    'from hitstun for 1 focus',
   );
-  await expect(page.getByTestId('bindings')).toContainText(
-    'Guard cancel: heavy + lunge together while in blockstun from a standing guard, for 25 meter.',
+  await expectMove(
+    page,
+    2,
+    'guard-cancel',
+    ['heavy + lunge', '3 + 4', 'standing'],
+    'from blockstun for 25 meter',
   );
 
   // Player one's light hits on the fourth tick; 3 frames of hitstop follow. Player two presses
@@ -1531,6 +1591,88 @@ test('the header and diagnostics readouts fit the lab column at a 375px viewport
   const lab = page.locator('section', { has: heading });
   for (const row of [header, list]) await expectFitsAcross(row, () => lab.boundingBox());
   await page.screenshot({ path: testInfo.outputPath('sandbox-375.png'), fullPage: true });
+
+  // The Bishop's move list, the longest, and the mannequin's: each scrolls sideways inside its
+  // own block, which lies in the column, and the page itself does not scroll sideways.
+  await button(page, 'P1 The Bishop').click();
+  await expect(page.getByTestId('sandbox-p1-moves')).toContainText('P1 moves: The Bishop');
+  await expect(readout(page, 'p1-move-outreach')).toHaveText(/\S/, { timeout: 30_000 });
+  for (const player of [1, 2]) {
+    const table = page.getByTestId(`sandbox-p${player}-moves`);
+    const scroller = table.locator('xpath=..');
+    await expect(scroller).toHaveCSS('overflow-x', 'auto');
+    await expect
+      .poll(async () => {
+        const [box, outer] = await Promise.all([scroller.boundingBox(), lab.boundingBox()]);
+        return !!box && !!outer && box.x >= outer.x && box.x + box.width <= outer.x + outer.width;
+      })
+      .toBe(true);
+    // No move name, input, key or stance breaks across lines: each is one line box.
+    const cells = await table
+      .locator('tbody tr > :not(:nth-child(n + 5))')
+      .evaluateAll((elements: unknown[]) => {
+        const { document } = globalThis as unknown as {
+          document: {
+            createRange(): {
+              selectNodeContents(node: unknown): void;
+              getClientRects(): { length: number };
+            };
+          };
+        };
+        return elements.map((element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return {
+            text: (element as { textContent: string }).textContent,
+            lines: range.getClientRects().length,
+          };
+        });
+      });
+    expect(cells.filter(({ lines }) => lines > 1)).toEqual([]);
+    if (player === 1) {
+      expect(cells).toContainEqual({ text: 'outreach', lines: 1 });
+      expect(cells).toContainEqual({ text: 'final-appeal', lines: 1 });
+    }
+  }
+  expect(
+    await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = (
+        globalThis as unknown as {
+          document: { documentElement: { scrollWidth: number; clientWidth: number } };
+        }
+      ).document.documentElement;
+      return scrollWidth <= clientWidth;
+    }),
+  ).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('sandbox-375-bishop.png'), fullPage: true });
+
+  // By keyboard: each block is a named tab stop with a focus ring (Tab from the lab's last
+  // button reaches player 1's, one more Tab player 2's), End brings its Now column into view
+  // and Home takes it back.
+  const lastButton = lab.getByRole('button').last();
+  await lastButton.focus();
+  await expect(lastButton).toBeFocused();
+  for (const player of [1, 2]) {
+    const region = page.getByRole('region', { name: new RegExp(`^P${player} moves: `) });
+    const now = readout(page, `p${player}-move-${player === 1 ? 'outreach' : 'special'}`);
+    await expect(now).toHaveText(/\S/);
+    await page.keyboard.press('Tab');
+    await expect(region).toBeFocused();
+    await expect(region).toHaveCSS('outline-style', 'solid');
+    // Measured across only, against the block: the list can be taller than the viewport (it is
+    // with Linux's fonts), so whether this row is on screen top to bottom says nothing here.
+    const nowShown = async () => {
+      const [cell, block] = await Promise.all([now.boundingBox(), region.boundingBox()]);
+      if (!cell || !block) return null;
+      return cell.x >= block.x - 1 && cell.x + cell.width <= block.x + block.width + 1;
+    };
+    await expect.poll(nowShown).toBe(false);
+    await page.keyboard.press('End');
+    await expect.poll(nowShown).toBe(true);
+    await page.keyboard.press('Home');
+    await expect.poll(nowShown).toBe(false);
+  }
+  await page.screenshot({ path: testInfo.outputPath('sandbox-375-focus.png') });
 });
 
 // Ticket 0585 (M4.09): each player picks a loaded character package; the mannequin stays the
@@ -1708,6 +1850,93 @@ test('fighters: the Dervish mounts as player 1, is drawn and starts his own move
   await expect.poll(() => countPixels(page, BISHOP_ROBE), { timeout: 15_000 }).toBeGreaterThan(100);
   await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-dervish-bishop.png') });
   await expect(arenaCanvas(page)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+// Ticket 0662: each player's input display and move list. The Bishop's quarter circle forward +
+// medium without its diagonal starts his plain medium: the page shows what was read and why.
+test('a failed Bishop special shows in his input display and his move list', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  const errors = collectErrors(page);
+  await openLab(page);
+  const lab = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Combat Sandbox' }),
+  });
+  const inputs = (player: 1 | 2) =>
+    page.getByTestId(`sandbox-p${player}-inputs`).getByRole('listitem');
+
+  // Two mannequins: both move lists and both players' button cells are the mannequin's.
+  await expect(page.getByTestId('sandbox-p1-moves')).toContainText('P1 moves: Mannequin');
+  await expect(moveRow(page, 1, 'special')).toHaveCount(1);
+  await expect(buttonCells(page, 'A2')).toHaveText(['I kick', '2 kick', 'Y']);
+
+  // Player 1 the Bishop: his list and his cells change, player 2's stay the mannequin's.
+  await button(page, 'P1 The Bishop').click();
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByTestId('sandbox-p1-moves')).toContainText('P1 moves: The Bishop');
+  await expect(page.getByTestId('sandbox-p2-moves')).toContainText('P2 moves: Mannequin');
+  await expectMove(page, 1, 'outreach', ['↓ ↘ → medium', 'I', 'standing'], 'testament = new');
+  await expectMove(page, 1, 'final-appeal', ['← ↙ ↓ ↘ → heavy', 'O', 'standing'], /50 meter/);
+  await expect(moveRow(page, 1, 'special')).toHaveCount(0);
+  await expect(moveRow(page, 2, 'outreach')).toHaveCount(0);
+  await expectMove(page, 2, 'special', ['↓ ↘ → kick', '2', 'standing']);
+  await expect(buttonCells(page, 'A2')).toHaveText(['I medium', '2 kick', 'Y']);
+  await expect(buttonCells(page, 'A4')).toHaveText(['J testament', '4 lunge', 'A']);
+  await expect(buttonCells(page, 'A6')).toHaveText(['L', '6 launcher', 'RT']);
+  // The hand-written move paragraphs are gone.
+  for (const gone of [
+    'name the mannequin',
+    'The Bishop uses the same buttons',
+    'The Dervish uses the same buttons',
+  ]) {
+    await expect(lab).not.toContainText(gone);
+  }
+  // The live parts are plain text, not live regions.
+  await expect(
+    lab.locator('[data-testid^="sandbox-p"] [aria-live], [aria-live][data-testid^="sandbox-p"]'),
+  ).toHaveCount(0);
+
+  // Paused on frame 0, in neutral and his starting (New) Testament: outreach can start, his Old
+  // Testament moves cannot, and nothing has been read yet.
+  await pause(page);
+  await button(page, 'Reset').click();
+  await expect(readout(page, 'frame')).toHaveText('0');
+  const outreach = readout(page, 'p1-move-outreach');
+  await expect(outreach).toHaveText('ok');
+  await expect(readout(page, 'p1-move-pole-jab')).toHaveText('no: requires testament = old');
+  await expect(inputs(1)).toHaveCount(0);
+
+  // S, then D, then D + I: down, forward, forward + medium, with no down-forward between.
+  await stepHolding(page, ['KeyS'], 1);
+  await stepHolding(page, ['KeyD'], 1);
+  await stepHolding(page, ['KeyD', 'KeyI'], 1);
+  await expect(inputs(1)).toHaveText(['→ medium 1', '→ 1', '↓ 1']);
+  await expect(inputs(2)).toHaveText(['· 3']);
+  // The plain medium started, not the special; while it runs, only its cancels count.
+  await expectReadouts(page, { 'last-move': 'P1 usher', 'p1-action': 'move usher 0' });
+  await expect(outreach).toHaveText(/^no: \S/);
+  await page.screenshot({
+    path: testInfo.outputPath('sandbox-failed-special.png'),
+    fullPage: true,
+  });
+
+  // Back in neutral, then the Testament switch (J): outreach now needs the other Testament.
+  await stepHolding(page, [], 30);
+  await expectReadouts(page, { 'p1-action': 'neutral' });
+  await expect(outreach).toHaveText('ok');
+  await stepHolding(page, ['KeyJ'], 1);
+  await stepHolding(page, [], 30);
+  await expectReadouts(page, { 'p1-action': 'neutral', 'p1-named-state': 'testament old' });
+  await expect(outreach).toHaveText('no: requires testament = new');
+  await expect(readout(page, 'p1-move-pole-jab')).toHaveText('ok');
+  await expect(readout(page, 'p1-move-final-appeal')).toHaveText('no: cost: not enough meter');
+  await page.screenshot({
+    path: testInfo.outputPath('sandbox-move-unavailable.png'),
+    fullPage: true,
+  });
+  await expect(readout(page, 'fps')).toHaveText(/^\d+$/);
   expect(errors).toEqual([]);
 });
 
