@@ -396,8 +396,9 @@ key order does not matter); otherwise `sessionOptions` throws
 `sessionOptions: characters "a" and "b" define command "x" differently`. Every merged command
 fires for both players: a command no move of a fighter uses starts nothing for that fighter, but
 presentation that lists command events (the command and input overlays) can show the other
-character's commands. The game, the Combat Sandbox and the Integration Lab load
-`@mortal-doctrine/character-mannequin` this way for both players (M3.06).
+character's commands. The game loads the two characters picked from its roster this way; the
+Combat Sandbox and the Integration Lab load `@mortal-doctrine/character-mannequin` this way for
+both players (M3.06).
 
 **Public API change (M3.06).** `MatchStageOptions.rig` and `.skeletonManifest` are replaced by
 `characters: readonly [LoadedCharacter, LoadedCharacter]`; `sessionOptions` is new.
@@ -544,8 +545,10 @@ mount.dispose();
 - Node tests (`tests/match-view.test.ts`) cover the presenter order, batch independence of the
   camera and the tick split. The stage needs WebGL: its build, release and remount are covered in
   the browser by `e2e/game.spec.ts` and `e2e/studio-integration.spec.ts`.
-- **Used by** `apps/game` (`src/match.ts`: its fighters are the `character-mannequin` package,
-  M3.06; its arena is the `arena-training-hall` content package, #226), the Integration Lab, whose Node tests
+- **Used by** `apps/game` (`src/match.ts` plays the match: its fighters are the Bishop and the
+  Dervish from its roster, `src/roster.ts`; its arena is the church, `arena-church`; its
+  select-screen portrait, `src/portrait.ts`, uses `loadCharacter`, `sessionOptions` and
+  `poseFor`), the Integration Lab, whose Node tests
   (`apps/studio/tests/integration-*.test.ts`) run the presenter and the lab's fighters headless, and the
   Combat Sandbox (`/labs/sandbox`), which wires the same exports as the game with the
   mannequin's options plus the free-play flags (`apps/studio/src/labs/fighters.ts`; headless in `apps/studio/tests/sandbox-fight.test.ts`, in the
