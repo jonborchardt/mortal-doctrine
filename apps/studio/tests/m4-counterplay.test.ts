@@ -45,8 +45,14 @@ import {
 import { describe, expect, it } from 'vitest';
 import { freePlay, gameSession, meterSpent, movesOf, sum, type FighterId } from './m4-session';
 
-/** The answers found not to work, each `row: answer (#ticket)`, and the plans that lose no round. */
+/**
+ * The answers found not to work, each `bishop.md: row: answer (#ticket)` or
+ * `dervish.md: row: answer (#ticket)`, and the plans that lose no round, each
+ * `Pulpit plan (#ticket)`.
+ * The ticket is recorded for the reader, not checked.
+ */
 const FINDINGS: readonly string[] = [];
+const RECORDED = FINDINGS.map((entry) => entry.replace(/ \(#\d+\)$/, ''));
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
@@ -734,10 +740,7 @@ const failing = (rows: Readonly<Record<string, Readonly<Record<string, () => boo
     Object.entries(answers).flatMap(([answer, works]) => (works() ? [] : [`${row}: ${answer}`])),
   );
 const findings = (prefix: string) =>
-  FINDINGS.filter((entry) => !entry.includes(' plan')).flatMap((entry) => {
-    const [, row = ''] = /^(.*?) \(#\d+\)$/.exec(entry) ?? [];
-    return row.startsWith(prefix) ? [row.slice(prefix.length)] : [];
-  });
+  RECORDED.flatMap((entry) => (entry.startsWith(prefix) ? [entry.slice(prefix.length)] : []));
 
 describe.each([
   ['bishop.md', 'the Bishop', 'the Dervish', BISHOP_ROWS, 9],
@@ -839,11 +842,6 @@ describe('each plan loses a round to the other fighter playing its "Loses to" li
   });
 
   it('the plans that lose no round are exactly the recorded findings', () => {
-    expect(unbeaten).toEqual(
-      FINDINGS.flatMap((entry) => {
-        const [, plan = ''] = /^(.* plan)(?: .*)? \(#\d+\)$/.exec(entry) ?? [];
-        return plan ? [plan] : [];
-      }),
-    );
+    expect(unbeaten).toEqual(RECORDED.filter((entry) => entry.endsWith(' plan')));
   });
 });

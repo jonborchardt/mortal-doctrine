@@ -11,7 +11,8 @@ import { mirrorCombat, mirrorOf, play, sorted } from '@mortal-doctrine/simulatio
 import { expect, it } from 'vitest';
 import { gameSession, MATCHES, playToEnd } from './m4-session';
 
-const [, , dervishMatch] = MATCHES;
+const dervishMatch = MATCHES.find(({ name }) => name === 'Dervish v Dervish');
+if (!dervishMatch) throw new Error('m4-session has no Dervish v Dervish match');
 
 const CASES = [
   {
@@ -28,7 +29,7 @@ const CASES = [
   },
 ];
 
-// Two passes over a match of some thousand ticks, with a deep comparison every tick.
+// Three passes over a match of some thousand ticks (recorded, then played and played mirrored), with a deep comparison every tick.
 it.each(CASES)('$name mirrors exactly with the sides swapped', { timeout: 120_000 }, (each) => {
   const { inputs } = playToEnd(each.options, each.policies(), { hashAt: () => false });
   const initial = createInitialState(each.options);

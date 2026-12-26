@@ -21,7 +21,7 @@ import type { Policy } from '@mortal-doctrine/simulation/testing';
 import { expect, it } from 'vitest';
 import { gameSession, movesOf, playToEnd, replayed, type FighterId } from './m4-session';
 
-const MATCHES = 20;
+const SOAK_MATCHES = 20;
 /** Seeded restores per match, at drawn ticks. */
 const RESTORES = 2;
 /** The hash of every `SAMPLE`th tick is compared (a hash per tick is the costly part). */
@@ -89,7 +89,7 @@ it(
     let totalRestores = 0;
     const lines: string[] = [];
 
-    for (let match = 0; match < MATCHES; match++) {
+    for (let match = 0; match < SOAK_MATCHES; match++) {
       // From shuffle bags, so every pairing and every plan on each side comes up.
       const fighters = fromBag('pairing', PAIRINGS);
       const plans = [
@@ -165,7 +165,7 @@ it(
     );
     console.log(
       [
-        `m4 soak: ${MATCHES} matches, ${totalTicks} ticks, ${totalEvents} events, ` +
+        `m4 soak: ${SOAK_MATCHES} matches, ${totalTicks} ticks, ${totalEvents} events, ` +
           `${totalRestores} restores, never started ${JSON.stringify(never)}`,
         ...lines,
       ].join('\n'),

@@ -12,7 +12,10 @@ import type { Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 import { gameSession, meterSpent, sum, type FighterId } from './m4-session';
 
-/** What the matches show and nothing fixes here, each with its ticket. */
+/**
+ * What the matches show and nothing fixes here, each `finding (#ticket)`; the ticket is recorded
+ * for the reader, not checked.
+ */
 const FINDINGS: readonly string[] = [
   'Pulpit wins every pairing (#679)',
   'Pulpit in Pulpit v Whirlwind: pole-jab 120/153 starts (#679)',
@@ -67,7 +70,7 @@ describe('the Bishop plans against the Dervish plans', { timeout: 120_000 }, () 
       state,
       violations,
       ticks: state.frame,
-      rounds: plans.map((_, player) => rounds.filter((winner) => winner !== 1 - player).length),
+      rounds: plans.map((_, player) => rounds.filter((winner) => winner === player).length),
       winner: state.match?.result?.winner,
       players: result.players.map((stats) => ({ starts: startsOf(stats), spent: spentOf(stats) })),
     };
@@ -98,7 +101,7 @@ describe('the Bishop plans against the Dervish plans', { timeout: 120_000 }, () 
     });
     console.log(
       [
-        `${match.name}: ${match.ticks} ticks, match winner ${match.winner === null ? 'draw' : match.plans[match.winner ?? 0]}`,
+        `${match.name}: ${match.ticks} ticks, match winner ${match.winner === undefined ? 'no result' : match.winner === null ? 'draw' : match.plans[match.winner]}`,
         ...lines,
       ].join('\n'),
     );
