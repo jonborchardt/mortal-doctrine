@@ -218,7 +218,10 @@ below names what it does. [`characters/bishop`](../characters/bishop/README.md) 
    Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
    (`pnpm check:boundaries`): a test that plays two characters against each other lives in an
    app, as `apps/studio/tests/bishop-vs-mannequin.test.ts` and
-   `apps/studio/tests/dervish-vs-mannequin.test.ts` do.
+   `apps/studio/tests/dervish-vs-mannequin.test.ts` do. The Bishop and the Dervish against each
+   other under the game's own session (whole matches, soak, mirror, plans, counterplay) are
+   `apps/studio/tests/m4-*.test.ts` (M4.16); the owner's playtest is
+   [playtest-m4.md](playtest-m4.md).
 
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
