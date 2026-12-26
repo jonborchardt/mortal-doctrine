@@ -64,29 +64,79 @@ async function screenshots(page: Page, testInfo: TestInfo, screen: string) {
   await page.setViewportSize({ width: 1280, height });
 }
 
-/** One fight poll in this many presses player 1's heavy; the others walk him in. */
-const HEAVY_EVERY = 10;
+/**
+ * Player 1 presses the heavy at most this often (wall clock, not polls): longer than the heavy's
+ * 31 frames, so the polls between are neutral frames he walks on, however slow a poll is.
+ */
+const HEAVY_GAP_MS = 2000;
+
+// This file is typechecked without DOM: what the announcement recorder uses of the page.
+interface Announcer {
+  __announced: string[];
+  __recorder?: { disconnect: () => void };
+  document: { body: unknown; querySelector: (s: string) => { textContent: string | null } | null };
+  MutationObserver: new (callback: () => void) => {
+    observe: (target: unknown, options: object) => void;
+    disconnect: () => void;
+  };
+}
 
 /**
- * Player 1 (the Bishop) walks in holding D and presses the heavy (O) on every tenth poll, with D
- * released for that poll: forward + heavy is his overhead. The polls between (at least 50 ms
- * each, so at least 450 ms, longer than the heavy's 31 frames) are neutral frames he walks on;
- * see docs/testing.md (ticket 0654).
+ * Records in the page every text the announcement shows from now on: `KO` shows for 90 frames
+ * only, which a slow poll can step over.
  */
-async function knockOutOnKeys(page: Page) {
-  let poll = 0;
+async function recordAnnouncements(page: Page) {
+  await page.evaluate(() => {
+    const host = globalThis as unknown as Announcer;
+    host.__recorder?.disconnect();
+    host.__announced = [];
+    const recorder = new host.MutationObserver(() => {
+      const text = host.document.querySelector('[role="status"]')?.textContent ?? '';
+      if (host.__announced[host.__announced.length - 1] !== text) host.__announced.push(text);
+    });
+    recorder.observe(host.document.body, { childList: true, characterData: true, subtree: true });
+    host.__recorder = recorder;
+  });
+}
+
+/**
+ * Player 1 walks in and presses the heavy once every `HEAVY_GAP_MS` until the announcement has
+ * shown `KO`; see docs/testing.md (tickets 0654, 0671).
+ */
+async function knockOut(page: Page, walk: () => Promise<void>, heavy: () => Promise<void>) {
+  await recordAnnouncements(page);
+  let pressed = Date.now();
   await expect
     .poll(async () => {
-      poll += 1;
-      if (poll % HEAVY_EVERY === 0) {
-        await page.keyboard.up('KeyD');
-        await page.keyboard.press('KeyO');
-      } else if (poll % HEAVY_EVERY === 1) {
-        await page.keyboard.down('KeyD');
+      if (Date.now() - pressed >= HEAVY_GAP_MS) {
+        pressed = Date.now();
+        await heavy();
+      } else {
+        await walk();
       }
-      return announcement(page).textContent();
+      return page.evaluate(() => (globalThis as unknown as Announcer).__announced);
     }, FIGHT)
-    .toBe('KO');
+    .toContain('KO');
+}
+
+/**
+ * Player 1 (the Bishop) walks in holding D and presses the heavy (O) with D released for that
+ * poll: forward + heavy is his overhead.
+ */
+async function knockOutOnKeys(page: Page) {
+  let held = false;
+  await knockOut(
+    page,
+    async () => {
+      if (!held) await page.keyboard.down('KeyD');
+      held = true;
+    },
+    async () => {
+      await page.keyboard.up('KeyD');
+      held = false;
+      await page.keyboard.press('KeyO');
+    },
+  );
   await page.keyboard.up('KeyD');
 }
 
@@ -226,18 +276,15 @@ async function setPads(page: Page, player2: readonly number[], player1: readonly
 }
 
 /**
- * Player 1 (the Bishop) holds right on pad 1 and, on every tenth poll, presses RB (the heavy)
- * with right released, as `knockOutOnKeys` does on the keyboard, until KO.
+ * Player 1 (the Bishop) holds right on pad 1 and presses RB (the heavy) with right released, as
+ * `knockOutOnKeys` does on the keyboard, until KO.
  */
 async function knockOutOnPad(page: Page) {
-  let poll = 0;
-  await expect
-    .poll(async () => {
-      poll += 1;
-      await setPads(page, [], poll % HEAVY_EVERY === 0 ? [RB] : [RIGHT]);
-      return announcement(page).textContent();
-    }, FIGHT)
-    .toBe('KO');
+  await knockOut(
+    page,
+    () => setPads(page, [], [RIGHT]),
+    () => setPads(page, [], [RB]),
+  );
   await setPads(page, [], []);
 }
 
