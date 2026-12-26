@@ -269,14 +269,27 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     ...optional('timeOutLoss'),
     ...optional('ko'),
   };
+  /** The definition's state `state`, with a problem when it is missing or not of `kind`. */
+  const stateOfKind = (path: string, state: string, kind: 'mode' | 'counter') => {
+    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
+    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
+    else if (entry.kind !== kind) {
+      problems.push(`${path}.state: state "${state}" is a ${entry.kind}, not a ${kind}`);
+    }
+    return entry;
+  };
+  /** A problem at `where` unless `attachment` is an attachment of the rig's slot `slot`. */
+  const checkAttachment = (where: string, slot: string, attachment: string) => {
+    const owner = presentation.rig.attachments.find(({ id }) => id === attachment)?.slot;
+    if (owner === undefined) problems.push(`${where}: unknown attachment "${attachment}"`);
+    else if (owner !== slot) {
+      problems.push(`${where}: attachment "${attachment}" belongs to slot "${owner}"`);
+    }
+  };
   if (authored.neutral) {
     const { state, values } = authored.neutral;
     const path = 'character.presentation.clips.neutral';
-    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
-    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
-    else if (entry.kind !== 'mode') {
-      problems.push(`${path}.state: state "${state}" is a counter, not a mode`);
-    }
+    const entry = stateOfKind(path, state, 'mode');
     const loaded = Object.entries(values).map(([value, set]): [string, NeutralClips] => {
       if (entry?.kind === 'mode' && !entry.values.includes(value)) {
         problems.push(`${path}.values.${value}: unknown value "${value}"`);
@@ -292,11 +305,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
   if (authored.stateAttachment) {
     const { state, slot, values } = authored.stateAttachment;
     const path = 'character.presentation.clips.stateAttachment';
-    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
-    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
-    else if (entry.kind !== 'counter') {
-      problems.push(`${path}.state: state "${state}" is a mode, not a counter`);
-    }
+    const entry = stateOfKind(path, state, 'counter');
     if (!presentation.rig.slots.some((candidate) => candidate.id === slot)) {
       problems.push(`${path}.slot: unknown slot "${slot}"`);
     }
@@ -310,39 +319,23 @@ export function loadCharacter(data: unknown): LoadedCharacter {
           `${path}.values.${value}: "${value}" is not an integer from ${entry.min} to ${entry.max}`,
         );
       }
-      const owner = presentation.rig.attachments.find(({ id }) => id === attachment)?.slot;
-      if (owner === undefined) {
-        problems.push(`${path}.values.${value}: unknown attachment "${attachment}"`);
-      } else if (owner !== slot) {
-        problems.push(
-          `${path}.values.${value}: attachment "${attachment}" belongs to slot "${owner}"`,
-        );
-      }
+      checkAttachment(`${path}.values.${value}`, slot, attachment);
     }
     clips = { ...clips, stateAttachment: authored.stateAttachment };
   }
   if (authored.attachmentsByMode) {
     const { state, values } = authored.attachmentsByMode;
     const path = 'character.presentation.clips.attachmentsByMode';
-    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
-    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
-    else if (entry.kind !== 'mode') {
-      problems.push(`${path}.state: state "${state}" is a counter, not a mode`);
-    }
+    const entry = stateOfKind(path, state, 'mode');
     for (const [value, slots] of Object.entries(values)) {
       if (entry?.kind === 'mode' && !entry.values.includes(value)) {
         problems.push(`${path}.values.${value}: unknown value "${value}"`);
       }
       for (const [slot, attachment] of Object.entries(slots)) {
         const where = `${path}.values.${value}.${slot}`;
-        const owner = presentation.rig.attachments.find(({ id }) => id === attachment)?.slot;
         if (!presentation.rig.slots.some((candidate) => candidate.id === slot)) {
           problems.push(`${where}: unknown slot "${slot}"`);
-        } else if (owner === undefined) {
-          problems.push(`${where}: unknown attachment "${attachment}"`);
-        } else if (owner !== slot) {
-          problems.push(`${where}: attachment "${attachment}" belongs to slot "${owner}"`);
-        }
+        } else checkAttachment(where, slot, attachment);
       }
     }
     clips = { ...clips, attachmentsByMode: authored.attachmentsByMode };
