@@ -2,7 +2,8 @@
 // his moves, start inputs and start states and his air presses. The README's frame-data table is
 // what it measures.
 import type { FrameDataOptions } from '@mortal-doctrine/simulation/testing';
-import { MOVES, POINT_BLANK, session, setupFor, START } from './harness';
+import { AIR_PRESS, START } from '../src/testing';
+import { MOVES, POINT_BLANK, session, setupFor } from './harness';
 
 export const FRAME_DATA: FrameDataOptions = {
   moves: MOVES,
@@ -10,11 +11,6 @@ export const FRAME_DATA: FrameDataOptions = {
   // The trance and whirl the move's `requires` needs, at point blank or out of reach.
   startState: (id, { far, meter }) =>
     session({ ...setupFor(id, meter), gap: far ? 40_000 : POINT_BLANK }),
-  airPress: {
-    'air-knee': 26,
-    'air-heel': 23,
-    'air-lash': 18,
-    'air-spin': 22,
-  },
+  airPress: AIR_PRESS,
   blockedMove: 'palm',
 };

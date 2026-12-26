@@ -13,6 +13,6 @@ it('exits non-zero with the valid values for an unknown subcommand', { timeout: 
   expect(status).toBe(1);
   expect(stdout).toBe('');
   expect(stderr).toContain('Unknown subcommand "nonsense".');
-  expect(stderr).toContain('subcommands: tournament');
+  expect(stderr).toContain('subcommands: tournament, matchup');
   expect(stderr).toContain('--error: perfect, strong, average (default strong)');
 });

@@ -3,13 +3,20 @@
 // at least one of a fixed set of scripted answers; each plan loses a round to the counter-policy
 // of its "Loses to" line. What loses to nothing is a finding: listed in FINDINGS and in the
 // README, logged as a ticket, and never hidden by changing the data.
-import { matchStats } from '@mortal-doctrine/analysis';
+import { matchStats, matchup, type BlockedCell, type MatchupRow } from '@mortal-doctrine/analysis';
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import type { InputFrame } from '@mortal-doctrine/sim-core';
 import type { SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
 import { playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import { createCaravan, createWhirlwind, guard, planPolicy, SPECIAL_INPUTS } from '../src/testing';
+import {
+  createCaravan,
+  createWhirlwind,
+  guard,
+  MATCHUP,
+  planPolicy,
+  SPECIAL_INPUTS,
+} from '../src/testing';
 import {
   A1,
   A2,
@@ -24,6 +31,7 @@ import {
   LEFT,
   MATCH,
   moveById,
+  OPTIONS,
   MOVES,
   needs,
   RIGHT,
@@ -462,6 +470,186 @@ const ANSWERS: readonly Answer[] = [
   { name: 'block, then punish (streamer-lash)', policy: () => blockThenPunish(A3) },
 ];
 
+/**
+ * The matchup matrix of the mirror (`matchup` of `@mortal-doctrine/analysis`), a row at a time:
+ * what the tool computes about a move, for the answers above that are a single move.
+ */
+const matchupRows = new Map<string, MatchupRow>();
+function rowOf(move: string): MatchupRow {
+  let row = matchupRows.get(move);
+  if (!row) {
+    const options = { attacker: MATCHUP, defender: MATCHUP, session: () => OPTIONS };
+    [row] = matchup({ ...options, moves: [move] }).rows;
+    if (!row) throw new Error(`no matchup row for "${move}"`);
+    matchupRows.set(move, row);
+  }
+  return row;
+}
+const punishers = (cell: BlockedCell | null) => cell?.punishers.map(({ move }) => move) ?? [];
+
+/**
+ * The answers of `ANSWERS` no cell stands for: they are a guard held (what an option loses to
+ * there is the `meter` it spent), a jump or an anti-air, not a move that punishes.
+ */
+const NOT_APPLICABLE = ['block standing', 'block crouching', 'neutral jump', 'anti-air (updraft)'];
+
+/** Whether `row` has the cell an answer of `ANSWERS` stands for. */
+function reproduced(row: MatchupRow, answer: string): boolean {
+  const [, kind = answer, move = ''] = /^(.*?) \((.*)\)$/.exec(answer) ?? [];
+  const { blocked, whiff, guardCancel, tickThrow } = row;
+  switch (kind) {
+    case 'block, then punish':
+      return punishers(blocked.pointBlank).includes(move);
+    case 'guard cancel':
+      return guardCancel?.rows.some(({ outcome }) => outcome === 'beats') === true;
+    case 'fast poke':
+    case 'long poke':
+      return (
+        [...punishers(blocked.pointBlank), ...punishers(blocked.furthest)].includes(move) ||
+        whiff?.punishers.some((punish) => punish.move === move) === true
+      );
+    case 'throw tech':
+      return (tickThrow ?? row.throw)?.techable === true;
+    default:
+      throw new Error(`no cell for the answer "${answer}"`);
+  }
+}
+
+/**
+ * Where the matrix below and the matchup matrix disagree, per option: the answers it loses to
+ * with no cell that says so (ticket 0688). Neither kind is a punish the tool misses.
+ * `ON_SIGHT`: the answer's poke is pressed from tick 0, not after a block and not on a reaction:
+ * it lands in the option's startup or trades with it (he took damage).
+ */
+const ON_SIGHT: Readonly<Record<string, readonly string[]>> = {
+  'toe-tap': ['fast poke (palm)'],
+};
+/**
+ * `SPENT`: the answer also guards, and he lost by the `meter` or whirl he paid for nothing: he
+ * took no damage (`streamer-lash` is too slow to punish these), and no throw was teched.
+ */
+const SPENT: Readonly<Record<string, readonly string[]>> = {
+  'over-turn': ['throw tech', 'block, then punish (streamer-lash)'],
+  'under-turn': ['block, then punish (streamer-lash)'],
+  'guard-cancel': ['throw tech', 'block, then punish (streamer-lash)'],
+  'guard-cancel-low': ['throw tech', 'block, then punish (streamer-lash)'],
+};
+
+/** One assertion of `COUNTERPLAY` about a defender's move, and the matchup cell that says it. */
+interface Cell {
+  readonly option: string;
+  /** What `COUNTERPLAY` asserts. */
+  readonly asserts: string;
+  /** The attacker move whose row has the cell. */
+  readonly move: string;
+  readonly holds: (row: MatchupRow) => boolean;
+}
+const blockedPunish =
+  (move: string) =>
+  ({ blocked }: MatchupRow) =>
+    punishers(blocked.pointBlank).includes(move);
+const whiffPunish =
+  (move: string) =>
+  ({ whiff }: MatchupRow) =>
+    whiff?.punishers.some((punish) => punish.move === move) === true;
+const cancelBeats =
+  (followUp: string) =>
+  ({ guardCancel }: MatchupRow) =>
+    guardCancel?.rows.some((row) => row.followUp === followUp && row.outcome === 'beats') === true;
+
+const FOLLOW_UPS = 'follow-ups (over-turn, under-turn)';
+const STREAMERS = 'streamer pokes (streamer-snap, streamer-skim, streamer-lash)';
+const UPDRAFT = 'updraft (the anti-air)';
+/** Every defender `hit` (its move named) and guard-cancel `hit` of `COUNTERPLAY`. */
+const CELLS: readonly Cell[] = [
+  {
+    option: 'enter-trance',
+    asserts: 'hit palm on the blocked streamer-lash',
+    move: 'streamer-lash',
+    holds: blockedPunish('palm'),
+  },
+  {
+    option: 'the trance',
+    asserts: 'hit guard-cancel out of trance-spin > trance-under-turn',
+    move: 'trance-spin',
+    holds: cancelBeats('trance-under-turn'),
+  },
+  {
+    option: FOLLOW_UPS,
+    asserts: 'hit palm on the blocked under-turn',
+    move: 'under-turn',
+    holds: blockedPunish('palm'),
+  },
+  {
+    option: 'reel (the advancing spin)',
+    asserts: 'hit palm on the blocked reel',
+    move: 'reel',
+    holds: blockedPunish('palm'),
+  },
+  {
+    option: STREAMERS,
+    asserts: 'hit palm on the blocked streamer-skim',
+    move: 'streamer-skim',
+    holds: blockedPunish('palm'),
+  },
+  {
+    option: STREAMERS,
+    asserts: 'hit streamer-lash on the whiffed streamer-lash',
+    move: 'streamer-lash',
+    holds: whiffPunish('streamer-lash'),
+  },
+  {
+    option: UPDRAFT,
+    asserts: 'hit streamer-lash on the blocked updraft',
+    move: 'updraft',
+    holds: blockedPunish('streamer-lash'),
+  },
+  {
+    option: 'grand-finale (50)',
+    asserts: 'hit streamer-lash',
+    move: 'grand-finale',
+    holds: blockedPunish('streamer-lash'),
+  },
+  {
+    option: 'guard-cancel (50)',
+    asserts: 'hit streamer-snap on the blocked guard-cancel',
+    move: 'guard-cancel',
+    holds: blockedPunish('streamer-snap'),
+  },
+];
+
+/** The assertions of `COUNTERPLAY` no cell stands for, each with why. */
+const NO_CELL: readonly (readonly [option: string, asserts: string, category: string])[] = [
+  [
+    'building whirl with spaced spins',
+    'hit streamer-snap, spin interrupted',
+    'a startup interrupt',
+  ],
+  ['enter-trance', 'enter-trance interrupted', 'a startup interrupt'],
+  ['the trance', 'the string guarded, and the trance running out', 'a guard and a timer: no hit'],
+  [FOLLOW_UPS, 'hit palm (counter), over-turn interrupted', 'a route, and a startup interrupt'],
+  [
+    'the 25-meter advancing cancel',
+    'hit palm (counter), reel interrupted',
+    'a route, and a startup interrupt',
+  ],
+  [STREAMERS, 'hit palm before the second streamer-snap', 'a startup interrupt'],
+  ['jump-ins and air-spin', 'hit updraft, twice', 'an anti-air answer'],
+  [UPDRAFT, 'hit toe-tap, updraft interrupted', 'a startup interrupt'],
+];
+
+describe('the matchup matrix has a cell for each move-based answer of the Counterplay table', () => {
+  it.each(CELLS)('$option: $asserts', { timeout: 60_000 }, ({ move, holds }) => {
+    expect(holds(rowOf(move))).toBe(true);
+  });
+
+  it('lists the assertions that are not a punish, each under an option of the table', () => {
+    for (const [option] of [...NO_CELL, ...CELLS.map((cell) => [cell.option] as const)]) {
+      expect(Object.keys(COUNTERPLAY)).toContain(option);
+    }
+  });
+});
+
 /** An option of the Dervish (player 0): a move or a route, from its design start state. */
 interface Option {
   readonly name: string;
@@ -558,22 +746,22 @@ describe('no dominant option', () => {
     expect(ANSWERS).toHaveLength(10);
   });
 
+  /** `option` against `answer`, each from its own start state. */
+  const exchangeOf = (option: Option, answer: Answer): Exchange =>
+    play(
+      {
+        ...option.setup,
+        gap: option.setup.gap ?? 6000,
+        meter: [option.setup.meter?.[0] ?? 0, answer.meter ?? 0],
+      },
+      option.policy(),
+      answer.policy(),
+    );
+
   /** The answers each option loses to. */
   const matrix = OPTIONS_TESTED.map((option) => ({
     option: option.name,
-    losesTo: ANSWERS.filter((answer) =>
-      lost(
-        play(
-          {
-            ...option.setup,
-            gap: option.setup.gap ?? 6000,
-            meter: [option.setup.meter?.[0] ?? 0, answer.meter ?? 0],
-          },
-          option.policy(),
-          answer.policy(),
-        ),
-      ),
-    ).map(({ name }) => name),
+    losesTo: ANSWERS.filter((answer) => lost(exchangeOf(option, answer))).map(({ name }) => name),
   }));
   const dominant = matrix.filter(({ losesTo }) => losesTo.length === 0).map(({ option }) => option);
 
@@ -594,6 +782,25 @@ describe('no dominant option', () => {
     expect(dominant).toEqual(
       FINDINGS.filter((finding) => matrix.some((row) => row.option === finding)),
     );
+  });
+
+  describe('the matchup matrix reproduces the move-based answers', { timeout: 60_000 }, () => {
+    const singles = matrix.filter(({ option }) => MOVES.some(({ id }) => id === option));
+    it.each(singles)('$option', ({ option, losesTo }) => {
+      const row = rowOf(option);
+      const missing = losesTo.filter(
+        (answer) => !NOT_APPLICABLE.includes(answer) && !reproduced(row, answer),
+      );
+      const onSight = ON_SIGHT[option] ?? [];
+      expect([...missing].sort()).toEqual([...onSight, ...(SPENT[option] ?? [])].sort());
+      // An exception is what its list says: hit on sight, or nothing taken and a cost spent.
+      for (const name of missing) {
+        const tested = OPTIONS_TESTED.find((entry) => entry.name === option);
+        const answer = ANSWERS.find((entry) => entry.name === name);
+        const { taken } = exchangeOf(tested!, answer!);
+        expect(taken > 0, name).toBe(onSight.includes(name));
+      }
+    });
   });
 });
 
