@@ -312,7 +312,27 @@ describe('presentation data', () => {
       cues: [],
       mapping: { events: {}, moves: {} },
       projectiles: {},
+      alternate: {},
     });
+  });
+
+  it('loads the alternate colours, and rejects an unknown attachment or a value out of range', () => {
+    const [attachment] = LOADED.rig.attachments;
+    if (!attachment) throw new Error('The placeholder rig has no attachment');
+    const withAlternate = (alternate: Record<string, number>): unknown =>
+      broken((copy) => Object.assign(copy.presentation, { alternate }));
+    const data = withAlternate({ [attachment.id]: 0x8094c0 });
+    expect(loadCharacter(data).presentation.alternate).toEqual({ [attachment.id]: 0x8094c0 });
+    expect(loadCharacter(JSON.parse(JSON.stringify(data)))).toEqual(loadCharacter(data));
+
+    expect(() => loadCharacter(withAlternate({ 'no-such-part': 0x8094c0 }))).toThrow(
+      'character.presentation.alternate.no-such-part: unknown attachment "no-such-part"',
+    );
+    for (const value of [-1, 0x1000000, 0.5]) {
+      expect(() => loadCharacter(withAlternate({ [attachment.id]: value }))).toThrow(
+        `character.presentation.alternate.${attachment.id}: `,
+      );
+    }
   });
 
   it('resolves an event to the move entry, then the event entry, each part on its own', () => {

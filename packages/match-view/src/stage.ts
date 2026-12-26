@@ -28,7 +28,9 @@ export interface MatchStageOptions {
   /**
    * Player 0's and player 1's loaded characters (`loadCharacter`): fighter `i` is drawn with
    * `characters[i].rig` and the textures of `characters[i].manifestUrl`, its projectiles with
-   * its projectile textures, and its events spawn its own effects where it maps them.
+   * its projectile textures, and its events spawn its own effects where it maps them. In a mirror
+   * match (both have the same `id`) the second fighter's skeleton is tinted with its
+   * `presentation.alternate`.
    */
   readonly characters: readonly [LoadedCharacter, LoadedCharacter];
   /** The core effects and mapping: what an event spawns when its fighter maps nothing for it. */
@@ -105,7 +107,8 @@ export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): 
     const skeletons: SkeletonRenderable[] = [];
     // Borrowed from the skeletons' handles, which outlive every drawn frame.
     const projectileTextures: ProjectileTextures[] = [];
-    for (const character of characters) {
+    const mirror = characters[0].id === characters[1].id;
+    for (const [player, character] of characters.entries()) {
       if (disposed) break;
       const textures = await load(character.manifestUrl);
       try {
@@ -119,6 +122,8 @@ export function mountMatchStage(host: HTMLElement, options: MatchStageOptions): 
         rig: character.rig,
         layer: 'fighters',
         textures,
+        // A mirror match: player 2 (index 1) wears the character's alternate colours.
+        ...(mirror && player === 1 && { tints: character.presentation.alternate }),
       });
       created.register(skeleton);
       skeletons.push(skeleton);

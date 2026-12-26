@@ -9,7 +9,7 @@ that takes a rig once and a pose, facing and character origin per frame. It neve
 `Application` or a renderer; mount it with `ArenaRenderer.register`.
 
 **Non-goals:** GPU skinning, mesh authoring, animation playback or blending (callers supply the
-pose), per-attachment offsets, rotation or tint, production art, camera, interpolation.
+pose), per-attachment offsets or rotation, production art, camera, interpolation.
 
 ## API
 
@@ -17,6 +17,7 @@ pose), per-attachment offsets, rotation or tint, production art, camera, interpo
 | ---------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `createSkeletonRenderable({ rig, layer, textures })` | The renderable. Throws, naming the attachment, when one has no texture       |
 | `createSkeletonRenderable({ ..., meshes })`          | Optional `Mesh[]` from `loadMesh` for this rig: those attachments deform     |
+| `createSkeletonRenderable({ ..., tints })`           | Optional attachment id → 24-bit colour its texture is multiplied by          |
 | `SkeletonRenderable.setPose(pose, facing, origin)`   | Stores what the next `update` draws. `origin` is in world sub-units          |
 | `slotDisplayTransform(slot, facing, origin, view)`   | Pixi-free: evaluated slot transform → y-down screen affine (`a b c d tx ty`) |
 | `Facing`                                             | `1` (as authored, facing right) or `-1` (mirrored)                           |
@@ -30,6 +31,10 @@ pose), per-attachment offsets, rotation or tint, production art, camera, interpo
   `setPose`, `update` draws the rest pose at facing 1, origin (0, 0).
 - **Sprites:** one per slot that owns at least one attachment, labelled with the slot id, in the
   pose's draw order (back to front). A slot whose active attachment is `null` is hidden.
+- **Tints:** with `tints`, a listed attachment's sprite or mesh has that Pixi `tint` (its
+  texture multiplied by the colour, per channel); any other is drawn unchanged (`0xffffff`). A
+  sprite takes the tint of its slot's active attachment on each `update`, so it follows
+  attachment swaps.
 - **Meshes:** a slot whose attachments have meshes gets a container (labelled with the slot id)
   holding one `MeshSimple` per attachment (labelled with the attachment id), textured with the
   attachment's texture. Only the active attachment's mesh is visible (none for `null`); switching
