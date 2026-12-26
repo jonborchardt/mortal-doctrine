@@ -458,4 +458,22 @@ describe('frame data', () => {
     expect(frames('leg-sweep')).toBeGreaterThan(soft);
     expect(frames('final-appeal')).toBeGreaterThan(soft);
   });
+
+  it('hoist > chain-swing > final-appeal stays whole under the juggle limit: five hits, four in the air', () => {
+    // chain-swing's inputs from tick 14, final-appeal's from tick 30: the timing that lands most.
+    const { states } = run(
+      session({ testament: ['old', 'new'], meter: [50, 0] }),
+      scripted(
+        from(0, START.hoist ?? []),
+        from(14, START['chain-swing'] ?? []),
+        from(30, START['final-appeal'] ?? []),
+      ),
+      idle,
+      240,
+    );
+    const most = (key: 'hits' | 'airHits') =>
+      Math.max(...states.map((state) => state.combat[0].combo?.[key] ?? 0));
+    expect(most('hits')).toBe(5);
+    expect(most('airHits')).toBe(4);
+  });
 });
