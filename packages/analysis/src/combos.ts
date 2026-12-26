@@ -740,21 +740,24 @@ function search(ctx: Context, situation: Situation, found: Found) {
       }
       if (end) break;
     }
-    if (!hit) continue;
     const last = states[states.length - 1]!;
     if (!end) loop ??= { moves: node.moves, kind: 'cap' };
-    const damage = end?.damage ?? last.combat[0].combo?.damage ?? 0;
-    const route: Reached = {
-      node,
-      end: node.tick + states.length - 2,
-      damage,
-      order: node.order,
-    };
-    const sequence = node.moves.join(' ');
-    const known = routes.get(sequence);
-    if (!known || damage > known.damage) routes.set(sequence, route);
-    bests.set(node.spent, Math.max(bests.get(node.spent) ?? 0, damage));
-    if (node.spent === 0 && (!meterless || damage > meterless.damage)) meterless = route;
+    // A route ends with a move that hits in the combo; one that does not (a stance switch, a
+    // whiff) is no route of its own, but the combo may go on after it.
+    if (hit) {
+      const damage = end?.damage ?? last.combat[0].combo?.damage ?? 0;
+      const route: Reached = {
+        node,
+        end: node.tick + states.length - 2,
+        damage,
+        order: node.order,
+      };
+      const sequence = node.moves.join(' ');
+      const known = routes.get(sequence);
+      if (!known || damage > known.damage) routes.set(sequence, route);
+      bests.set(node.spent, Math.max(bests.get(node.spent) ?? 0, damage));
+      if (node.spent === 0 && (!meterless || damage > meterless.damage)) meterless = route;
+    }
     // The choices: each move at the first and last tick of each of its cancel windows, and on
     // the first free tick (with `timing: 'all'`, every free tick).
     const choices: [string, number][] = [];

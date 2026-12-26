@@ -274,12 +274,11 @@ describe('the combo explorer flags', { timeout: 60_000 }, () => {
     });
     const search = resultOf(loop, { starter: 'tap', position: 'cornered', hit: 'hit' }).search!;
     expect(search.loop).toMatchObject({ kind: 'revisit' });
-    expect(comboFlags(loop)).toContainEqual(
-      expect.objectContaining({
-        kind: 'possible-loop',
-        situation: expect.objectContaining({ starter: 'tap', hit: 'hit' }),
-      }),
-    );
+    const flagged = comboFlags(loop).filter(({ kind }) => kind === 'possible-loop');
+    expect(flagged.map(({ situation }) => [situation.starter, situation.hit])).toContainEqual([
+      'tap',
+      'hit',
+    ]);
     const fixture = REPORT;
     expect(fixture.situations.every(({ search: own }) => own?.loop == null)).toBe(true);
     expect(comboFlags(fixture).filter(({ kind }) => kind === 'possible-loop')).toEqual([]);

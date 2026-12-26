@@ -7,9 +7,9 @@ Match statistics: one character-independent, pure function family that turns a m
 (plus the two fighters' combat data) into a plain record of what each player did; and, on top of
 them, usage profiles and the distance between two of them (below, "Usage profiles"), and a
 seeded model of human error for scripted policies with a tournament and its findings report
-(below, "Human error and the tournament"), and the matchup matrix (below, "The matchup matrix").
-The home of the M5 balance and expression tooling (`docs/roadmap.md`, "M5 backlog"); M5.05 adds a
-module here. Pure and headless: no
+(below, "Human error and the tournament"), the matchup matrix (below, "The matchup matrix") and
+the combo explorer (below, "The combo explorer"). The home of the M5 balance and expression
+tooling (`docs/roadmap.md`, "M5 backlog"). Pure and headless: no
 clocks, DOM or Node APIs, and no randomness but the error model's own seeded generator; it never
 names a character, move or state.
 
@@ -18,7 +18,7 @@ data); nothing reads a state. Time in neutral and positions (spacing, time airbo
 measured.
 
 **Non-goals:** a HUD or post-match screen, a Studio lab (it is pure computation), an AI opponent
-(the plans are test fixtures; AI is M6), search or learning, per-round player statistics (only
+(the plans are test fixtures; AI is M6) and its search or learning, per-round player statistics (only
 the round records below are per round).
 
 ## API
@@ -370,6 +370,121 @@ hand-written counterplay scenarios cover those; their tests compare each move-ba
 assert with its cell (`characters/*/tests/counterplay.test.ts`) and hold the rest in named lists
 (ticket #688). One ordered pair of the M4 roster takes about 30 seconds.
 
+## The combo explorer
+
+From a starter that hits, in a start situation: a bounded best-first search through `step` for
+the routes that keep the combo going, reported by damage and by damage per `meter` (M5.05). The
+search plays input frames only: every move is started by its start inputs, a motion's direction
+frames on the ticks before its press, so a route that needs an impossible input (a motion that,
+entered while free, walks or crouches the fighter) is not found, and every route carries the
+frames that reproduce it. **A route found is not the best possible route**: a search that stops on
+its budget says so, and a flag is a finding for a person, never a verdict.
+
+| Export                                                                                                                            | What it is                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `combos(options)`                                                                                                                 | The report (`ComboReport`, plain JSON): one `SituationResult` per start situation, in the order starter x named-state start x `meter` x position x defender stance x hit kind. Deterministic: the same options give a deep-equal report.                                                                          |
+| `ComboOptions`                                                                                                                    | `attacker`, `defender` (`ComboFighter`), `session` (as the tournament's, free play), and optionally `starters` (default: every attacker move with start inputs), `meter` (one level; default each of `METER_LEVELS`), `corner` (cornered starts only), `timing` (`'all'`), `budget` and `top`.                    |
+| `ComboFighter`, `NamedStart`                                                                                                      | What the caller supplies per fighter: `character`, `start` (per move the inputs that start it, facing right, the button last) and `starts`, the attacker's labelled named-state starts (`state` and `stateTimers` of a `FighterSetup`, the default, an empty setup, first). The defender's `starts` are not read. |
+| `Situation`, `SituationResult`, `ComboStart`, `ComboSearch`, `ComboRoute`, `ComboEnding`, `DefenderStance`, `Position`, `HitKind` | The parts of the report (below). A situation that could not be built has `unbuilt` (why) and no `search`.                                                                                                                                                                                                         |
+| `playRoute(players, route)`                                                                                                       | Plays a route of either kind through `step` from its start state (the session's initial state with the route's attacker setup): the final state (its `hash`) and every event (its hits and damage).                                                                                                               |
+| `routeReplay(players, route)`                                                                                                     | A `replay` route as a `Replay` of `@mortal-doctrine/replay`, recorded with `createReplayRecorder` from tick 0; `createReplayPlayer` plays it. Throws for a `crafted` route.                                                                                                                                       |
+| `comboFlags(report)`, `comboMarkdown(report)`                                                                                     | The four flags (below), and the report as Markdown: the bounds, thresholds, start rules and known limits, the flags, the best route at each `meter` level, every searched situation with its routes and their scripts, and the situations not searched with why. Byte-identical for the same report.              |
+| `DEFAULT_COMBO_BUDGET`, `COMBO_DEPTH_CAP`, `WALK_BACK_CAP`, `TOP_ROUTES`, `METER_LEVELS`, `METER_STEP`                            | The bounds: 200,000 steps per situation, 16 moves after the starter, 10 ticks, 5 routes, `meter` 0, 50 and 100, steps of 25. Each constant's comment says why.                                                                                                                                                    |
+| `HEALTH_BAR_SHARE`, `HEALTH_BAR_METER_SHARE`, `METER_WORTH_SHARE`, `ONE_STARTER_RATIO`                                            | The flag thresholds: 0.5, 0.7, 0.1 and 2.                                                                                                                                                                                                                                                                         |
+
+The package names no character: the roster's start inputs are the matchup matrix's (`MATCHUP`)
+and the named-state starts are each fighter's `COMBO_STARTS` in its `./testing`, composed in
+`apps/studio/src/balance/` (`pnpm balance combos`: `docs/development.md`, "Combo explorer").
+
+### Start situations
+
+A starter (a move with start inputs) crossed with the defender standing, crouching or airborne,
+midscreen or cornered, the attacker's `meter` at 0, 50 or 100, each named-state start, and a
+normal hit or a counter-hit. The attacker is player 0 on the left. Every start is reached with
+prelude inputs from `createInitialState(session(...))`; only the attacker's `meter` above 0 and a
+non-default named state are crafted, before tick 0. One rule each, printed in every report:
+
+- **Spacing.** The attacker holds forward until the gap stops shrinking (point blank), then plays
+  the starter's start inputs. If it does not connect, it first walks back the fewest ticks (up to
+  `WALK_BACK_CAP`) at which it does.
+- **Cornered.** Before that, the defender holds back until its x stops changing.
+- **Crouching.** The defender holds down until the tick of the first `hit`.
+- **Airborne.** The defender neutral-jumps (up for one tick); the starter starts on the earliest
+  tick, counted from the jump input, at which its first `hit` finds the defender off the ground.
+- **Counter-hit.** The defender starts its move of the situation's stance with the longest startup
+  (having start inputs, no `cost`, `requires` or `fromStun`; ties by move-list order), on the
+  latest tick for which the starter's first `hit` has `counter: true` and the defender lands
+  nothing.
+- The defender inputs nothing from the tick after the first `hit`. A situation that cannot be
+  built (the starter does not start, has nothing to hit with, does not connect, the defender has
+  no move to be counter-hit in) is listed with the reason and not searched. Cornered means within
+  half the defender's widest pushbox of a wall (a jumping fighter's narrower pushbox leaves the
+  wall).
+
+`ComboStart` records how the start was built (`walkBack`, `delay` from the jump input, the
+defender's `counterMove` and `counterPress`) and what the first `hit` found (`counter`,
+`crouching`, `airborne`, `cornered`).
+
+### The search
+
+- A **node** is the state after a move's press, while the combo counts (between the first `hit`
+  and its `combo-end`); the root is the state after the starter's press. From a node the
+  simulation is played on with nothing pressed (the node's **roll**) to the combo's end: that is
+  the route ending with the node's move, kept only when that move hits in the combo.
+- A **decision tick** is one, after the first `hit` and outside hitstop, on which
+  `moveAvailability` reports a move with start inputs that could start: a cancel target while the
+  attacker is in a move, or a move while it is free. The choices: a **cancel** at the first and the
+  last tick of each of its windows; a **link** on the first tick the attacker is free (with
+  `timing: 'all'`, on every free tick); passing (the roll itself).
+- A move starts by its start inputs, the button on the decision tick and the direction frames on
+  the ticks before it (never before the previous press). A choice is kept when the move starts on
+  that tick and the combo has not ended.
+- **Memo**: a node whose state equals one already reached, the frame counter (and the fighters'
+  constant data) left out, is not searched again. The key is the state's full serialized text
+  (the text `hashState` hashes), not its 32-bit hash, so two states never merge on a collision.
+- **Bounds**: the step budget per situation (every `step` of a roll or a choice counts; default
+  `DEFAULT_COMBO_BUDGET`), the depth cap (`COMBO_DEPTH_CAP` moves after the starter) and a roll's
+  tick cap (600). The search's `stopped` says whether it ran out of budget or cut a route at the
+  depth cap.
+- **Order**: best-first on the combo damage at the node, ties in the order reached, so a stopped
+  search still returns strong routes.
+
+### The report
+
+Per searched situation: the `top` routes by damage, one per sequence of moves, each with its
+hits, damage and share of the defender's `maxHealth`, `meter` spent and gained (from tick 0, so a
+costed starter's cost counts), its length in ticks (first `hit` to the combo's end), its ending
+(the defender down, who reaches a first actionable tick first and by how many ticks, the
+distance, cornered), `replay` (from the session's initial state: `routeReplay`) or `crafted`
+(`playRoute`), its attacker setup, both players' run-length encoded frames from tick 0 and the
+final `hashState`. Also the best meterless route (`meterless`), the best damage per amount of
+`meter` spent (`bests`), the damage each extra 25 `meter` buys (`extra`: for k = 25, 50, ... up to
+the start `meter`, the best of the routes spending at most k minus the best of those spending
+none) and the `loop` the search met. The Markdown sets the situations that differ only in their
+start `meter` side by side ("Best route at each meter level").
+
+### The flags
+
+| Flag                   | Constant                                     | Raised for a situation when                                                                                                                                                    | Why                                                                                                                                |
+| ---------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `health-bar`           | `HEALTH_BAR_SHARE`, `HEALTH_BAR_METER_SHARE` | its best route spending no `meter` deals over 50% of the defender's health, or its best route over 70%.                                                                        | The documented reading of "most of a health bar" (`docs/universal-mechanics.md` reopens the combo escape decision on such routes). |
+| `possible-loop`        | `COMBO_DEPTH_CAP`                            | a route comes back to a state equal to an earlier one of it apart from health and the combo counter (hits, damage), is still going at the depth cap, or outlasts a roll's cap. | Scaling and the juggle and rebound limits should make a true infinite impossible; this is the check.                               |
+| `meter-never-worth-it` | `METER_WORTH_SHARE`                          | it starts with `meter` above 0 and no route spending `meter` beats its meterless best by more than 10% of health (not judged when every route spends).                         | A spend that buys less than a tenth of a bar is not worth more than holding the `meter` for the guard cancel.                      |
+| `one-starter`          | `ONE_STARTER_RATIO`                          | among the searched situations equal in everything but the starter, its starter's best route deals more than double every other's. Not computed for a run of one starter.       | A starter worth double every alternative leaves nothing else to start a combo with.                                                |
+
+### Known limits
+
+Stated in every report:
+
+- No walking, dashing or jumping between hits: routes that need a step forward are not found.
+- The defender does nothing: no throw tech mid-route, no combo escape, no guard cancel. Resets
+  (letting the combo end on purpose and hitting again) are outside the search.
+- Against one defender at a time: hurtbox differences between defenders need one run per
+  defender.
+
+A route from a crafted start (`meter` above 0, a named state) is not a `Replay`: a recording
+starts from `createInitialState(options)`. It is played with `playRoute`.
+
 ## Usage
 
 ```ts
@@ -407,8 +522,19 @@ const [punish] = rows[0]?.blocked.pointBlank?.punishers ?? [];
 replayScript(options, punish.script).find((event) => event.type === 'hit');
 ```
 
+The combo routes of a fighter:
+
+```ts
+import { comboFlags, combos, playRoute } from '@mortal-doctrine/analysis';
+
+const report = combos({ attacker, defender, session, starters: ['some-move'], meter: 0 });
+const [best] = report.situations[0]?.search?.routes ?? [];
+playRoute({ attacker, defender, session }, best).events; // its hits again
+comboFlags(report);
+```
+
 Consumers today: the Bishop's and the Dervish's playstyle and counterplay tests,
-`apps/studio/src/balance/` (the tournament and the matchup matrix) and
+`apps/studio/src/balance/` (the tournament, the matchup matrix and the combo explorer) and
 `apps/studio/tests/*-vs-mannequin.test.ts`. The playstyle and `*-vs-mannequin` tests assert that
 their two plans' move-start distance is at least `PLAYSTYLE_DISTANCE_THRESHOLD` and log the
 distances and the threshold (`--silent=false`; the commands are in `docs/development.md`, "Usage

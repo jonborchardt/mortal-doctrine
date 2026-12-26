@@ -2,7 +2,8 @@
 // game plans (docs/characters/dervish.md, "Playstyles"), which the playstyle tests play (their
 // report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
 // snapshot, for tests only: not an AI opponent. And how each move starts: its start inputs and
-// its crafted start state, which his tests and the matchup matrix share.
+// its crafted start state, which his tests and the matchup matrix share; and his named-state
+// starts in the combo explorer.
 import type {
   FighterSetup,
   MatchupFighter,

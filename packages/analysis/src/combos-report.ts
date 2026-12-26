@@ -93,9 +93,9 @@ export function comboFlags(report: ComboReport): ComboFlag[] {
         situation,
         text: `${label}: ${
           gain === null
-            ? 'no route spends meter'
-            : `the best route spending meter deals ${gain} more`
-        } than the meterless best (${free}), not more than ${percent(thresholds.meterWorthShare)} of the defender's health.`,
+            ? `no route spends meter; the meterless best deals ${free}`
+            : `the best route spending meter deals ${free + gain}, ${gain < 0 ? `${-gain} less` : `${gain} more`} than the meterless best (${free})`
+        }: meter buys no more than ${percent(thresholds.meterWorthShare)} of the defender's health.`,
         route: null,
       });
     }
