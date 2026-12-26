@@ -3,20 +3,19 @@
 // another one, even in its tests. Headless: the session is built from the two parsed gameplay
 // parts, with the command lists merged by hand (`sandbox-fighters.test.ts` mounts the two in the
 // Sandbox's drawn match).
+import type { PlayerStats } from '@mortal-doctrine/analysis';
+import { checkMatch } from '@mortal-doctrine/analysis/testing';
 import { DERVISH } from '@mortal-doctrine/character-dervish';
-import {
-  createCaravan,
-  createWhirlwind,
-  planReport,
-} from '@mortal-doctrine/character-dervish/testing';
+import { createCaravan, createWhirlwind } from '@mortal-doctrine/character-dervish/testing';
 import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   DEFAULT_MATCH_RULES,
   parseCharacterDefinition,
   type InitialStateOptions,
+  type SimulationEvent,
 } from '@mortal-doctrine/simulation';
-import { coreMoves, playMatch, type Policy } from '@mortal-doctrine/simulation/testing';
+import { coreMoves, type Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 
 const dervish = parseCharacterDefinition(DERVISH).gameplay;
@@ -44,6 +43,74 @@ const walkInAndPress: Policy = (state, player) => {
   return beat === 0 ? A1 : beat === 20 ? A3 : 0;
 };
 
+const sum = (record: Readonly<Record<string, number>>) =>
+  Object.values(record).reduce((total, count) => total + count, 0);
+/** Move starts by id, the moves started at least once. */
+const startsOf = ({ moves }: PlayerStats) => ({
+  starts: Object.fromEntries(
+    Object.entries(moves).flatMap(([id, { starts }]) => (starts > 0 ? [[id, starts]] : [])),
+  ),
+});
+/** The `meter` spent by use: guard cancel, advancing cancel and `grand-finale`. */
+const spentOf = ({ resources }: PlayerStats) => {
+  const { stun, cancel, move } = resources.meter?.spent ?? { stun: {}, cancel: {}, move: {} };
+  return {
+    guardCancel: sum(stun),
+    advancingCancel: sum(cancel),
+    grandFinale: move['grand-finale'] ?? 0,
+  };
+};
+/** Whirl spent on the plain follow-ups: each start times its move's negative `onStart` whirl. */
+const whirlSpentOf = ({ moves }: PlayerStats) =>
+  dervish.combat.moves.reduce(
+    (total, { id, onStart = [] }) =>
+      onStart.reduce(
+        (paid, effect) =>
+          effect.op === 'add' && effect.state === 'whirl' && effect.amount < 0
+            ? paid - effect.amount * (moves[id]?.starts ?? 0)
+            : paid,
+        total,
+      ),
+    0,
+  );
+/** Entries into the `trance` (its `on` value). */
+const trancesEntered = ({ states }: PlayerStats) => states.trance?.values?.on?.entries ?? 0;
+/**
+ * Player 0's trances from the events: the frame and round (from 1) each started on, the highest
+ * whirl reached inside it and the whirl when it ended (its timer, the round reset or the run's
+ * end).
+ */
+function trancesOf(events: readonly SimulationEvent[]) {
+  const trances: { frame: number; round: number; peakWhirl: number; endWhirl: number }[] = [];
+  let round = 1;
+  let whirl = 0;
+  let running: { frame: number; round: number; peakWhirl: number } | undefined;
+  const end = () => {
+    if (running) trances.push({ ...running, endWhirl: whirl });
+    running = undefined;
+  };
+  for (const event of events) {
+    if (event.type === 'round-start') {
+      // The round reset returns whirl to 0 and the trance to `off`, with no `state-change`.
+      if (event.round !== round) {
+        end();
+        whirl = 0;
+      }
+      round = event.round;
+    }
+    if (event.type !== 'state-change' || event.player !== 0) continue;
+    if (event.state === 'whirl') {
+      whirl = event.value;
+      if (running) running.peakWhirl = Math.max(running.peakWhirl, whirl);
+    } else if (event.state === 'trance') {
+      if (event.value === 1) running = { frame: event.frame, round, peakWhirl: whirl };
+      else end();
+    }
+  }
+  end();
+  return trances;
+}
+
 it('the command ids the two characters share are defined identically', () => {
   expect(shared.map(({ id }) => id).sort()).toEqual([
     'back-throw',
@@ -58,9 +125,8 @@ it('the command ids the two characters share are defined identically', () => {
 
 describe('the Dervish plans against the mannequin', () => {
   const play = (name: string, plan: Policy) => {
-    const { state, events } = playMatch(MATCH, [plan, walkInAndPress]);
-    const report = planReport(events, 0, dervish.combat.moves);
-    return { name, state, events, report };
+    const { state, events, result, violations } = checkMatch(MATCH, [plan, walkInAndPress]);
+    return { name, state, events, report: result.players[0], violations };
   };
   const caravan = play('Caravan', createCaravan());
   const whirlwind = play('Whirlwind', createWhirlwind());
@@ -69,30 +135,34 @@ describe('the Dervish plans against the mannequin', () => {
     expect(run.state.match?.phase).toBe('match-end');
     expect(run.state.match?.rules).toEqual(DEFAULT_MATCH_RULES);
     expect(run.events.filter(({ type }) => type === 'match-end')).toHaveLength(1);
+    expect(run.violations).toEqual([]);
     console.log(
       `${run.name} against the mannequin: rounds won ${JSON.stringify(run.state.match?.wins)}, ` +
-        `${run.state.frame} ticks, starts ${JSON.stringify(run.report.starts)}, meter spent ` +
-        `${JSON.stringify(run.report.spent)}, whirl spent on follow-ups ${run.report.whirlSpent}, ` +
-        `trances ${JSON.stringify(run.report.trances)}`,
+        `${run.state.frame} ticks, starts ${JSON.stringify(startsOf(run.report).starts)}, meter ` +
+        `spent ${JSON.stringify(spentOf(run.report))}, whirl spent on follow-ups ` +
+        `${whirlSpentOf(run.report)}, trances ${JSON.stringify(trancesOf(run.events))}`,
     );
   });
 
   it('Caravan enters a trance and spends no whirl on a plain follow-up', () => {
-    const { report } = caravan;
-    expect(report.trances.length).toBeGreaterThan(0);
-    expect(report.starts['enter-trance']).toBe(report.trances.length);
-    expect(report.whirlSpent).toBe(0);
-    expect(report.starts['over-turn']).toBeUndefined();
-    expect(report.starts['under-turn']).toBeUndefined();
+    const { report, events } = caravan;
+    const trances = trancesOf(events);
+    expect(trances.length).toBeGreaterThan(0);
+    expect(trancesEntered(report)).toBe(trances.length);
+    expect(report.moves['enter-trance']?.starts).toBe(trances.length);
+    expect(whirlSpentOf(report)).toBe(0);
+    expect(report.moves['over-turn']?.starts).toBe(0);
+    expect(report.moves['under-turn']?.starts).toBe(0);
   });
 
   it('Whirlwind never enters a trance', () => {
-    expect(whirlwind.report.trances).toEqual([]);
-    expect(whirlwind.report.starts['enter-trance']).toBeUndefined();
+    expect(trancesOf(whirlwind.events)).toEqual([]);
+    expect(trancesEntered(whirlwind.report)).toBe(0);
+    expect(whirlwind.report.moves['enter-trance']?.starts).toBe(0);
   });
 
   it('the moves that make up 80% of each plan share fewer than half with the other', () => {
-    const [a, b] = [coreMoves(caravan.report), coreMoves(whirlwind.report)];
+    const [a, b] = [coreMoves(startsOf(caravan.report)), coreMoves(startsOf(whirlwind.report))];
     const both = a.filter((move) => b.includes(move));
     expect(both.length * 2).toBeLessThan(a.length);
     expect(both.length * 2).toBeLessThan(b.length);

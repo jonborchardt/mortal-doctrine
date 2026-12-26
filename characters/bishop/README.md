@@ -42,11 +42,13 @@ game app still mounts the mannequin: its character choice is M4.07.
 | `planPolicy(create)`, `Plan`, `guard` | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards by level while stunned and techs a throw. |
 | `view(state, player)`, `View`         | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                    |
 | `SPECIAL_INPUTS`                      | The input frames of the four motion specials, facing right.                                                                                                    |
-| `planReport(events, player, moves)`   | One player's move starts by id, the `meter` he spent by use (guard cancel, Testament cancel, `final-appeal`) and his Testament switches.                       |
 
-The `Policy` type, `playMatch(options, policies, maxTicks?)` (a session with match rules played
-to `match-end`) and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
-`@mortal-doctrine/simulation/testing`'s: the playstyle tests use them with these plans.
+The `Policy` type and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
+`@mortal-doctrine/simulation/testing`'s; what each plan did is the match statistics of
+`@mortal-doctrine/analysis` (`checkMatch` of its `./testing` plays the match and checks their
+conservation invariants): move starts by id and how each started, the `meter` spent by use
+(`resources.meter.spent`: the guard cancels under `stun`, the Testament cancels under `cancel`,
+`final-appeal` under `move`). A switch's frame and round are read from the events in the test.
 
 ## The data
 

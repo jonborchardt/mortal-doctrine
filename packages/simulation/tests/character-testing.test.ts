@@ -165,6 +165,21 @@ describe('character test helpers', () => {
     });
   });
 
+  it('mirrorOf swaps the player of a resource-change and keeps the rest', () => {
+    const change = {
+      type: 'resource-change',
+      frame: 9,
+      player: 0,
+      resource: 'meter',
+      amount: -25,
+      value: 25,
+      cause: 'cancel-cost',
+      move: 'super',
+    } as const;
+    expect(mirrorOf(change, 100_000)).toEqual({ ...change, player: 1 });
+    expect(mirrorOf({ ...change, player: 1 }, 100_000)).toEqual(change);
+  });
+
   it('coreMoves keeps the most started moves up to 80% of the starts, ties by id', () => {
     expect(coreMoves({ starts: { a: 5, b: 3, c: 1, d: 1 } })).toEqual(['a', 'b']);
     expect(coreMoves({ starts: { b: 2, a: 2, c: 1 } })).toEqual(['a', 'b']);

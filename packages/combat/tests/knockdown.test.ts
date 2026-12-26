@@ -176,7 +176,12 @@ describe('schema', () => {
 describe('launching a grounded defender', () => {
   it('a `launchGrounded` hit gives the grounded defender the launch, `falling` with a knockdown', () => {
     const result = hits(slice(LAUNCHER, NEUTRAL), GROUNDED);
-    expect(labels(result.events)).toEqual(['hit', 'stun-start falling', 'combo']);
+    expect(labels(result.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start falling',
+      'combo',
+    ]);
     expect(result.slice[1].action).toEqual(
       stun('falling', 0, { velocity: LAUNCH_BOX.launch, down: 12 }),
     );
@@ -187,7 +192,7 @@ describe('launching a grounded defender', () => {
       slice(LAUNCHER, NEUTRAL, { data: launcherWith({ knockdown: undefined }) }),
       GROUNDED,
     );
-    expect(labels(plain.events)).toEqual(['hit', 'stun-start air', 'combo']);
+    expect(labels(plain.events)).toEqual(['hit', 'resource-change', 'stun-start air', 'combo']);
     expect(plain.slice[1].action).toEqual(stun('air', 0, { velocity: LAUNCH_BOX.launch }));
   });
 
@@ -217,7 +222,13 @@ describe('launching a grounded defender', () => {
 describe('knockdown', () => {
   it('`on: hit` puts a grounded defender down and ends the combo on the hit', () => {
     const result = hits(slice(SWEEP, NEUTRAL), GROUNDED);
-    expect(labels(result.events)).toEqual(['hit', 'stun-start down', 'combo', 'combo-end']);
+    expect(labels(result.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start down',
+      'combo',
+      'combo-end',
+    ]);
     expect(result.events.at(-1)).toEqual({
       type: 'combo-end',
       frame: 9,
@@ -245,7 +256,12 @@ describe('knockdown', () => {
   it('`on: landing` takes a grounded, unlaunched defender into plain hitstun', () => {
     const data = launcherWith({ launchGrounded: undefined });
     const result = hits(slice(LAUNCHER, NEUTRAL, { data }), GROUNDED);
-    expect(labels(result.events)).toEqual(['hit', 'stun-start hitstun', 'combo']);
+    expect(labels(result.events)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start hitstun',
+      'combo',
+    ]);
     expect(result.slice[1].action).toMatchObject({ stun: 'hitstun', frames: LAUNCH_BOX.hitstun });
   });
 

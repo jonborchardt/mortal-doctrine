@@ -39,11 +39,13 @@ Every simulation-layer subsystem must show:
   `@mortal-doctrine/character-mannequin` (M3.06). A character package's `src/` other than
   `src/testing.ts` must not import an engine `testing` entry: a character owns its data. A
   character may publish fixtures of its own: `@mortal-doctrine/character-bishop/testing` holds
-  the Bishop's two scripted game plans (`createPulpit`, `createMission`) and `planReport`, which
-  its playstyle tests and `apps/studio/tests/bishop-vs-mannequin.test.ts` share;
+  the Bishop's two scripted game plans (`createPulpit`, `createMission`), which its playstyle
+  tests and `apps/studio/tests/bishop-vs-mannequin.test.ts` share;
   `@mortal-doctrine/character-dervish/testing` holds the Dervish's (`createCaravan`,
-  `createWhirlwind`) with his own `planReport`, shared with
-  `apps/studio/tests/dervish-vs-mannequin.test.ts`.
+  `createWhirlwind`), shared with `apps/studio/tests/dervish-vs-mannequin.test.ts`. What a plan
+  did is read from the generic match statistics (`@mortal-doctrine/analysis`); its `./testing`
+  `checkMatch(options, policies)` plays the match, feeds the statistics tick by tick and returns
+  the broken conservation invariants (an empty list when they hold).
 - Character test helpers live once, in `@mortal-doctrine/simulation/testing`; each character
   passes only its start inputs, its crafted start state and its plans. The scripted-policy
   runner (`Policy`, `Frames`, `from`, `hold`, `scripted`, `idle`, `guardFrom`, `run`, `starts`,

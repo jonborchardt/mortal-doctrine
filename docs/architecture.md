@@ -29,7 +29,7 @@ future milestones, not yet built). Decision records live in [decisions/](decisio
 | #   | Layer          | Contains                                                        | Today                                                                                         |
 | --- | -------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | 1   | `foundation`   | math primitives, narrowly scoped shared contracts               | `sim-core`, `math`                                                                            |
-| 2   | `simulation`   | headless gameplay: state, stepping, movement, collision, combat | `simulation`, `commands`, `movement`, `combat`, `replay`                                      |
+| 2   | `simulation`   | headless gameplay: state, stepping, movement, collision, combat | `simulation`, `commands`, `movement`, `combat`, `replay`, `analysis`                          |
 | 3   | `animation`    | presentation-independent skeleton and animation evaluation      | `rig`, `animation`                                                                            |
 | 4   | `presentation` | rendering, effects, camera, audio, browser device adapters      | `renderer`, `skeleton-renderer`, `input`, `camera`, `arena`, `effects`, `audio`, `match-view` |
 | 5   | `content`      | `characters/*`, `arenas/*`                                      | —                                                                                             |
@@ -664,6 +664,17 @@ type SimulationEvent =
       readonly value: number; // the new stored value (a counter's value, a mode's index)
     } // the tick a named state's stored value changed (an effect, or a timed mode running out)
   | {
+      readonly type: 'resource-change';
+      readonly frame: number;
+      readonly player: 0 | 1;
+      readonly resource: string; // the resource's id
+      readonly amount: number; // as authored, signed: a gain positive, a spend negative
+      readonly value: number; // the amount held after it, 0..max (the clamp may absorb a gain)
+      readonly cause:
+        'cost' | 'cancel-cost' | 'stun-cost' | 'hit' | 'block' | 'being-hit' | 'whiff';
+      readonly move?: string; // the player's own move it came from; absent for being-hit
+    } // one authored amount the engine applied (combat actions, landing or hits)
+  | {
       readonly type: 'round-start' | 'fight';
       readonly frame: number;
       readonly round: number; // from 1
@@ -715,7 +726,11 @@ type SimulationEvent =
   attacker whose combo grew, by player, then the `projectile-remove` (`hit`, `block`) of each
   projectile used up, by owner. `state-change`: in combat actions a player's timer expiries
   come before its other events and each `onStart` change directly after its `move-start`; in
-  combat hits they come last, by attacker, then by that attacker's `hit` and `block` order. So
+  combat hits they come last, by attacker, then by that attacker's `hit` and `block` order.
+  `resource-change`: in combat actions a whiff gain directly after its `move-end`, a start's
+  costs directly after its `move-start` and a throw's being-hit gain after its `combo-end`; in
+  combat landing the whiff gains last, by player; in combat hits per fighter, by player, after
+  every `hit` and `block` and before that fighter's `move-end` and `stun-start`. So
   `land` precedes `move-end` `landed`, `land` or `wall-contact` precedes the `bounce` it causes,
   and a `hit` or
   `block` precedes the `move-end` and `stun-start` it causes.
@@ -723,7 +738,8 @@ type SimulationEvent =
   affect the simulation: the only inputs to `step` are state and `FrameInputs`.
 - The runner's `advance` returns `{ ticks, events }` with events in tick order; `stepOnce`
   returns that tick's events.
-- Consumers (effects, audio, camera, replay, UI) read the array for the frames they observed.
+- Consumers (effects, audio, camera, replay, UI, and `@mortal-doctrine/analysis`, which folds a
+  match's events into its statistics) read the array for the frames they observed.
   There is no global event bus and no subscription from inside the simulation.
 - Events are outputs only: they never feed back into gameplay.
 

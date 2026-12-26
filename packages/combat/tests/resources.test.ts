@@ -455,7 +455,13 @@ describe('costs', () => {
     expect(waiting.events).toEqual([]);
     // The poke completes as a whiff: its 1 meter makes 30, and the buffered super starts.
     const arrived = actions(waiting.slice);
-    expect(arrived.events.map((event) => event.type)).toEqual(['move-end', 'move-start']);
+    expect(arrived.events.map((event) => event.type)).toEqual([
+      'move-end',
+      'resource-change',
+      'resource-change',
+      'move-start',
+      'resource-change',
+    ]);
     expect(arrived.slice[0]).toMatchObject({
       action: inMove('big', 0),
       resources: { meter: 0, focus: 1 },
@@ -479,7 +485,11 @@ describe('costs', () => {
     it('a free entry costs the target move only', () => {
       // Frame 3 → 4 on hit: the free entry (3..5).
       const result = actions(slice(inMove('poke', 3, [0]), NEUTRAL, { meter: 30 }), ['super']);
-      expect(result.events.map((event) => event.type)).toEqual(['move-end', 'move-start']);
+      expect(result.events.map((event) => event.type)).toEqual([
+        'move-end',
+        'move-start',
+        'resource-change',
+      ]);
       expect(result.slice[0].resources).toEqual({ meter: 0, focus: 0 });
     });
 
@@ -487,7 +497,12 @@ describe('costs', () => {
       // Frame 6 → 7 after a block: only the costed entry (6..11) is open.
       const blocked = inMove('poke', 6, [0], [0]);
       const result = actions(slice(blocked, NEUTRAL, { meter: 40 }), ['super']);
-      expect(result.events.map((event) => event.type)).toEqual(['move-end', 'move-start']);
+      expect(result.events.map((event) => event.type)).toEqual([
+        'move-end',
+        'move-start',
+        'resource-change',
+        'resource-change',
+      ]);
       expect(result.slice[0].resources).toEqual({ meter: 0, focus: 0 });
       // 39 is short of 30 + 10: no cancel, the command waits in the buffer.
       const short = actions(slice(blocked, NEUTRAL, { meter: 39 }), ['super']);
@@ -547,5 +562,117 @@ describe('setResource', () => {
     expect(() => setResource(plain, 0, 'meter', 1)).toThrow('no resource "meter"');
     expect(() => setResource(short(), 0, 'meter', 1.5)).toThrow('not an integer');
     expect(() => setResource(short(), 0, 'meter', Number.NaN)).toThrow('not an integer');
+  });
+});
+
+describe('the resource-change event (ticket 0635)', () => {
+  const hits = (value: CombatSlice, p1Input = 0) =>
+    updateCombatHits(value, { frame: 9, fighters: FIGHTERS, inputs: [0, p1Input] });
+  const change = (player: 0 | 1, rest: object) => ({
+    type: 'resource-change',
+    frame: 7,
+    player,
+    ...rest,
+  });
+  const types = (result: { events: readonly { type: string }[] }) =>
+    result.events.map(({ type }) => type);
+
+  it('cost: one per amount a neutral start spends, after its move-start', () => {
+    const result = actions(slice(NEUTRAL, NEUTRAL, { meter: 35 }), ['super']);
+    expect(types(result)).toEqual(['move-start', 'resource-change']);
+    expect(typed(result, 'resource-change')).toEqual([
+      change(0, { resource: 'meter', amount: -30, value: 5, cause: 'cost', move: 'big' }),
+    ]);
+  });
+
+  it("cancel-cost: the entry's cost, then the target move's cost, after the move-start", () => {
+    const result = actions(slice(inMove('poke', 6, [0], [0]), NEUTRAL, { meter: 40 }), ['super']);
+    expect(typed(result, 'resource-change')).toEqual([
+      change(0, { resource: 'meter', amount: -10, value: 30, cause: 'cancel-cost', move: 'big' }),
+      change(0, { resource: 'meter', amount: -30, value: 0, cause: 'cost', move: 'big' }),
+    ]);
+  });
+
+  it('hit and being-hit: after the hits, per fighter in player order, before its stun-start', () => {
+    const result = hits(slice(inMove('poke', 3)));
+    expect(types(result)).toEqual([
+      'hit',
+      'resource-change',
+      'resource-change',
+      'stun-start',
+      'combo',
+    ]);
+    expect(typed(result, 'resource-change')).toEqual([
+      {
+        ...change(0, { resource: 'meter', amount: 10, value: 10, cause: 'hit' }),
+        frame: 9,
+        move: 'poke',
+      },
+      { ...change(1, { resource: 'meter', amount: 3, value: 3, cause: 'being-hit' }), frame: 9 },
+    ]);
+  });
+
+  it('block: the attacker gains, the defender nothing', () => {
+    const result = hits(slice(inMove('poke', 3)), InputBit.RIGHT);
+    expect(types(result)).toEqual(['block', 'resource-change', 'stun-start']);
+    expect(typed(result, 'resource-change')).toEqual([
+      {
+        ...change(0, { resource: 'meter', amount: 4, value: 4, cause: 'block' }),
+        frame: 9,
+        move: 'poke',
+      },
+    ]);
+  });
+
+  it('a gain clamped at max: the authored amount, the value at max (also when all is lost)', () => {
+    const clamped = hits(slice(inMove('poke', 3), NEUTRAL, { meter: 45 }));
+    expect(typed(clamped, 'resource-change')[0]).toMatchObject({ amount: 10, value: 50 });
+    const last = POKE.startup + POKE.active + POKE.recovery - 1;
+    const whiff = actions(slice(inMove('poke', last), NEUTRAL, { meter: 50, focus: 1 }));
+    // whiff: after the move-end, in the order of the move's `gainOnWhiff`.
+    expect(types(whiff)).toEqual(['move-end', 'resource-change', 'resource-change']);
+    expect(typed(whiff, 'resource-change')).toEqual([
+      change(0, { resource: 'meter', amount: 1, value: 50, cause: 'whiff', move: 'poke' }),
+      change(0, { resource: 'focus', amount: 1, value: 2, cause: 'whiff', move: 'poke' }),
+    ]);
+  });
+
+  it('whiff on landing: after the landing events', () => {
+    const landed = updateCombatLanding(slice(inMove('dive', 10)), {
+      frame: 9,
+      fighters: FIGHTERS,
+      walls: [null, null],
+    });
+    expect(types(landed)).toEqual(['move-end', 'resource-change']);
+    expect(typed(landed, 'resource-change')).toEqual([
+      {
+        ...change(0, { resource: 'focus', amount: 1, value: 1, cause: 'whiff' }),
+        frame: 9,
+        move: 'dive',
+      },
+    ]);
+  });
+
+  it("being-hit by a throw: after the throw's hit, combo and combo-end", () => {
+    const [a, b] = initialCombat([FIGHTER, FIGHTER]);
+    const { damageFrame } = MOVE_SET_THROW.throw!;
+    const held = combatSliceSchema.parse([
+      { ...a, action: { kind: 'throw', move: 'throw', frame: damageFrame - 1 } },
+      { ...b, action: { kind: 'stun', stun: 'thrown', frames: 0, velocity: null } },
+    ]);
+    const result = actions(held);
+    expect(types(result)).toEqual(['hit', 'combo', 'combo-end', 'resource-change']);
+    expect(typed(result, 'resource-change')).toEqual([
+      change(1, { resource: 'meter', amount: 5, value: 5, cause: 'being-hit' }),
+    ]);
+  });
+
+  it('none during hitstop', () => {
+    const value = slice(inMove('poke', 3));
+    const frozen: CombatSlice = [
+      { ...value[0], hitstop: 2 },
+      { ...value[1], hitstop: 2 },
+    ];
+    expect(hits(frozen).events).toEqual([]);
   });
 });

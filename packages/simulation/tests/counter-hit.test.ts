@@ -108,7 +108,7 @@ describe('counter-hit', () => {
     // The overhead was on its move frame 8, in its startup, and was interrupted.
     expect(ticks[HIT - 1]!.state.combat[1].action).toMatchObject({ move: 'overhead', frame: 7 });
     const events = ticks[HIT]!.events.map((event) => event.type);
-    expect(events).toEqual(['hit', 'move-end', 'stun-start', 'combo']);
+    expect(events).toEqual(['hit', 'resource-change', 'move-end', 'stun-start', 'combo']);
     const { combat } = ticks[HIT]!.state;
     expect(combat[1].health).toBe(1000 - 80);
     expect(combat[0].combo).toEqual({ hits: 1, damage: 80, airHits: 0 });

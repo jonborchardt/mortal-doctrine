@@ -237,7 +237,14 @@ describe('effects on their ticks', () => {
   it('onHit: the change is in the snapshot of the hit tick, after every other event', () => {
     // The lunge (A4 on 0) connects on tick 4, its first active frame.
     const ticks = trace(mid(), solo(press(A4)), 8);
-    expect(types(ticks[4])).toEqual(['hit', 'stun-start', 'combo', 'state-change']);
+    expect(types(ticks[4])).toEqual([
+      'hit',
+      'resource-change',
+      'resource-change',
+      'stun-start',
+      'combo',
+      'state-change',
+    ]);
     expect(after(ticks, 3)).toEqual([START, START]);
     expect(after(ticks, 4)).toEqual([{ ...START, streak: 1 }, START]);
     expect(changes(ticks)).toEqual([change(4, 0, 'streak', 1)]);
@@ -246,7 +253,7 @@ describe('effects on their ticks', () => {
   it('onBlock: the change is in the snapshot of the block tick', () => {
     // Player 1 is on the right and holds back: it blocks the lunge on tick 4.
     const ticks = trace(withState(mid(), 0, { streak: 2 }), solo(press(A4), RIGHT), 8);
-    expect(types(ticks[4])).toEqual(['block', 'stun-start', 'state-change']);
+    expect(types(ticks[4])).toEqual(['block', 'resource-change', 'stun-start', 'state-change']);
     expect(after(ticks, 3)[0]).toEqual({ ...START, streak: 2 });
     expect(after(ticks, 4)[0]).toEqual({ ...START, streak: 1 });
     expect(changes(ticks)).toEqual([change(4, 0, 'streak', 1)]);
@@ -256,13 +263,19 @@ describe('effects on their ticks', () => {
     const hit = (streak: number) => trace(withState(mid(), 0, { streak }), solo(press(A4)), 8);
     expect(changes(hit(2))).toEqual([change(4, 0, 'streak', 3)]);
     const atMax = hit(3);
-    expect(types(atMax[4])).toEqual(['hit', 'stun-start', 'combo']);
+    expect(types(atMax[4])).toEqual([
+      'hit',
+      'resource-change',
+      'resource-change',
+      'stun-start',
+      'combo',
+    ]);
     expect(after(atMax, 7)[0]?.streak).toBe(3);
     const block = (streak: number) =>
       trace(withState(mid(), 0, { streak }), solo(press(A4), RIGHT), 8);
     expect(changes(block(1))).toEqual([change(4, 0, 'streak', 0)]);
     const atMin = block(0);
-    expect(types(atMin[4])).toEqual(['block', 'stun-start']);
+    expect(types(atMin[4])).toEqual(['block', 'resource-change', 'stun-start']);
     expect(after(atMin, 7)[0]?.streak).toBe(0);
   });
 });
@@ -352,8 +365,12 @@ describe('event order', () => {
     expect(types(ticks[4])).toEqual([
       'hit',
       'hit',
+      'resource-change',
+      'resource-change',
       'move-end',
       'stun-start',
+      'resource-change',
+      'resource-change',
       'move-end',
       'stun-start',
       'combo',

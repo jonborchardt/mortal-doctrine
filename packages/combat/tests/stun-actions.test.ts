@@ -134,6 +134,17 @@ function act(state: CombatSlice, commands: readonly string[] = [], fighters = FI
 }
 const STUN_END = { type: 'stun-end', frame: 100, player: 0 };
 const started = (move: string) => ({ type: 'move-start', frame: 100, player: 0, move });
+/** The `resource-change` of a `fromStun` entry's cost (or the move's own) for `move`. */
+const paid = (
+  move: string,
+  resource: string,
+  amount: number,
+  value: number,
+  cause = 'stun-cost',
+) => ({ type: 'resource-change', frame: 100, player: 0, resource, amount, value, cause, move });
+/** `burst` out of hitstun for its 1 focus (of 1), and `parry` out of blockstun for 10 meter. */
+const BURST_PAID = paid('burst', 'focus', -1, 0);
+const PARRY_PAID = paid('parry', 'meter', -10, 10);
 const inMove = (move: string, frame = 0): CombatAction => ({
   kind: 'move',
   move,
@@ -288,7 +299,7 @@ describe('the stun elapsed counter and the use counter in the slice', () => {
 describe('which stuns a move starts out of', () => {
   it('a hitstun entry starts in hitstun and not in blockstun', () => {
     const out = act(slice(HITSTUN), ['burst']);
-    expect(out.events).toEqual([STUN_END, started('burst')]);
+    expect(out.events).toEqual([STUN_END, started('burst'), BURST_PAID]);
     expect(out.slice[0].action).toEqual(inMove('burst'));
 
     const kept = act(slice(BLOCKSTUN), ['burst']);
@@ -298,7 +309,7 @@ describe('which stuns a move starts out of', () => {
 
   it('a blockstun entry starts in blockstun and not in hitstun', () => {
     const out = act(slice(BLOCKSTUN), ['parry']);
-    expect(out.events).toEqual([STUN_END, started('parry')]);
+    expect(out.events).toEqual([STUN_END, started('parry'), PARRY_PAID]);
     expect(out.slice[0].action).toEqual(inMove('parry'));
 
     const kept = act(slice(HITSTUN), ['parry']);
@@ -337,6 +348,7 @@ describe('which stuns a move starts out of', () => {
     expect(act(slice(BLOCKSTUN, data), ['parry'], crouched).events).toEqual([
       STUN_END,
       started('low-parry'),
+      paid('low-parry', 'meter', -10, 10),
     ]);
   });
 
@@ -345,12 +357,14 @@ describe('which stuns a move starts out of', () => {
     expect(act(slice(HITSTUN, dataWith(BURST, SECOND)), ['burst']).events).toEqual([
       STUN_END,
       started('burst'),
+      BURST_PAID,
     ]);
     // The first cannot be paid for (2 focus), so the second starts.
     const DEAR: Move = { ...BURST, id: 'dear', fromStun: { hitstun: { cost: focus(2) } } };
     expect(act(slice(HITSTUN, dataWith(DEAR, SECOND)), ['burst']).events).toEqual([
       STUN_END,
       started('second'),
+      paid('second', 'focus', -1, 0),
     ]);
   });
 
@@ -385,7 +399,7 @@ describe('the cost', () => {
     // The focus arrives while it is buffered: it starts on the next tick and pays.
     const [p0, p1] = second.slice;
     const paid = act([{ ...p0, resources: { meter: 20, focus: 1 } }, p1]);
-    expect(paid.events).toEqual([STUN_END, started('burst')]);
+    expect(paid.events).toEqual([STUN_END, started('burst'), BURST_PAID]);
     expect(paid.slice[0].resources).toEqual({ meter: 20, focus: 0 });
     expect(paid.slice[0].buffered).toEqual([]);
   });
@@ -396,7 +410,13 @@ describe('the cost', () => {
     expect(act(slice(HITSTUN, data), ['burst']).events).toEqual([]);
     const rich = slice(HITSTUN, data, { resources: { meter: 20, focus: 2 } });
     const out = act(rich, ['burst']);
-    expect(out.events).toEqual([STUN_END, started('burst')]);
+    // The entry's cost, then the move's own.
+    expect(out.events).toEqual([
+      STUN_END,
+      started('burst'),
+      paid('burst', 'focus', -1, 1),
+      paid('burst', 'focus', -1, 0, 'cost'),
+    ]);
     expect(out.slice[0].resources).toEqual({ meter: 20, focus: 0 });
   });
 });
@@ -418,7 +438,7 @@ describe('restrictions', () => {
       { ...p0, hitstop: 0 },
       { ...p1, hitstop: 0 },
     ]);
-    expect(thawed.events).toEqual([STUN_END, started('burst')]);
+    expect(thawed.events).toEqual([STUN_END, started('burst'), BURST_PAID]);
   });
 
   it('never while thrown, and the throw tech still works', () => {
@@ -556,6 +576,7 @@ describe('the start tick', () => {
       STUN_END,
       { type: 'combo-end', frame: 100, attacker: 1, defender: 0, hits: 2, damage: 90 },
       started('burst'),
+      BURST_PAID,
     ]);
     expect(out.slice[1].combo).toBeNull();
     expect(out.slice[0].health).toBe(910);
@@ -572,7 +593,7 @@ describe('the start tick', () => {
 
   it('out of blockstun: stun-end, move-start and no combo-end', () => {
     const out = act(slice(BLOCKSTUN), ['parry']);
-    expect(out.events).toEqual([STUN_END, started('parry')]);
+    expect(out.events).toEqual([STUN_END, started('parry'), PARRY_PAID]);
     expect(out.slice[0].throwProtected).toBe(4);
   });
 
@@ -582,7 +603,7 @@ describe('the start tick', () => {
     // Movement reads the start-of-tick slice.
     expect(reactionMovement(state, FIGHTERS).velocity).toEqual([{ vx: -600, vy: 0 }, null]);
     const out = act(state, ['burst']);
-    expect(out.events).toEqual([STUN_END, started('burst')]);
+    expect(out.events).toEqual([STUN_END, started('burst'), BURST_PAID]);
     expect(out.slice[0].buffered).toEqual([]);
   });
 
@@ -598,6 +619,7 @@ describe('the start tick', () => {
       STUN_END,
       { type: 'combo-end', frame: 100, attacker: 1, defender: 0, hits: 1, damage: 40 },
       started('burst'),
+      BURST_PAID,
     ]);
     const hits = updateCombatHits(actions.slice, {
       frame: 100,

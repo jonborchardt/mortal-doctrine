@@ -1355,6 +1355,24 @@ export interface StateChangeEvent extends SimulationEventEnvelope<'state-change'
   readonly state: string;
   readonly value: number;
 }
+/**
+ * One authored amount the engine applied to `player`'s resource `resource` (also when the clamp
+ * to `0..max` absorbed all of it): `amount` as authored, signed (a gain positive, a spend
+ * negative), and `value`, the amount held after it. `cause`: a move's own `cost`, a cancel
+ * entry's `cancel-cost`, a `fromStun` entry's `stun-cost`, a hit group's (or projectile's)
+ * `gainOnHit` (`hit`) or `gainOnBlock` (`block`), the fighter's `gainOnBeingHit` (`being-hit`)
+ * or a move's `gainOnWhiff` (`whiff`). `move` is the player's own move it came from (the
+ * spawning move for a projectile's gain); absent for `being-hit`. Position in each phase's
+ * events: `updateCombatActions`, `updateCombatLanding`, `updateCombatHits`.
+ */
+export interface ResourceChangeEvent extends SimulationEventEnvelope<'resource-change'> {
+  readonly player: 0 | 1;
+  readonly resource: string;
+  readonly amount: number;
+  readonly value: number;
+  readonly cause: 'cost' | 'cancel-cost' | 'stun-cost' | 'hit' | 'block' | 'being-hit' | 'whiff';
+  readonly move?: string;
+}
 export type CombatEvent =
   | MoveStartEvent
   | MoveEndEvent
@@ -1369,7 +1387,8 @@ export type CombatEvent =
   | BounceEvent
   | ProjectileSpawnEvent
   | ProjectileRemoveEvent
-  | StateChangeEvent;
+  | StateChangeEvent
+  | ResourceChangeEvent;
 
 /** What combat reads of a fighter (a structural subset of movement's `FighterState`). */
 export interface CombatFighter {
@@ -1507,23 +1526,56 @@ export function knockOut(
   return { slice: fighters, events };
 }
 
+/** An authored amount with what it is for: the `cause` and `move` of its `resource-change`. */
+type Charge = ResourceAmount & {
+  readonly cause: ResourceChangeEvent['cause'];
+  readonly move?: string;
+};
+
+/** `amounts` tagged with `cause` and `move` (the absent ones dropped). */
+const charges = (
+  amounts: readonly (ResourceAmount | undefined)[] | undefined,
+  cause: Charge['cause'],
+  move?: string,
+): Charge[] =>
+  (amounts ?? []).flatMap((amount) =>
+    amount ? [{ ...amount, cause, ...(move === undefined ? {} : { move }) }] : [],
+  );
+
 /**
- * `fighter` with each of `amounts` added (`sign` 1, a gain) or taken (`sign` -1, a spend), each
- * resource kept in `0..max`. The schema guarantees every amount names a declared resource.
+ * `fighter` (player `player`) with each of `amounts` added (`sign` 1, a gain) or taken (`sign`
+ * -1, a spend), in order, each resource kept in `0..max`, pushing one `resource-change` per
+ * amount onto `events`. The schema guarantees every amount names a declared resource.
  */
 function adjustResources(
   fighter: CombatSlice[number],
-  amounts: readonly (ResourceAmount | undefined)[],
+  amounts: readonly (Charge | undefined)[],
   sign: 1 | -1,
+  frame: number,
+  player: 0 | 1,
+  events: CombatEvent[],
 ): CombatSlice[number] {
   const { data, resources } = fighter;
   if (!resources || !amounts.some(Boolean)) return fighter;
   const next = { ...resources };
   for (const amount of amounts) {
     if (!amount) continue;
-    const max = data.resources?.find(({ id }) => id === amount.resource)?.max ?? 0;
-    const value = (next[amount.resource] ?? 0) + sign * amount.amount;
-    next[amount.resource] = Math.min(max, Math.max(0, value));
+    const { resource, cause, move } = amount;
+    const max = data.resources?.find(({ id }) => id === resource)?.max ?? 0;
+    const value = Math.min(max, Math.max(0, (next[resource] ?? 0) + sign * amount.amount));
+    next[resource] = value;
+    events.push(
+      Object.freeze({
+        type: 'resource-change',
+        frame,
+        player,
+        resource,
+        amount: sign * amount.amount,
+        value,
+        cause,
+        ...(move === undefined ? {} : { move }),
+      }),
+    );
   }
   return { ...fighter, resources: next };
 }
@@ -1694,7 +1746,7 @@ interface Start {
   /** Empty: the move can start. */
   readonly reasons: readonly AvailabilityReason[];
   /** What starting it costs. */
-  readonly costs: readonly (ResourceAmount | undefined)[];
+  readonly costs: readonly Charge[];
 }
 
 const failing = (
@@ -1709,7 +1761,7 @@ const failing = (
 const withCosts = (
   self: CombatSlice[number],
   reasons: readonly AvailabilityReason[],
-  costs: readonly (ResourceAmount | undefined)[],
+  costs: readonly Charge[],
 ): Start => ({
   reasons: [
     ...reasons,
@@ -1735,7 +1787,10 @@ function cancelStart(
   if (action.frame < cancel.from || action.frame > cancel.to) reasons.push({ kind: 'window' });
   if (!cancelHolds(cancel.on, action)) reasons.push({ kind: 'on' });
   reasons.push(...failing(self, 'cancel', cancel.requires));
-  return withCosts(self, reasons, [cancel.cost, move.cost]);
+  return withCosts(self, reasons, [
+    ...charges([cancel.cost], 'cancel-cost', move.id),
+    ...charges([move.cost], 'cost', move.id),
+  ]);
 }
 
 /** The target's own reasons, whatever it starts from. */
@@ -1756,7 +1811,7 @@ function moveStart(selection: Selection, move: Move): Start {
   const { self, action, running, elapsed } = selection;
   const stunKind = fromStunKind(action);
   const own = ownReasons(selection, move);
-  if (action.kind === 'neutral') return withCosts(self, own, [move.cost]);
+  if (action.kind === 'neutral') return withCosts(self, own, charges([move.cost], 'cost', move.id));
   if (stunKind) {
     const out = move.fromStun?.[stunKind];
     if (!out) return { reasons: [...own, { kind: 'from-stun' }], costs: [] };
@@ -1764,7 +1819,10 @@ function moveStart(selection: Selection, move: Move): Start {
     if (out.limit !== undefined && stunUsesOf(self, move.id, stunKind) >= out.limit) {
       own.push({ kind: 'limit' });
     }
-    return withCosts(self, own, [out.cost, move.cost]);
+    return withCosts(self, own, [
+      ...charges([out.cost], 'stun-cost', move.id),
+      ...charges([move.cost], 'cost', move.id),
+    ]);
   }
   if (action.kind !== 'move') return { reasons: [{ kind: 'action' }], costs: [] };
   const entries = (running?.cancels ?? [])
@@ -1930,7 +1988,8 @@ function cancelHolds(
  * Phase "combat actions", before movement. During hitstop the only thing that happens is that
  * this tick's commands enter each fighter's buffer. Otherwise, per player: a running move
  * advances one frame and ends (`move-end` `completed`; with no group connected, a whiff, the
- * fighter gains the move's `gainOnWhiff`) when it runs out; a `down` stun that has
+ * fighter gains the move's `gainOnWhiff`, a `resource-change` per amount after the `move-end`)
+ * when it runs out; a `down` stun that has
  * run out becomes `wakeup` for `WAKE_UP_FRAMES` ticks (`stun-start` `wakeup`); any other stun
  * but `air` and `falling` counts down and ends (`stun-end`) when it has run out, which also
  * ends the opponent's combo (`combo-end` directly after, and its `combo` becomes `null`; a
@@ -1950,7 +2009,9 @@ function cancelHolds(
  * ends, then `move-start`; throw protection starts and a limited use is counted in `stunUses`).
  * A move whose cost (in a cancel or out of a stun, the entry's cost plus the move's) the
  * fighter cannot pay, or one of whose `requires` conditions (the move's, and in a cancel the
- * entry's too) does not hold, is skipped; the one that starts spends its cost. Conditions read
+ * entry's too) does not hold, is skipped; the one that starts spends its cost (a
+ * `resource-change` per amount, the entry's before the move's, after its `move-start` and
+ * before its `onStart` events). Conditions read
  * the fighter after this tick's timers and whiff gain, before the cost is spent and before
  * `onStart`. Starting a move empties the
  * buffer. Otherwise the buffered commands age by one tick and this tick's commands enter the
@@ -1960,7 +2021,8 @@ function cancelHolds(
  * (not a buffered one), on sequence frame `1..tech.window`, breaks the throw (`techApart`:
  * `throw-tech`, `move-end` `interrupted` for the thrower and `stun-start` `blockstun` for both);
  * otherwise a throw on its `damageFrame` deals its damage (`throwDamage`: `hit`, `combo`,
- * `combo-end`; the defender gains its `gainOnBeingHit`), unless `decided` is set: the round is
+ * `combo-end`; the defender gains its `gainOnBeingHit`, `resource-change` after them), unless
+ * `decided` is set: the round is
  * already decided, so the damage tick deals nothing (the sequence and the release still run).
  * A fighter held by a projectile's
  * hitstop (its stun's `hold`) has a frozen tick of its own: its commands only enter its buffer,
@@ -2027,9 +2089,6 @@ export function updateCombatActions(
       if (next < length) {
         action = { ...action, frame: next };
       } else {
-        if (action.kind === 'move' && action.connected.length === 0) {
-          self = adjustResources(self, running?.gainOnWhiff ?? [], 1);
-        }
         events.push(
           Object.freeze({
             type: 'move-end',
@@ -2039,6 +2098,10 @@ export function updateCombatActions(
             reason: 'completed',
           }),
         );
+        if (action.kind === 'move' && action.connected.length === 0) {
+          const gains = charges(running?.gainOnWhiff, 'whiff', action.move);
+          self = adjustResources(self, gains, 1, frame, player, events);
+        }
         action = NEUTRAL;
       }
     } else if (action.kind === 'stun') {
@@ -2114,6 +2177,9 @@ export function updateCombatActions(
           },
           moveStart(selection, start).costs,
           -1,
+          frame,
+          player,
+          events,
         );
         const limited = stunKind && start.fromStun?.[stunKind]?.limit !== undefined;
         return applyEffects(
@@ -2258,7 +2324,8 @@ export function moveAvailability(
  * `landing` stun for `LANDING_RECOVERY` frames (`stun-start` `landing`), and one in `falling`
  * stun goes `down` for its `down` frames (`stun-start` `down`), which ends the opponent's combo
  * (`combo-end` directly after; `refillOnComboEnd` applies). A fighter that rebounded does not
- * land. Events in player order. Nothing happens during hitstop, nor to a fighter held by a
+ * land. Events in player order; the whiff gains' `resource-change` events come last, in player
+ * order. Nothing happens during hitstop, nor to a fighter held by a
  * projectile's hitstop. Pure.
  */
 export function updateCombatLanding(
@@ -2276,7 +2343,7 @@ export function updateCombatLanding(
   const events: CombatEvent[] = [];
   const combos: [Combo | null, Combo | null] = [slice[0].combo, slice[1].combo];
   /** Per fighter: the whiff gains of an airborne move that landed with no group connected. */
-  const whiffs: [readonly ResourceAmount[], readonly ResourceAmount[]] = [[], []];
+  const whiffs: [readonly Charge[], readonly Charge[]] = [[], []];
   /**
    * The rebound of `player`'s pending `bounce` on its surface: the stun going on (`bounced`), or
    * the action without the pending rebound when it was at the limit; `null` without contact.
@@ -2327,13 +2394,29 @@ export function updateCombatLanding(
     events.push(
       Object.freeze({ type: 'move-end', frame, player, move: action.move, reason: 'landed' }),
     );
-    if (action.connected.length === 0) whiffs[player] = move.gainOnWhiff ?? [];
+    if (action.connected.length === 0) {
+      whiffs[player] = charges(move.gainOnWhiff, 'whiff', action.move);
+    }
     return NEUTRAL;
   };
   const actions = [land(0), land(1)] as const;
   const landed: CombatSlice = [
-    adjustResources({ ...slice[0], action: actions[0], combo: combos[0] }, whiffs[0], 1),
-    adjustResources({ ...slice[1], action: actions[1], combo: combos[1] }, whiffs[1], 1),
+    adjustResources(
+      { ...slice[0], action: actions[0], combo: combos[0] },
+      whiffs[0],
+      1,
+      frame,
+      0,
+      events,
+    ),
+    adjustResources(
+      { ...slice[1], action: actions[1], combo: combos[1] },
+      whiffs[1],
+      1,
+      frame,
+      1,
+      events,
+    ),
   ];
   return { slice: endCombosOnDown(landed), events };
 }
@@ -2437,7 +2520,14 @@ function throwDamage(
       ? target.data.maxHealth
       : Math.max(0, target.health - damage);
     const next: [CombatSlice[number], CombatSlice[number]] = [slice[0], slice[1]];
-    next[defender] = adjustResources({ ...target, health }, target.data.gainOnBeingHit ?? [], 1);
+    next[defender] = adjustResources(
+      { ...target, health },
+      charges(target.data.gainOnBeingHit, 'being-hit'),
+      1,
+      frame,
+      defender,
+      events,
+    );
     return next;
   }
   return slice;
@@ -2805,8 +2895,8 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * is an air hit when the defender is airborne. Once the combo has `maxAirHits` air hits, the
  * attacker's groups do not test the airborne defender at all (checked hit by hit in event
  * order). All hits are found before any is applied, so trades do not depend on order. Each
- * attacker gains its hit groups' `gainOnHit` and its blocked groups' `gainOnBlock`, and each
- * fighter its own `gainOnBeingHit` per `hit` it took. Each defender's `health` then drops by the
+ * attacker gains its hit groups' `gainOnHit` and its blocked groups' `gainOnBlock` (in event
+ * order), and each fighter then its own `gainOnBeingHit` per `hit` it took. Each defender's `health` then drops by the
  * damage and chip, clamped at 0, and each attacker's action records the groups that hit or were
  * blocked (`connected`) and which of those were blocked (`blocked`). A fighter that was hit
  * reacts to the first unblocked hit it took (event order): its move ends
@@ -2817,8 +2907,9 @@ function withGuarding(fighter: CombatSlice[number], guarding: boolean): CombatSl
  * airborne, from the first block. A fighter entering a stun stops `guarding`. Both
  * fighters get the largest `hitstop` of the tick's hits and blocks. During hitstop nothing is
  * tested and the hitstop counts down instead. Events: `hit` and `block` by attacker, then by the
- * data position of each group's first active box; then per hit fighter in player order
- * `move-end`, `stun-start`; then per attacker whose combo grew `combo` with the new totals,
+ * data position of each group's first active box; then per fighter in player order a
+ * `resource-change` per gain (the order above) and, for a hit fighter, `move-end`,
+ * `stun-start`; then per attacker whose combo grew `combo` with the new totals,
  * followed by `combo-end` when its defender went `down` (that combo then ends on this tick).
  * Throws are tested first (`connectThrows`): a connecting throw replaces this tick's outcome,
  * which then has no hits. Projectiles (#327): first every held stun's and projectile's `hold`
@@ -2978,11 +3069,13 @@ export function updateCombatHits(
     const damage = taken.reduce((sum, { event }) => sum + event.damage, 0);
     // Its own groups' gains (on hit, on block) and its gains for each hit it took.
     const gains = [
-      ...hits[player].flatMap(
-        ({ hitbox, event }) => (event.type === 'hit' ? hitbox.gainOnHit : hitbox.gainOnBlock) ?? [],
+      ...hits[player].flatMap(({ hitbox, event }) =>
+        event.type === 'hit'
+          ? charges(hitbox.gainOnHit, 'hit', event.move)
+          : charges(hitbox.gainOnBlock, 'block', event.move),
       ),
       ...taken.flatMap(({ event }) =>
-        event.type === 'hit' ? (slice[player].data.gainOnBeingHit ?? []) : [],
+        event.type === 'hit' ? charges(slice[player].data.gainOnBeingHit, 'being-hit') : [],
       ),
     ];
     const fighter = adjustResources(
@@ -2994,6 +3087,9 @@ export function updateCombatHits(
       },
       gains,
       1,
+      frame,
+      player,
+      events,
     );
     const { action } = fighter;
     const first = taken[0]?.hitbox;
