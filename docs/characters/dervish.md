@@ -359,6 +359,7 @@ SVG sources, about a thousand shapes.
 | `hat`                               | **Costume only.** The tall felt hat, its own part so it can lag and tilt. Plain, no symbol.          |
 | `torso`                             | The short jacket. **Costume only.**                                                                  |
 | `pelvis`                            | The waist and the skirt's top.                                                                       |
+| `sash-tails-1`, `-2`, `-3`          | **Costume only.** One, two or three tails of his sash on the waist: his whirl count (#664).          |
 | `skirt-left`, `skirt-right`         | **Costume only.** The skirt's two panels; they flare with a turn and never carry a hitbox.           |
 | `upper-arm-left`, `upper-arm-right` | Sleeves.                                                                                             |
 | `forearm-left`, `forearm-right`     | Each with its hand.                                                                                  |

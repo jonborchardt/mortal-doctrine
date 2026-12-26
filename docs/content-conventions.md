@@ -416,7 +416,11 @@ everything a fighter is built from.
   keyed by move id; `hitstun` and `blockstun` are `{ standing, crouching }`; the single clips
   are `airStun`, `landing`, `falling`, `down`, `wakeup`, `thrown`, `idle`, `walk`, `crouch`,
   `air`, and the match clips `intro`, `win`, `timeOutLoss` and `ko`, M4.04). Angles are in
-  degrees; the rig and clip loaders convert them once.
+  degrees; the rig and clip loaders convert them once. Two optional entries follow a fighter's
+  named state: `neutral: { state, values }` gives the four neutral clips by the value of one
+  mode (#599), and `stateAttachment: { state, slot, values }` sets one rig slot's attachment by
+  the value of one counter, in every pose (#664: the Dervish's whirl count); a value not listed
+  changes nothing.
 - `presentation` may also carry the character's own look and sound, all optional:
   - `effects`: effect definitions (`@mortal-doctrine/effects`), ids `<character>/<name>`;
   - `cues`: `{ id, bus, variations }`, ids `<character>/<name>`. Cues are synthesized tones:

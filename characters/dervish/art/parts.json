@@ -56,5 +56,14 @@
   },
   "streamer-ribbon-tip": {
     "source": "streamer-ribbon-tip.svg"
+  },
+  "sash-tails-1": {
+    "source": "sash-tails-1.svg"
+  },
+  "sash-tails-2": {
+    "source": "sash-tails-2.svg"
+  },
+  "sash-tails-3": {
+    "source": "sash-tails-3.svg"
   }
 }
