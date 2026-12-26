@@ -43,6 +43,11 @@ game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 | `view(state, player)`, `View`         | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                    |
 | `SPECIAL_INPUTS`                      | The input frames of the four motion specials, facing right.                                                                                                    |
 
+Each plan factory (`createPulpit`, `createMission`, and what `planPolicy` returns) and `view` take an optional
+`Perception` of `@mortal-doctrine/analysis` (human error, M5.03): the plan then sees its opponent
+through it, techs a throw when it sees the opponent in its `throw` action, and each `neutral` or
+`follow` answer may be dropped (played as as many neutral frames). With none it plays as before.
+
 The `Policy` type is `@mortal-doctrine/simulation/testing`'s; how differently the two plans play
 is `profileDistance` of `@mortal-doctrine/analysis`; what each plan did is the match statistics of
 `@mortal-doctrine/analysis` (`checkMatch` of its `./testing` plays the match and checks their

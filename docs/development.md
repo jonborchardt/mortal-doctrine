@@ -362,6 +362,72 @@ change a plan, a fighter's data or the threshold to move the number. The measure
 the roster and the reason for the threshold are in the
 [README](../packages/analysis/README.md#measured-distances).
 
+### Balance tournament
+
+`pnpm balance tournament` plays every scripted plan of the roster against every plan, from both
+sides, over several seeds of human-like error, and prints a Markdown report that says where to
+look (M5.03). It is a command, not part of `pnpm check`; `pnpm check` runs only its smoke test
+(`apps/studio/tests/balance-tournament.test.ts`: one seed, `perfect`).
+
+```sh
+pnpm balance tournament                                   # all characters, 5 seeds, strong
+pnpm balance tournament --characters bishop --seeds 10 --error average
+pnpm -s balance tournament > report.md                    # -s: the report only
+```
+
+| Option         | Values                                 | Default  |
+| -------------- | -------------------------------------- | -------- |
+| `--characters` | a comma-separated list of the roster's | all      |
+| `--seeds`      | a positive integer `n`: seeds `1..n`   | 5        |
+| `--error`      | `perfect`, `strong`, `average`         | `strong` |
+
+A wrong value exits with code 1 and lists the valid ones. The 4 entrants of the M4 roster are 16
+ordered pairings: 80 matches at 5 seeds, about 20 seconds.
+
+**The presets** are rough stand-ins, not measurements of people. `reactionFrames`: a plan sees
+its opponent that many ticks late (its own fighter as it is). `dropRate`: the share of its input
+sequences played as neutral instead.
+
+| Preset    | `reactionFrames` | `dropRate` | Note                                                                     |
+| --------- | ---------------- | ---------- | ------------------------------------------------------------------------ |
+| `perfect` | 0                | 0          | The plans as scripted: they guard and tech everything they can.          |
+| `strong`  | 12               | 2%         | From 12 frames no plan techs a throw on reaction (the tech window is 8). |
+| `average` | 18               | 10%        |                                                                          |
+
+A seed sets only the two players' error; under `perfect` every seed is the same match. The same
+options give the same report, byte for byte.
+
+**Reading the report.** The win matrix is by ordered pairing (row: player 0; column: player 1):
+`matches 3-1 of 5` is three wins for the row, one for the column and one won by nobody (a draw,
+or a match that reached the tick cap and is listed under "Matches that did not end"). The plan
+table counts each plan's wins from both sides, the mirror left out. The move tables are per
+character over all matches of its plans.
+
+**Reading the flags.** A flag is a finding for a person, with the pairing, seed and ticks of the
+matches behind it: run the same command to play them again. It is never a pass or a fail, and
+the plans are scripts, so every flag is first a question about the script. Never change a
+fighter's data, a plan or a threshold to quiet a flag: a finding becomes a new ticket.
+
+- **dominant plan**: wins at least 70% of its matches against every other entrant. Look at what
+  the other plans do against it: is there an answer in the move list the scripts do not use?
+- **dominated plan**: wins at most 30% against every other entrant. The script may lack a way
+  in, or the playstyle may be weak; the matches listed show which.
+- **stalemate pairing**: at least half the rounds of an ordered pairing end on the timer
+  (time-up or draw). Neither plan gets through the other; under `perfect` this is often two
+  perfect guards.
+- **unused move**: no plan of the character ever started it. It cannot tell a dead move from a
+  gap in the scripts.
+- **one-move damage**: one move deals over 40% of a character's damage across its plans. Does
+  the character have another way to deal damage, or do the scripts lean on one route?
+- **unbought use**: a cost (a move's, a cancel's, a start out of a stun) no plan ever paid. The
+  price may be too high for what it buys, or the scripts never bank for it.
+
+The thresholds are heuristics, each one documented constant of `@mortal-doctrine/analysis`; the
+report prints the ones it used. The model (what a sequence is, the seeds, the tick cap) is in the
+[README](../packages/analysis/README.md#human-error-and-the-tournament). The roster and the
+command live in `apps/studio/src/balance/` (`roster.ts`: add a character's plans there);
+`scripts/balance.ts` is the Node entry, which loads them through Vite.
+
 ## Diagnostics and performance
 
 - The Simulation Lab shows target and measured tick rate, render FPS, simulation update time per

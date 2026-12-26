@@ -436,7 +436,7 @@ Orch is the source of truth for the specifications. Filed on 2026-12-24, before 
 | ----- | ---- | ----------------------------------------------------- | -------- | ------------------ | ----------- |
 | M5.01 | #635 | Match statistics from a match's events                | P2       | #632               | simulation  |
 | M5.02 | #636 | Usage profiles and playstyle distance (done)          | P2       | 01                 | simulation  |
-| M5.03 | #637 | Imperfect scripted opponents and a tournament         | P2       | 01, 02             | simulation  |
+| M5.03 | #637 | Imperfect scripted opponents and a tournament (done)  | P2       | 01, 02             | simulation  |
 | M5.04 | #638 | Matchup matrix: block, hit and whiff answers          | P2       | 03                 | simulation  |
 | M5.05 | #639 | Combo explorer                                        | P2       | 03                 | simulation  |
 | M5.06 | #640 | Character Lab: explore and step combo routes          | P2       | 05                 | application |
