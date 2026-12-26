@@ -1,25 +1,31 @@
 // The mannequin's commands, in priority order: seven generic motions, charges and chords (no
 // mannequin move uses them yet; they are recognized and shown in the labs), then the commands
 // its moves start on.
-import type { CommandDefinition } from '@mortal-doctrine/commands';
+import { handPacedWindow, type CommandDefinition } from '@mortal-doctrine/commands';
+
+type Motion = NonNullable<CommandDefinition['motion']>;
+
+const QCF: Motion = ['down', 'down-forward', 'forward'];
+const FDF: Motion = ['forward', 'down', 'down-forward'];
+const HCF: Motion = ['back', 'down-back', 'down', 'down-forward', 'forward'];
 
 const QUARTER_CIRCLE: CommandDefinition = {
   id: 'quarter-circle',
-  motion: ['down', 'down-forward', 'forward'],
+  motion: QCF,
   trigger: { buttons: ['A1'], edge: 'press', chordWindow: 0 },
-  maxFrames: 12,
+  maxFrames: handPacedWindow(QCF),
 };
 const DRAGON_PUNCH: CommandDefinition = {
   id: 'dragon-punch',
-  motion: ['forward', 'down', 'down-forward'],
+  motion: FDF,
   trigger: { buttons: ['A2'], edge: 'press', chordWindow: 0 },
-  maxFrames: 14,
+  maxFrames: handPacedWindow(FDF),
 };
 const HALF_CIRCLE: CommandDefinition = {
   id: 'half-circle',
-  motion: ['back', 'down-back', 'down', 'down-forward', 'forward'],
+  motion: HCF,
   trigger: { buttons: ['A3'], edge: 'press', chordWindow: 0 },
-  maxFrames: 20,
+  maxFrames: handPacedWindow(HCF),
 };
 const SPIN: CommandDefinition = {
   id: 'spin',
@@ -57,12 +63,12 @@ const PUNCH = press('punch', 'A1');
 const KICK = press('kick', 'A2');
 const HEAVY = press('heavy', 'A3');
 
-/** Quarter-circle forward plus A2 within 12 frames: the `special`. */
+/** Quarter-circle forward plus A2 (a hand-paced window, 21 frames): the `special`. */
 const SPECIAL: CommandDefinition = {
   id: 'special',
-  motion: ['down', 'down-forward', 'forward'],
+  motion: QCF,
   trigger: { buttons: ['A2'], edge: 'press', chordWindow: 0 },
-  maxFrames: 12,
+  maxFrames: handPacedWindow(QCF),
 };
 
 /** A4 press: the `lunge`. */
@@ -86,23 +92,20 @@ const BACK_THROW: CommandDefinition = {
   maxFrames: 1,
 };
 
-/** Quarter-circle forward plus A1 within 12 frames: the `super` (also fires `punch`). */
+/** Quarter-circle forward plus A1 (21 frames): the `super` (also fires `punch`). */
 const SUPER: CommandDefinition = {
   id: 'super',
-  motion: ['down', 'down-forward', 'forward'],
+  motion: QCF,
   trigger: { buttons: ['A1'], edge: 'press', chordWindow: 0 },
-  maxFrames: 12,
+  maxFrames: handPacedWindow(QCF),
 };
 
-/**
- * Quarter-circle forward plus A3 within 12 frames: the `fireball` (also fires
- * `heavy`).
- */
+/** Quarter-circle forward plus A3 (21 frames): the `fireball` (also fires `heavy`). */
 const FIREBALL: CommandDefinition = {
   id: 'fireball',
-  motion: ['down', 'down-forward', 'forward'],
+  motion: QCF,
   trigger: { buttons: ['A3'], edge: 'press', chordWindow: 0 },
-  maxFrames: 12,
+  maxFrames: handPacedWindow(QCF),
 };
 
 /**

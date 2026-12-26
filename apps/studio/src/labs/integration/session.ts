@@ -41,28 +41,30 @@ const SEGMENT_FRAMES = 12;
  * seeded mix: it was chosen so the seeded fight (`SEED`) shows every clip (the super's, the
  * burst's, the guard cancel's and the fireball's included), a hit and a block in its first 6000
  * frames, and only even contact intersections in the mirror run (the `integration-*` tests).
+ * A change to the commands' windows or to the moves changes the fight and may need another
+ * search of this order for the `integration-*` tests.
  */
 const ACTIONS: readonly (InputFrame | ((phase: number) => InputFrame))[] = [
-  UP | LEFT,
-  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 6 ? RIGHT | A1 : RIGHT),
   LEFT | A5,
+  DOWN,
+  (phase) => (phase === 3 ? DOWN | A4 : DOWN),
+  0,
+  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 6 ? RIGHT | A3 : RIGHT),
+  RIGHT,
+  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 6 ? RIGHT | A1 : RIGHT),
+  (phase) => (phase === 3 ? DOWN | A1 : DOWN),
+  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 7 ? RIGHT | A2 : RIGHT),
+  A2,
+  A1,
   UP,
   (phase) => (phase === 3 ? DOWN | A6 : DOWN),
-  0,
-  A5,
-  A1,
-  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 6 ? RIGHT | A3 : RIGHT),
-  LEFT,
   UP | RIGHT,
-  (phase) => (phase === 3 ? DOWN | A1 : DOWN),
-  (phase) => (phase === 0 ? A4 | A6 : A4),
-  DOWN,
-  A6,
+  LEFT,
+  A5,
   (phase) => (phase === 0 ? A3 | A4 : A3),
-  RIGHT,
-  A2,
-  (phase) => (phase === 3 ? DOWN | A4 : DOWN),
-  (phase) => (phase < 3 ? DOWN : phase < 6 ? DOWN | RIGHT : phase === 7 ? RIGHT | A2 : RIGHT),
+  A6,
+  UP | LEFT,
+  (phase) => (phase === 0 ? A4 | A6 : A4),
 ];
 
 /** FNV-1a with a final avalanche, over numbers. Audio and effects keep the same mix private. */

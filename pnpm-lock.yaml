@@ -503,9 +503,15 @@ importers:
       '@mortal-doctrine/analysis':
         specifier: workspace:*
         version: link:../../packages/analysis
+      '@mortal-doctrine/audio':
+        specifier: workspace:*
+        version: link:../../packages/audio
       '@mortal-doctrine/camera':
         specifier: workspace:*
         version: link:../../packages/camera
+      '@mortal-doctrine/effects':
+        specifier: workspace:*
+        version: link:../../packages/effects
       '@mortal-doctrine/movement':
         specifier: workspace:*
         version: link:../../packages/movement

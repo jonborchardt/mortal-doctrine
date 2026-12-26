@@ -63,8 +63,9 @@ describe('the Dervish limbs', () => {
   });
 
   it('covers every clip of the clip table', () => {
-    // 26 moves, 2 throw sequences, 4 stance stuns and 14 single clips.
-    expect(ALL_CLIPS).toHaveLength(46);
+    // 26 moves, 2 throw sequences, 4 stance stuns, 14 single clips and the 4 neutral clips of
+    // the trance.
+    expect(ALL_CLIPS).toHaveLength(50);
   });
 
   it.each(ALL_CLIPS)('keeps every part on its joint: %s', (key, clip) => {

@@ -25,7 +25,9 @@
   },
   "devDependencies": {
     "@mortal-doctrine/analysis": "workspace:*",
+    "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
+    "@mortal-doctrine/effects": "workspace:*",
     "@mortal-doctrine/movement": "workspace:*",
     "@mortal-doctrine/renderer": "workspace:*",
     "@mortal-doctrine/replay": "workspace:*",

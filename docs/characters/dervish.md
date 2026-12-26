@@ -1,8 +1,9 @@
 # The Dervish
 
 Design of the Muslim fighter of M4 (M4.01, #577). It is the input of the fighter tickets M4.11
-to M4.13 (#587 to #589). Its gameplay is built (M4.11), and so are its rig, part art and
-blocked-in clips (M4.12): the data, the measured frame data and the authoring notes are in
+to M4.13 (#587 to #589). It is built: the gameplay (M4.11), the rig, part art and blocked-in
+clips (M4.12) and the move animation, effects and sounds (M4.13; no projectile, so no projectile
+art): the data, the measured frame data and the authoring notes are in
 [`characters/dervish`](../../characters/dervish/README.md). Its counterpart is
 [the Bishop](bishop.md); the two were designed together so that their matchup and the parity of
 their satire can be judged side by side.
@@ -84,21 +85,25 @@ Consequences, all of them from the rules above and none of them implicit:
 Commands (the definitions `characters/dervish` will declare; a motion command also fires its
 button's plain command, so the move list orders specials first):
 
-| Command id     | Input                                                  |
-| -------------- | ------------------------------------------------------ |
-| `light`        | A1                                                     |
-| `medium`       | A2                                                     |
-| `heavy`        | A3                                                     |
-| `whirl`        | A4                                                     |
-| `throw`        | A5                                                     |
-| `back-throw`   | back + A5 (direction read on the press frame)          |
-| `qcf-medium`   | down, down-forward, forward + A2 (within 12 frames)    |
-| `qcb-light`    | down, down-back, back + A1 (within 12 frames)          |
-| `qcb-heavy`    | down, down-back, back + A3 (within 12 frames)          |
-| `qcb-whirl`    | down, down-back, back + A4 (within 12 frames)          |
-| `fdf-heavy`    | forward, down, down-forward + A3 (within 14 frames)    |
-| `hcf-heavy`    | back, down-back, down, down-forward, forward + A3 (20) |
-| `guard-cancel` | A3 + A4 pressed within 3 frames of each other          |
+| Command id     | Input                                                                |
+| -------------- | -------------------------------------------------------------------- |
+| `light`        | A1                                                                   |
+| `medium`       | A2                                                                   |
+| `heavy`        | A3                                                                   |
+| `whirl`        | A4                                                                   |
+| `throw`        | A5                                                                   |
+| `back-throw`   | back + A5 (direction read on the press frame)                        |
+| `qcf-medium`   | down, down-forward, forward + A2 (within 21 frames)                  |
+| `qcb-light`    | down, down-back, back + A1 (within 21 frames)                        |
+| `qcb-heavy`    | down, down-back, back + A3 (within 21 frames)                        |
+| `qcb-whirl`    | down, down-back, back + A4 (within 21 frames)                        |
+| `fdf-heavy`    | forward, down, down-forward + A3 (within 21 frames)                  |
+| `hcf-heavy`    | back, down-back, down, down-forward, forward + A3 (within 33 frames) |
+| `guard-cancel` | A3 + A4 pressed within 3 frames of each other                        |
+
+A motion's window (21 frames, 33 for the half-circle) counts from the last frame of its first
+step up to and including the button, not the whole input: holding the first step longer costs
+nothing (`handPacedWindow` in `@mortal-doctrine/commands`, a hand pace of about 6 frames a step).
 
 No charge input and no full circle. The hardest motion is the half-circle.
 
@@ -375,15 +380,18 @@ not be confused with the Bishop, whose silhouette is widest at the shoulders.
 - `enter-trance` (stops, arms crossed on the chest, head tilted, a long still beat) against every
   attack: it has no hitbox and the opponent must be able to see that it is safe to hit.
 - Each trance move against its plain move: same pose, but the trance versions are faster and the
-  trance itself shows on him (the optional face, and the state readout of #599). M4.13 decides
-  the effect that marks a running trance (M4.05, #581).
+  trance itself shows on him: the face of the trance, worn in the trance moves and in his
+  neutral clips for as long as it runs (`clips.neutral`), and the HUD's readout of its seconds
+  left (#599). A pale-gold flash and a bell mark its start (`enter-trance`); no effect follows
+  a running trance.
 
 **Deliberate look-alike startup (one):** `over-turn` and `under-turn` (and their trance versions)
 share their first 6 to 8 frames: the same turn on the spot. Reason: they are the high/low
 follow-up the opponent must guess between, and the guess is what whirl buys. After the shared
 part they separate clearly (the heel rises for 10 or more frames; the body drops for the sweep),
-so the overhead stays reactable for a prepared opponent. M4.13 records it in the moves' authoring
-notes. Every other move has a startup of its own; in particular `spin` and `reel` must not look
+so the overhead stays reactable for a prepared opponent. It is recorded at the `TURN_IN` pose
+in `characters/dervish/src/clips.ts` and in the package README's authoring notes and Review
+report. Every other move has a startup of its own; in particular `spin` and `reel` must not look
 alike, because one builds whirl when it whiffs and the other does not.
 
 ## Engine gaps
