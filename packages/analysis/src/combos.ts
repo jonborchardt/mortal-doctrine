@@ -421,7 +421,9 @@ function attempt(
     (state) => [frames[state.frame - first] ?? 0, defender(state.frame)],
     (next, events) =>
       events.some((event) => event.type === 'hit') ||
-      (next.frame > press + 1 && actionable(next, 0)),
+      (next.frame > press + 1 && actionable(next, 0)) ||
+      // Landed from the jump: no later hit finds the defender off the ground.
+      (stance === 'airborne' && next.frame > jump + 1 && next.fighters[1].grounded),
     press - jump + 1 + TRY_CAP,
   );
   const started = line.events.some(
@@ -490,6 +492,11 @@ function hitStart(ctx: Context, situation: Situation): Found | string {
 }
 
 function searchHitStart(ctx: Context, situation: Situation): Found | string {
+  const move = ctx.initial.combat[0].data.moves.find(({ id }) => id === situation.starter);
+  // Nothing to connect with: no spacing can make it hit.
+  if (move && move.hitboxes.length === 0 && !move.projectile && !move.throw) {
+    return 'has no hitbox, projectile or throw';
+  }
   const delays = situation.stance === 'airborne' ? airtime(ctx, situation) : 1;
   for (let walkBack = 0; walkBack <= WALK_BACK_CAP; walkBack++) {
     for (let delay = 0; delay < delays; delay++) {
@@ -842,14 +849,18 @@ function routeInputs(
   return [attacker, defender];
 }
 
-/** `start` played with both players' frames: the final state and every event. */
+/**
+ * `start`, the state before tick `from`, played with both players' frames from that tick on: the
+ * final state and every event.
+ */
 function replay(
   start: SimulationState,
   [attacker, defender]: readonly [readonly InputFrame[], readonly InputFrame[]],
+  from = 0,
 ): { state: SimulationState; events: SimulationEvent[] } {
   let state = start;
   const events: SimulationEvent[] = [];
-  for (let tick = 0; tick < Math.max(attacker.length, defender.length); tick++) {
+  for (let tick = from; tick < Math.max(attacker.length, defender.length); tick++) {
     const next = step(state, [attacker[tick] ?? 0, defender[tick] ?? 0]);
     state = next.state;
     events.push(...next.events);
@@ -879,15 +890,22 @@ function ending(state: SimulationState): ComboEnding {
   };
 }
 
+/**
+ * A route found, played again from the prelude's state after the starter's press (the same
+ * frames from tick 0 reach it): its totals, ending and final hash.
+ */
 function materialize(
   ctx: Context,
-  start: SimulationState,
+  kind: ComboRoute['kind'],
   setup: FighterSetup,
   run: ReturnType<typeof search>,
   found: Reached,
 ): ComboRoute {
   const inputs = routeInputs(run.prelude, run.press, run.first, found);
-  const { state, events } = replay(start, inputs);
+  const from = run.press + 1;
+  const played = replay(run.prelude.states[from]!, inputs, from);
+  const { state } = played;
+  const events = [...run.prelude.events.filter(({ frame }) => frame < from), ...played.events];
   const hits: Hit[] = [];
   for (const event of events) {
     if (event.frame < run.first) continue;
@@ -907,7 +925,7 @@ function materialize(
     meterGained: meter.reduce((sum, { amount }) => sum + Math.max(0, amount), 0),
     ticks: found.end - run.first,
     ending: ending(state),
-    kind: serializeState(start) === serializeState(ctx.initial) ? 'replay' : 'crafted',
+    kind,
     setups: [setup, {}],
     inputs: [encode(inputs[0]), encode(inputs[1])],
     hash: hashState(state),
@@ -919,6 +937,7 @@ function situationResult(ctx: Context, situation: Situation): SituationResult {
   if (typeof found === 'string') return { situation, unbuilt: found, search: null };
   const setup = setupOf(ctx, situation);
   const start = found.attempt.line.states[0]!;
+  const kind = serializeState(start) === serializeState(ctx.initial) ? 'replay' : 'crafted';
   const run = search(ctx, situation, found);
   const ranked = [...run.routes.values()].sort((a, b) => b.damage - a.damage || a.order - b.order);
   const bests = [...run.bests.entries()]
@@ -933,14 +952,12 @@ function situationResult(ctx: Context, situation: Situation): SituationResult {
     extra.push({ meter, damage: free === undefined ? null : best - free });
   }
   const after = found.attempt.line.states[found.attempt.line.states.length - 1]!;
-  const routes = ranked
-    .slice(0, ctx.top)
-    .map((entry) => materialize(ctx, start, setup, run, entry));
+  const routes = ranked.slice(0, ctx.top).map((entry) => materialize(ctx, kind, setup, run, entry));
   const meterless = run.meterless
     ? (routes.find(
         (route) =>
           route.moves.join(' ') === run.meterless!.node.moves.join(' ') && route.meterSpent === 0,
-      ) ?? materialize(ctx, start, setup, run, run.meterless))
+      ) ?? materialize(ctx, kind, setup, run, run.meterless))
     : null;
   return {
     situation,

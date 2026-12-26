@@ -96,3 +96,70 @@ describe('pnpm balance', () => {
     expect(output).toContain('--error: perfect, strong, average (default strong)');
   });
 });
+
+describe('pnpm balance combos', () => {
+  /** The lines naming a situation: its heading, or its line under "Not searched". */
+  const situations = (output: string) =>
+    output.split('\n').filter((line) => /^(### |- )`[a-z-]+` · /.test(line));
+
+  it('prints the report of one starter at one meter level', { timeout: 60_000 }, () => {
+    const { exitCode, output } = run(
+      ['combos', 'bishop', '--starter', 'open-hand', '--meter', '0'],
+      MATCHUPS,
+      300,
+    );
+    expect(exitCode).toBe(0);
+    expect(output.split('\n')[0]).toBe('# Combo explorer: bishop attacks bishop');
+    expect(output).toContain('- Budget: 300 steps per situation');
+    expect(output).toContain('## Start rules');
+    expect(output).toContain('## Known limits');
+    const lines = situations(output);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(
+      lines.every((line) => line.includes('`open-hand` · ') && line.includes(' · 0 meter · ')),
+    ).toBe(true);
+    expect(lines.some((line) => line.includes(' · midscreen · '))).toBe(true);
+  });
+
+  it('narrows to the corner and runs against another defender', { timeout: 60_000 }, () => {
+    const { exitCode, output } = run(
+      [
+        'combos',
+        'dervish',
+        '--starter',
+        'palm',
+        '--meter',
+        '50',
+        '--corner',
+        '--defender',
+        'bishop',
+      ],
+      MATCHUPS,
+      300,
+    );
+    expect(exitCode).toBe(0);
+    expect(output.split('\n')[0]).toBe('# Combo explorer: dervish attacks bishop');
+    const lines = situations(output);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.every((line) => line.includes(' · 50 meter · cornered · '))).toBe(true);
+  });
+
+  it.each([
+    [['combos'], 'combos needs a character.'],
+    [['combos', 'monk'], 'Unknown character "monk".'],
+    [['combos', 'bishop', '--starter', 'fly'], 'Unknown starter "fly" for bishop.'],
+    [['combos', 'bishop', '--defender', 'monk'], 'Unknown character "monk".'],
+    [['combos', 'bishop', '--meter', '25'], '--meter "25" is not one of 0, 50, 100.'],
+    [['combos', 'bishop', '--timing', 'late'], '--timing "late" is not all.'],
+    [['combos', 'bishop', '--meter'], '--meter needs a value.'],
+    [['combos', 'bishop', '--fast', 'yes'], 'Unknown option "--fast".'],
+  ])('%j exits non-zero with the usage', (args, problem) => {
+    const { exitCode, output } = run(args);
+    expect(exitCode).toBe(1);
+    expect(output).toBe(`${problem}\n${USAGE}`);
+    expect(USAGE).toContain('subcommands: tournament, matchup, combos');
+    expect(USAGE).toContain(
+      'pnpm balance combos <character> [--starter move] [--meter n] [--corner] [--timing all] [--defender character]',
+    );
+  });
+});
