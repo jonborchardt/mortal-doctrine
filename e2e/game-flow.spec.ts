@@ -81,10 +81,7 @@ interface Announcer {
   };
 }
 
-/**
- * Records in the page every text the announcement shows from now on: `KO` shows for 90 frames
- * only, which a slow poll can step over.
- */
+/** Records every text the announcement shows from now on, in the page. */
 async function recordAnnouncements(page: Page) {
   await page.evaluate(() => {
     const host = globalThis as unknown as Announcer;
