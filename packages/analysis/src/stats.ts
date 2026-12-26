@@ -137,7 +137,8 @@ const OTHER = (player: Player): Player => (player === 0 ? 1 : 0);
 const fromStunEntry = (move: Move, kind: string) =>
   kind === 'hitstun' || kind === 'blockstun' ? move.fromStun?.[kind] : undefined;
 
-const canConnect = (move: Move) =>
+/** A move that can connect: it has hitboxes, a throw or a projectile. */
+export const canConnect = (move: Move) =>
   move.hitboxes.length > 0 || move.throw !== undefined || move.projectile !== undefined;
 
 function emptyPlayer(data: FighterCombatData): Writable<PlayerStats> {

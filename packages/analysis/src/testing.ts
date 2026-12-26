@@ -8,7 +8,7 @@ import {
   type SimulationState,
 } from '@mortal-doctrine/simulation';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
-import { createMatchStats, type MatchStats } from './stats';
+import { canConnect, createMatchStats, type MatchStats } from './stats';
 
 export interface CheckedMatch {
   readonly state: SimulationState;
@@ -111,13 +111,7 @@ export function checkMatch(
         `${at} ${id}: ${move.starts} starts, ${move.neutral} + ${cancels} + ${move.stun} by kind`,
       );
       const outcomes = move.hit + move.blocked + move.whiffed + move.pending;
-      const connects = data[player].moves.some(
-        (entry) =>
-          entry.id === id &&
-          (entry.hitboxes.length > 0 ||
-            entry.throw !== undefined ||
-            entry.projectile !== undefined),
-      );
+      const connects = data[player].moves.some((entry) => entry.id === id && canConnect(entry));
       check(
         !connects || move.starts === outcomes,
         `${at} ${id}: ${move.starts} starts, ${outcomes} outcomes`,
