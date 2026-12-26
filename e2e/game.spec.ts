@@ -1,12 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { contrast, expectColours, sampleColours, type Rgb } from './canvas';
-import {
-  expectArrowKeysDoNotScroll,
-  expectBindings,
-  expectFitsAcross,
-  restingPushboxes,
-} from './playground';
+import { expectArrowKeysDoNotScroll, expectFitsAcross, restingPushboxes } from './playground';
 import { expectPortraitsDrawn } from './portraits';
 
 /** The axe violations (WCAG 2.0 to 2.2, A and AA) on the whole page, one line per node. */
@@ -277,14 +272,28 @@ test('shows a hit: the hits, effects and cue counts rise when player one lands a
 test('shows the bindings of both players and the gamepad', async ({ page }) => {
   // The roster's buttons by what they are for (docs/universal-mechanics.md, "Buttons and
   // controls"), true for the Bishop and the Dervish alike.
-  await expectBindings(page, [
+  // Each row: its name, then player 1's keys, player 2's keys, the pad.
+  const bindings = page.getByTestId('bindings');
+  await expect(bindings).toBeVisible();
+  for (const [name, cells] of [
+    [/^Walk/, ['A / D or ← →', 'Numpad 4 / 6', 'D-pad or left stick']],
+    [/^Jump/, ['W or ↑', 'Numpad 8', 'Up']],
+    [/^Crouch/, ['S or ↓', 'Numpad 5', 'Down']],
     [/^Light/, ['U', '1', 'X']],
     [/^Medium/, ['I', '2', 'Y']],
     [/^Heavy/, ['O', '3', 'RB']],
     [/^Mechanic \(.*Testament.*whirl/, ['J', '4', 'A']],
     [/^Throw/, ['K', '5', 'B']],
-  ]);
-  const bindings = page.getByTestId('bindings');
+  ] as const) {
+    await expect(bindings.getByRole('row', { name }).getByRole('cell'), String(name)).toHaveText(
+      cells,
+    );
+  }
+  await expect(bindings.getByRole('row', { name: /^Action/ }).getByRole('columnheader')).toHaveText(
+    ['Action', 'Player 1', 'Player 2', 'Gamepad'],
+  );
+  await expect(bindings).toContainText('Block: hold back (away from the opponent).');
+  await expect(bindings).toContainText('the first pad drives player 2, the second pad player 1');
   await expect(bindings).toContainText('Guard cancel: heavy + mechanic while blocking.');
   // Exactly these rows, in order: no mannequin move and no A6 (L / 6 / RT) row.
   await expect(bindings.getByRole('rowheader')).toHaveText([
