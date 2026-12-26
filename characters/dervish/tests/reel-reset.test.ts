@@ -13,8 +13,6 @@ const ROUTES = [
   ['trance-reel', 'trance-under-turn', 3, true, 'crouching'],
 ] as const;
 
-type Guard = 'standing' | 'crouching';
-
 /** Player 0 plays `source > into` as early as it is taken, point blank, from 0 whirl. */
 const play = (source: string, into: string, trance: boolean, p1 = idle, whirl = 0): Run =>
   run(
@@ -56,7 +54,7 @@ describe.each(ROUTES)('a hit %s into %s', (source, into, hits, trance, right) =>
 
   it.each(['standing', 'crouching'] as const)(
     'a %s guard taken after the last reel hit guards it only if it is the right one',
-    (guard: Guard) => {
+    (guard) => {
       const last = contacts(play(source, into, trance).events, source).at(-1)!.frame;
       const { events } = play(source, into, trance, guardFrom(last + 1, guard === 'crouching'));
       expect(contacts(events, source).map(({ type }) => type)).toEqual(Array(hits).fill('hit'));

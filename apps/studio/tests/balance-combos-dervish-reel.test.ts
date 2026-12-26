@@ -31,16 +31,17 @@ describe('the Dervish reel into a follow-up on hit', { timeout: 120_000 }, () =>
     ['trance-reel', ['trance']],
   ] as const)('is no combo from %s against a grounded defender', (starter, labels) => {
     const report = combos(options(starter, labels));
-    const grounded = report.situations.filter(
-      ({ situation, search }) => situation.stance !== 'airborne' && search !== null,
-    );
-    expect(grounded.length).toBeGreaterThan(0);
-    const found = grounded.flatMap(({ situation, search }) =>
-      search!.routes
-        .filter(({ moves }) =>
-          moves.some((move, at) => FOLLOW_UPS[move]?.includes(moves[at + 1] ?? '') ?? false),
-        )
-        .map(({ moves }) => `${situation.position} ${situation.stance}: ${moves.join(' > ')}`),
+    expect(
+      report.situations.some(({ situation, search }) => search && situation.stance !== 'airborne'),
+    ).toBe(true);
+    const found = report.situations.flatMap(({ situation, search }) =>
+      search && situation.stance !== 'airborne'
+        ? search.routes
+            .filter(({ moves }) =>
+              moves.some((move, at) => (FOLLOW_UPS[move] ?? []).includes(moves[at + 1]!)),
+            )
+            .map(({ moves }) => `${situation.position} ${situation.stance}: ${moves.join(' > ')}`)
+        : [],
     );
     expect(found).toEqual([]);
   });

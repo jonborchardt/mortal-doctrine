@@ -206,7 +206,7 @@ test.
   after a hit: the reel's combo ends (2 or 3 hits) before the follow-up hits, which is hit 1 of
   a new combo; a guard taken after the last reel hit blocks the follow-up when it is the right
   one (standing against the high, crouching against the low) and is hit when it is not; blocked,
-  the cancel is taken on the same move frame as before (19, 20), on hit later. Over the
+  the cancel is taken on the same move frame as before, on hit later (authoring choices above). Over the
   production roster, the combo explorer finds no route against a standing or crouching defender
   with a follow-up straight after `reel` or `trance-reel`
   (`apps/studio/tests/balance-combos-dervish-reel.test.ts`).
