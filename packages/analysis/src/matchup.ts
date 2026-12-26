@@ -126,7 +126,10 @@ export interface BlockedCell {
 export interface GuardCancelRow {
   /** The attacker's cancel out of the blocked move; `null`: it guards instead. */
   readonly followUp: string | null;
-  /** `null`: the follow-up cannot start from the crafted state, so the row was not played. */
+  /**
+   * `loses` also when the follow-up hits before the guard cancel has a tick to start on. `null`:
+   * the follow-up cannot start from the crafted state, so the row was not played.
+   */
   readonly outcome: 'beats' | 'trades' | 'loses' | null;
   readonly script: Script | null;
 }
@@ -636,11 +639,43 @@ function respond(
   return undefined;
 }
 
-/** `answer`'s first hit in `trace` from tick `from` on, as a punish. */
+/**
+ * `trace` with `role`, thrown on tick `thrownOn`, pressing its own throw input on the first tick
+ * it is thrown, when that breaks the throw. `undefined`: it cannot tech it.
+ */
+function teched(ctx: Context, trace: Trace, role: Role, thrownOn: number): Trace | undefined {
+  const fighter = role === 0 ? ctx.options.attacker : ctx.options.defender;
+  const own = neutralMoves(ctx, role).find((entry) => entry.throw !== undefined);
+  const input = own && fighter.start[own.id]?.at(-1);
+  if (input === undefined) return undefined;
+  const press = thrownOn + 1;
+  const play = at(press, [input], trace.plays[role]);
+  const broken = run(
+    ctx,
+    trace,
+    press,
+    role === 0 ? [play, trace.plays[1]] : [trace.plays[0], play],
+    settledFrom(press + 1),
+  );
+  return broken.events.some(
+    (event) => event.type === 'throw-tech' && event.player === ctx.players[role],
+  )
+    ? broken
+    : undefined;
+}
+
+/**
+ * `answer`'s first hit in `trace` from tick `from` on, as a punish. A throw the attacker can
+ * tech is not one: it is a punish only when the tech input does not break it.
+ */
 function punishOf(ctx: Context, trace: Trace, answer: Move, from: number): Punish | undefined {
   const own = hits(ctx, trace, 1, from).filter((event) => event.move === answer.id);
   const [first] = own;
   if (!first) return undefined;
+  const thrown = connects(ctx, trace, 1, from).find(
+    (event) => event.type === 'throw' && event.move === answer.id,
+  );
+  if (thrown && teched(ctx, trace, 0, thrown.frame)) return undefined;
   return {
     move: answer.id,
     frame: first.frame,
@@ -688,7 +723,7 @@ function blockedCell(ctx: Context, move: Move, started: number, gap: number): Bl
     advantage: own === undefined || theirs === undefined ? null : theirs - own,
     punishers,
     fastest: least(punishers, ({ frame }) => frame)?.move ?? null,
-    mostDamaging: least(punishers, ({ total }) => 0 - total)?.move ?? null,
+    mostDamaging: least(punishers, ({ total }) => -total)?.move ?? null,
     script: script(ctx, base),
   };
 }
@@ -803,34 +838,13 @@ function throwCell(ctx: Context, trace: Trace, thrown: string, from: number, del
   const connect = connects(ctx, trace, 0, from).find(
     (event) => event.type === 'throw' && event.move === thrown,
   );
-  const tech = neutralMoves(ctx, 1).find((entry) => entry.throw !== undefined);
-  const input = tech && ctx.options.defender.start[tech.id]?.at(-1);
-  if (!connect || input === undefined) {
-    return {
-      move: thrown,
-      delay,
-      reaches: connect !== undefined,
-      techable: false,
-      script: script(ctx, trace),
-    };
-  }
-  const press = connect.frame + 1;
-  const teched = run(
-    ctx,
-    trace,
-    press,
-    [trace.plays[0], at(press, [input], trace.plays[1])],
-    settledFrom(press + 1),
-  );
-  const techable = teched.events.some(
-    (event) => event.type === 'throw-tech' && event.player === ctx.players[1],
-  );
+  const broken = connect && teched(ctx, trace, 1, connect.frame);
   return {
     move: thrown,
     delay,
-    reaches: true,
-    techable,
-    script: script(ctx, techable ? teched : trace),
+    reaches: connect !== undefined,
+    techable: broken !== undefined,
+    script: script(ctx, broken ?? trace),
   };
 }
 
@@ -1036,7 +1050,7 @@ function freePressure(ctx: Context, move: Move, started: number, gap: number) {
   return null;
 }
 
-function row(ctx: Context, move: Move, gaps: readonly number[]): MatchupRow {
+function row(ctx: Context, move: Move, pointBlank: number, gaps: readonly number[]): MatchupRow {
   const { attacker } = ctx.options;
   const frames = startFrames(attacker, move.id);
   const setups = [attacker.setup(move.id), {}] as const;
@@ -1051,7 +1065,6 @@ function row(ctx: Context, move: Move, gaps: readonly number[]): MatchupRow {
         state.frame >= frames.length &&
         (settled(state) || events.some((event) => event.type === 'hit' || event.type === 'throw')),
     );
-  const pointBlank = gaps[0] ?? 0;
   const close = reach(pointBlank);
   const started = startOf(ctx, close.events, 0, move.id);
   if (started === undefined) {
@@ -1111,6 +1124,6 @@ export function matchup(options: MatchupOptions): Matchup {
       rangeStep: RANGE_STEP,
       tickCap: CELL_TICK_CAP,
     },
-    rows: moves.map((move) => row(ctx, move, gaps)),
+    rows: moves.map((move) => row(ctx, move, pointBlank, gaps)),
   };
 }

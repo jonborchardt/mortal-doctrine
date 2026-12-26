@@ -37,9 +37,11 @@ describe('pnpm balance', () => {
       expect(output).toContain('# Matchup: bishop attacks dervish');
       expect(output).toContain('- Point blank: gap 6000 (the standing pushboxes touch)');
       expect(output).toContain('| Move | Furthest / outside gap | Blocked, point blank |');
+      // Plus on block inside throw reach: he techs the dervish's throw, so nothing punishes it.
       expect(output).toMatch(
-        /^\| `open-hand` \| 8500 \/ 9000 \| \+1 \(standing\); punished by `throw`/m,
+        /^\| `open-hand` \| 8500 \/ 9000 \| \+1 \(standing\); punished by none \|/m,
       );
+      expect(output).toContain('- **unpunishable-plus**: `open-hand` blocked is +1 at point blank');
       expect(output).toContain('## Flags');
       expect(output).toContain('## Scripts');
     },

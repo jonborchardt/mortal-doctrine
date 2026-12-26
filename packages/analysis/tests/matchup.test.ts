@@ -352,14 +352,12 @@ describe('the fixture matchup, cell by cell', { timeout: 60_000 }, () => {
       onHit: { gap: 8000, advantage: -3, knockdown: false, damage: 50, links: [] },
       // Whiffed at 10000, he is free on tick 20; the defender reacts on tick 12. jab needs gap
       // 9000 (two ticks of walk), pressed on 14 it hits on 17. smash pressed on 12 would hit on
-      // 20: guarded. The throw needs gap 8000 (four ticks), pressed on 16 it connects on 18 and
-      // deals its damage ten ticks later.
+      // 20: guarded. The throw needs gap 8000 (four ticks), pressed on 16 it connects on 18:
+      // he presses his own throw on tick 19 and breaks it, as he does on every later try, so
+      // it is no punish.
       whiff: {
         gap: 10_000,
-        punishers: [
-          { move: 'jab', frame: 17, damage: 40, total: 40, walk: 2 },
-          { move: 'throw', frame: 28, damage: 100, total: 100, walk: 4 },
-        ],
+        punishers: [{ move: 'jab', frame: 17, damage: 40, total: 40, walk: 2 }],
       },
       // After the pushback the gap is 9000: beyond the throw's 8500.
       tickThrow: { move: 'throw', delay: 0, reaches: false, techable: false },
@@ -377,7 +375,9 @@ describe('the fixture matchup, cell by cell', { timeout: 60_000 }, () => {
       outside: 11_000,
       blocked: {
         // Blocked on tick 4, no pushback; the defender acts on 4 + 5 + 1 = 10, the attacker on
-        // 26: -16. jab hits on 13, smash on 18, the throw connects on 12 (damage on 22).
+        // 26: -16. jab hits on 13, smash on 18. The throw connects on 12, but a thrown fighter
+        // can break a throw out of its recovery too: he presses his own throw on tick 13, so
+        // the throw is no punish.
         pointBlank: {
           gap: 8000,
           guard: 'standing',
@@ -385,7 +385,6 @@ describe('the fixture matchup, cell by cell', { timeout: 60_000 }, () => {
           punishers: [
             { move: 'jab', frame: 13, damage: 40, total: 40 },
             { move: 'smash', frame: 18, damage: 250, total: 250 },
-            { move: 'throw', frame: 22, damage: 100, total: 100 },
           ],
           fastest: 'jab',
           mostDamaging: 'smash',
@@ -409,13 +408,12 @@ describe('the fixture matchup, cell by cell', { timeout: 60_000 }, () => {
       onHit: { gap: 8000, advantage: -9, knockdown: false, damage: 80, links: [] },
       // Whiffed at 11000, free on tick 26. jab needs gap 9000 (four ticks of walk): pressed on
       // 16, hits on 19. smash reaches at once: pressed on 12, hits on 20. The throw needs gap
-      // 8000 (six ticks): pressed on 18, connects on 20, damage on 30.
+      // 8000 (six ticks): pressed on 18 it connects on 20, and he breaks it on 21.
       whiff: {
         gap: 11_000,
         punishers: [
           { move: 'jab', frame: 19, damage: 40, total: 40, walk: 4 },
           { move: 'smash', frame: 20, damage: 250, total: 250, walk: 0 },
-          { move: 'throw', frame: 30, damage: 100, total: 100, walk: 6 },
         ],
       },
       // No pushback: still at 8000, inside the throw's 8500; the tech on its first tick breaks it.
@@ -489,13 +487,13 @@ describe('the fixture matchup, cell by cell', { timeout: 60_000 }, () => {
       // 12 (acts on 65).
       onHit: { gap: 8000, advantage: 33, knockdown: true, damage: 100, links: [] },
       // Whiffed at 8500, free on tick 24. jab and smash reach at once (pressed on 12: hits on
-      // 15 and 20). The throw needs one tick of walk: pressed on 13, connects on 15, damage on 25.
+      // 15 and 20). The throw needs one tick of walk: pressed on 13 it connects on 15, and he
+      // breaks it on 16.
       whiff: {
         gap: 8500,
         punishers: [
           { move: 'jab', frame: 15, damage: 40, total: 40, walk: 0 },
           { move: 'smash', frame: 20, damage: 250, total: 250, walk: 0 },
-          { move: 'throw', frame: 25, damage: 100, total: 100, walk: 1 },
         ],
       },
       tickThrow: null,
@@ -526,8 +524,8 @@ describe('the fixture matchup, cell by cell', { timeout: 60_000 }, () => {
 
   it('replays every reported punish and link from its script to the reported hit', () => {
     const reported = scripts(result).filter(({ frame }) => frame !== undefined);
-    // 1 + 4 blocked punishers, 2 + 3 + 3 whiff punishers and 1 link.
-    expect(reported).toHaveLength(14);
+    // 1 + 3 blocked punishers, 1 + 2 + 2 whiff punishers and 1 link.
+    expect(reported).toHaveLength(10);
     const links = result.rows.flatMap(({ onHit }) => onHit?.links ?? []);
     for (const { script, move, frame, damage } of reported) {
       const printed = JSON.parse(JSON.stringify(script)) as Script;
@@ -599,18 +597,33 @@ describe('stances, throw protection and a move of two hits', { timeout: 60_000 }
   it('gives a standing punish out of a crouching guard its tick to stand up', () => {
     // The low is blocked crouching on tick 4; the defender acts on 4 + 9 + 1 = 14, stands up
     // on that tick, presses jab on 15 and hits on 18 (he guards from tick 20). smash would hit
-    // on 23; the throw, started on 15, connects on 17 and deals its damage on 27.
+    // on 23; the throw, started on 15, connects on 17 and he breaks it on 18.
     expect(cells(row('low')?.blocked.pointBlank)).toEqual({
       gap: 8000,
       guard: 'crouching',
       advantage: -6,
-      punishers: [
-        { move: 'jab', frame: 18, damage: 40, total: 40 },
-        { move: 'throw', frame: 27, damage: 100, total: 100 },
-      ],
+      punishers: [{ move: 'jab', frame: 18, damage: 40, total: 40 }],
       fastest: 'jab',
-      mostDamaging: 'throw',
+      mostDamaging: 'jab',
     });
+  });
+
+  it('does not count a throw he can tech: a plus move inside throw reach is unpunishable', () => {
+    // tap is blocked on tick 2 with no pushback: he acts on tick 10, the defender on 11: +1.
+    // The gap stays 8000, inside the defender's throw (below 8500): started on tick 11 it
+    // connects on 13, he presses his own throw on 14 and breaks it. jab would hit on 14 and
+    // smash on 19: guarded.
+    expect(cells(row('tap')?.blocked.pointBlank)).toEqual({
+      gap: 8000,
+      guard: 'standing',
+      advantage: 1,
+      punishers: [],
+      fastest: null,
+      mostDamaging: null,
+    });
+    expect(matchupFlags(result).map(({ kind, move }) => `${kind} ${move}`)).toContain(
+      'unpunishable-plus tap',
+    );
   });
 
   it('presses the guard cancel after the last hit of a move of two', () => {
@@ -629,6 +642,8 @@ describe('stances, throw protection and a move of two hits', { timeout: 60_000 }
 describe('the roster forms of the flags', { timeout: 60_000 }, () => {
   const against = (character: string, moves: readonly string[]): Matchup =>
     matchup({ attacker: ATTACKER, defender: defender(character), session, moves });
+  /** The striker with no throw input: it cannot tech a throw. */
+  const throwless: MatchupFighter = { ...ATTACKER, start: { flick: [A3] } };
   const roster = (matchups: readonly Matchup[]) =>
     rosterFlags(matchups).map(
       ({ kind, move, defenders }) => `${kind} ${move} ${defenders.join(',')}`,
@@ -641,13 +656,20 @@ describe('the roster forms of the flags', { timeout: 60_000 }, () => {
   });
 
   it('unpunishable and plus: not raised when one defender punishes', () => {
-    // The sentinel's throw reaches the 9000 the pushback leaves: it punishes at point blank.
-    const sentinel = against('sentinel', ['flick']);
-    expect(sentinel.rows[0]?.blocked.pointBlank?.punishers.map(({ move }) => move)).toEqual([
-      'throw',
-    ]);
+    // The sentinel's throw reaches the 9000 the pushback leaves, after he can act again: with
+    // his own throw input he breaks it, without one he cannot, and it punishes at point blank.
+    const punishers = (matchup: Matchup) =>
+      matchup.rows[0]?.blocked.pointBlank?.punishers.map(({ move }) => move);
+    expect(punishers(against('sentinel', ['flick']))).toEqual([]);
+    const versus = (character: string) =>
+      matchup({ attacker: throwless, defender: defender(character), session });
+    const sentinel = versus('sentinel');
+    expect(punishers(sentinel)).toEqual(['throw']);
     expect(matchupFlags(sentinel).map(({ kind }) => kind)).not.toContain('unpunishable-plus');
-    expect(roster([against('guardian', ['flick']), sentinel])).toEqual([]);
+    expect(roster([versus('guardian'), sentinel])).toEqual([]);
+    expect(roster([versus('guardian'), versus('twin')])).toEqual([
+      'unpunishable-plus flick guardian,twin',
+    ]);
   });
 
   it('always punished: raised when it holds against every defender', () => {
@@ -657,7 +679,7 @@ describe('the roster forms of the flags', { timeout: 60_000 }, () => {
   });
 
   it('always punished: not raised when one defender has no heavy punish', () => {
-    // The sentinel's best is its throw, 100 of 1000.
+    // The sentinel's best is its jab, 40 of 1000.
     const sentinel = against('sentinel', ['lunge']);
     expect(matchupFlags(sentinel).map(({ kind }) => kind)).not.toContain('always-punished');
     expect(roster([against('guardian', ['lunge']), sentinel])).toEqual([]);

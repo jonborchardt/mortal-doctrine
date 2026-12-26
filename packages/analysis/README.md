@@ -315,9 +315,13 @@ state throws.
 
 - **`blocked.pointBlank`, `blocked.furthest`**: the advantage, and the **punishers**: each
   defender move that, started on the defender's first actionable tick while the attacker guards,
-  lands a `hit` (a strike, a projectile, or a throw the attacker does not tech: a throw passes a
-  guard, so it punishes whatever it reaches). Each has its first hit's `frame` and `damage` and
-  the run's `total`; `fastest` is the earliest hit, `mostDamaging` the largest total.
+  lands a `hit`: a strike, a projectile, or a throw the attacker cannot tech. When a throw
+  connects, the attacker presses its own throw input (the last frame of its throw's start
+  inputs) on the first tick it is thrown, as the defender does for `techable`; a throw that
+  breaks is no punisher, one that still deals its damage is (the attacker has no throw input).
+  The engine lets a thrown fighter tech out of a move's recovery, so a throw punishes no
+  attacker that has a throw of its own. Each punisher has its first hit's `frame` and `damage`
+  and the run's `total`; `fastest` is the earliest hit, `mostDamaging` the largest total.
 - **`guardCancel`**: the defender's move with a `fromStun.blockstun` entry and the stance of its
   guard, holding exactly that entry's cost, pressed on the earliest tick after the move's last
   blocked hit on which it starts (between two hits of a move the second would beat it). One row
@@ -332,7 +336,8 @@ state throws.
 - **`whiff`**: at the outside gap the attacker whiffs and guards from its first actionable tick.
   The defender waits `reactionFrames` ticks from the move's start, walks forward (not before the
   move's active frames are over) and starts each move: the cell lists each move that hits with
-  the fewest ticks of walk. The search stops when the attacker can act again.
+  the fewest ticks of walk. The search stops when the attacker can act again. A throw counts
+  as for a blocked move: only when the attacker cannot tech it.
 - **`tickThrow`**: after the move is blocked at point blank the attacker starts its throw on its
   first actionable tick without walking, or, while the defender's throw protection would make
   that whiff, the fewest ticks later (`delay`). `reaches`: it connects. `techable`: the
