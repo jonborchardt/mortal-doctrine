@@ -3,7 +3,12 @@
 // another one, even in its tests. Headless: the session is built from the two parsed gameplay
 // parts, with the command lists merged by hand (the Sandbox's drawn match of the two is in
 // `e2e/studio-sandbox.spec.ts`).
-import type { PlayerStats } from '@mortal-doctrine/analysis';
+import {
+  PLAYSTYLE_DISTANCE_THRESHOLD,
+  profileDistance,
+  usageProfile,
+  type PlayerStats,
+} from '@mortal-doctrine/analysis';
 import { checkMatch } from '@mortal-doctrine/analysis/testing';
 import { BISHOP } from '@mortal-doctrine/character-bishop';
 import { createMission, createPulpit } from '@mortal-doctrine/character-bishop/testing';
@@ -15,7 +20,7 @@ import {
   type InitialStateOptions,
   type SimulationEvent,
 } from '@mortal-doctrine/simulation';
-import { coreMoves, type Policy } from '@mortal-doctrine/simulation/testing';
+import type { Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 
 const bishop = parseCharacterDefinition(BISHOP).gameplay;
@@ -89,7 +94,8 @@ it('the command ids the two characters share are defined identically', () => {
 describe('the Bishop plans against the mannequin', () => {
   const play = (name: string, plan: Policy) => {
     const { state, events, result, violations } = checkMatch(MATCH, [plan, walkInAndPress]);
-    return { name, state, events, report: result.players[0], violations };
+    const profile = usageProfile(result, 0);
+    return { name, state, events, report: result.players[0], profile, violations };
   };
   const pulpit = play('Pulpit', createPulpit());
   const mission = play('Mission', createMission());
@@ -127,10 +133,12 @@ describe('the Bishop plans against the mannequin', () => {
     expect(spentOf(mission.report).testamentCancel).toBeGreaterThanOrEqual(25);
   });
 
-  it('the moves that make up 80% of each plan share fewer than half with the other', () => {
-    const [a, b] = [coreMoves(startsOf(pulpit.report)), coreMoves(startsOf(mission.report))];
-    const both = a.filter((move) => b.includes(move));
-    expect(both.length * 2).toBeLessThan(a.length);
-    expect(both.length * 2).toBeLessThan(b.length);
+  it('the plans are different playstyles: their move-start distance is at least the threshold', () => {
+    const distance = profileDistance(pulpit.profile, mission.profile);
+    console.log(
+      `Pulpit against Mission, each against the mannequin: distance ${JSON.stringify(distance)}, ` +
+        `threshold ${PLAYSTYLE_DISTANCE_THRESHOLD}`,
+    );
+    expect(distance.moves).toBeGreaterThanOrEqual(PLAYSTYLE_DISTANCE_THRESHOLD);
   });
 });
