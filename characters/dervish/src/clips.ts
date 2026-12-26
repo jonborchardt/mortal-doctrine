@@ -835,7 +835,7 @@ const UNDER_TURN: MovePoses = {
     legR: [12, -124],
   }),
   // The finish, held: half risen on the right knee, the swept leg still out along the floor, the
-  // left arm thrown straight up and the streamer flung out level behind him, the skirt flat.
+  // left arm thrown up in front and the streamer flung out level behind him, the skirt flat.
   recovery: pose(CROUCH, {
     x: -8,
     hips: 96,
@@ -843,7 +843,7 @@ const UNDER_TURN: MovePoses = {
     nod: 10,
     tilt: -8,
     skirt: [-10, -160],
-    armL: [80, 88],
+    armL: [62, 80],
     armR: [-182, -178],
     wand: -180,
     ribbon: [-184, -180, -178],

@@ -336,7 +336,7 @@ character definition carries no constraints or meshes, so the poses are forward 
   arms flung out level, front and back, the skirt a bell and the ribbon streaming behind him;
   `updraft` hangs at the top of the gust in the same open pose; `over-turn` lands its heel in a
   long lunge with the left arm thrown up and the streamer flung back; `under-turn` half rises on
-  the right knee, the swept leg still out, the left arm straight up; `enter-trance` takes the
+  the right knee, the swept leg still out, the left arm thrown up in front; `enter-trance` takes the
   whirler's pose, head back, the streamer hand raised up and back, the left hand out low in front;
   `grand-finale` holds its bow. The trance versions share the poses. Only the 13 poses and holds
   of the specials changed, inside the moves' durations: no frame data, and no normal's clip.
