@@ -23,9 +23,12 @@ const FIXTURE = {
 
 // The mannequins' body attachments at rest on the 960 px canvas, as in `game.spec.ts`.
 const BODY_PLAIN: Rgb = [0x4f, 0x8f, 0xd9];
+// Player 2 of a mirror match wears the mannequin's alternate colours (ticket 0670): the body's
+// blue multiplied by its tint `0xc070ff` (`characters/mannequin/src/presentation.ts`).
+const BODY_ALTERNATE: Rgb = [0x3b, 0x3f, 0xd9];
 const BOTH_MANNEQUINS = [
   { point: { x: 151, y: 282 }, colour: BODY_PLAIN },
-  { point: { x: 809, y: 282 }, colour: BODY_PLAIN },
+  { point: { x: 809, y: 282 }, colour: BODY_ALTERNATE },
 ];
 // The lower-body texture (ticket 0302): each mannequin's leg 8 world units left of its origin
 // and 25 up, through the resting view (960 / 700 px per world unit, ground on y 460):

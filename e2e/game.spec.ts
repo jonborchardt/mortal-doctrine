@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectColours, type Rgb } from './canvas';
+import { contrast, expectColours, sampleColours, type Rgb } from './canvas';
 import {
   expectArrowKeysDoNotScroll,
   expectBindings,
@@ -81,11 +81,14 @@ test('keyboard input moves player one', async ({ page }) => {
 // x = 480 -/+ 240 x 1.3714 = 150.9 and 809.1, y = 460 - 130 x 1.3714 = 281.7.
 const GROUND: Rgb = [120, 84, 56];
 const BODY_PLAIN: Rgb = [0x4f, 0x8f, 0xd9];
+// Player 2 of a mirror match wears the mannequin's alternate colours (ticket 0670): the body's
+// blue multiplied by its tint `0xc070ff` (`characters/mannequin/src/presentation.ts`).
+const BODY_ALTERNATE: Rgb = [0x3b, 0x3f, 0xd9];
 const BACKGROUND: Rgb = [0x15, 0x13, 0x1c];
 const AT_REST = [
   { point: { x: 480, y: 520 }, colour: GROUND },
   { point: { x: 151, y: 282 }, colour: BODY_PLAIN },
-  { point: { x: 809, y: 282 }, colour: BODY_PLAIN },
+  { point: { x: 809, y: 282 }, colour: BODY_ALTERNATE },
   { point: { x: 480, y: 282 }, colour: BACKGROUND },
 ];
 
@@ -96,6 +99,12 @@ const AT_REST = [
 async function expectMatchAtRest(page: Page) {
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
   await expectColours(page, AT_REST);
+  // The two bodies differ in lightness, not in hue alone (ticket 0670).
+  const [one = BACKGROUND, two = BACKGROUND] = await sampleColours(page, [
+    { x: 151, y: 282 },
+    { x: 809, y: 282 },
+  ]);
+  expect(contrast(one, two)).toBeGreaterThanOrEqual(1.5);
 }
 
 test('draws the arena and both mannequins with live textures, also after a reload', async ({

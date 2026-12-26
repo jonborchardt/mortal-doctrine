@@ -373,7 +373,9 @@ can be made again the same way:
 
 `src/presentation.ts` (M4.10, the format of M4.05): his own effects (ids `bishop/<name>`) and
 cues (on the audio package's `TONES`) and what each event of his maps to. Everything else uses
-the match's core defaults (a block, the start of a normal, a command).
+the match's core defaults (a block, the start of a normal, a command). `alternate` is player
+2's colours in a mirror match: the mitre, cope, robe and upper sleeves multiplied by `0xb0bce0`,
+cream to a darker blue-grey (`tests/alternate.test.ts`).
 
 | Event                                   | Effect                                    | Cue                                    |
 | --------------------------------------- | ----------------------------------------- | -------------------------------------- |

@@ -286,6 +286,7 @@ everything a fighter is built from.
       moves: { 'chi-ball': { 'projectile-spawn': { effect: 'monk/chi-burst' } } },
     },
     projectiles: { 'chi-ball': 'chi-ball' }, // move id -> manifest texture id
+    alternate: { robe: 0x8094c0 }, // rig attachment id -> colour its texture is multiplied by
   },
 }
 ```
@@ -317,7 +318,15 @@ everything a fighter is built from.
   - `projectiles`: for a projectile-spawning move, the id of the manifest texture its projectile
     is drawn with. The art is authored facing right, centred on the image, and is drawn as wide
     as the projectile's hitbox and mirrored when it flies left. Without an entry the projectile
-    is a disc tinted by player.
+    is a disc tinted by player;
+  - `alternate` **(implemented)**: player 2's colour scheme in a mirror match, a record from a rig
+    attachment id to a 24-bit colour (an integer `0..0xffffff`, like an effect's `colour`). The
+    renderer multiplies that attachment's texture by the colour, per channel
+    (`base * tint / 255`), so a tint can only darken; an attachment not listed is drawn
+    unchanged. `mountMatchStage` applies it to player 2's fighter exactly when both players'
+    characters have the same `id`; in any other match, and for player 1, nothing is tinted.
+    Choose tints whose result differs from the original in lightness, not in hue alone, and
+    stays clear of a dark background. Colour only: it adds no symbol, lettering or garment.
 - The definition composes the existing schemas (combat data, command list, movement parameters,
   rig, clip) and redefines none. It is strict: an unknown key is an error.
 - The asset manifest location is derived from `id`, not authored:
@@ -332,7 +341,8 @@ everything a fighter is built from.
   (`character.presentation.cues.0.variations.1`); the mapping names moves of the definition and
   the character's own effects and cues (`character.presentation.mapping.moves.<move>`,
   `character.presentation.mapping.events.hit.effect`); `projectiles` names moves that spawn a
-  projectile (`character.presentation.projectiles.<move>`). Once the manifest is loaded,
+  projectile (`character.presentation.projectiles.<move>`); `alternate` names attachments of the
+  rig (`character.presentation.alternate.<attachment>`). Once the manifest is loaded,
   `checkCharacterTextures` checks that every rig attachment has a texture of its id and that
   every projectile texture is in the manifest.
 - Not in the definition: constraints and meshes, atlases, recorded sounds, camera behaviour.

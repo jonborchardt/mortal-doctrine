@@ -16,6 +16,8 @@ const STEEL = 0xc3c9cf;
 /** Where a move start's effect is drawn, above his feet (sub-units): his chest, his raised hand. */
 const CHEST = { x: 0, y: 11_000 };
 const RAISED_HAND = { x: 0, y: 21_000 };
+/** Player 2's vestments in a mirror match: every colour multiplied toward a cool blue-grey. */
+const COOL = 0xb0bce0;
 
 /**
  * His effects and cues (cues on the audio package's `TONES`) and their mapping. Every hit he lands
@@ -109,4 +111,16 @@ export const PRESENTATION = {
     },
   },
   projectiles: { collection: 'coin-purse' },
-} satisfies Pick<Presentation, 'effects' | 'cues' | 'mapping' | 'projectiles'>;
+  // Player 2 of a mirror match: the cream mitre and cope turn a darker blue-grey and the robe a
+  // deeper plum. A light tint: the robe must stay clear of a dark background. Skin, hands, the
+  // poles and the box stay as they are. Colour only: no symbol, no new garment.
+  alternate: {
+    mitre: COOL,
+    'cope-tail': COOL,
+    torso: COOL,
+    pelvis: COOL,
+    'pelvis-crouch': COOL,
+    'upper-arm-left': COOL,
+    'upper-arm-right': COOL,
+  },
+} satisfies Pick<Presentation, 'effects' | 'cues' | 'mapping' | 'projectiles' | 'alternate'>;

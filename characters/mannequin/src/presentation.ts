@@ -34,4 +34,8 @@ export const PRESENTATION = {
     },
   },
   projectiles: { fireball: 'fireball' },
-} satisfies Pick<Presentation, 'effects' | 'cues' | 'mapping' | 'projectiles'>;
+  // Player 2 of a mirror match: the blue tunic (the body, plain and robe, and its skirt on the
+  // hips) multiplied down to indigo, darker than the blue and not only another hue. The limbs
+  // and the face stay as they are.
+  alternate: { 'body-plain': 0xc070ff, 'body-robe': 0xc070ff, 'hips-plain': 0xc070ff },
+} satisfies Pick<Presentation, 'effects' | 'cues' | 'mapping' | 'projectiles' | 'alternate'>;
