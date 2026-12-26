@@ -1278,8 +1278,9 @@ function neutral(suffix = '', options: ClipOptions = {}) {
  * The Dervish's clip table, as authored data: a clip per move and per throw sequence by move id,
  * the stun clips, the neutral clips and the match clips. `neutral` picks the neutral clips by the
  * trance (#599): with it on, the same four with the face of the trance. The stun clips, the
- * match clips and every move without a trance version have one clip each, so they show his
- * everyday face whatever the trance.
+ * match clips and every move without a trance version have one clip each, keyed with his
+ * everyday face; `attachmentsByMode` sets the face of the trance on every pose of the match view
+ * for as long as the trance runs (#666).
  */
 export const CLIPS = {
   moves: { ...NORMALS, ...SPINS, ...OTHER_MOVES },
@@ -1395,6 +1396,8 @@ export const CLIPS = {
   ),
   ...neutral(),
   neutral: { state: 'trance', values: { on: neutral('-trance', { attachments: TRANCE }) } },
+  // The trance on the fighter in every pose (#666): stuns, the guard, throws, match clips, moves.
+  attachmentsByMode: { state: 'trance', values: { on: { head: 'head-trance' } } },
   // The whirl count on the fighter (#664): one, two or three tails of his sash, in every pose.
   stateAttachment: { state: 'whirl', slot: WHIRL_SLOT, values: WHIRL_TAILS },
   /**

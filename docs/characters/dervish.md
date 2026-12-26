@@ -391,9 +391,9 @@ not be confused with the Bishop, whose silhouette is widest at the shoulders.
 - `enter-trance` (stops, arms crossed on the chest, head tilted, a long still beat) against every
   attack: it has no hitbox and the opponent must be able to see that it is safe to hit.
 - Each trance move against its plain move: same pose, but the trance versions are faster and the
-  trance itself shows on him: the face of the trance, worn in the trance moves and in his
-  neutral clips for as long as it runs (`clips.neutral`), and the HUD's readout of its seconds
-  left (#599). A pale-gold flash and a bell mark its start (`enter-trance`); no effect follows
+  trance itself shows on him: the face of the trance, worn in every pose of the match view for
+  as long as it runs (`clips.attachmentsByMode`, #666; the trance moves and his neutral clips,
+  `clips.neutral`, key it themselves), and the HUD's readout of its seconds left (#599). A pale-gold flash and a bell mark its start (`enter-trance`); no effect follows
   a running trance.
 
 **Deliberate look-alike startup (one):** `over-turn` and `under-turn` (and their trance versions)

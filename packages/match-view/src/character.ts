@@ -73,6 +73,13 @@ const clipsSchema = z
       })
       .readonly()
       .optional(),
+    attachmentsByMode: z
+      .strictObject({
+        state: z.string().min(1),
+        values: z.record(z.string(), z.record(z.string(), z.string().min(1)).readonly()).readonly(),
+      })
+      .readonly()
+      .optional(),
   } satisfies Record<keyof ClipTable, z.ZodType>)
   .readonly();
 
@@ -185,7 +192,9 @@ const message = (cause: unknown): string =>
  * the cross-checks: every clip's bone channels name bones of the rig, and `clipCoverage` reports
  * no gap for the definition's moves, and `clips.neutral` names a mode of the definition and
  * values of it, and `clips.stateAttachment` names a counter of the definition, values in its
- * range, a slot of the rig and attachments of that slot; then the presentation data: own effect
+ * range, a slot of the rig and attachments of that slot, and `clips.attachmentsByMode` names a
+ * mode of the definition, values of it, slots of the rig and for each an attachment of that slot;
+ * then the presentation data: own effect
  * and cue ids start with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the
  * mapping names moves of the definition and effects and cues of its own, and `projectiles` names
  * moves that spawn a projectile, and `alternate` names attachments of the rig. Throws one error
@@ -311,6 +320,32 @@ export function loadCharacter(data: unknown): LoadedCharacter {
       }
     }
     clips = { ...clips, stateAttachment: authored.stateAttachment };
+  }
+  if (authored.attachmentsByMode) {
+    const { state, values } = authored.attachmentsByMode;
+    const path = 'character.presentation.clips.attachmentsByMode';
+    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
+    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
+    else if (entry.kind !== 'mode') {
+      problems.push(`${path}.state: state "${state}" is a counter, not a mode`);
+    }
+    for (const [value, slots] of Object.entries(values)) {
+      if (entry?.kind === 'mode' && !entry.values.includes(value)) {
+        problems.push(`${path}.values.${value}: unknown value "${value}"`);
+      }
+      for (const [slot, attachment] of Object.entries(slots)) {
+        const where = `${path}.values.${value}.${slot}`;
+        const owner = presentation.rig.attachments.find(({ id }) => id === attachment)?.slot;
+        if (!presentation.rig.slots.some((candidate) => candidate.id === slot)) {
+          problems.push(`${where}: unknown slot "${slot}"`);
+        } else if (owner === undefined) {
+          problems.push(`${where}: unknown attachment "${attachment}"`);
+        } else if (owner !== slot) {
+          problems.push(`${where}: attachment "${attachment}" belongs to slot "${owner}"`);
+        }
+      }
+    }
+    clips = { ...clips, attachmentsByMode: authored.attachmentsByMode };
   }
 
   for (const { key, problem } of coverageProblems(gameplay.combat.moves, clips)) {
