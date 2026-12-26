@@ -2,6 +2,7 @@
 // game plans (docs/characters/dervish.md, "Playstyles"), which the playstyle tests play (their
 // report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
 // snapshot, for tests only: not an AI opponent.
+import type { Perception } from '@mortal-doctrine/analysis';
 import type { Move } from '@mortal-doctrine/combat';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterState, SimulationState } from '@mortal-doctrine/simulation';
@@ -41,12 +42,17 @@ const moveOf = (combat: Combat): Move | undefined => {
     : undefined;
 };
 
-export function view(state: SimulationState, player: 0 | 1): View {
+/**
+ * `player`'s view of `state`. With a `perception` (`@mortal-doctrine/analysis`: human error) the
+ * opponent's fields are the opponent as the perception shows it; its own are always the state's.
+ */
+export function view(state: SimulationState, player: 0 | 1, perception?: Perception): View {
   const other = player === 0 ? 1 : 0;
+  const seen = perception?.opponent(state, player);
   const me = state.fighters[player];
-  const opponent = state.fighters[other];
+  const opponent = seen?.fighter ?? state.fighters[other];
   const combat = state.combat[player];
-  const opponentCombat = state.combat[other];
+  const opponentCombat = seen?.combat ?? state.combat[other];
   const distance = Math.abs(opponent.x - me.x);
   const { action } = combat;
   return {
@@ -122,15 +128,19 @@ export interface Plan {
 
 /**
  * A policy from a plan. It plays queued frames to the end, holds its guard while stunned, techs
- * a throw and does nothing outside a match's `fight`. `count` counts its neutral decisions, for
- * a plan's fixed rotation (no randomness).
+ * a throw and does nothing outside a match's `fight`. With a `perception` it sees its opponent
+ * through it and each sequence of `follow` or `neutral` may be dropped (stun responses never
+ * are). `count` counts its neutral decisions, for a plan's fixed rotation (no randomness).
  */
-export function planPolicy(create: () => Plan): () => Policy {
-  return () => {
+export function planPolicy(create: () => Plan): (perception?: Perception) => Policy {
+  return (perception) => {
     const plan = create();
     let queue: InputFrame[] = [];
     let count = 0;
     let followed: { move: string; frame: number } | undefined;
+    /** A sequence the plan answered with, or as many neutral frames when the perception drops it. */
+    const played = (frames: readonly InputFrame[]): InputFrame[] =>
+      perception?.drops() ? frames.map(() => 0) : [...frames];
     let stunned = false;
     return (state, player) => {
       if (state.match && state.match.phase !== 'fight') {
@@ -138,15 +148,17 @@ export function planPolicy(create: () => Plan): () => Policy {
         followed = undefined;
         return 0;
       }
-      const v = view(state, player);
+      const v = view(state, player, perception);
       const { action } = v.combat;
       // A new stun drops what was queued (the rest of a jump-in, say): the guard comes first.
       if (action.kind === 'stun' && !stunned) queue = [];
       stunned = action.kind === 'stun';
       if (queue.length === 0) {
         if (action.kind === 'stun') {
-          // Thrown: the throw tech, on the first frame of its window.
-          queue = [action.stun === 'thrown' ? A5 : guard(v)];
+          // Thrown: the throw tech, as soon as it sees the opponent in its throw (with no
+          // perception: on the first frame of its window).
+          const thrown = action.stun === 'thrown' && v.opponentCombat.action.kind === 'throw';
+          queue = [thrown ? A5 : guard(v)];
           if (plan.guardCancels && action.stun === 'blockstun' && v.meter >= 50) {
             queue = [(v.me.crouching ? DOWN : 0) | A3 | A4, 0];
           }
@@ -157,10 +169,10 @@ export function planPolicy(create: () => Plan): () => Policy {
           }
           const frames = followed ? undefined : plan.follow(v);
           if (frames) followed = { move: action.move, frame: action.frame };
-          queue = [...(frames ?? [0])];
+          queue = frames ? played(frames) : [0];
         } else if (action.kind === 'neutral' && v.me.grounded) {
           followed = undefined;
-          queue = [...plan.neutral(v, count++)];
+          queue = played(plan.neutral(v, count++));
           // Out of a crouching guard he stands up first: a move starts from the stance at the
           // start of the tick.
           if (v.me.crouching && ((queue[0] ?? 0) & DOWN) === 0) queue.unshift(0);
