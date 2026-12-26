@@ -216,7 +216,7 @@ describe('the Dervish assets', () => {
 
   it('has exactly one texture per rig attachment', () => {
     const attachments = LOADED.rig.attachments.map(({ id }) => id);
-    expect(attachments).toHaveLength(19);
+    expect(attachments).toHaveLength(22);
     expect(Object.keys(textures).sort()).toEqual([...new Set(attachments)].sort());
     expect(() => checkCharacterTextures(LOADED, textures)).not.toThrow();
   });

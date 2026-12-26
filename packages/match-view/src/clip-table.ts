@@ -67,6 +67,17 @@ export interface ClipTable {
     readonly state: string;
     readonly values: Readonly<Record<string, NeutralClips>>;
   };
+  /**
+   * One rig slot's attachment by the value of one counter (`state`, a counter id of the fighter's
+   * combat data): in every pose `poseFor` returns, a fighter whose counter is at a value listed
+   * in `values` (the value as a decimal string) shows that attachment in `slot`; any other value
+   * leaves the pose as sampled (#664). `clipFor` does not read it.
+   */
+  readonly stateAttachment?: {
+    readonly state: string;
+    readonly slot: string;
+    readonly values: Readonly<Record<string, string>>;
+  };
 }
 
 /** The match clips of a `ClipTable`: optional in the type, reported by `clipCoverage`. */
@@ -186,10 +197,24 @@ export function clipFor(
   }
 }
 
-/** The pose of fighter `player` in a snapshot: `clipFor` sampled. */
+/**
+ * The pose of fighter `player` in a snapshot: `clipFor` sampled, then, with
+ * `table.stateAttachment`, that slot set to the attachment listed for the fighter's current value
+ * of that counter. An unlisted value, or a fighter whose data has no such counter, leaves the
+ * sampled pose as it is.
+ */
 export function poseFor(table: ClipTable, state: SimulationState, player: 0 | 1): AnimatedPose {
   const { clip, frame } = clipFor(table, state, player);
-  return sample(clip, frame);
+  const pose = sample(clip, frame);
+  const { stateAttachment } = table;
+  if (!stateAttachment) return pose;
+  const fighter = state.combat[player];
+  const entry = fighter.data.state?.find(({ id }) => id === stateAttachment.state);
+  if (entry?.kind !== 'counter') return pose;
+  const value = own(fighter.state, entry.id) ?? entry.start;
+  const attachment = own(stateAttachment.values, String(value));
+  if (attachment === undefined) return pose;
+  return { ...pose, attachments: { ...pose.attachments, [stateAttachment.slot]: attachment } };
 }
 
 /**
