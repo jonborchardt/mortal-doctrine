@@ -43,7 +43,7 @@ import {
   type Run,
 } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import { freePlay, gameSession, type FighterId } from './m4-session';
+import { freePlay, gameSession, meterSpent, movesOf, sum, type FighterId } from './m4-session';
 
 /** The answers found not to work, each `row: answer (#ticket)`, and the plans that lose no round. */
 const FINDINGS: readonly string[] = [];
@@ -118,14 +118,10 @@ const START: Readonly<Record<FighterId, Readonly<Record<string, readonly InputFr
     ...DERVISH_SPECIALS,
   },
 };
-const MOVES = {
-  bishop: freePlay('bishop', 'bishop').combat?.[0].moves ?? [],
-  dervish: freePlay('dervish', 'dervish').combat?.[0].moves ?? [],
-};
 
 /** Player 0 (`fighter`) plays a route through its cancel graph; afterwards it guards. */
 const route = (fighter: FighterId, steps: readonly string[]) =>
-  playRoute(steps, { start: START[fighter], moves: MOVES[fighter], after: guarding(fighter) });
+  playRoute(steps, { start: START[fighter], moves: movesOf(fighter), after: guarding(fighter) });
 
 /**
  * Guards (the fighter's own guard, or `guard`) until it has blocked, then presses `button` on its
@@ -155,15 +151,15 @@ function blockThenPunish(
   };
 }
 
-/** Guards; once the opponent's move is past its active frames and it is free, presses `button`. */
-function guardThenPunish(
-  fighter: FighterId,
-  button: InputFrame,
-  guard: Policy = guarding(fighter),
-): Policy {
-  const punish = blockThenPunish(fighter, button, guard);
-  return (state, player) =>
-    recovering(state, player) ? punish(state, player) : guard(state, player);
+/** Presses A1 once, then guards until it has blocked and presses `button` (`blockThenPunish`). */
+function jabThenPunish(fighter: FighterId, button: InputFrame): Policy {
+  let pressed = false;
+  const punish = blockThenPunish(fighter, button);
+  return (state, player) => {
+    if (pressed) return punish(state, player);
+    pressed = true;
+    return A1;
+  };
 }
 
 /** A standing guard, or a crouching one, held every tick. */
@@ -238,9 +234,6 @@ interface Exchange {
   readonly state: SimulationState;
 }
 
-const total = (record: Readonly<Record<string, number>>) =>
-  Object.values(record).reduce((sum, amount) => sum + amount, 0);
-
 function exchange({ events, state }: Run): Exchange {
   const damage = (attacker: 0 | 1) =>
     events.reduce(
@@ -248,8 +241,9 @@ function exchange({ events, state }: Run): Exchange {
       0,
     );
   const data = [state.combat[0].data, state.combat[1].data] as const;
-  const { moves, resources } = matchStats(data, events).players[0];
-  const { stun, cancel, move } = resources.meter?.spent ?? { stun: {}, cancel: {}, move: {} };
+  const stats = matchStats(data, events).players[0];
+  const { moves } = stats;
+  const { stun, cancel, move } = meterSpent(stats);
   // Each start of a move with a negative `onStart` whirl effect paid that much.
   const whirlSpent = data[0].moves.reduce(
     (sum, { id, onStart = [] }) =>
@@ -265,7 +259,7 @@ function exchange({ events, state }: Run): Exchange {
   return {
     taken: damage(1),
     dealt: damage(0),
-    spent: total(stun) + total(cancel) + total(move),
+    spent: sum(stun) + sum(cancel) + sum(move),
     whirlSpent,
     events,
     state,
@@ -292,6 +286,9 @@ const dervish = (setup: Setup, option: Policy, answer: Policy, ticks = 200): Exc
   exchange(run(exchangeState('dervish', 'bishop', setup), option, answer, ticks));
 
 const OLD = { testament: 1 } as const;
+
+/** Guards, guard-cancels late in the blockstun (tick 14), then guards again. */
+const LATE_GUARD_CANCEL = scripted(hold(0, 13, LEFT), { 14: A3 | A4 }, hold(16, 200, LEFT));
 
 /** bishop.md's Counterplay table, each row's answers given by the Dervish. */
 const BISHOP_ROWS: Readonly<Record<string, Readonly<Record<string, () => boolean>>>> = {
@@ -462,17 +459,10 @@ const BISHOP_ROWS: Readonly<Record<string, Readonly<Record<string, () => boolean
   'guard-cancel (50)': {
     // One palm, then the guard; the Bishop guard-cancels late in the blockstun (tick 14).
     'an attacker who stops pressing and guards': () => {
-      let pressed = false;
-      const punish = blockThenPunish('dervish', A2);
-      const answer: Policy = (state, player) => {
-        if (pressed) return punish(state, player);
-        pressed = true;
-        return A1;
-      };
       const result = bishop(
         { sides: [{ meter: 50 }, {}] },
-        scripted(hold(0, 13, LEFT), { 14: A3 | A4 }, hold(16, 200, LEFT)),
-        answer,
+        LATE_GUARD_CANCEL,
+        jabThenPunish('dervish', A2),
       );
       return (
         lost(result) &&
@@ -585,10 +575,12 @@ const DERVISH_ROWS: Readonly<Record<string, Readonly<Record<string, () => boolea
     },
     // Guard low and stand late: the low comes inside reel's blockstun, which keeps its height.
     'under-turn guarded low, then a punish': () => {
+      const punish = blockThenPunish('bishop', A1, CROUCHING);
       const result = dervish(
         { sides: [{ state: { whirl: 1 } }, {}] },
         route('dervish', ['reel', 'under-turn']),
-        guardThenPunish('bishop', A1, CROUCHING),
+        (state, player) =>
+          recovering(state, player) ? punish(state, player) : CROUCHING(state, player),
       );
       return (
         lost(result) &&
@@ -721,17 +713,10 @@ const DERVISH_ROWS: Readonly<Record<string, Readonly<Record<string, () => boolea
   'guard-cancel (50)': {
     // One open-hand, then the guard; the Dervish guard-cancels late in the blockstun (tick 14).
     'an attacker who stops pressing and guards': () => {
-      let pressed = false;
-      const punish = blockThenPunish('bishop', A2);
-      const answer: Policy = (state, player) => {
-        if (pressed) return punish(state, player);
-        pressed = true;
-        return A1;
-      };
       const result = dervish(
         { sides: [{ meter: 50 }, {}] },
-        scripted(hold(0, 13, LEFT), { 14: A3 | A4 }, hold(16, 200, LEFT)),
-        answer,
+        LATE_GUARD_CANCEL,
+        jabThenPunish('bishop', A2),
       );
       return (
         lost(result) &&

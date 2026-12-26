@@ -2,6 +2,7 @@
 // builds for a match (`SEED`, `sessionOptions` of the two loaded characters, the church's arena
 // rules, `DEFAULT_MATCH_RULES`), a match played to its end by two policies with the inputs it
 // used recorded, and the recording replayed through the replay export format.
+import type { PlayerStats } from '@mortal-doctrine/analysis';
 import { CHURCH } from '@mortal-doctrine/arena-church';
 import { BISHOP } from '@mortal-doctrine/character-bishop';
 import { createMission } from '@mortal-doctrine/character-bishop/testing';
@@ -30,6 +31,16 @@ import { idle, play, type Policy } from '@mortal-doctrine/simulation/testing';
 export type FighterId = 'bishop' | 'dervish';
 
 const LOADED = { bishop: loadCharacter(BISHOP), dervish: loadCharacter(DERVISH) } as const;
+
+/** The move list a `fighter` plays with in the game's session. */
+export const movesOf = (fighter: FighterId) => freePlay(fighter, fighter).combat?.[0]?.moves ?? [];
+
+export const sum = (record: Readonly<Record<string, number>>) =>
+  Object.values(record).reduce((total, amount) => total + amount, 0);
+
+/** `meter` a player spent, by use: the guard cancel (`stun`), cancel entries and costed moves. */
+export const meterSpent = ({ resources }: PlayerStats) =>
+  resources.meter?.spent ?? { stun: {}, cancel: {}, move: {} };
 
 /** The options the game creates a match of `one` (player 0) against `two` with. */
 export function gameSession(
@@ -80,8 +91,11 @@ export interface PlayedMatch {
   readonly phases: readonly string[];
 }
 
+/** The bound on a match's ticks in `playToEnd`. */
+const MAX_TICKS = 40_000;
+
 /**
- * Plays `options` to `match-end` (at most `maxTicks`), each tick's frames from the two policies,
+ * Plays `options` to `match-end` (at most `MAX_TICKS`), each tick's frames from the two policies,
  * optionally passed through `alter` (the soak's noise), hashing the ticks `hashAt` accepts (all
  * by default) and the last. Throws if the match does not end.
  */
@@ -91,11 +105,9 @@ export function playToEnd(
   {
     alter = (frame) => frame,
     hashAt = () => true,
-    maxTicks = 40_000,
   }: {
     readonly alter?: (frame: FrameInputs) => FrameInputs;
     readonly hashAt?: (tick: number) => boolean;
-    readonly maxTicks?: number;
   } = {},
 ): PlayedMatch {
   let state = createInitialState(options);
@@ -104,7 +116,7 @@ export function playToEnd(
   const events: (readonly SimulationEvent[])[] = [];
   const phases: string[] = [];
   while (state.match?.phase !== 'match-end') {
-    if (inputs.length >= maxTicks) throw new Error(`no match-end within ${maxTicks} ticks`);
+    if (inputs.length >= MAX_TICKS) throw new Error(`no match-end within ${MAX_TICKS} ticks`);
     const frame = alter([policies[0](state, 0), policies[1](state, 1)]);
     const result = step(state, frame);
     state = result.state;
@@ -157,6 +169,12 @@ export const MATCHES = [
     name: 'Bishop v Dervish',
     fighters: ['bishop', 'dervish'],
     policies: (): [Policy, Policy] => [createMission(), createWhirlwind()],
+    rounds: [
+      { round: 1, end: 'ko', winner: 1 },
+      { round: 2, end: 'ko', winner: 0 },
+      { round: 3, end: 'ko', winner: 1 },
+    ],
+    winner: 1,
   },
   {
     name: 'Bishop v Bishop',
@@ -165,6 +183,12 @@ export const MATCHES = [
       byRound(createMission(), idle, createMission()),
       byRound(idle, createMission(), createMission()),
     ],
+    rounds: [
+      { round: 1, end: 'ko', winner: 0 },
+      { round: 2, end: 'ko', winner: 1 },
+      { round: 3, end: 'double-ko', winner: null },
+    ],
+    winner: null,
   },
   {
     name: 'Dervish v Dervish',
@@ -173,9 +197,18 @@ export const MATCHES = [
       byRound(createWhirlwind(), idle, jabOnce()),
       byRound(idle, createCaravan(), idle),
     ],
+    rounds: [
+      { round: 1, end: 'ko', winner: 0 },
+      { round: 2, end: 'ko', winner: 1 },
+      { round: 3, end: 'time-up', winner: 0 },
+    ],
+    winner: 0,
   },
 ] as const satisfies readonly {
   readonly name: string;
   readonly fighters: readonly [FighterId, FighterId];
   readonly policies: () => [Policy, Policy];
+  /** How each round ends (`ko`, `time-up`, `double-ko`) and its winner; the match's winner. */
+  readonly rounds: readonly { round: number; end: string; winner: 0 | 1 | null }[];
+  readonly winner: 0 | 1 | null;
 }[];

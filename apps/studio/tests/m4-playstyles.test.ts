@@ -10,7 +10,7 @@ import { createMission, createPulpit } from '@mortal-doctrine/character-bishop/t
 import { createCaravan, createWhirlwind } from '@mortal-doctrine/character-dervish/testing';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
-import { gameSession, type FighterId } from './m4-session';
+import { gameSession, meterSpent, sum, type FighterId } from './m4-session';
 
 /** What the matches show and nothing fixes here, each with its ticket. */
 const FINDINGS: readonly string[] = [
@@ -34,16 +34,14 @@ const PLANS = {
 } as const satisfies Record<string, { fighter: FighterId; create: () => Policy }>;
 type Plan = keyof typeof PLANS;
 
-const sum = (record: Readonly<Record<string, number>>) =>
-  Object.values(record).reduce((total, count) => total + count, 0);
 /** Move starts by id, the moves started at least once. */
 const startsOf = ({ moves }: PlayerStats): Record<string, number> =>
   Object.fromEntries(
     Object.entries(moves).flatMap(([id, { starts }]) => (starts > 0 ? [[id, starts]] : [])),
   );
 /** `meter` spent by use: the guard cancel, the cancel entries (by target) and costed moves. */
-const spentOf = ({ resources }: PlayerStats) => {
-  const { stun, cancel, move } = resources.meter?.spent ?? { stun: {}, cancel: {}, move: {} };
+const spentOf = (stats: PlayerStats) => {
+  const { stun, cancel, move } = meterSpent(stats);
   return { guardCancel: sum(stun), cancels: cancel, moves: move };
 };
 

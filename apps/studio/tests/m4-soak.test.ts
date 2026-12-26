@@ -19,7 +19,7 @@ import {
 } from '@mortal-doctrine/simulation';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
 import { expect, it } from 'vitest';
-import { gameSession, playToEnd, replayed, type FighterId } from './m4-session';
+import { gameSession, movesOf, playToEnd, replayed, type FighterId } from './m4-session';
 
 const MATCHES = 20;
 /** Seeded restores per match, at drawn ticks. */
@@ -155,8 +155,12 @@ it(
 
     const never = Object.fromEntries(
       (['bishop', 'dervish'] as const).map((fighter) => {
-        const moves = gameSession(fighter, fighter).combat?.[0]?.moves ?? [];
-        return [fighter, moves.map(({ id }) => id).filter((id) => !started[fighter].has(id))];
+        return [
+          fighter,
+          movesOf(fighter)
+            .map(({ id }) => id)
+            .filter((id) => !started[fighter].has(id)),
+        ];
       }),
     );
     console.log(

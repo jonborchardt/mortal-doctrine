@@ -41,7 +41,8 @@ const ENDS: ReturnType<typeof roundsOf> = [];
 
 // Each match is simulated several times: two live runs with a state hash per tick, the recording
 // and its playback, and four restored continuations.
-describe.each(MATCHES)('$name', { timeout: 120_000 }, ({ name, fighters, policies }) => {
+describe.each(MATCHES)('$name', { timeout: 120_000 }, (match) => {
+  const { name, fighters, policies } = match;
   const options = gameSession(fighters[0], fighters[1]);
   const played = playToEnd(options, policies());
   const all = played.events.flat();
@@ -50,26 +51,8 @@ describe.each(MATCHES)('$name', { timeout: 120_000 }, ({ name, fighters, policie
   it('ends in match-end after exactly three rounds, each the way the script plays it', () => {
     expect(played.phases.at(-1)).toBe('match-end');
     expect(all.filter(({ type }) => type === 'match-end')).toHaveLength(1);
-    const expected = {
-      'Bishop v Dervish': [
-        { round: 1, end: 'ko', winner: 1 },
-        { round: 2, end: 'ko', winner: 0 },
-        { round: 3, end: 'ko', winner: 1 },
-      ],
-      'Bishop v Bishop': [
-        { round: 1, end: 'ko', winner: 0 },
-        { round: 2, end: 'ko', winner: 1 },
-        { round: 3, end: 'double-ko', winner: null },
-      ],
-      'Dervish v Dervish': [
-        { round: 1, end: 'ko', winner: 0 },
-        { round: 2, end: 'ko', winner: 1 },
-        { round: 3, end: 'time-up', winner: 0 },
-      ],
-    }[name];
-    expect(roundsOf(all)).toEqual(expected);
-    const winner = { 'Bishop v Dervish': 1, 'Bishop v Bishop': null, 'Dervish v Dervish': 0 }[name];
-    expect(all.find((event) => event.type === 'match-end')).toMatchObject({ winner });
+    expect(roundsOf(all)).toEqual(match.rounds);
+    expect(all.find((event) => event.type === 'match-end')).toMatchObject({ winner: match.winner });
     console.log(
       `${name}: ${played.inputs.length} ticks, rounds ${JSON.stringify(roundsOf(all))}, ` +
         `final hash ${played.hashes.at(-1)}`,
