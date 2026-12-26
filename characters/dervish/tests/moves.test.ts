@@ -102,13 +102,18 @@ describe('every move starts', () => {
     }
   });
 
-  it('updraft needs a standing frame before its button: on down-forward it is heel-sweep', () => {
-    // A finding (README, "Findings"): a move starts from the stance at the start of the tick,
-    // and the motion's last step is a crouch.
+  it('updraft pressed on down-forward holds the tick and starts once he stands, not heel-sweep', () => {
+    // Ticket 0633: the motion's last step is a crouch, so on the press tick he still crouches;
+    // updraft's crouch-motion command holds the tick instead of letting heel-sweep (crouching,
+    // `heavy`) start, and updraft starts on the first standing tick inside the buffer.
     const play = (frames: readonly number[]) =>
       starts(run(session({ gap: 30_000 }), scripted(from(0, frames)), idle, 12).events);
-    expect(play([RIGHT, DOWN, DOWN | RIGHT, DOWN | RIGHT | A3])).toEqual(['heel-sweep']);
+    expect(play([RIGHT, DOWN, DOWN | RIGHT, DOWN | RIGHT | A3])).toEqual(['updraft']);
+    expect(play([RIGHT, DOWN, DOWN | RIGHT, RIGHT | A3])).toEqual(['updraft']);
     expect(play([RIGHT, DOWN, DOWN | RIGHT, RIGHT, RIGHT | A3])).toEqual(['updraft']);
+    // The same for any crouch-motion special: quarter-circle forward + A2 on the first forward
+    // tick is reel, not streamer-skim (crouching A2).
+    expect(play([DOWN, DOWN | RIGHT, RIGHT | A2])).toEqual(['reel']);
   });
 });
 

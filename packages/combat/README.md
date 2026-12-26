@@ -402,7 +402,9 @@ Consequences worth knowing:
 - **Motion finished on its last direction's tick.** A standing special whose button is pressed
   on the first forward tick of down, down-forward, forward starts nothing on that tick (the
   fighter is still crouching from the down-forward). With `buffer > 0` the command is buffered
-  and the special starts on the next tick, once the fighter stands (ticket 0303).
+  and the special starts on the next tick, once the fighter stands (ticket 0303). This holds
+  even when the button also has a crouching normal: the special's crouch-motion command holds
+  the tick, so the crouching normal does not start (ticket 0633, Buffer and cancels, case 1).
 
 ## Buffer and cancels (D11)
 
@@ -413,7 +415,19 @@ in its `buffered` list. Then exactly one of three things happens:
 1. **Neutral** (also when the move or stun just ended): the D3 rule over the candidates. The
    first move in move-list order whose `command` is a candidate, whose `stance` is the
    start-of-tick stance, whose `requires` holds (see Conditions) and whose `cost` the fighter
-   can pay starts.
+   can pay starts. **The hold** (ticket 0633): a move earlier in the list than that one **holds
+   the tick**, and nothing starts, when its command is a candidate and a **crouch-motion
+   command** (a command definition whose `motion` has a `down`, `down-forward` or `down-back`
+   step), its `stance` and the start-of-tick stance are both grounded and differ, stance is its
+   only reason not to start (its `requires` holds and its cost is payable), no move in the list
+   with the same `command` has the fighter's stance, and `data.buffer` is above 0. The buffer then
+   ages and records this tick's commands as on any tick where nothing starts, and the special
+   starts on the first tick its stance fits, inside the buffer. So a standing special finished
+   on a crouching step wins over the crouching normal its button also fires. Plain presses,
+   chords and one-step motions without a down step (an overhead on `['forward']`) never hold.
+   Selection learns the definitions from the optional `definitions` field of
+   `updateCombatActions`' context (`step` passes `state.commands.definitions`); without it
+   nothing holds, and `moveAvailability` never holds.
 2. **Still in a move, on new move frame `k`:** take the move's `cancels` entries with
    `from ≤ k ≤ to` whose condition holds. The D3 rule runs over the candidates, restricted to
    the moves those entries name (`into`); move-list order still decides between several, and the
@@ -1838,7 +1852,7 @@ Both messages contain the unknown command id.
 | `initialCombat(data?)`                                                                     | Both fighters neutral at `maxHealth`, no hitstop, no combo       |
 | `knockOut(slice, { frame, player, grounded })`                                             | The fighter gets `ko` and is put down (#578). Pure               |
 | `resetCombat(slice)`                                                                       | `initialCombat` of the same data, resources carried (#578). Pure |
-| `updateCombatActions(slice, { frame, fighters, commands, decided? })`                      | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
+| `updateCombatActions(slice, { frame, fighters, commands, decided?, definitions? })`        | Phase 3: advance, count stun, buffer, select, cancel (D11). Pure |
 | `updateProximityGuard(slice, { fighters, inputs })`                                        | Between phases 3 and 4: the `guarding` flags (#325). Pure        |
 | `updateCombatLanding(slice, { frame, fighters, walls })`                                   | Phase 5: rebounds, end airborne moves, landing recovery. Pure    |
 | `updateProjectiles(slice, { frame, fighters, width })`                                     | Between phases 5 and 6: travel, spawn, clash (#327). Pure        |
@@ -2042,8 +2056,10 @@ fires `heavy` and `lunge`, and the burst's (A4 + A6) `lunge` and `launcher`: a n
 fighter always starts the heavy or the lunge with them (a crouching one the sweep or the wall
 bounce), which come first and are free, so listed after them the two `fromStun` moves start only
 out of their stun, where no other move can. The sweep is on
-crouching `heavy` and the launcher on its own A6 command on purpose: a crouching `kick` move would
-take the special's quarter-circle input (see Motion finished on its last direction's tick). All
+crouching `heavy` and the launcher on its own A6 command on purpose: before ticket 0633 a
+crouching `kick` move would have taken the special's quarter-circle input pressed on the first
+forward tick; the hold (Buffer and cancels, case 1) now keeps the special, but a crouching `kick`
+would still change what a held crouch plus A2 does. All
 values are authored placeholders, chosen so each move has one job:
 
 | Move (`id`)     | Command, stance                    | S / A / R (total) | Damage | Level | On hit | On block | Hitbox (x, y, width, height)        | Why                                                                                                                                                       |

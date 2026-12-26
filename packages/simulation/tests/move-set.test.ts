@@ -394,6 +394,38 @@ describe('fixture move set', () => {
       expect(rest.map((t) => t.events)).toEqual(a.slice(press + 1).map((t) => t.events));
     });
 
+    it('holds the press tick over the crouching low, deterministically and restorably (ticket 0633)', () => {
+      // The super's button (A1) is also the low's (crouching `punch`): pressed on the first
+      // forward tick, still crouching, the tick is held and the super starts on the next one.
+      const initial = createInitialState(OPTIONS);
+      const start = { ...initial, combat: setResource(initial.combat, 0, 'meter', 100) };
+      const script: InputProvider = (f) => [
+        f === 2 ? RIGHT | A1 : f > 2 ? RIGHT : f ? DOWN | RIGHT : DOWN,
+        0,
+      ];
+      const count = 40;
+      const a = trace(start, script, count);
+      expect(a.flatMap((t) => typed(t.events, 'move-start'))[0]).toEqual({
+        type: 'move-start',
+        frame: 3,
+        player: 0,
+        move: 'super',
+      });
+      expect(a.map((t) => serializeState(t.state))).toEqual(
+        trace(start, script, count).map((t) => serializeState(t.state)),
+      );
+      const held = a[2]!.state;
+      expect(held.combat[0].action.kind).toBe('neutral');
+      expect(held.combat[0].buffered.map((entry) => entry.command)).toEqual(['punch', 'super']);
+      const restored = deserializeState(serializeState(held));
+      expect(restored).toEqual(held);
+      const rest = trace(restored, script, count - 3);
+      expect(rest.map((t) => serializeState(t.state))).toEqual(
+        a.slice(3).map((t) => serializeState(t.state)),
+      );
+      expect(rest.map((t) => t.events)).toEqual(a.slice(3).map((t) => t.events));
+    });
+
     it('is the mirrored motion for player 1, who faces left: forward is LEFT', () => {
       const motion = [DOWN, DOWN | LEFT, LEFT, LEFT | A2];
       const events = trace(createInitialState(OPTIONS), (f) => [0, motion[f] ?? 0], 4).flatMap(

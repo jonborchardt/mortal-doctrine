@@ -50,8 +50,10 @@ const PLANS: Readonly<Record<FighterId, readonly (readonly [string, () => Policy
 const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
   // No Bishop plan or noise presses up + A3 (#695, #702). Under the fighters' damage scaling and
   // juggle limit (#697), and since a hit reel's follow-up is a reset (#696), the noise also misses
-  // the Bishop's back + A5 and the Dervish's A1 in the air, which no plan presses (#680).
-  bishop: ['air-stomp', 'back-throw'],
+  // the Bishop's back + A5 and the Dervish's A1 in the air, which no plan presses (#680). Since a
+  // crouch-motion special holds a crouching tick (#633), the matches play out differently and
+  // the noise also misses the Bishop's A2 in the air.
+  bishop: ['air-stomp', 'air-kick', 'back-throw'],
   dervish: ['air-knee'],
 };
 

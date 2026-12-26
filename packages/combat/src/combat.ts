@@ -6,6 +6,7 @@ import {
   type FrameInputs,
   type SimulationEventEnvelope,
 } from '@mortal-doctrine/sim-core';
+import type { CommandDefinition } from '@mortal-doctrine/commands';
 import { z } from 'zod';
 
 const frameCount = int32Schema.nonnegative();
@@ -1834,6 +1835,33 @@ function moveStart(selection: Selection, move: Move): Start {
   );
 }
 
+const CROUCH_STEPS: readonly string[] = ['down', 'down-forward', 'down-back'];
+
+/**
+ * Does `move`, a candidate that cannot start (`reasons`), hold the tick (#633)? It does when the
+ * fighter is neutral with a buffer (`data.buffer` above 0, so the command is kept), the move's
+ * command is a crouch-motion command (its definition's `motion` has a `down`, `down-forward` or
+ * `down-back` step), the move's stance and the fighter's
+ * start-of-tick stance are both grounded and differ, stance is its only reason, and no move with
+ * the same command has the fighter's stance. Without `definitions` nothing holds.
+ */
+function holdsTick(
+  selection: Selection,
+  move: Move,
+  reasons: readonly AvailabilityReason[],
+  definitions: readonly CommandDefinition[] | undefined,
+): boolean {
+  const { action, stance, self } = selection;
+  if (action.kind !== 'neutral' || self.data.buffer === 0) return false;
+  if (reasons.length !== 1 || reasons[0]?.kind !== 'stance') return false;
+  if (move.stance === 'airborne' || stance === 'airborne') return false;
+  const definition = definitions?.find((candidate) => candidate.id === move.command);
+  if (!definition?.motion?.some((step) => CROUCH_STEPS.includes(step))) return false;
+  return !self.data.moves.some(
+    (other) => other.command === move.command && other.stance === stance,
+  );
+}
+
 /**
  * `slice` with `player`'s resource `id` set to `amount`, clamped to `0..max`: the training tool
  * for setting or refilling a resource outside the inputs (a session with such a set no longer
@@ -2000,7 +2028,9 @@ function cancelHolds(
  * (`stun-start` `down`, in player order). Then
  * selection runs over the candidates, this tick's commands plus the buffered ones: a neutral
  * fighter (also one whose move or stun just ended) starts the first move in move-list order
- * whose `command` is a candidate and whose `stance` is the fighter's start-of-tick stance; a
+ * whose `command` is a candidate and whose `stance` is the fighter's start-of-tick stance, unless
+ * an earlier candidate move holds the tick (`holdsTick`, ticket 0633: a standing special of a
+ * crouch-motion command while he still crouches, or the reverse), when nothing starts; a
  * fighter still in a move does the same among the targets of that move's cancels whose window
  * covers the new move frame and whose condition holds (`move-end` `cancelled`, then
  * `move-start`); a fighter still in `hitstun` or `blockstun` does the same among the moves whose
@@ -2042,9 +2072,14 @@ export function updateCombatActions(
     readonly commands: readonly { readonly player: 0 | 1; readonly command: string }[];
     /** The round is already decided: a throw's damage tick deals nothing. Default `false`. */
     readonly decided?: boolean;
+    /**
+     * The command definitions the `commands` come from, for the hold of a crouch-motion command
+     * (`holdsTick`). Absent: no move holds the tick.
+     */
+    readonly definitions?: readonly CommandDefinition[];
   },
 ): CombatUpdate {
-  const { frame, fighters, commands, decided = false } = context;
+  const { frame, fighters, commands, decided = false, definitions } = context;
   const firedBy = (player: 0 | 1) =>
     commands.filter((fired) => fired.player === player).map((fired) => fired.command);
   if (slice[0].hitstop > 0) {
@@ -2143,13 +2178,16 @@ export function updateCombatActions(
         elapsed: slice[player].action.kind === 'stun' ? (slice[player].action.elapsed ?? 0) : 0,
       };
       // The first move in move-list order whose command is a candidate and that can start
-      // (`moveStart`: stance, `requires`, cost, and the cancel or `fromStun` entry's conditions).
-      const start = data.moves.find(
-        (move) =>
-          (fired.includes(move.command) ||
-            buffered.some((entry) => entry.command === move.command)) &&
-          moveStart(selection, move).reasons.length === 0,
-      );
+      // (`moveStart`: stance, `requires`, cost, and the cancel or `fromStun` entry's conditions),
+      // unless a move that holds the tick (`holdsTick`) comes first: then nothing starts.
+      const first = data.moves.find((move) => {
+        if (!fired.includes(move.command) && !buffered.some((e) => e.command === move.command)) {
+          return false;
+        }
+        const { reasons } = moveStart(selection, move);
+        return reasons.length === 0 || holdsTick(selection, move, reasons, definitions);
+      });
+      const start = first && moveStart(selection, first).reasons.length === 0 ? first : undefined;
       if (start) {
         if (current.kind === 'move') {
           events.push(
