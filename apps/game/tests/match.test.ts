@@ -2,7 +2,8 @@
 // stage mount), both input captures, the audio player and the frame subscription, whether the
 // screen is left before the stage is ready, after it, or once the match has ended and the
 // result is shown. The browser parts are replaced by fakes that record what was created and
-// what was released; the simulation, the match rules and the mannequin are the real ones.
+// what was released; the simulation, the match rules, the roster (the Bishop against the Dervish)
+// and the church are the real ones.
 import { InputBit } from '@mortal-doctrine/sim-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMatch } from '../src/match';
@@ -15,7 +16,10 @@ const fakes = vi.hoisted(() => {
     frames: new Set<Frame>(),
     captures: [] as { disposed: boolean }[],
     audio: [] as { disposed: boolean }[],
-    /** Player 1's scripted input per sample: walk right, and the heavy (A3) every 20th tick. */
+    /**
+     * Player 1's scripted input per sample: walk right, and the heavy (A3) every 20th tick, alone:
+     * forward + A3 is the Bishop's overhead.
+     */
     samples: 0,
   });
   return { state: fresh(), fresh };
@@ -49,7 +53,7 @@ vi.mock('@mortal-doctrine/input', async (importOriginal) => {
         sample: () => {
           if (capture.disposed || bindings !== actual.DEFAULT_PLAYER_BINDINGS[0]) return 0;
           fakes.state.samples += 1;
-          return fakes.state.samples % 20 === 0 ? InputBit.RIGHT | InputBit.A3 : InputBit.RIGHT;
+          return fakes.state.samples % 20 === 0 ? InputBit.A3 : InputBit.RIGHT;
         },
         dispose: () => (capture.disposed = true),
       };
@@ -72,6 +76,7 @@ vi.mock('@mortal-doctrine/audio', async (importOriginal) => ({
 const stage = () => ({
   renderer: {
     fps: 60,
+    frameCpuMs: 1,
     register: () => {},
     onFrame: (frame: (elapsedMs: number) => void) => {
       fakes.state.frames.add(frame);
@@ -84,7 +89,7 @@ const stage = () => ({
 
 const host = {} as HTMLElement;
 const root = { querySelectorAll: () => [] } as unknown as HTMLElement;
-const picks = [ROSTER[0], ROSTER[0]] as const;
+const picks = [ROSTER[0], ROSTER[1]] as const;
 /** Lets the stage's `ready` continuation run. */
 const settle = () => new Promise((done) => setTimeout(done, 0));
 

@@ -224,27 +224,36 @@ importers:
 
   apps/game:
     dependencies:
-      '@mortal-doctrine/arena-training-hall':
+      '@mortal-doctrine/arena-church':
         specifier: workspace:*
-        version: link:../../arenas/training-hall
+        version: link:../../arenas/church
       '@mortal-doctrine/audio':
         specifier: workspace:*
         version: link:../../packages/audio
-      '@mortal-doctrine/character-mannequin':
+      '@mortal-doctrine/character-bishop':
         specifier: workspace:*
-        version: link:../../characters/mannequin
+        version: link:../../characters/bishop
+      '@mortal-doctrine/character-dervish':
+        specifier: workspace:*
+        version: link:../../characters/dervish
       '@mortal-doctrine/input':
         specifier: workspace:*
         version: link:../../packages/input
       '@mortal-doctrine/match-view':
         specifier: workspace:*
         version: link:../../packages/match-view
+      '@mortal-doctrine/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@mortal-doctrine/sim-core':
         specifier: workspace:*
         version: link:../../packages/sim-core
       '@mortal-doctrine/simulation':
         specifier: workspace:*
         version: link:../../packages/simulation
+      '@mortal-doctrine/skeleton-renderer':
+        specifier: workspace:*
+        version: link:../../packages/skeleton-renderer
       react:
         specifier: ^19.3.1
         version: 19.3.1
