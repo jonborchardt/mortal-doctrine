@@ -62,3 +62,23 @@ test('the combat sandbox has no axe violations, at rest and paused mid-scenario'
   await page.screenshot({ path: testInfo.outputPath('sandbox-throw-tech.png'), fullPage: true });
   expect(await violations(page)).toEqual([]);
 });
+
+// Ticket 0662: at a phone width each move list scrolls sideways inside its own block, a named,
+// focusable region. Scanned with the Bishop's list, the longest, and one block focused.
+test('the combat sandbox has no axe violations at 375px with the Bishop chosen', async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto(SANDBOX);
+  await expect(page.getByRole('heading', { name: 'Combat Sandbox' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await button(page, 'P1 The Bishop').click();
+  await expect(button(page, 'Pause')).toBeEnabled({ timeout: 30_000 });
+  await expect(readout(page, 'p1-move-outreach')).toHaveText(/\S/);
+  const region = page.getByRole('region', { name: 'P1 moves: The Bishop' });
+  await region.focus();
+  await expect(region).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+});
