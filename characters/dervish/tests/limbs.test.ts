@@ -49,7 +49,9 @@ const PARTS = [
 describe('the Dervish limbs', () => {
   it('draws every part of the design on its own bone', () => {
     const slot = (id: string) => RIG.slots.find((candidate) => candidate.id === id);
-    expect(RIG.slots.map(({ id }) => id).sort()).toEqual([...PARTS].sort());
+    // The one other slot: the sash's tails (the whirl count), on the waist, empty by default.
+    expect(RIG.slots.map(({ id }) => id).sort()).toEqual([...PARTS, 'sash-tails'].sort());
+    expect(slot('sash-tails')).toMatchObject({ bone: 'pelvis', attachment: null });
     for (const id of PARTS) expect(slot(id), id).toMatchObject({ bone: id, attachment: id });
     // The near (left) arm is drawn over the body, the far one and its streamer behind it; the
     // legs are under the skirt.

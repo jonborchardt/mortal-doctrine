@@ -65,6 +65,14 @@ const clipsSchema = z
       })
       .readonly()
       .optional(),
+    stateAttachment: z
+      .strictObject({
+        state: z.string().min(1),
+        slot: z.string().min(1),
+        values: z.record(z.string(), z.string().min(1)).readonly(),
+      })
+      .readonly()
+      .optional(),
   } satisfies Record<keyof ClipTable, z.ZodType>)
   .readonly();
 
@@ -176,11 +184,13 @@ const message = (cause: unknown): string =>
  * schema, `loadRig` and `loadClip` for every clip (the one degrees-to-radians conversion), then
  * the cross-checks: every clip's bone channels name bones of the rig, and `clipCoverage` reports
  * no gap for the definition's moves, and `clips.neutral` names a mode of the definition and
- * values of it; then the presentation data: own effect and cue ids start
- * with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the mapping names moves
- * of the definition and effects and cues of its own, and `projectiles` names moves that spawn a
- * projectile, and `alternate` names attachments of the rig. Throws one error listing every problem of the first stage
- * that fails, each with its definition path (`character.presentation.clips.moves.<moveId>: ...`).
+ * values of it, and `clips.stateAttachment` names a counter of the definition, values in its
+ * range, a slot of the rig and attachments of that slot; then the presentation data: own effect
+ * and cue ids start with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the
+ * mapping names moves of the definition and effects and cues of its own, and `projectiles` names
+ * moves that spawn a projectile, and `alternate` names attachments of the rig. Throws one error
+ * listing every problem of the first stage that fails, each with its definition path
+ * (`character.presentation.clips.moves.<moveId>: ...`).
  */
 export function loadCharacter(data: unknown): LoadedCharacter {
   parseCharacterDefinition(data);
@@ -269,6 +279,38 @@ export function loadCharacter(data: unknown): LoadedCharacter {
       ];
     });
     clips = { ...clips, neutral: { state, values: Object.fromEntries(loaded) } };
+  }
+  if (authored.stateAttachment) {
+    const { state, slot, values } = authored.stateAttachment;
+    const path = 'character.presentation.clips.stateAttachment';
+    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
+    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
+    else if (entry.kind !== 'counter') {
+      problems.push(`${path}.state: state "${state}" is a mode, not a counter`);
+    }
+    if (!presentation.rig.slots.some((candidate) => candidate.id === slot)) {
+      problems.push(`${path}.slot: unknown slot "${slot}"`);
+    }
+    for (const [value, attachment] of Object.entries(values)) {
+      // Canonical decimal only ("1", not "01" or "1.0"): `poseFor` looks up `String(value)`.
+      if (
+        entry?.kind === 'counter' &&
+        !(/^(0|-?[1-9]\d*)$/.test(value) && +value >= entry.min && +value <= entry.max)
+      ) {
+        problems.push(
+          `${path}.values.${value}: "${value}" is not an integer from ${entry.min} to ${entry.max}`,
+        );
+      }
+      const owner = presentation.rig.attachments.find(({ id }) => id === attachment)?.slot;
+      if (owner === undefined) {
+        problems.push(`${path}.values.${value}: unknown attachment "${attachment}"`);
+      } else if (owner !== slot) {
+        problems.push(
+          `${path}.values.${value}: attachment "${attachment}" belongs to slot "${owner}"`,
+        );
+      }
+    }
+    clips = { ...clips, stateAttachment: authored.stateAttachment };
   }
 
   for (const { key, problem } of coverageProblems(gameplay.combat.moves, clips)) {
