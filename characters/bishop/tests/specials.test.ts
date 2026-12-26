@@ -251,12 +251,14 @@ describe('the Bishop: specials and normals', () => {
 
 // Ticket 0660: the two Testament switches (mechanic moves, outside the rule above).
 describe('the Bishop: the Testament switches', () => {
-  const SWITCHES = ['turn-old', 'turn-new'].map((id) => {
+  const switchOf = (id: string) => {
     const move = MOVES.find((candidate) => candidate.id === id)!;
     const start = targetsOf(move)['move-start'];
     return { move, effect: effectOf(start?.effect)!, cue: cueOf(start?.cue)! };
-  });
-  const [OLD, NEW] = SWITCHES as [(typeof SWITCHES)[number], (typeof SWITCHES)[number]];
+  };
+  const OLD = switchOf('turn-old');
+  const NEW = switchOf('turn-new');
+  const SWITCHES = [OLD, NEW];
 
   it('flashes no longer than the switch lasts, the same small size for both', () => {
     for (const { move, effect } of SWITCHES) {

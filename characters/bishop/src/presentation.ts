@@ -5,9 +5,9 @@ import type { FullCharacterDefinitionData } from '@mortal-doctrine/match-view';
 
 type Presentation = FullCharacterDefinitionData['presentation'];
 
-/** A light gold, after the robe's trim: his hit glint and the coins (2.79:1 on a green block). */
+/** A light gold, after the robe's trim: his hit glint and the coins (tests/alternate.test.ts). */
 const GOLD = 0xffe070;
-/** A pale lilac, after the robe: the Old Testament's stern flash (3.19:1 on a purple block). */
+/** A pale lilac, after the robe: the Old Testament's stern flash (tests/alternate.test.ts). */
 const LILAC = 0xd9a8dc;
 /** The pale cream of his collar: the New Testament's smile. */
 const CREAM = 0xfbf5e0;
@@ -29,7 +29,7 @@ const COOL = 0xb0bce0;
  * whirls steel with a sting as it starts and clanks steel on its hits; `final-appeal` flashes
  * gold with a sting as it starts and bursts gold with a boom on its hits. The two switches
  * differ: `turn-old` a lilac flash and a short low tone, `turn-new` a cream flash and a short high
- * tone, on tones nothing else plays; each flash is gone when the switch ends (15 frames, 250 ms).
+ * tone, on tones nothing else plays; each flash is gone when the switch ends.
  * His normals start with the match's command flash and tone alone. The effects keep off the purse's
  * russet (`art/coin-purse.svg`), which the sandbox e2e test counts. `coin-purse` under
  * `projectiles` is the texture id in `assets/manifest.json`.
