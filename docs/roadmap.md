@@ -305,8 +305,8 @@ the mitre and the pole under the camera's headroom, and every part on its joint.
 Lab and the Animation Lab list him, and the Combat Sandbox lets each player pick him or the
 mannequin (the mannequin stays the default; #618's stand-in drawing stays open). The game app's
 character choice is M4.07; in-betweens, effects, sounds and the coin purse's art are M4.10. The
-neutral clips always show the New Testament (the clip table can now pick them by a mode's
-value, `clips.neutral`, #599; his Old Testament neutral clips are not authored yet). The silhouette comparison with the Dervish
+neutral clips showed the New Testament only (the clip table can pick them by a mode's
+value, `clips.neutral`, #599; his Old Testament neutral clips came with #663). The silhouette comparison with the Dervish
 came with his rig (M4.12, below).
 
 M4.10 as built (#586; [character-bishop README](../characters/bishop/README.md)): the Bishop
@@ -316,9 +316,9 @@ follow-through to the last active frame and a recovery that settles fast first, 
 hits of `chain-swing` and `final-appeal` have poses of their own on their hit frames. The 20
 moves with a `requires` show their Testament on every frame (New: the pole in the crook, the box
 at the belt, the smug face; Old: the pole and the box in his hands, the stern face), and the two
-switches change face and pole inside their 15 frames; neutral, stun and the seven both-Testament
+switches change face and pole inside their 15 frames; stun and the seven both-Testament
 moves still show the New set (#599 added `clips.neutral` for the neutral clips and the HUD's
-Testament readout; authoring his Old neutral clips is a follow-up). His own effects and tone cues are mapped for his hits, his
+Testament readout; #663 authored his Old idle, walk, crouch and air with it). His own effects and tone cues are mapped for his hits, his
 six specials and the two switches, and the coin purse of `collection` is drawn with its own
 texture. Package tests hold the key frames, the in-betweens, the startups that are not one held
 pose, the props and face of each Testament on every frame, the one deliberate look-alike startup,

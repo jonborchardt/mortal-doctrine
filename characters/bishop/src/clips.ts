@@ -847,11 +847,39 @@ const WAKE_UP = clip('wakeup', 12, [
   [12, STAND],
 ]);
 
+/** Airborne, Old Testament: the pole held upright in front of him, the box trailing on its chain. */
+const AIR_OLD: Pose = pose(AIR, { armL: STAND_OLD.armL, armR: STAND_OLD.armR, chain: -110 });
+
+/**
+ * The neutral clips of the Old Testament (`clips.neutral`, #663): the stances the Old moves end
+ * in, with the pole and the box in his hands and the stern face.
+ */
+const NEUTRAL_OLD = {
+  idle: clip('idle-old', 1, [[0, STAND_OLD]], { attachments: OLD }),
+  /** The plain walk's legs over 32 looping frames; the pole carried upright, the box swaying. */
+  walk: clip(
+    'walk-old',
+    32,
+    [
+      [0, pose(STAND_OLD, { legL: [-62, -85], legR: [-112, -100], chain: -84 })],
+      [8, pose(STAND_OLD, { legL: [-85, -95], legR: [-88, -125] })],
+      [16, pose(STAND_OLD, { legL: [-112, -100], legR: [-62, -85], chain: -96 })],
+      [24, pose(STAND_OLD, { legL: [-88, -125], legR: [-85, -95] })],
+      [32, pose(STAND_OLD, { legL: [-62, -85], legR: [-112, -100], chain: -84 })],
+    ],
+    { loop: true, attachments: OLD },
+  ),
+  crouch: clip('crouch-old', 1, [[0, CROUCH_OLD]], { attachments: { ...OLD, ...CROUCHED } }),
+  /** One held pose, as the plain `air`. */
+  air: clip('air-old', 1, [[0, AIR_OLD]], { airborne: true, attachments: OLD }),
+};
+
 /**
  * The Bishop's clip table, as authored data: a clip per move and per throw sequence by move id,
  * the stun clips, the neutral clips and the match clips. One `walk` serves both directions. The
- * neutral and stun clips show the New Testament (pole in the crook of his arm, box at his belt)
- * whatever the Testament: the clip table has one set (#599).
+ * plain neutral clips show the New Testament (pole in the crook of his arm, box at his belt);
+ * `neutral` gives the Old Testament its own four (#663). The stun clips and the other single
+ * clips show the New Testament whatever the Testament: the clip table has one of each (#599).
  */
 export const CLIPS = {
   moves: { ...NEW_MOVES, ...OLD_MOVES, ...BOTH_MOVES },
@@ -971,6 +999,7 @@ export const CLIPS = {
   crouch: clip('crouch', 1, [[0, CROUCH]], { attachments: CROUCHED }),
   /** One held pose: the match view samples the air clip at its last frame. */
   air: clip('air', 1, [[0, AIR]], { airborne: true }),
+  neutral: { state: 'testament', values: { old: NEUTRAL_OLD } },
   /**
    * The match clips (M4.04). The intro: 30 frames, a shallow, self-satisfied bow with the left
    * hand smoothing his robe, upright again by frame 30.
