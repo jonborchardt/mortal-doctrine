@@ -1149,16 +1149,15 @@ test('shows the bindings, and the first gamepad drives player two', async ({ pag
   });
   await openPaused(page);
   // The sandbox still describes the mannequin's moves.
-  await expectBindings(
-    page,
-    [
-      [/^Light \(low when crouching\)/, ['U', '1', 'X']],
-      [/^Overhead \(jump attack in the air\)/, ['I', '2', 'Y']],
-      [/^Heavy \(sweep when crouching\)/, ['O', '3', 'RB']],
-      [/^Lunge/, ['J', '4', 'A']],
-      [/^Launcher/, ['L', '6', 'RT']],
-    ],
-    ['Special: down, down-forward, forward, then the overhead button.'],
+  await expectBindings(page, [
+    [/^Light \(low when crouching\)/, ['U', '1', 'X']],
+    [/^Overhead \(jump attack in the air\)/, ['I', '2', 'Y']],
+    [/^Heavy \(sweep when crouching\)/, ['O', '3', 'RB']],
+    [/^Lunge/, ['J', '4', 'A']],
+    [/^Launcher/, ['L', '6', 'RT']],
+  ]);
+  await expect(page.getByTestId('bindings')).toContainText(
+    'Special: down, down-forward, forward, then the overhead button.',
   );
 
   // Pad 0, d-pad left (button 14): player two walks left, player one stays.

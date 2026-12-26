@@ -277,18 +277,15 @@ test('shows a hit: the hits, effects and cue counts rise when player one lands a
 test('shows the bindings of both players and the gamepad', async ({ page }) => {
   // The roster's buttons by what they are for (docs/universal-mechanics.md, "Buttons and
   // controls"), true for the Bishop and the Dervish alike.
-  await expectBindings(
-    page,
-    [
-      [/^Light/, ['U', '1', 'X']],
-      [/^Medium/, ['I', '2', 'Y']],
-      [/^Heavy/, ['O', '3', 'RB']],
-      [/^Mechanic \(.*Testament.*whirl/, ['J', '4', 'A']],
-      [/^Throw/, ['K', '5', 'B']],
-    ],
-    ['Guard cancel: heavy + mechanic while blocking.'],
-  );
+  await expectBindings(page, [
+    [/^Light/, ['U', '1', 'X']],
+    [/^Medium/, ['I', '2', 'Y']],
+    [/^Heavy/, ['O', '3', 'RB']],
+    [/^Mechanic \(.*Testament.*whirl/, ['J', '4', 'A']],
+    [/^Throw/, ['K', '5', 'B']],
+  ]);
   const bindings = page.getByTestId('bindings');
+  await expect(bindings).toContainText('Guard cancel: heavy + mechanic while blocking.');
   // Exactly these rows, in order: no mannequin move and no A6 (L / 6 / RT) row.
   await expect(bindings.getByRole('rowheader')).toHaveText([
     'Walk',

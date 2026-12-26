@@ -15,14 +15,14 @@ export const restingPushboxes = (not: boolean) =>
   ].map((point) => ({ point, colour: PUSHBOX, not }));
 
 /** A Controls row: its name, then player 1's keys, player 2's keys, the pad. */
-export type BindingRow = [RegExp, string[]];
+type BindingRow = [RegExp, string[]];
 
 /**
  * The on-screen bindings: both players' keys and the pad buttons. Walk, Jump, Crouch, the
  * headers, the block and pad sentences are common; each screen passes its attack rows (after
- * Crouch) and the texts only it shows.
+ * Crouch) and asserts the texts only it shows itself.
  */
-export async function expectBindings(page: Page, attacks: BindingRow[], texts: string[] = []) {
+export async function expectBindings(page: Page, attacks: BindingRow[]) {
   const bindings = page.getByTestId('bindings');
   await expect(bindings).toBeVisible();
   const rows: BindingRow[] = [
@@ -39,7 +39,6 @@ export async function expectBindings(page: Page, attacks: BindingRow[], texts: s
   await expect(bindings.getByRole('row', { name: /^Action/ }).getByRole('columnheader')).toHaveText(
     ['Action', 'Player 1', 'Player 2', 'Gamepad'],
   );
-  for (const text of texts) await expect(bindings).toContainText(text);
   await expect(bindings).toContainText('Block: hold back (away from the opponent).');
   await expect(bindings).toContainText('the first pad drives player 2, the second pad player 1');
 }
