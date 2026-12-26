@@ -96,6 +96,7 @@ add `after`), or never worth it (lower it).
 
 **Combo escape out of hitstun: no.** Combos are already bounded by damage scaling, the juggle
 limit, the rebound limits, and knockdowns that end the combo with no hits on a downed fighter.
+The M4 fighters author `scaling: [100, 90, 80, 70, 60, 50, 40, 30]` and `maxAirHits: 4`.
 A universal escape mainly taxes long combos and, with a per-round limit, becomes a panic button
 rather than a read. It is also the burst the principles warn against copying. The capability
 (`fromStun.hitstun`) stays available for one character whose design calls for it.

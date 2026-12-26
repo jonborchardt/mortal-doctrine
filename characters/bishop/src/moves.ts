@@ -699,12 +699,15 @@ const GUARD_CANCEL_LOW = guardCancel('guard-cancel-low', 'crouching');
  * first, so a motion wins over the button it also fires and `final-appeal` (whose input ends on
  * forward + A3) over an overhead; the Testament switches before the heavies, so A3 + A4 from
  * neutral switches; `back-throw` before `throw`; the guard cancels last, so they start only out
- * of blockstun. Buffer, throw protection, hurtboxes, scaling and the juggle limit (none) are the
- * mannequin's values. No `airBlock`, no `gainOnWhiff`.
+ * of blockstun. Buffer, throw protection and hurtboxes are the mannequin's values. Combo damage
+ * scaling and the juggle limit are below (4 air hits: `hoist` > `chain-swing` >
+ * `final-appeal`), the Dervish's values too. No `airBlock`, no `gainOnWhiff`.
  */
 export const COMBAT: FighterCombatData = {
   maxHealth: 1000,
   buffer: 5,
+  scaling: [100, 90, 80, 70, 60, 50, 40, 30],
+  maxAirHits: 4,
   moves: [
     FINAL_APPEAL,
     COLLECTION,

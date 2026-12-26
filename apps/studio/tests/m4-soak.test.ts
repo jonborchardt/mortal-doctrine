@@ -48,10 +48,10 @@ const PLANS: Readonly<Record<FighterId, readonly (readonly [string, () => Policy
  * coverage of plan-driven play (and noise) against raw input.
  */
 const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
-  // Since a hit reel's follow-up is a reset (#696) the matches play out differently: the noise
-  // presses the Bishop's up + A3 again but not his A1 in the air or back + A5, and not the
-  // Dervish's A1 in the air, which no plan presses (#680, #702).
-  bishop: ['air-kick', 'back-throw'],
+  // No Bishop plan or noise presses up + A3 (#695, #702). Under the fighters' damage scaling and
+  // juggle limit (#697), and since a hit reel's follow-up is a reset (#696), the noise also misses
+  // the Bishop's back + A5 and the Dervish's A1 in the air, which no plan presses (#680).
+  bishop: ['air-stomp', 'back-throw'],
   dervish: ['air-knee'],
 };
 

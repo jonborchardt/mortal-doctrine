@@ -18,16 +18,16 @@ import { gameSession, meterSpent, sum, type FighterId } from './m4-session';
  */
 const FINDINGS: readonly string[] = [
   'Pulpit wins every pairing (#679)',
-  'Pulpit in Pulpit v Whirlwind: pole-jab 120/153 starts (#679)',
-  'Whirlwind in Pulpit v Whirlwind: reel 114/223 starts (#679)',
-  'Whirlwind in Whirlwind v Pulpit: reel 114/223 starts (#679)',
-  'Pulpit in Whirlwind v Pulpit: pole-jab 120/153 starts (#679)',
+  'Pulpit in Pulpit v Whirlwind: pole-jab 94/127 starts (#679)',
+  'Whirlwind in Pulpit v Whirlwind: reel 88/173 starts (#679)',
+  'Whirlwind in Whirlwind v Pulpit: reel 88/173 starts (#679)',
+  'Pulpit in Whirlwind v Pulpit: pole-jab 94/127 starts (#679)',
   'Caravan in Mission v Caravan: streamer-lash 148/166 starts (#679)',
   'Caravan in Caravan v Mission: streamer-lash 148/166 starts (#679)',
   // Since Mission's chain-swing > turn-new opens on frame 28 (#695) and a hit reel's follow-up
   // is a reset (#696).
-  'Whirlwind in Mission v Whirlwind: reel 33/62 starts (#679)',
-  'Whirlwind in Whirlwind v Mission: reel 33/62 starts (#679)',
+  'Whirlwind in Mission v Whirlwind: reel 42/80 starts (#679)',
+  'Whirlwind in Whirlwind v Mission: reel 42/80 starts (#679)',
 ];
 
 /** The share of a plan's move starts at or above which one move dominates its usage. */

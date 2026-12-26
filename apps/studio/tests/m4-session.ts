@@ -5,7 +5,7 @@
 import type { PlayerStats } from '@mortal-doctrine/analysis';
 import { CHURCH } from '@mortal-doctrine/arena-church';
 import { BISHOP } from '@mortal-doctrine/character-bishop';
-import { createMission } from '@mortal-doctrine/character-bishop/testing';
+import { createMission, createPulpit } from '@mortal-doctrine/character-bishop/testing';
 import { DERVISH } from '@mortal-doctrine/character-dervish';
 import { createCaravan, createWhirlwind } from '@mortal-doctrine/character-dervish/testing';
 import { loadCharacter, SEED, sessionOptions } from '@mortal-doctrine/match-view';
@@ -158,8 +158,9 @@ export function replayed(
 
 /**
  * The three scripted matches of the M4.16 acceptance, each over exactly three rounds. Bishop v
- * Dervish: Mission against Whirlwind as they play (player 0, player 1, player 0 win by KO; since
- * a hit reel's follow-up is a reset, #696, Mission takes the match).
+ * Dervish: Whirlwind against Mission, Pulpit in round 2, then Mission (player 1, player 0,
+ * player 1 win by KO). Under the fighters' damage scaling (#697) Mission alone lost 2-0; since a
+ * hit reel's follow-up is a reset (#696) it takes round 2 on its own too, and Pulpit keeps it.
  * Bishop v Bishop: Mission against a fighter who does nothing, then the other way round, then
  * Mission against Mission: the match is mirror-symmetric in round 3, which ends in a double KO
  * (a draw). Dervish v Dervish: Whirlwind against nothing, then nothing against Caravan, then one
@@ -169,13 +170,16 @@ export const MATCHES = [
   {
     name: 'Bishop v Dervish',
     fighters: ['bishop', 'dervish'],
-    policies: (): [Policy, Policy] => [createMission(), createWhirlwind()],
-    rounds: [
-      { round: 1, end: 'ko', winner: 0 },
-      { round: 2, end: 'ko', winner: 1 },
-      { round: 3, end: 'ko', winner: 0 },
+    policies: (): [Policy, Policy] => [
+      byRound(createMission(), createPulpit(), createMission()),
+      createWhirlwind(),
     ],
-    winner: 0,
+    rounds: [
+      { round: 1, end: 'ko', winner: 1 },
+      { round: 2, end: 'ko', winner: 0 },
+      { round: 3, end: 'ko', winner: 1 },
+    ],
+    winner: 1,
   },
   {
     name: 'Bishop v Bishop',
