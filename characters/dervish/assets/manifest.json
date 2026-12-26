@@ -19,6 +19,9 @@
     "streamer-wand": "textures/streamer-wand@2x.png",
     "streamer-ribbon": "textures/streamer-ribbon@2x.png",
     "streamer-ribbon-mid": "textures/streamer-ribbon-mid@2x.png",
-    "streamer-ribbon-tip": "textures/streamer-ribbon-tip@2x.png"
+    "streamer-ribbon-tip": "textures/streamer-ribbon-tip@2x.png",
+    "sash-tails-1": "textures/sash-tails-1@2x.png",
+    "sash-tails-2": "textures/sash-tails-2@2x.png",
+    "sash-tails-3": "textures/sash-tails-3@2x.png"
   }
 }

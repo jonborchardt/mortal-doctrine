@@ -318,6 +318,72 @@ describe('clipFor with neutral clips per mode value (#599)', () => {
   });
 });
 
+describe('poseFor with a slot attachment per counter value (#664)', () => {
+  /** `TABLE` showing `mark-N` in the slot `mark` while the counter `streak` is at N (1 to 3). */
+  const MARKED: ClipTable = {
+    ...TABLE,
+    stateAttachment: {
+      state: 'streak',
+      slot: 'mark',
+      values: { '1': 'mark-1', '2': 'mark-2', '3': 'mark-3' },
+    },
+  };
+  /** `state` with player 1's data declaring `MOVE_SET_STATE` (or `named`) and `streak` at `streak`. */
+  const at = (
+    state: SimulationState,
+    streak: number,
+    named: FighterCombatData['state'] = MOVE_SET_STATE,
+  ): SimulationState => {
+    const [c0, c1] = state.combat;
+    const data = { ...c1.data, state: named };
+    return { ...state, combat: [c0, { ...c1, data, state: { marked: 0, streak, stance: 0 } }] };
+  };
+  const CASES: readonly (readonly [string, SimulationState])[] = [
+    ['neutral', posed(NEUTRAL, 'standing')],
+    ['a move', posed(move('poke', 5), 'standing')],
+    ['a stun', posed(stun('hitstun', 4), 'crouching')],
+  ];
+
+  it.each(CASES)(
+    'shows the listed attachment in the slot for each listed value: %s',
+    (_, state) => {
+      for (const value of [1, 2, 3]) {
+        const sampled = poseFor(TABLE, at(state, value), 1);
+        expect(poseFor(MARKED, at(state, value), 1)).toEqual({
+          ...sampled,
+          attachments: { ...sampled.attachments, mark: `mark-${value}` },
+        });
+      }
+    },
+  );
+
+  it.each(CASES)(
+    'returns the sampled pose for an unlisted value, no entry, no counter: %s',
+    (_, state) => {
+      const sampled = poseFor(TABLE, state, 1);
+      expect(sampled.attachments).not.toHaveProperty('mark');
+      // 0 is not listed.
+      expect(poseFor(MARKED, at(state, 0), 1)).toEqual(sampled);
+      // A table without the entry, at a value the other table lists.
+      expect(poseFor(TABLE, at(state, 2), 1)).toEqual(sampled);
+      // The fighter's data lacks the state, or has it as a mode.
+      expect(poseFor(MARKED, state, 1)).toEqual(sampled);
+      const mode = [{ kind: 'mode', id: 'streak', values: ['off', 'on', 'up'] }] as const;
+      expect(poseFor(MARKED, at(state, 1, mode), 1)).toEqual(sampled);
+      // The other player, whose data has no such state.
+      expect(poseFor(MARKED, at(state, 2), 0)).toEqual(poseFor(TABLE, state, 0));
+    },
+  );
+
+  it('leaves `clipFor` unchanged', () => {
+    for (const [, state] of CASES) {
+      for (const value of [0, 1, 2, 3]) {
+        expect(clipFor(MARKED, at(state, value), 1)).toEqual(clipFor(TABLE, at(state, value), 1));
+      }
+    }
+  });
+});
+
 describe('clipFor in a match (M4.04)', () => {
   const MATCH = createInitialState({ match: RULES }).match!;
   /** `posed` with a match slice patched by `match`, and `ko` on player 1 when asked. */

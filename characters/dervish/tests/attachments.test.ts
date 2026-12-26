@@ -1,13 +1,15 @@
 // The trance on the fighter: on every frame of every move clip the `head` slot shows the face of
 // the trance (`head-trance`) exactly in the four trance moves and from frame 17 of `enter-trance`,
 // and his everyday face (`head`) otherwise. In neutral (`clips.neutral`) he wears it for as long
-// as the trance runs: the same idle, walk, crouch and air clips with the other face.
+// as the trance runs: the same idle, walk, crouch and air clips with the other face. The whirl
+// count (#664): the `sash-tails` slot shows one, two or three tails for 1, 2 or 3 whirl and
+// nothing at 0, in every pose.
 import { sample, type AnimatedPose } from '@mortal-doctrine/animation';
 import { moveFrames } from '@mortal-doctrine/combat';
 import { clipFor, poseFor } from '@mortal-doctrine/match-view';
 import { evaluate } from '@mortal-doctrine/rig';
 import type { InputFrame } from '@mortal-doctrine/sim-core';
-import { step } from '@mortal-doctrine/simulation';
+import { step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import {
   DOWN,
@@ -20,7 +22,7 @@ import {
   UP,
   whirlOf,
 } from './harness';
-import { CLIPS, framesOf, RIG } from './poses';
+import { ALL_CLIPS, CLIPS, framesOf, RIG } from './poses';
 
 /** The face a pose shows. */
 const face = (pose: AnimatedPose) =>
@@ -143,5 +145,108 @@ describe('the trance on the neutral fighter', () => {
     while (!free() || !state.fighters[0].grounded) play([0]);
     expect(shown()).toBe(CLIPS.idle);
     expect(face(poseFor(CLIPS, state, 0))).toBe('head');
+  });
+});
+
+describe('the whirl count on the fighter (#664)', () => {
+  /** What the `sash-tails` slot of `player`'s pose shows. */
+  const tails = (state: SimulationState, player: 0 | 1 = 0) =>
+    evaluate(RIG, poseFor(CLIPS, state, player)).slots.find((slot) => slot.id === 'sash-tails')!
+      .attachment;
+  /** The slot's attachment by whirl count. */
+  const TAILS = [null, 'sash-tails-1', 'sash-tails-2', 'sash-tails-3'] as const;
+  /** A session with player 0 at `whirl`, stepped by `inputs` until he is in the neutral state asked. */
+  const NEUTRAL_INPUTS: Readonly<Record<(typeof NEUTRAL)[number], readonly InputFrame[]>> = {
+    idle: [0],
+    walk: [LEFT, LEFT, LEFT, LEFT],
+    crouch: [DOWN, DOWN, DOWN, DOWN],
+    air: [UP, 0, 0, 0, 0, 0],
+  };
+
+  it('is told by clip-table data: the counter, the slot and one attachment per value above 0', () => {
+    expect(CLIPS.stateAttachment).toEqual({
+      state: 'whirl',
+      slot: 'sash-tails',
+      values: { 1: 'sash-tails-1', 2: 'sash-tails-2', 3: 'sash-tails-3' },
+    });
+    expect(new Set(TAILS).size).toBe(4);
+  });
+
+  it('is on no clip: only the counter sets the slot', () => {
+    for (const [key, clip] of ALL_CLIPS) {
+      expect(Object.keys(clip.attachments), key).not.toContain('sash-tails');
+    }
+  });
+
+  describe.each([false, true])('trance on: %s', (trance) => {
+    it.each(NEUTRAL)('shows four different values for whirl 0 to 3: %s', (key) => {
+      const shown = TAILS.map((_, whirl) => {
+        let state = session({ whirl: [whirl, 0], trance: [trance, false], gap: 30_000 });
+        for (const input of NEUTRAL_INPUTS[key]) state = step(state, [input, 0]).state;
+        const table = trance ? CLIPS.neutral!.values.on! : CLIPS;
+        expect(clipFor(CLIPS, state, 0).clip, `${key} ${whirl}`).toBe(table[key]);
+        expect(whirlOf(state)).toBe(whirl);
+        expect(tranceRunning(state)).toBe(trance);
+        // The face is the trance's, whatever the whirl count.
+        expect(face(poseFor(CLIPS, state, 0))).toBe(trance ? 'head-trance' : 'head');
+        // The opponent, at 0 whirl, shows nothing.
+        expect(tails(state, 1), `opponent ${key} ${whirl}`).toBeNull();
+        return tails(state);
+      });
+      expect(shown).toEqual(TAILS);
+    });
+  });
+
+  it('follows the counter on every tick: three spins, a follow-up, then the trance', () => {
+    let state = session({ gap: 30_000 });
+    const free = () => state.combat[0].action.kind === 'neutral' && !state.combat[0].guarding;
+    const seen: (string | null)[] = [tails(state)];
+    /** Steps player 0's inputs; on every tick both slots show what the whirl counts map to. */
+    const play = (inputs: readonly InputFrame[]) => {
+      for (const input of inputs) {
+        const before = whirlOf(state);
+        state = step(state, [input, 0]).state;
+        expect(tails(state), `${state.frame}`).toBe(TAILS[whirlOf(state)]);
+        expect(tails(state, 1), `opponent ${state.frame}`).toBeNull();
+        // The slot changes on exactly the ticks the counter does.
+        if (whirlOf(state) !== before) seen.push(tails(state));
+      }
+    };
+    const start = (id: string) => {
+      play(START[id]!);
+      expect(state.combat[0].action).toMatchObject({ kind: 'move', move: id });
+    };
+    const finish = () => {
+      while (!free()) play([0]);
+    };
+
+    for (const whirl of [1, 2, 3]) {
+      start('spin');
+      // The gain is on the start tick: the tails show it while the move still runs.
+      expect(whirlOf(state)).toBe(whirl);
+      expect(tails(state)).toBe(TAILS[whirl]);
+      finish();
+      expect(tails(state)).toBe(TAILS[whirl]);
+    }
+    start('over-turn');
+    expect(whirlOf(state)).toBe(2);
+    finish();
+    start('spin');
+    finish();
+    expect(whirlOf(state)).toBe(3);
+    start('enter-trance');
+    expect(whirlOf(state)).toBe(0);
+    finish();
+    expect(tranceRunning(state)).toBe(true);
+    expect(tails(state)).toBeNull();
+    expect(seen).toEqual([
+      null,
+      'sash-tails-1',
+      'sash-tails-2',
+      'sash-tails-3',
+      'sash-tails-2',
+      'sash-tails-3',
+      null,
+    ]);
   });
 });

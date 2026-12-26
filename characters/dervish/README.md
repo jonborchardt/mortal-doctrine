@@ -266,7 +266,7 @@ records it.
 
 `src/rig.ts`: a rig of his own, a side view facing right. His left side is the near one: the
 left arm and leg are drawn in front of the body, the right ones, and the streamer in his right
-hand, behind it. 20 bones, 18 slots, 19 attachments. A sprite starts at its bone's pivot and runs
+hand, behind it. 20 bones, 19 slots, 22 attachments. A sprite starts at its bone's pivot and runs
 along the bone, so every part hangs from a joint: the skirt's panels and the waist from a pivot 6
 above the hips, under the jacket's sash, so a leaning torso opens no gap.
 
@@ -284,13 +284,27 @@ above the hips, under the jacket's sash, so a leaning torso opens no gap.
 | `streamer-wand`                     | `streamer-wand`, on a bone at the right hand.                                                                                                                                               |
 | `streamer-ribbon`                   | A chain of three bones from the wand's tip, one slot each: `streamer-ribbon`, `streamer-ribbon-mid` (the same source) and `streamer-ribbon-tip` (its swallowtail end, a source of its own). |
 
-So the design's 16 parts are 18 slots (the ribbon is three), and one slot, `head`, has an
-alternative attachment. The skirt needs none for the crouch: the clips shorten its panels along
+| (the whirl count, #664) | `sash-tails`, on the `pelvis` bone, drawn over the skirt's front panel and under the jacket: empty at 0 whirl, `sash-tails-1`, `sash-tails-2` or `sash-tails-3` at 1, 2 or 3. Costume only. |
+
+So the design's 16 parts are 18 slots (the ribbon is three) and one more for the whirl count,
+and one slot, `head`, has an alternative attachment.
+
+**The whirl count on him.** The crimson sash has tails that hang from his waist down the front of
+the skirt, each ending in a gold tuft: none at 0 whirl, one at 1, two at 2 and three at 3, side
+by side, so the count is the number of tails (and of tufts). The `pelvis` bone carries them, so
+they follow his waist in every pose and are mirrored with him. The clip table's
+`stateAttachment` (`{ state: 'whirl', slot: 'sash-tails', values }`, `src/clips.ts`) sets the
+slot from the counter in every pose `poseFor` returns: neutral, moves, stuns and match clips,
+trance off or on. No clip keys the slot. The tails are not in `alternate`: player 2 of a mirror
+match keeps their crimson and gold on his slate skirt. Measured (WCAG contrast): their ink
+outline against the skirt is 10.0 to 13.7 on cream and 3.5 to 4.6 on slate; the crimson is 3.4
+to 4.7 on cream. The skirt needs none for the crouch: the clips shorten its panels along
 their length instead (below), and the crouch and the clips that hold it draw the near leg in front
 of the skirt, so the knee and the shin show.
 
-Art: `art/` holds `parts.json` and 13 SVG sources (about 540 shapes; with the sources that draw
-two parts, about 720 on the figure), rasterized into the 19 textures of `assets/` with
+Art: `art/` holds `parts.json` and 16 SVG sources (about 540 shapes; with the sources that draw
+two parts, about 720 on the figure; the three `sash-tails-N.svg` add 18 shapes a tail),
+rasterized into the 22 textures of `assets/` with
 `node scripts/content-art.ts characters/dervish`
 ([Content art](../../docs/development.md#content-art)). Each source says in a comment where its
 pivot and its bone's +x are. Colours are plain: a teal jacket, a cream skirt, a crimson sash, a
@@ -299,7 +313,8 @@ tan felt hat, brown boots.
 **Content rules** ([Content rules](../../docs/content-conventions.md#content-rules); dervish.md,
 "Content-rules check"). No figure, no lettering, no calligraphy and no symbol is drawn anywhere:
 no source has a `<text>` element, and the trim is abstract only: a gold zigzag band with beads
-(the jacket's hem, cuffs and shoulder caps), buttons, stitches and a stripe down the ribbon. The skirt has no trim: one plain cream cloth with
+(the jacket's hem, cuffs and shoulder caps), buttons, stitches, a stripe down the ribbon and the
+sash's tails with their gold tufts (plain ribbons, the sash's own cloth). The skirt has no trim: one plain cream cloth with
 two folds and a stitched hem in its own colour, no pleats and no band. The hat is plain felt with
 no band. No key pose
 strikes with the hat, the skirt or the jacket (`tests/striking.test.ts` names each move's
@@ -377,12 +392,11 @@ character definition carries no constraints or meshes, so the poses are forward 
     clips, and the round reset returns the trance to `off`. The gold flash on `enter-trance`
     marks the start of a trance, not that one is running: an effect does not follow the
     fighter or the trance's timer.
-  - **The whirl count (0 to 3).** Nothing on the standing fighter shows it (`clips.neutral`
-    takes a mode, not a counter); the HUD's pips and the Sandbox's named-state readout do. The
-    marks (Effects and sounds) name a kind of move, a "building move" and a "follow-up", not a
-    count: the build mark also shows when the counter is already at 3, and `reel`'s gain (its
-    first hit group only, on hit) has no mark, because a mapping cannot single out one hit
-    group. Ticket #664.
+  - **The whirl count (0 to 3)** is on him since #664: the tails of his sash ([Rig and art](#rig-and-art)).
+    The marks (Effects and sounds) still name a kind of move, a "building move" and a
+    "follow-up", not a count: the build mark also shows when the counter is already at 3, and
+    `reel`'s gain (its first hit group only, on hit) has no mark, because a mapping cannot single
+    out one hit group; the tails show that gain.
 - **Non-move clips** are M4.12's: the review of the played round's frame strips (walk, crouch,
   jump, hitstun, blockstun, down, wake-up) found no defect in them, so none was changed; the
   neutral clips of the trance are the same four with the other face. The match samples one
@@ -493,7 +507,7 @@ with `frame` 0, the move's `startup` and its `startup + active`; with `frame` at
 screenshot of the figure under the move list holds the three key poses and the first active frame
 with its boxes. The stand, deep-crouch and knee-raise poses are in the Animation Lab:
 `/labs/animation?rig=character-dervish&clip=idle&frame=0`, `clip=crouch` and
-`clip=moves.air-knee&frame=5`. The part sheet is the 19 files of `assets/textures/`, one per
+`clip=moves.air-knee&frame=5`. The part sheet is the 22 files of `assets/textures/`, one per
 attachment id. Beside the Bishop and the mannequin at game scale: the Combat Sandbox, "P1 The
 Dervish" with "P2 The Bishop" or "P2 Mannequin". `e2e/studio-character.spec.ts` (a move's key
 poses and boxes) and `e2e/studio-sandbox.spec.ts` (him against the mannequin, then the Bishop)
@@ -570,7 +584,8 @@ multiplied by `0x8094c0` (cream to slate) and the jacket by `0xff80ff` (teal to 
 | `grand-finale` start                                              | `dervish/finale-flash`: a big pale-gold flash              | `dervish/finale`: a long sting              |
 | `grand-finale` hit                                                | `dervish/finale-burst`: a big pale-gold burst              | `dervish/finale-hit`: a low thud or a sting |
 
-The two marks name a kind of move, not a count (see the Known limit under [Clips](#clips)). A
+The two marks name a kind of move, not a count: the count is the tails of his sash
+([Rig and art](#rig-and-art)). A
 **building move** shows its mark on the one event that is its whirl gain: `spin` and `low-spin`
 when they start, also on a whiff; `air-spin` and `updraft` when they hit, and nothing when they
 are blocked (a block uses the core default). `reel` has no mark. A **follow-up** shows its mark
@@ -602,7 +617,8 @@ the mannequin being the default. The Sandbox's free-play health refill applies t
 refills when a combo ends): it is the Sandbox's rule, not his data's. Air blocking is the
 mannequin's playground rule only; he keeps his own data's `airBlock` (absent, so off), so he
 cannot block in the air there either. His controls are listed under the lab's bindings, and his
-whirl and trance show in the lab's named-state readout.
+whirl and trance show in the lab's named-state readout, and his whirl on him as the tails of his
+sash.
 The game app's roster lists him since M4.15.
 
 ## Tests
@@ -619,14 +635,20 @@ The game app's roster lists him since M4.15.
   the recorded sets (the four turns, identical on frames 0 to 6 and apart by frame 7, and each
   trance move with its plain move, told apart by the face); his effects, cues and mapping load
   with `dervish/` ids, the build mark is mapped on exactly its four events and no projectile
-  texture is named; the manifest has exactly the rig's 19 attachments and every file exists.
+  texture is named; the manifest has exactly the rig's 22 attachments and every file exists.
 - `tests/attachments.test.ts`: on every frame of every move clip the `head` slot shows
   `head-trance` exactly in the four trance moves and from frame 17 of `enter-trance`;
   `clips.neutral` is keyed by `trance` for `on` only, and each of its four clips is the plain
   clip (same length and bone transforms on every frame) with `head-trance`; in a session a
   Dervish shows `head` before `enter-trance`, the `on` clips with `head-trance` standing,
   walking, crouching and in the air while the trance runs, and `head` again once its timer has
-  run out, while the opponent shows `head` throughout.
+  run out, while the opponent shows `head` throughout. The whirl count (#664): the clip table's
+  `stateAttachment` names `whirl`, `sash-tails` and one attachment for each of 1, 2 and 3; no
+  clip keys the slot; standing, walking, crouching and in the air, trance off and on, the slot
+  shows four different values for whirl 0 to 3 (nothing at 0) while the opponent at 0 shows
+  nothing; and in a session of three `spin`s, an `over-turn`, a fourth `spin` and
+  `enter-trance` the slot equals the counter's attachment on every tick and changes on exactly
+  the ticks the counter does.
 - `tests/specials.test.ts` (ticket 0671): the rule of
   [Specials and normals](../../docs/content-conventions.md#specials-and-normals), driven by the
   definition (specials from the commands' motions, the command tones and flash from the core
