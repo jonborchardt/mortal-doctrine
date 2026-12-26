@@ -252,7 +252,7 @@ describe('the cancel graph', () => {
   });
 });
 
-describe('the link', () => {
+describe('the links', () => {
   /** The route against a defender that takes it; the combo count when `last` hits. */
   function linked(steps: readonly string[], last: string): number | undefined {
     const { events } = run(
@@ -272,8 +272,9 @@ describe('the link', () => {
   });
 
   it('turn-new, cancelled into from a landed chain-swing, does not link into open-hand', () => {
-    // #695: the switch out of Old is one-way; player 1 is out of hitstun before open-hand hits.
-    expect(linked(['chain-swing', 'turn-new', 'open-hand'], 'open-hand')).not.toBe(3);
+    // #695: the switch out of Old is one-way. open-hand, a New move, still hits (so turn-new was
+    // taken), but player 1 is out of hitstun first, so it opens a fresh combo.
+    expect(linked(['chain-swing', 'turn-new', 'open-hand'], 'open-hand')).toBe(1);
   });
 });
 

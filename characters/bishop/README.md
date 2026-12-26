@@ -147,7 +147,8 @@ he lands (`landing`), and their advantage varies with the height of the hit (`-`
 
 A 25-`meter` `turn-old` out of `outreach` leaves him +9 on hit (enough to link `pole-jab`, 7)
 and +2 on block. A 25-`meter` `turn-new` out of `chain-swing` leaves him +4 on hit (too little
-to link `open-hand`, 4: the switch out of Old is one-way) and -4 on block. Every value is inside bishop.md's range (`tests/moves.test.ts` holds the ranges).
+to link `open-hand`, 4: the switch out of Old is one-way) and -4 on block. Every value is inside
+bishop.md's range (`tests/moves.test.ts` holds the ranges).
 
 ## Evidence
 
