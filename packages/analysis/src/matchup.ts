@@ -523,6 +523,10 @@ function neutralMoves(ctx: Context, role: Role): Move[] {
   );
 }
 
+/** `role`'s throw that starts from neutral. */
+const throwOf = (ctx: Context, role: Role): Move | undefined =>
+  neutralMoves(ctx, role).find((entry) => entry.throw !== undefined);
+
 /** A setup in which both `first` and `second` hold: per value the larger, `second`'s timers on top. */
 function merged(first: FighterSetup, second: FighterSetup): FighterSetup {
   const larger = (a: Readonly<Record<string, number>> = {}, b: typeof a = {}) =>
@@ -645,8 +649,8 @@ function respond(
  */
 function teched(ctx: Context, trace: Trace, role: Role, thrownOn: number): Trace | undefined {
   const fighter = role === 0 ? ctx.options.attacker : ctx.options.defender;
-  const own = neutralMoves(ctx, role).find((entry) => entry.throw !== undefined);
-  const input = own && fighter.start[own.id]?.at(-1);
+  const own = throwOf(ctx, role);
+  const input = own && startFrames(fighter, own.id).at(-1);
   if (input === undefined) return undefined;
   const press = thrownOn + 1;
   const play = at(press, [input], trace.plays[role]);
@@ -871,7 +875,7 @@ function follow(ctx: Context, base: Trace, next: Move, free: number, started: nu
 }
 
 function tickThrow(ctx: Context, move: Move, started: number, gap: number): ThrowCell | null {
-  const thrown = neutralMoves(ctx, 0).find((entry) => entry.throw !== undefined);
+  const thrown = throwOf(ctx, 0);
   // The crouching guard when it blocks: a standing one walks back once its stun ends.
   const base = [...HEIGHTS]
     .reverse()

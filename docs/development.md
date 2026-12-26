@@ -460,11 +460,9 @@ the standing pushboxes touch.
 | Whiff punished by      | The defender moves that hit the whiffed move, started 12 ticks after it starts, each with the ticks it walks forward first.                                                                                                         |
 | Throw                  | Whether the attacker's throw after the blocked move reaches (for a throw: the move itself), and whether the defender's tech on its first tick breaks it.                                                                            |
 
-A defender's throw is a punisher only when the attacker cannot tech it: the attacker presses its
-own throw input on the first tick it is thrown, and a throw that breaks is not listed (on block
-and on whiff alike). A thrown fighter can tech out of a move's recovery too, so against an
-attacker that has a throw no throw is a punisher today, and a plus move inside throw reach can
-be flagged `unpunishable-plus`.
+A defender's throw is a punisher only when the attacker cannot tech it (see
+`packages/analysis/README.md`), so against an attacker that has a throw a plus move inside throw
+reach can be flagged `unpunishable-plus`.
 
 **Reading the flags.** As with the tournament, a flag is a finding for a person: it names the
 move and what was measured, and the pair's table prints, under "Scripts", the run behind every
