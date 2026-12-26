@@ -248,7 +248,8 @@ below names what it does. [`characters/bishop`](../characters/bishop/README.md) 
    loaded value per player to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor`
    (`apps/game/src/match.ts` with `apps/game/vite.config.ts` and `apps/game/package.json`;
    `apps/studio/src/labs/fighters.ts`). The game's select screen lists the definitions in
-   `apps/game/src/roster.ts`; `match.ts` loads the two picks. The Combat Sandbox offers each
+   `apps/game/src/roster.ts` (the Bishop and the Dervish) and draws each one's portrait
+   (`portrait.ts`); `match.ts` loads the two picks. The Combat Sandbox offers each
    player the characters of `SANDBOX_FIGHTERS` (`apps/studio/src/labs/sandbox/fighters.ts`): add
    the loaded character there to make it playable in the lab.
 
@@ -341,12 +342,15 @@ README.
   resolution; a readout lists every fixture's update count, destroy count and texture release. The game
   is a versus game for two players on one machine: title (Start and both players' bindings) →
   character select (each player picks with their own directions and confirms with an attack
-  button; the roster is `apps/game/src/roster.ts`) → a match under `DEFAULT_MATCH_RULES` in the
-  Training Hall with the HUD on the canvas → result (the winner or a draw, then Rematch or
-  Character select). Menus work on keyboard and gamepad (`apps/game/src/menu-input.ts`). With
-  `?debug` (`http://localhost:5173/?debug`) the match screen also shows frame number, FPS, each
-  player's x and health, counts of effects spawned, audio cues triggered, hits and blocks, and a
-  Combat boxes toggle.
+  button; the roster is `apps/game/src/roster.ts`: the Bishop and the Dervish, each shown by
+  name beside a portrait of its neutral standing pose, drawn by `apps/game/src/portrait.ts` with
+  the production rig evaluation and skeleton renderer from its served textures, lazily loaded
+  and released when the screen is left) → a match under `DEFAULT_MATCH_RULES` in the church
+  (`@mortal-doctrine/arena-church`, the Bishop's home) with the HUD on the canvas → result (the
+  winner or a draw, then Rematch or Character select). Menus work on keyboard and gamepad
+  (`apps/game/src/menu-input.ts`). With `?debug` (`http://localhost:5173/?debug`) the match
+  screen also shows frame number, FPS, frame CPU time, each player's x and health, counts of
+  effects spawned, audio cues triggered, hits and blocks, and a Combat boxes toggle.
 - The Input Lab (`/labs/input`) shows, per player, raw device state (held keys, gamepad buttons
   and stick), presses latched for the next tick, the frames sampled each tick, and a log of
   latched taps. Pause and Step make single ticks observable.
@@ -690,6 +694,32 @@ times a second (22 hits and 107 effects in the 10 s sampled). Caveats as in M3: 
 one display frame's value read once a second, not an average; GPU time is not included; other
 processes on the machine were not controlled; one run only. One desktop's numbers say nothing
 about lower-end hardware. No CI job checks these numbers.
+
+### M4.15 game, Bishop v Dervish in the church (2026-12-25, game)
+
+Ticket 0591, on its branch from `main` at `8ea8e35` with the roster, portrait and frame CPU
+readout changes. Same machine as the baseline: Intel Core i7-4930K, Windows 10 Pro 10.0.19045,
+Node v24.19.0, Playwright 1.65.1 Chromium 159.0.8154.6, headed dev build of the game (Vite dev
+server, `?debug`) with vsync. The game's match screen, reached through title and character
+select: player 1 the Bishop, player 2 the Dervish, in the church, under `DEFAULT_MATCH_RULES`.
+
+| Measurement                                                                        | Result                                          |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Game match screen, live play, both fighters walking in and attacking               | 60 FPS in eighteen of twenty samples, 61 in two |
+| Frame CPU (`renderer.frameCpuMs`), twenty samples about 1 s apart, two runs of ten | 1.0 to 2.1 ms, median 1.3 ms                    |
+
+Frame CPU is within the range of the M4.14 church run in the Combat Sandbox (1.1 to 2.3 ms,
+median 1.5 ms) and of the M4.10 and M4.13 runs, and every sample is under 13% of the 16.7 ms
+frame budget. The frame draws the church, the Bishop and the Dervish with their own effects, and
+the HUD; the debug overlay was off. The samples came from a Playwright script (a local, untracked
+Node script using `chromium.launch({ headless: false })`) that confirmed the picks on the
+keyboard, held both players' forward keys (D and Numpad 4) for 4 s, then pressed lights, mediums,
+heavies and jumps for both four times a second, and read the `?debug` readouts `FPS` and
+`Frame CPU (ms)` once a second (17 hits and 83 effects in the first run's 10 s, 17 hits and 81
+effects in the second). Caveats as in M3: each sample is one display frame's value read once a
+second, not an average; GPU time is not included; other processes on the machine were not
+controlled. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
+numbers.
 
 ### Bench re-baseline (2026-12-23, ticket 0561)
 

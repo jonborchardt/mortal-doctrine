@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expectPortraitsDrawn } from './portraits';
 
 // The game's flow for two players on one machine (ticket 0583): title → character select →
 // match → result → rematch or back to select, without `?debug`, once on the keyboard and once
@@ -63,12 +64,26 @@ async function screenshots(page: Page, testInfo: TestInfo, screen: string) {
   await page.setViewportSize({ width: 1280, height });
 }
 
-/** Player 1 holds D and repeats the lunge (J) until KO; see docs/testing.md (ticket 0654). */
+/** One fight poll in this many presses player 1's heavy; the others walk him in. */
+const HEAVY_EVERY = 10;
+
+/**
+ * Player 1 (the Bishop) walks in holding D and presses the heavy (O) on every tenth poll, with D
+ * released for that poll: forward + heavy is his overhead. The polls between (at least 50 ms
+ * each, so at least 450 ms, longer than the heavy's 31 frames) are neutral frames he walks on;
+ * see docs/testing.md (ticket 0654).
+ */
 async function knockOutOnKeys(page: Page) {
-  await page.keyboard.down('KeyD');
+  let poll = 0;
   await expect
     .poll(async () => {
-      await page.keyboard.press('KeyJ');
+      poll += 1;
+      if (poll % HEAVY_EVERY === 0) {
+        await page.keyboard.up('KeyD');
+        await page.keyboard.press('KeyO');
+      } else if (poll % HEAVY_EVERY === 1) {
+        await page.keyboard.down('KeyD');
+      }
       return announcement(page).textContent();
     }, FIGHT)
     .toBe('KO');
@@ -108,20 +123,33 @@ test('two players play a match through the flow on the keyboard, rematch and go 
   await expect(heading(page, 'Character select')).toBeVisible();
   const player1 = page.getByRole('region', { name: 'Player 1' });
   const player2 = page.getByRole('region', { name: 'Player 2' });
-  await expectFocusRing(button(page, 'Player 1: Mannequin'));
-  await expectPressedCue(button(page, 'Player 1: Mannequin'));
-  await expectPressedCue(button(page, 'Player 2: Mannequin'));
+  await expectFocusRing(button(page, 'Player 1: The Bishop'));
+  await expectPressedCue(button(page, 'Player 1: The Bishop'));
+  await expectPressedCue(button(page, 'Player 2: The Bishop'));
+  // Each fighter's portrait is drawn beside its name; the page is clean with them.
+  await expectPortraitsDrawn(page);
   expect(await violations(page)).toEqual([]);
   await screenshots(page, testInfo, 'select');
   await page.keyboard.press('KeyU');
   await expect(player1).toContainText('Ready');
   await expect(player2).toContainText('Choosing');
-  await expectFocusRing(button(page, 'Player 2: Mannequin'));
+  await expectFocusRing(button(page, 'Player 2: The Bishop'));
+  // Player 2 moves to the other fighter with their own direction (Numpad 6), then confirms.
+  await page.keyboard.press('Numpad6');
+  await expectPressedCue(button(page, 'Player 2: The Dervish'));
+  const church = page.waitForRequest((request) =>
+    request.url().endsWith('/content/arena-church/manifest.json'),
+  );
   await page.keyboard.press('Digit1');
 
-  // Match: a real one, without the debug readouts or the Combat boxes toggle.
+  // Match: a real one in the church, without the debug readouts or the Combat boxes toggle.
+  await church;
   await expect(canvas(page)).toBeVisible({ timeout: 30_000 });
   await expect(canvas(page)).toHaveCount(1);
+  await expect(page.getByTestId('arena')).toHaveAttribute(
+    'aria-label',
+    "Player 1's The Bishop against player 2's The Dervish",
+  );
   await expect(announcement(page)).toHaveText('Round 1', { timeout: 30_000 });
   // Focus rests on the arena, not the page body, so the next Tab starts from the match.
   await expectFocusRing(page.getByTestId('arena'));
@@ -141,6 +169,10 @@ test('two players play a match through the flow on the keyboard, rematch and go 
   await page.keyboard.press('Enter');
   await expect(canvas(page)).toBeVisible({ timeout: 30_000 });
   await expect(canvas(page)).toHaveCount(1);
+  await expect(page.getByTestId('arena')).toHaveAttribute(
+    'aria-label',
+    "Player 1's The Bishop against player 2's The Dervish",
+  );
   await expect(announcement(page)).toHaveText('Round 1', { timeout: 30_000 });
   await playToResult(page, knockOutOnKeys);
 
@@ -157,7 +189,7 @@ test('two players play a match through the flow on the keyboard, rematch and go 
 
   // Back on select with nobody confirmed.
   await expect(heading(page, 'Character select')).toBeVisible();
-  await expectFocusRing(button(page, 'Player 1: Mannequin'));
+  await expectFocusRing(button(page, 'Player 1: The Bishop'));
   await expect(player1).toContainText('Choosing');
   await expect(player2).toContainText('Choosing');
   await expect(button(page, 'Confirm player 1')).toBeEnabled();
@@ -171,9 +203,9 @@ interface Host {
   navigator: { getGamepads: () => unknown[] };
   requestAnimationFrame: (callback: () => void) => number;
 }
-// W3C standard mapping: A (A4, the lunge), X (A1, a light), d-pad right.
-const A = 0;
+// W3C standard mapping: X (A1, a light), RB (A3, the heavy), d-pad right.
 const X = 2;
+const RB = 5;
 const RIGHT = 15;
 
 /** Sets pad 0 (player 2) and pad 1 (player 1) pressed buttons; resolves after one animation frame. */
@@ -193,13 +225,16 @@ async function setPads(page: Page, player2: readonly number[], player1: readonly
   );
 }
 
-/** Player 1 holds right on pad 1 and taps A (the lunge) until KO. */
+/**
+ * Player 1 (the Bishop) holds right on pad 1 and, on every tenth poll, presses RB (the heavy)
+ * with right released, as `knockOutOnKeys` does on the keyboard, until KO.
+ */
 async function knockOutOnPad(page: Page) {
-  let pressed = false;
+  let poll = 0;
   await expect
     .poll(async () => {
-      pressed = !pressed;
-      await setPads(page, [], pressed ? [RIGHT, A] : [RIGHT]);
+      poll += 1;
+      await setPads(page, [], poll % HEAVY_EVERY === 0 ? [RB] : [RIGHT]);
       return announcement(page).textContent();
     }, FIGHT)
     .toBe('KO');
@@ -223,7 +258,7 @@ test('title, select, match and result work on gamepads alone', async ({ page }) 
   await setPads(page, [], []);
 
   // Select: X still held from the title does not confirm; each pad's X confirms its player.
-  await expectFocusRing(button(page, 'Player 1: Mannequin'));
+  await expectFocusRing(button(page, 'Player 1: The Bishop'));
   await expect(page.getByRole('region', { name: 'Player 1' })).toContainText('Choosing');
   await setPads(page, [], [X]);
   await expect(page.getByRole('region', { name: 'Player 1' })).toContainText('Ready');
@@ -243,7 +278,7 @@ test('title, select, match and result work on gamepads alone', async ({ page }) 
   await setPads(page, [], [X]);
   await expect(heading(page, 'Character select')).toBeVisible();
   await setPads(page, [], []);
-  await expectFocusRing(button(page, 'Player 1: Mannequin'));
+  await expectFocusRing(button(page, 'Player 1: The Bishop'));
 });
 
 test('a match that cannot start says so and offers the way back to select', async ({ page }) => {
@@ -268,5 +303,5 @@ test('a match that cannot start says so and offers the way back to select', asyn
   // Player 1's attack key activates it, as on every menu.
   await page.keyboard.press('KeyU');
   await expect(heading(page, 'Character select')).toBeVisible();
-  await expectFocusRing(button(page, 'Player 1: Mannequin'));
+  await expectFocusRing(button(page, 'Player 1: The Bishop'));
 });
