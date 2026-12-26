@@ -4,7 +4,8 @@ import { openLab } from './lab';
 
 // An accessibility pass (axe, WCAG 2.0, 2.1 and 2.2 at levels A and AA, no rule disabled) over
 // the Character Lab: at rest, and on the light's first active frame. The flow there (select the
-// move, step, set a named state value) is driven by the keyboard only.
+// move, step, set a named state value) is driven by the keyboard only. Two tests, not one long
+// scenario (docs/testing.md, ticket 0212): together they timed out under full-suite load (0648).
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 
 /** The axe violations on the whole page (Studio shell and lab), as `rule: target html summary` lines. */
@@ -26,11 +27,22 @@ async function tabTo(page: Page, target: Locator) {
   throw new Error('Tab never reached the control');
 }
 
-test('the character lab has no axe violations and its flow works by keyboard', async ({ page }) => {
+/** Loads the lab on its valid fixture, paused on frame 0. */
+async function openCharacterLab(page: Page) {
   await openLab(page, '/labs/character', 'Character Lab');
   await expect(page.getByTestId('character-validation')).toHaveText('valid');
   await expect(page.getByTestId('character-frame')).toHaveText('0');
+}
+
+test('the character lab has no axe violations at rest', async ({ page }) => {
+  await openCharacterLab(page);
   expect(await violations(page)).toEqual([]);
+});
+
+test('the character lab flow works by keyboard and has no axe violations there', async ({
+  page,
+}) => {
+  await openCharacterLab(page);
 
   // Select the light (the sixth move) with the arrow keys.
   const move = page.getByRole('combobox', { name: 'Move' });
