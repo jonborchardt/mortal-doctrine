@@ -1,21 +1,24 @@
 # @mortal-doctrine/analysis
 
-**Layer:** `simulation` · **May depend on:** `combat`, `replay`, `simulation` (and, in tests,
-`sim-core`, `movement`).
+**Layer:** `simulation` · **May depend on:** `combat`, `replay`, `sim-core`, `simulation` (and, in
+tests, `movement`).
 
 Match statistics: one character-independent, pure function family that turns a match's events
 (plus the two fighters' combat data) into a plain record of what each player did; and, on top of
-them, usage profiles and the distance between two of them (below, "Usage profiles"). The home of
-the M5 balance and expression tooling (`docs/roadmap.md`, "M5 backlog"); M5.03 to M5.05 add
-modules here. Pure and headless: no clocks, randomness, DOM or Node APIs; it never names a
-character, move or state.
+them, usage profiles and the distance between two of them (below, "Usage profiles"), and a
+seeded model of human error for scripted policies with a tournament and its findings report
+(below, "Human error and the tournament"). The home of the M5 balance and expression tooling
+(`docs/roadmap.md`, "M5 backlog"); M5.04 and M5.05 add modules here. Pure and headless: no
+clocks, DOM or Node APIs, and no randomness but the error model's own seeded generator; it never
+names a character, move or state.
 
 **Events only: no per-tick sampling.** Everything comes from the events `step` returns (and the
 data); nothing reads a state. Time in neutral and positions (spacing, time airborne) are not
 measured.
 
-**Non-goals:** a HUD or post-match screen, a Studio lab (it is pure computation), tournaments
-(M5.03), per-round player statistics (only the round records below are per round).
+**Non-goals:** a HUD or post-match screen, a Studio lab (it is pure computation), an AI opponent
+(the plans are test fixtures; AI is M6), search or learning, per-round player statistics (only
+the round records below are per round).
 
 ## API
 
@@ -173,6 +176,91 @@ the constant was set, 2026-12-26; the equal side orders in the table show the sa
 from both sides, are at exactly 0 in every component: the simulation is side-symmetric. The tolerance therefore only has to sit
 above floating-point noise (about 1e-15) and far below the threshold; 0.01 is one start in a
 hundred.
+
+## Human error and the tournament
+
+Scripted plans never err, so one match between two of them says little (#619, #634). M5.03 adds
+a seeded model of human error for such policies, a tournament of every plan against every plan,
+and a report that says where to look. **Tools find problems; they do not prove depth**: every
+flag is a finding for a person, with the matches to replay it, and none is a verdict on balance.
+
+| Export                                                                                      | What it is                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Policy`                                                                                    | `(state, player) => InputFrame`: one player's input for the tick about to run. Declared here (it is structurally the `Policy` of `simulation/testing`), so no production module imports a `./testing` entry.                                       |
+| `Perception`, `SeenOpponent`                                                                | What a policy reads its opponent and issues its sequences through: `opponent(state, player)` returns the opponent's `{ fighter, combat }` as the policy sees it; `drops()` says whether the sequence just answered is dropped.                     |
+| `createPerception(error, seed)`                                                             | A perception that errs as `error` (`ErrorModel`: `name`, `reactionFrames`, `dropRate`) says, its drops drawn from its own generator seeded with `seed` (`sim-core`'s RNG functions; never the match's `rng`).                                      |
+| `ERROR_PRESETS`                                                                             | `perfect` (0 frames, 0), `strong` (12 frames, 2%), `average` (18 frames, 10%).                                                                                                                                                                     |
+| `tournament(options)`                                                                       | A generator: every ordered pair of `entrants` (`{ character, plan, create(perception) }`), mirrors included, once per seed `1..seeds`, under the default match rules; it yields one `MatchResult` per match, so a caller can show progress.        |
+| `MatchResult`                                                                               | Plain JSON: `pairing` (player 0's and player 1's `{ character, plan }`), `seed`, `ticks`, `ended`, `winner`, `stats` (the `MatchStats`: both players, and each round's `end`, `winner` and `ticks`) and `profiles` (both players' `UsageProfile`). |
+| `tournamentReport(setup, results)`                                                          | The report as data (`TournamentReport`): the header facts, every ordered pairing's wins, each plan, each character's moves, the flags, the matches that did not end, the thresholds. Pure, and independent of the order of `results`.              |
+| `reportMarkdown(report)`                                                                    | The report as Markdown.                                                                                                                                                                                                                            |
+| `errorSeed(seed, player)`, `MATCH_TICK_CAP`                                                 | The seed of a player's error generator, and the tick cap (below).                                                                                                                                                                                  |
+| `DOMINANT_WIN_RATE`, `DOMINATED_WIN_RATE`, `STALEMATE_TIMER_SHARE`, `ONE_MOVE_DAMAGE_SHARE` | The flags' thresholds (below).                                                                                                                                                                                                                     |
+
+`session` in the options is the caller's: `(characters) => InitialStateOptions` for a match of
+two characters (fighters, commands, arena, the match's seed). The package never names a
+character; the roster is composed where the apps compose content
+(`apps/studio/src/balance/`, run by `pnpm balance`: `docs/development.md`, "Balance tournament").
+
+### The model
+
+- **Reaction.** A policy sees its **opponent** as it was `reactionFrames` ticks ago and its own
+  fighter as it is now. Its own combos stay whole; guarding, anti-airs and throw techs become
+  reactions that come late. `opponent` returns the opponent of the oldest tick it was asked on
+  within the last `reactionFrames` ticks, so before that much history exists (the first ticks
+  of a round: a policy is not asked outside `fight`) it is the oldest seen.
+- **A throw tech is a reaction.** A plan techs when it is `thrown` and sees the opponent in its
+  `throw` action (with no delay the two are the same tick). **With 12 frames or more no script
+  techs a throw on reaction: the tech window is 8.** This is the intended correction to #634,
+  whose plans teched every throw.
+- **Sequences and drops.** A sequence is one answer of a plan: the frames it returns when it is
+  free, or when it follows up inside a move. Each draws once from the error generator and is
+  dropped with probability `dropRate`: played as the same number of neutral frames. A dropped
+  follow-up is still that move instance's answer (the link is missed, not delayed), and a
+  dropped free answer still advances the plan's rotation. Answers out of a stun (the held guard,
+  the tech, the guard cancel) are never dropped; `reactionFrames` governs them.
+- **Seeds.** A tournament seed sets only the two players' error generators, at
+  `errorSeed(seed, player) = 2 * seed + player` (distinct for the two players and for every
+  seed). The match's own seed is the session's. Under `perfect`, which delays and drops
+  nothing, every seed plays the same match.
+- **Tick cap.** `MATCH_TICK_CAP` = 40,000 ticks a match (a three-round match with intros is
+  about 18,630). A match that reaches it is a result with `ended: false` and no winner; it
+  counts as played and won by nobody, and the report lists it under "Matches that did not end".
+- **The presets are rough stand-ins, not measurements of people.** 12 ticks is 200 ms and 18 is
+  300 ms; the drop rates are guesses at an input error now and then. They exist to make the
+  scripts fallible in a repeatable way, not to model a player.
+
+Deterministic: the same entrants, session, error and seeds give the same results and the same
+report, byte for byte. A match's inputs are real input frames through `step`, so every match
+can be played again by hand or replayed.
+
+### The report
+
+The header (the error preset with its `reactionFrames` and `dropRate`, the seeds, the entrants,
+the tick cap, the match count), then:
+
+- **Win matrix**: per ordered pairing (player 0's entrant, player 1's) the match wins and round
+  wins of each side as counts with their totals.
+- **Plans**: per entrant, its wins over matches from both sides, overall and against each other
+  entrant (the mirror left out; a draw and a match that did not end are played, not won); the
+  rounds of all its matches by end (KO, double KO, time-up, draw); the mean round length.
+- **Moves**: per character, over every match of its entrants, each move's starts and damage
+  (chip included) and their shares.
+- **Flags** (`Flag`: `kind`, `subject`, `text`, `matches`), each threshold one constant:
+
+| Flag                | Raised when                                                                                                      | Constant                      | Why that value                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------- |
+| `dominant plan`     | It wins at least 70% of its matches against **every** other entrant (both sides; no flag with no other entrant). | `DOMINANT_WIN_RATE` = 0.7     | Well above an even 0.5, so a few seeds do not raise it by chance; below 1.                |
+| `dominated plan`    | It wins at most 30% against every other entrant.                                                                 | `DOMINATED_WIN_RATE` = 0.3    | The mirror image.                                                                         |
+| `stalemate pairing` | At least half the rounds of an ordered pairing end on the timer: `time-up` or `draw`, not `double-ko`.           | `STALEMATE_TIMER_SHARE` = 0.5 | A round to the timer now and then is play; most of them means neither gets through.       |
+| `unused move`       | No plan of its character started the move in any match.                                                          | none (zero starts)            | It cannot tell a dead move from a gap in the scripts, and says so.                        |
+| `one-move damage`   | One move deals over 40% of its character's damage (chip included) across its plans.                              | `ONE_MOVE_DAMAGE_SHARE` = 0.4 | Two fifths of everything from one move of a couple of dozen is a character leaning on it. |
+| `unbought use`      | A cost seeded in the statistics (`spent.move`, `spent.cancel` or `spent.stun`) no plan of its character paid.    | none (zero paid)              | A price nobody pays is either too high or missing from the scripts.                       |
+
+`dominant plan`, `dominated plan`, `stalemate pairing` and `one-move damage` carry the matches
+behind them (`matches`: pairing, seed and ticks, enough to play each again); `unused move` and
+`unbought use` name the character's entrants and the number of matches covered. The thresholds
+are heuristics: the report prints the ones it used, and no data is tuned to quiet a flag.
 
 ## Usage
 
