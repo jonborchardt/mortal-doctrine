@@ -264,7 +264,12 @@ describe('decided (ticket 0613)', () => {
       return ticks;
     };
     const before = run();
-    expect(before[0]!.events.map((event) => event.type)).toEqual(['hit', 'combo', 'combo-end']);
+    expect(before[0]!.events.map((event) => event.type)).toEqual([
+      'hit',
+      'combo',
+      'combo-end',
+      'resource-change',
+    ]);
     expect(run(false)).toEqual(before);
     const decided = run(true);
     // The damage tick: the sequence advances, the defender loses nothing and gains nothing.

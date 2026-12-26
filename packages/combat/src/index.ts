@@ -46,6 +46,7 @@ export {
   type Projectile,
   type ProjectileRemoveEvent,
   type ProjectileSpawnEvent,
+  type ResourceChangeEvent,
   type StateChangeEvent,
   type StunEndEvent,
   type StunStartEvent,

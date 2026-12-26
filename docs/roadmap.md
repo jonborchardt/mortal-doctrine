@@ -390,6 +390,26 @@ game and the Studio serve `/content/arena-church/`, and the game plays in it fro
 "foreground" pillar edges and candle stands are gameplay-plane props outside the walls; a layer
 drawn over the fighters is ticket #612.
 
+## M5 backlog
+
+Orch is the source of truth for the specifications. Filed on 2026-12-24, before M4 closed: the tooling half of M5, the roster decision and the fighter designs. #632 (one home for the character test helpers) is an existing ticket that M5.01 depends on; #592 is M4's acceptance.
+
+| ID    | orch | Ticket                                                | Priority | Depends on         | Layer(s)    |
+| ----- | ---- | ----------------------------------------------------- | -------- | ------------------ | ----------- |
+| M5.01 | #635 | Match statistics from a match's events                | P2       | #632               | simulation  |
+| M5.02 | #636 | Usage profiles and playstyle distance                 | P2       | 01                 | simulation  |
+| M5.03 | #637 | Imperfect scripted opponents and a tournament         | P2       | 01, 02             | simulation  |
+| M5.04 | #638 | Matchup matrix: block, hit and whiff answers          | P2       | 03                 | simulation  |
+| M5.05 | #639 | Combo explorer                                        | P2       | 03                 | simulation  |
+| M5.06 | #640 | Character Lab: explore and step combo routes          | P2       | 05                 | application |
+| M5.07 | #641 | Balance baseline of the M4 game                       | P2       | 03, 04, 05, #592   | docs        |
+| M5.08 | #642 | Decide which four religions the M5 fighters personify | P2       | — (owner decision) | —           |
+| M5.09 | #643 | Fighter designs: the four new fighters                | P2       | 08, 07, #592       | docs        |
+
+Order: #632 → 01 → 02 → 03 → {04, 05} → 06, and 07 once M4 is accepted; 08 is the owner's; 09 after 07 and 08.
+
+**Not filed yet,** to be written after M4's acceptance (#592) from what the M4 fighter tickets cost and found: for each new fighter, its gameplay, its rig and art, and its animation (three tickets each, as M4.08 to M4.13); the four home arenas; the game's roster and character select for six; and M5's integration and acceptance.
+
 ## M2 readiness
 
 Checked by M1.18 (#199) on 2026-11-27 through the Integration Lab (`/labs/integration`) and the

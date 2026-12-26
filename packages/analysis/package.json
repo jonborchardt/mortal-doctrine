@@ -1,0 +1,26 @@
+{
+  "name": "@mortal-doctrine/analysis",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "mortalDoctrine": {
+    "layer": "simulation"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mortal-doctrine/combat": "workspace:*",
+    "@mortal-doctrine/simulation": "workspace:*"
+  },
+  "devDependencies": {
+    "@mortal-doctrine/movement": "workspace:*",
+    "@mortal-doctrine/sim-core": "workspace:*",
+    "vitest": "^5.1.2"
+  }
+}

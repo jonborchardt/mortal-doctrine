@@ -24,6 +24,7 @@
     "@mortal-doctrine/simulation": "workspace:*"
   },
   "devDependencies": {
+    "@mortal-doctrine/analysis": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
     "@mortal-doctrine/effects": "workspace:*",

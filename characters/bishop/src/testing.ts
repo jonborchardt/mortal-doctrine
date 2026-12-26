@@ -1,11 +1,11 @@
 // Public test fixtures (`@mortal-doctrine/character-bishop/testing`): the Bishop's two scripted
-// game plans (docs/characters/bishop.md, "Playstyles") and the report the playstyle tests
-// share (the match runner is `playMatch` of `@mortal-doctrine/simulation/testing`). Policies
-// that read the snapshot, for tests only: not an AI opponent.
+// game plans (docs/characters/bishop.md, "Playstyles"), which the playstyle tests play (their
+// report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
+// snapshot, for tests only: not an AI opponent.
 import type { Move } from '@mortal-doctrine/combat';
 import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
-import type { FighterState, SimulationEvent, SimulationState } from '@mortal-doctrine/simulation';
+import type { FighterState, SimulationState } from '@mortal-doctrine/simulation';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
 
 const { LEFT, RIGHT, DOWN, A1, A2, A3, A4, A5 } = InputBit;
@@ -224,68 +224,3 @@ export const createMission = planPolicy(() => ({
     }
   },
 }));
-
-/** A Testament switch a player started. */
-export interface Switch {
-  readonly frame: number;
-  readonly move: 'turn-old' | 'turn-new';
-  /** Through a cancel entry (25 `meter`), not from neutral. */
-  readonly costed: boolean;
-  /** The round it started in, from 1. */
-  readonly round: number;
-}
-
-/** What one Bishop did in a run: his move starts and the `meter` he spent, by use. */
-export interface PlanReport {
-  /** Move starts by move id. */
-  readonly starts: Readonly<Record<string, number>>;
-  readonly spent: {
-    readonly guardCancel: number;
-    readonly testamentCancel: number;
-    readonly finalAppeal: number;
-  };
-  readonly switches: readonly Switch[];
-}
-
-/**
- * `player`'s report from a run's events. `moves` is that player's move list: the prices are
- * read from it (the guard cancel's `fromStun` cost, the cancel entry's cost, the move's cost).
- */
-export function planReport(
-  events: readonly SimulationEvent[],
-  player: 0 | 1,
-  moves: readonly Move[],
-): PlanReport {
-  const starts: Record<string, number> = {};
-  const spent = { guardCancel: 0, testamentCancel: 0, finalAppeal: 0 };
-  const switches: Switch[] = [];
-  let round = 1;
-  events.forEach((event, index) => {
-    if (event.type === 'round-start') round = event.round;
-    if (event.type !== 'move-start' || event.player !== player) return;
-    starts[event.move] = (starts[event.move] ?? 0) + 1;
-    const move = moves.find(({ id }) => id === event.move);
-    // The player's own events earlier on this tick: phase 3 puts its `move-end` or `stun-end`
-    // before its `move-start`.
-    const earlier: SimulationEvent[] = [];
-    for (let i = index - 1; i >= 0 && events[i]?.frame === event.frame; i--) {
-      const other = events[i];
-      if (other && 'player' in other && other.player === player) earlier.push(other);
-    }
-    const cancelled = earlier.flatMap((other) =>
-      other.type === 'move-end' && other.reason === 'cancelled' ? [other.move] : [],
-    )[0];
-    const entry = moves
-      .find(({ id }) => id === cancelled)
-      ?.cancels.find(({ into }) => into === event.move);
-    if (event.move === 'turn-old' || event.move === 'turn-new') {
-      spent.testamentCancel += entry?.cost?.amount ?? 0;
-      switches.push({ frame: event.frame, move: event.move, costed: entry !== undefined, round });
-    }
-    if (move?.fromStun && earlier.some((other) => other.type === 'stun-end')) {
-      spent.guardCancel += move.fromStun.blockstun?.cost?.amount ?? 0;
-    }
-    if (event.move === 'final-appeal') spent.finalAppeal += move?.cost?.amount ?? 0;
-  });
-  return { starts, spent, switches };
-}

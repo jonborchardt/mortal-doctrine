@@ -520,7 +520,14 @@ describe('edge cases (AC5)', () => {
     const ticks = play(state, byFrame({ [I]: A5 }), ko + rules.roundEndFrames);
     expect(typesOf(tickAt(ticks, connect))).toContain('throw');
     // Phase 3 deals the damage; phase 7 knocks out with no new stun: the throw still holds.
-    expect(typesOf(tickAt(ticks, ko))).toEqual(['hit', 'combo', 'combo-end', 'ko', 'round-end']);
+    expect(typesOf(tickAt(ticks, ko))).toEqual([
+      'hit',
+      'combo',
+      'combo-end',
+      'resource-change',
+      'ko',
+      'round-end',
+    ]);
     expect(tickAt(ticks, ko).state.combat[1]).toMatchObject({ health: 0, ko: true });
     expect(stunOf(tickAt(ticks, ko).state, 1)).toBe('thrown');
     expect(tickAt(ticks, release).events).toContainEqual({

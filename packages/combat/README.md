@@ -588,6 +588,7 @@ rules (walls, separation limit, pushboxes) cut the steps short.
 { type: 'projectile-spawn', frame, player, id, move, x, y }
 { type: 'projectile-remove', frame, player, id, reason: 'hit' | 'block' | 'expired' | 'off-screen' | 'clash' }
 { type: 'state-change', frame, player, state, value }
+{ type: 'resource-change', frame, player, resource, amount, value, cause: 'cost' | 'cancel-cost' | 'stun-cost' | 'hit' | 'block' | 'being-hit' | 'whiff', move? }
 ```
 
 Frozen, stamped with the processed frame; `move` is the move id. `hit` fields: `attacker` and
@@ -619,7 +620,9 @@ off `surface` (phase 5, see Counter-hits and bounces); it emits no `stun-start`.
 `id` of owner `player` at `x`, `y`; `projectile-remove` the tick it is gone, with the `reason`
 (see Projectiles). `state-change` is the tick `player`'s named state `state` (its id) changed,
 with the new stored `value` (a counter's value, or a mode's index in its `values`); it is
-emitted only when the stored value really changes (see Named state).
+emitted only when the stored value really changes (see Named state). `resource-change` is one
+authored amount applied to `player`'s resource (see Resources), also when the clamp absorbs all
+of it.
 
 Order within a frame: `command` events; phase 3 by player, within a player `move-end` or
 `stun-end`, then `move-start` (a cancel is `move-end` `cancelled`, then `move-start`; a move started out of a stun is `stun-end`, `combo-end` if the opponent had a combo, then `move-start`); movement events (`jump`, `land`, `wall-contact`); phase 5 by
@@ -644,6 +647,12 @@ timer expiries (`state-change`, in data order) come before that player's other p
 and each `onStart` change directly after its `move-start`, in effect order; phase 6 changes come
 after every other phase-6 event (the `projectile-remove`s included), by attacker in player order,
 then in the order of that attacker's `hit` and `block` events, then in effect order.
+Resources (`resource-change`, see Resources): a phase-3 whiff gain directly after its
+`move-end` `completed`, a start's costs directly after its `move-start` (before its `onStart`
+changes), a throw's being-hit gain directly after its damage tick's `combo-end`; phase 5's whiff
+gains after every other phase-5 event, in player order; phase 6's per fighter in player order,
+after every `hit` and `block` and directly before that fighter's `move-end` `interrupted` and
+`stun-start`.
 
 ## Hits (D8)
 
@@ -1342,8 +1351,20 @@ that arrives while it is buffered lets the move start on the first tick the figh
 pay (a whiff gain in phase 3 comes before selection on the same tick; a phase 6 gain counts from
 the next tick).
 
-**No new events.** `move-start` marks a spend and `hit` / `block` / `move-end` a gain; amounts
-are read from the snapshot (the match-view HUD draws them).
+**Events (#635).** Each authored amount the engine applies is one `resource-change`:
+`{ type: 'resource-change', frame, player, resource, amount, value, cause, move? }`, with
+`amount` signed as authored (a gain positive, a spend negative), `value` the amount held after
+it (`0..max`; a gain the clamp absorbs, in part or whole, still has its event) and `cause` its
+source: `cost` (the move's own), `cancel-cost` (the cancel entry's), `stun-cost` (the `fromStun`
+entry's), `hit` (`gainOnHit`), `block` (`gainOnBlock`), `being-hit` (`gainOnBeingHit`) or `whiff`
+(`gainOnWhiff`). `move` is the player's own move it came from (the move that starts for a cost,
+the spawning move for a projectile's gain); it is absent for `being-hit`. Events follow the order
+the amounts are applied: a cancel's entry cost before the target's own cost, a `fromStun` entry's
+cost before the move's, a move's `gainOnWhiff` in list order, and in phase 6 a fighter's own
+groups' gains in its `hit` / `block` order, then its `gainOnBeingHit` once per `hit` it took.
+Positions in the tick are listed under Events (D5). State is unchanged by them; the match-view
+HUD still reads amounts from the snapshot, and `@mortal-doctrine/analysis` folds them into a
+match's statistics.
 
 **Setting from outside.** `setResource(slice, player, id, amount)` returns the slice with that
 fighter's resource at `amount`, clamped to `0..max`; it throws for an id the fighter's data does
@@ -1826,6 +1847,7 @@ Both messages contain the unknown command id.
 | `projectileBoxes(slice)`, `Projectile`                                                     | Each fighter's projectile hitboxes (D6); the state type (#327)   |
 | `ProjectileSpawnEvent`, `ProjectileRemoveEvent`                                            | Event types (D5, #327)                                           |
 | `StateChangeEvent`                                                                         | Event type (D5, #542)                                            |
+| `ResourceChangeEvent`                                                                      | Event type (D5, #635)                                            |
 | `moveAvailability(slice, fighters, player)`, `MoveAvailability`, `AvailabilityReason`      | What selection allows on the next unfrozen tick, and why not     |
 | `lockedFighters(slice)`                                                                    | `[boolean, boolean]` for `MovementContext.locked`: move or stun  |
 | `moveFrames(move)`, `movePhase(move, frame)`                                               | `T`; `startup`, `active` or `recovery` for a move frame          |

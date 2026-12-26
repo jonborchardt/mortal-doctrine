@@ -126,7 +126,12 @@ describe('the rule switch', () => {
   it('off: an airborne defender holding back is hit as before', () => {
     const ticks = trace(falling(8000, FIGHTER), attack(A3, RIGHT), 5);
     const hit = tickAt(ticks, 4);
-    expect(names(hit.events)).toEqual(['hit 70', 'stun-start P2 air', 'combo']);
+    expect(names(hit.events)).toEqual([
+      'hit 70',
+      'resource-change P2',
+      'stun-start P2 air',
+      'combo',
+    ]);
     expect(hit.state.combat[1]).toMatchObject({
       action: { kind: 'stun', stun: 'air', frames: 0, velocity: { vx: 400, vy: 900 } },
       health: 930,
@@ -136,7 +141,12 @@ describe('the rule switch', () => {
   it('on, without back: hit; on, with back and forward together: hit', () => {
     for (const held of [0, InputBit.LEFT | RIGHT]) {
       const ticks = trace(falling(8000), attack(A3, held), 5);
-      expect(names(tickAt(ticks, 4).events)).toEqual(['hit 70', 'stun-start P2 air', 'combo']);
+      expect(names(tickAt(ticks, 4).events)).toEqual([
+        'hit 70',
+        'resource-change P2',
+        'stun-start P2 air',
+        'combo',
+      ]);
     }
   });
 });
@@ -204,7 +214,12 @@ describe('air blockstun', () => {
 
     const hurt: CombatAction = { kind: 'stun', stun: 'air', frames: 0, velocity: null };
     const juggled = trace(falling(8000, AIR_BLOCK, { action: hurt }), attack(A3, RIGHT), 5);
-    expect(names(tickAt(juggled, 4).events)).toEqual(['hit 70', 'stun-start P2 air', 'combo']);
+    expect(names(tickAt(juggled, 4).events)).toEqual([
+      'hit 70',
+      'resource-change P2',
+      'stun-start P2 air',
+      'combo',
+    ]);
   });
 
   it('is not pushed: at the wall the defender is clamped and the attacker does not move', () => {
@@ -214,7 +229,12 @@ describe('air blockstun', () => {
     const blocked = trace(falling(8000, AIR_BLOCK, cornered), attack(A3, RIGHT), 12);
     const unblocked = trace(falling(8000, AIR_BLOCK, cornered), attack(A3, 0), 12);
     expect(names(tickAt(blocked, 4).events)).toEqual(['block 5', 'stun-start P2 air-blockstun']);
-    expect(names(tickAt(unblocked, 4).events)).toEqual(['hit 70', 'stun-start P2 air', 'combo']);
+    expect(names(tickAt(unblocked, 4).events)).toEqual([
+      'hit 70',
+      'resource-change P2',
+      'stun-start P2 air',
+      'combo',
+    ]);
     // U = 10, the pushback tick: the wall takes the defender's 600 and drops its vx.
     expect(tickAt(blocked, 10).state.fighters[1]).toMatchObject({ x: wall, vx: 0 });
     expect(tickAt(blocked, 10).state.fighters[0].x).toBe(wall - 6000);
@@ -261,7 +281,12 @@ describe('an air-unblockable move', () => {
     const ticks = trace(falling(14_000, AIR_BLOCK, { distance: 8000 }), attack(A2, RIGHT), 13);
     const hit = tickAt(ticks, 12);
     expect(hit.state.fighters[1]).toMatchObject({ y: 4900, grounded: false });
-    expect(names(hit.events)).toEqual(['hit 80', 'stun-start P2 air', 'combo']);
+    expect(names(hit.events)).toEqual([
+      'hit 80',
+      'resource-change P2',
+      'stun-start P2 air',
+      'combo',
+    ]);
     expect(hit.state.combat[1].health).toBe(920);
   });
 });

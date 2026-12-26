@@ -331,7 +331,12 @@ describe('the hold', () => {
       fighters: FIGHTERS,
       inputs: [0, 0],
     });
-    expect(events.map(({ type }) => type)).toEqual(['hit', 'stun-start', 'combo']);
+    expect(events.map(({ type }) => type)).toEqual([
+      'hit',
+      'resource-change',
+      'stun-start',
+      'combo',
+    ]);
     expect(events[0]).toMatchObject({ attacker: 0, defender: 1, move: 'fireball', projectile: 0 });
     expect(next.map(({ hitstop }) => hitstop)).toEqual([0, 0]);
     expect(next[1].action).toEqual({

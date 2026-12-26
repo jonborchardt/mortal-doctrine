@@ -57,6 +57,17 @@ const started = (slice: CombatSlice, commands: readonly string[], self = STANDIN
   act(slice, commands, self).events.flatMap((event) =>
     event.type === 'move-start' ? [event.move] : [],
   )[0] ?? null;
+/** Player 0's `resource-change` on frame 7. */
+const change = (resource: string, amount: number, value: number, cause: string, move: string) => ({
+  type: 'resource-change',
+  frame: 7,
+  player: 0,
+  resource,
+  amount,
+  value,
+  cause,
+  move,
+});
 /**
  * What player 0 starts on each of `count` ticks: `commands(tick)` fire on tick `tick` (0-based),
  * and the slice of each tick goes on to the next.
@@ -257,7 +268,9 @@ describe('a resource condition on the resource the cost spends (fixture d)', () 
     const done = act(waiting.slice);
     expect(done.events).toEqual([
       { type: 'move-end', frame: 7, player: 0, move: 'overhead', reason: 'completed' },
+      change('focus', 1, 2, 'whiff', 'overhead'),
       { type: 'move-start', frame: 7, player: 0, move: 'focus-jab' },
+      change('focus', -1, 1, 'cost', 'focus-jab'),
     ]);
     // 1, plus the gain, minus the cost.
     expect(done.slice[0].resources).toEqual({ meter: 0, focus: 1 });
@@ -414,6 +427,7 @@ describe('fromStun', () => {
     expect(taken.events).toEqual([
       { type: 'stun-end', frame: 7, player: 0 },
       { type: 'move-start', frame: 7, player: 0, move: 'escape' },
+      change('charge', -1, 1, 'stun-cost', 'escape'),
     ]);
     expect(taken.slice[0].resources).toEqual({ charge: 1 });
     expect(taken.slice[0].stunUses).toEqual([{ move: 'escape', stun: 'hitstun', uses: 1 }]);

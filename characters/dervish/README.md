@@ -36,17 +36,21 @@ game app's roster does not list him yet (M4.15).
 
 `./testing`:
 
-| Export                                 | Meaning                                                                                                                                                                                                                                         |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createCaravan()`, `createWhirlwind()` | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                                                                 |
-| `planPolicy(create)`, `Plan`, `guard`  | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw.                                                     |
-| `view(state, player)`, `View`          | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                                                                                 |
-| `SPECIAL_INPUTS`                       | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                                                                                |
-| `planReport(events, player, moves)`    | One player's move starts by id, the `meter` he spent by use (guard cancel, advancing cancel, `grand-finale`), the whirl he spent on plain follow-ups, and his trances: per trance the highest whirl reached inside it and the whirl at its end. |
+| Export                                 | Meaning                                                                                                                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createCaravan()`, `createWhirlwind()` | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                             |
+| `planPolicy(create)`, `Plan`, `guard`  | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw. |
+| `view(state, player)`, `View`          | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                             |
+| `SPECIAL_INPUTS`                       | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                            |
 
-The `Policy` type, `playMatch(options, policies, maxTicks?)` (a session with match rules played
-to `match-end`) and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
-`@mortal-doctrine/simulation/testing`'s: the playstyle tests use them with these plans.
+The `Policy` type and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
+`@mortal-doctrine/simulation/testing`'s; what each plan did is the match statistics of
+`@mortal-doctrine/analysis` (`checkMatch` of its `./testing` plays the match and checks their
+conservation invariants): move starts by id and how each started, the `meter` spent by use
+(`resources.meter.spent`: the guard cancels under `stun`, the advancing cancel under `cancel`,
+`grand-finale` under `move`) and the trances entered (`states.trance.values.on.entries`). The
+whirl spent on plain follow-ups (each start times its move's `onStart` amount) and each trance's
+highest and final whirl are read from the result and the events in the tests.
 
 ## The data
 
@@ -214,8 +218,8 @@ asserts that list (`FINDINGS`, empty). A finding is reported here and as a ticke
 is not changed to hide it.
 
 **Whirl built inside a trance** (the design's watch item "one trance follows another too
-soon"). `planReport` records, per trance, the highest whirl reached inside it and the whirl held
-on the frame it returned to `off`; `tests/playstyles.test.ts` logs both and asserts the list of
+soon"). The playstyle tests read, per trance from the events, the highest whirl reached inside it
+and the whirl held on the frame it returned to `off`; `tests/playstyles.test.ts` logs both and asserts the list of
 plans that reached 3 inside one (`FINDINGS` there, empty):
 
 | Plan      | Match                 | Trances entered | Highest whirl inside a trance | Whirl when it ended |
