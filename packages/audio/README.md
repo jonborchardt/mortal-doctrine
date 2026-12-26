@@ -38,16 +38,20 @@ so it does not change dedupe. It must be a function of the event only. An id tha
 `cues` throws `Cue "<id>" is not defined` when the event is played. A cue may have empty
 `events`: then only `select` plays it.
 
-**Tones.** Until recorded audio exists, the game's sounds are synthesized: `TONES` maps ten
+**Tones.** Until recorded audio exists, the game's sounds are synthesized: `TONES` maps twelve
 sound ids (`command-low`, `command-mid`, `command-high`, `jump-voice`, `land-thud`, `wall-sting`,
-`hit-thump`, `block-clack`, and `ko-boom` and `round-bell` for the match's `ko` and
-`round-start` cues) to a frequency and a duration, `createToneBuffers(context)` renders
+`hit-thump`, `block-clack`, `ko-boom` and `round-bell` for the match's `ko` and
+`round-start` cues, and the short pair `switch-low` (185 Hz) and `switch-high` (740 Hz), 150 ms
+each, for a fighter's mode switch) to a frequency and a duration, `createToneBuffers(context)` renders
 them as decaying sine tones into buffers for `createAudioPlayer`, and `CORE_CUES` are four cues
 on them (`command`, `jump`, `land`, `wall`), one per movement event type.
 
 **Public API change (#581, M4.05).** New: `AudioPlayerOptions.select`; `TONES`, `CORE_CUES` and
 `createToneBuffers` in the main entry (`createToneBuffers` moved from `./testing`, which still
 exports it; `FIXTURE_CUES` is now `CORE_CUES`). A cue's `events` may be empty.
+
+**Public API change (ticket 0660).** `TONES` gains two sound ids, `switch-low` and `switch-high`
+(additive: the other ten are unchanged). `createToneBuffers` renders them too.
 
 ## Event identity and dedupe
 
