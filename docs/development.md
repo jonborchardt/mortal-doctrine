@@ -486,6 +486,76 @@ the fighters' counterplay scenarios. The cell rules and the thresholds are in th
 `MATCHUP` entry in its `./testing` (its start inputs and crafted start states) and a line in
 `apps/studio/src/balance/roster.ts`.
 
+### Combo explorer
+
+`pnpm balance combos <character>` searches the simulation, with real inputs, for the routes each
+starter of the character can take from a hit, and prints a Markdown report of the best by damage
+and by damage per `meter`, with its flags (M5.05). It is a command, not part of `pnpm check`;
+`pnpm check` runs the fixture tests (`packages/analysis/tests/combos.test.ts`), a smoke test of
+one starter per roster fighter with a small budget (`apps/studio/tests/balance-combos.test.ts`)
+and the command's options (`apps/studio/tests/balance-command.test.ts`).
+
+```sh
+pnpm -s balance combos bishop --starter open-hand --meter 0 > combos.md   # one starter, no meter
+pnpm -s balance combos dervish --starter reel --corner --timing all       # cornered, every link tick
+pnpm -s balance combos bishop --defender dervish > combos.md              # every starter: minutes
+```
+
+| Option       | Values                                 | Default                       |
+| ------------ | -------------------------------------- | ----------------------------- |
+| `--starter`  | one of the character's moves           | every move with start inputs  |
+| `--meter`    | `0`, `50`, `100`: the attacker's start | each of the three             |
+| `--corner`   | (no value): cornered starts only       | midscreen and cornered        |
+| `--timing`   | `all`: a link on every tick it is free | a link on the first free tick |
+| `--defender` | a roster character                     | the character itself          |
+
+A wrong value exits with code 1 and the usage. Each start situation (starter x named-state start
+x `meter` x position x defender stance x hit) is searched with up to 200,000 steps, so a whole
+character takes many minutes; `--starter`, `--meter` and `--corner` narrow it. One starter at one
+`meter` level takes seconds to a few minutes, longest when a search runs to its budget.
+
+**Reading the report.** The header prints the search bounds, the thresholds, the start rules
+(how each situation is reached from the round's start with inputs) and the known limits (no
+movement between hits, a defender that does nothing, one defender per run). Then the flags, a
+table of the best route at each `meter` level, and per situation its start (the tick of the first
+`hit`, the ticks walked back, the defender's counter-hit move), its search (steps, nodes, whether
+it stopped on its budget or reached the depth cap), the damage each extra 25 `meter` buys and its
+routes:
+
+| Column               | Meaning                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Route                | The starter, then each move started, by its start inputs, in a cancel window or on a free tick.                          |
+| Damage, Share        | The combo's damage (after scaling) and its share of the defender's health.                                               |
+| Meter spent / gained | From the start of the run: a costed starter's cost counts.                                                               |
+| Ticks                | From the first `hit` to the combo's end.                                                                                 |
+| Ending               | Knocked down or not, who can act first and by how many ticks, the distance between the fighters, the defender cornered.  |
+| Kind                 | `replay`: from the round's start (no `meter`, the default named state); `crafted`: from a start with `meter` or a state. |
+
+Under each table, one line per route is its script: the attacker's setup and both players'
+run-length encoded frames from tick 0 (`playRoute` of `@mortal-doctrine/analysis` plays it again;
+`routeReplay` turns a `replay` route into a `Replay` for the Replay Lab). Situations that could
+not be built are listed at the end with why: a finding about the start rule or the move, not a
+gap to work around.
+
+**Reading the flags.** As with the other balance tools, a flag is a finding for a person, and a
+search stopped on its budget reports the best it found, not the best there is. Never change a
+fighter's data or a threshold to quiet a flag: a finding becomes a new ticket.
+
+- **health-bar**: a route spending no `meter` takes over half the defender's health, or any route
+  over 70%. The universal-mechanics decision against a combo escape is reopened on such routes;
+  check first that the start is one a match reaches.
+- **possible-loop**: a route came back to a state equal to an earlier one of it but for health
+  and the combo counter, or was still going at the depth cap. Watch the route (its script).
+- **meter-never-worth-it**: starting with `meter`, nothing spending it adds more than 10% of
+  health. Expected of a starter with no costed follow-up; a finding when the design gives one.
+- **one-starter**: one starter's best route is more than double every other starter's in the same
+  situation. Only with two starters or more.
+
+The search model, the start rules and the flags' constants are in the
+[README](../packages/analysis/README.md#the-combo-explorer). A new roster fighter needs its
+`COMBO_STARTS` (its named-state starts, the default first) in its `./testing` and a line in
+`apps/studio/src/balance/roster.ts`, besides its `MATCHUP` entry.
+
 ## Diagnostics and performance
 
 - The Simulation Lab shows target and measured tick rate, render FPS, simulation update time per

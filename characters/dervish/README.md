@@ -45,6 +45,7 @@ game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 | `START`, `AIR_PRESS`, `airStart(id, press)`    | The inputs that start each move from neutral, facing right; per air move, the tick after the jump its button is pressed on to hit a standing defender; and the jump with that press.                                                                  |
 | `startSetup(id)`, `needs(id)`, `TRANCE_FRAMES` | The crafted start state of a move (the trance with its whole timer and the whirl it needs, 100 `meter`; a guard cancel out of blockstun with 50), as a `FighterSetup` of `@mortal-doctrine/analysis`; what its `requires` needs; the trance's length. |
 | `MATCHUP`                                      | The Dervish in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START` with the air moves timed and the guard cancels' buttons, and `startSetup`.                                                                                      |
+| `COMBO_STARTS`                                 | The Dervish's named-state starts in the combo explorer (`combos` of `@mortal-doctrine/analysis`): `none` (the default), `whirl 3`, and `trance` with its whole timer.                                                                                 |
 
 Each plan factory (`createCaravan`, `createWhirlwind`, and what `planPolicy` returns) and `view` take an optional
 `Perception` of `@mortal-doctrine/analysis` (human error, M5.03): the plan then sees its opponent
