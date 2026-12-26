@@ -2,8 +2,14 @@
 // game plans (docs/characters/bishop.md, "Playstyles"), which the playstyle tests play (their
 // report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
 // snapshot, for tests only: not an AI opponent. And how each move starts: its start inputs and
-// its crafted start state, which his tests and the matchup matrix share.
-import type { FighterSetup, MatchupFighter, Perception } from '@mortal-doctrine/analysis';
+// its crafted start state, which his tests and the matchup matrix share; and his named-state
+// starts in the combo explorer.
+import type {
+  FighterSetup,
+  MatchupFighter,
+  NamedStart,
+  Perception,
+} from '@mortal-doctrine/analysis';
 import type { Move } from '@mortal-doctrine/combat';
 import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
@@ -178,6 +184,15 @@ export const MATCHUP: MatchupFighter = {
   },
   setup: startSetup,
 };
+
+/**
+ * The Bishop's named-state starts in the combo explorer (`combos` of `@mortal-doctrine/analysis`):
+ * New Testament (the default), then Old, whose moves need it.
+ */
+export const COMBO_STARTS: readonly NamedStart[] = [
+  { label: 'new', setup: {} },
+  { label: 'old', setup: { state: { testament: 1 } } },
+];
 
 /**
  * What a plan decides on a tick with nothing queued: the frames to play next, written facing

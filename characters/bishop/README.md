@@ -45,6 +45,7 @@ game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 | `START`, `AIR_PRESS`                  | The inputs that start each move from neutral, facing right; and, per air move, the tick after the jump its button is pressed on to hit a standing defender.                                    |
 | `startSetup(id)`, `modeOf(id)`        | The crafted start state of a move (the Testament it needs, 100 `meter`; a guard cancel out of blockstun with 50), as a `FighterSetup` of `@mortal-doctrine/analysis`; and the Testament alone. |
 | `MATCHUP`                             | The Bishop in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START` with the air moves timed and the guard cancels' buttons, and `startSetup`.                                |
+| `COMBO_STARTS`                        | The Bishop's named-state starts in the combo explorer (`combos` of `@mortal-doctrine/analysis`): `new` (the default), then `old`.                                                              |
 
 Each plan factory (`createPulpit`, `createMission`, and what `planPolicy` returns) and `view` take an optional
 `Perception` of `@mortal-doctrine/analysis` (human error, M5.03): the plan then sees its opponent
