@@ -214,7 +214,7 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips (built)              | P1       | 11, 06         | content                  |
 | M4.13 | #589 | Muslim fighter: move animation, effects, sounds (built)                 | P1       | 12, 05, 04     | content                  |
 | M4.14 | #590 | Church arena: the Christian fighter's home (built)                      | P1       | —              | content                  |
-| M4.15 | #591 | The game plays the two fighters in the church                           | P1       | 07, 10, 13, 14 | application              |
+| M4.15 | #591 | The game plays the two fighters in the church (built)                   | P1       | 07, 10, 13, 14 | application              |
 | M4.16 | #592 | M4 integration and acceptance                                           | P1       | 01–15          | application              |
 
 Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
@@ -272,7 +272,7 @@ cue on the frames they happen.
 M4.07 as built (#583; [development.md](development.md#diagnostics-and-performance)): `apps/game`
 is title → character select → match → result → rematch or back to select for two players on one
 machine. The roster and arena list (`apps/game/src/roster.ts`) are content data only: the
-mannequin and the Training Hall until M4.15. Each player picks and confirms on their own device;
+mannequin and the Training Hall until M4.15 (now the Bishop, the Dervish and the church). Each player picks and confirms on their own device;
 the match is `DEFAULT_MATCH_RULES` with the match presentation of M4.04, no health refill and
 `airBlock` as the character's data says; the result names `match.result.winner`. Menus take
 keyboard and gamepad through `createInputCapture`, polled outside React, and focus starts on each
@@ -389,6 +389,22 @@ The Arena Lab and the Combat Sandbox have an Arena choice (Placeholder, the defa
 game and the Studio serve `/content/arena-church/`, and the game plays in it from M4.15. The
 "foreground" pillar edges and candle stands are gameplay-plane props outside the walls; a layer
 drawn over the fighters is ticket #612.
+
+M4.15 as built (#591; [development.md](development.md#diagnostics-and-performance)): the game's
+roster is the Bishop and the Dervish (`apps/game/src/roster.ts`) and its one arena is the church,
+whose entry records the Bishop as its home fighter (data only: nothing selects an arena by it);
+the mannequin and the Training Hall left the game and stay in the Studio. Character select shows
+each fighter by name beside a portrait of its neutral standing pose, drawn by the production rig
+evaluation and skeleton renderer from the fighter's served textures (`apps/game/src/portrait.ts`,
+one renderer per roster fighter, lazily loaded so PixiJS stays out of the first paint, released
+when the screen is left). A mirror match fetches each texture once and draws player 2 in the
+alternate colours (#670). The `?debug` readouts gained frame CPU time. Tests: the flow on
+keyboard (the Bishop against the Dervish, rematch) and gamepads in `e2e/game-flow.spec.ts`, the
+three pairings, the portraits, the served assets and the church at both camera extremes in
+`e2e/game.spec.ts`, and `apps/game/tests/portrait.test.ts` (a disposed portrait releases its
+renderer and textures). The frame budget is in
+[Diagnostics and performance](development.md#m415-game-bishop-v-dervish-in-the-church-2026-12-25-game).
+The title's Controls table still names the mannequin's moves (#675).
 
 ## M5 backlog
 

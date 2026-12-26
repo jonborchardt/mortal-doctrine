@@ -20,7 +20,7 @@ inside the design's ranges; final balance comes from playtesting.
 **Used by:** the Studio: the Character Lab and the Animation Lab list him, and the Combat
 Sandbox mounts him as either player (see [Combat Sandbox](#combat-sandbox));
 `apps/studio/tests/bishop-vs-mannequin.test.ts` and `sandbox-fighters.test.ts` (headless). The
-game app still mounts the mannequin: its character choice is M4.07.
+game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 
 ## API
 

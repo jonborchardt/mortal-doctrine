@@ -102,6 +102,16 @@ export function SelectScreen({
       <p className="text-center text-sm text-neutral-300">
         Each player picks with their own directions and confirms with an attack button.
       </p>
+      <ul aria-label="Fighters" className="flex flex-wrap justify-center gap-6">
+        {ROSTER.map((fighter) => (
+          <li key={fighter.id}>
+            <figure className="flex flex-col items-center gap-2">
+              <Portrait fighter={fighter} />
+              <figcaption className="font-semibold">{fighter.name}</figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
       <div className="flex flex-wrap justify-center gap-6">
         {([0, 1] as const).map((player) => (
           <section
@@ -143,6 +153,42 @@ export function SelectScreen({
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * A fighter's portrait (`portrait.ts`), loaded lazily so PixiJS stays out of the select screen's
+ * first paint; the names and buttons beside it work before it arrives and if it fails. Leaving
+ * the screen releases its renderer and textures.
+ */
+function Portrait({ fighter }: { fighter: Fighter }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    let disposed = false;
+    let teardown = () => {};
+    import('./portrait')
+      .then(({ mountPortrait }) => {
+        if (disposed) return;
+        const portrait = mountPortrait(host, fighter);
+        teardown = () => portrait.dispose();
+        return portrait.ready;
+      })
+      .catch((cause: unknown) => console.error(cause));
+    return () => {
+      disposed = true;
+      teardown();
+    };
+  }, [fighter]);
+  return (
+    <div
+      ref={ref}
+      data-testid={`portrait-${fighter.id}`}
+      role="img"
+      aria-label={`Portrait of ${fighter.name}`}
+      className="aspect-[160/220] w-32 rounded bg-neutral-900"
+    />
   );
 }
 
@@ -218,6 +264,9 @@ export function MatchScreen({
             </span>
             <span>
               FPS <span data-testid="render-fps" data-readout="fps" />
+            </span>
+            <span>
+              Frame CPU (ms) <span data-testid="frame-ms" data-readout="frame-ms" />
             </span>
             <span>
               P1 x <span data-testid="p1-x" data-readout="p1-x" />
