@@ -1,7 +1,8 @@
 // The Dervish's own effects and cues in a headless Dervish-against-Dervish run, through the
 // match's own composition (`matchEffects`, `toneAudio` on a fake audio context,
-// `createPresenter`): the start of `enter-trance`, of a building spin and of a follow-up, an
-// `updraft` hit and a strike's hit each spawn his effect and play his cue once, and a blocked
+// `createPresenter`): the start and the hits of `reel` (a special, ticket 0671), the start of
+// `enter-trance`, of a building spin and of a follow-up, an `updraft` hit and a strike's hit each
+// spawn his effect and play his cue once, and a blocked
 // `updraft` shows no mark; presenting a frame again adds none; the recording played back gives
 // the same.
 import { createAudioPlayer } from '@mortal-doctrine/audio';
@@ -31,6 +32,7 @@ const INITIAL = createInitialState(OPTIONS);
 
 /** Player 0's moves, in order, and what player 1 holds meanwhile (he faces left: back is right). */
 const STEPS: readonly { move: string; defender?: InputFrame }[] = [
+  { move: 'reel' },
   { move: 'spin' },
   { move: 'under-turn' },
   { move: 'spin' },
@@ -43,8 +45,8 @@ const STEPS: readonly { move: string; defender?: InputFrame }[] = [
 
 /**
  * Player 0 walks in and plays `STEPS`, each when both are free again, walking back in between:
- * a `spin` (1 whirl), `under-turn` (spends it), a `spin`, a `low-spin` and an `updraft` that
- * hits (3 whirl), `enter-trance`, an `updraft` into player 1's crouching guard, and `palm`.
+ * a `reel` whose two hits land (1 whirl), a `spin` (2), `under-turn` (spends one), a `spin`, a
+ * `low-spin` (3) and an `updraft` that hits (still 3), `enter-trance`, an `updraft` into player 1's crouching guard, and `palm`.
  * Player 1 stands still but for that guard. Returns the inputs, tick by tick.
  */
 function script(): FrameInputs[] {
@@ -145,6 +147,16 @@ function ownEvents() {
   const start = (move: string) => (e: SimEvent) => e.type === 'move-start' && e.move === move;
   const hit = (move: string) => (e: SimEvent) => e.type === 'hit' && e.move === move;
   return [
+    {
+      events: find('reel start', 1, start('reel')),
+      effect: 'dervish/reel-rush',
+      cue: 'dervish/reel-rush',
+    },
+    {
+      events: find('reel hits', 2, hit('reel')),
+      effect: 'dervish/reel-burst',
+      cue: 'dervish/reel',
+    },
     {
       events: find('enter-trance start', 1, start('enter-trance')),
       effect: 'dervish/trance',

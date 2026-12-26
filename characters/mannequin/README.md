@@ -77,6 +77,13 @@ and three trailing wisps, `art/fireball.svg`), mirrored when thrown to the left.
 defaults. The art, the effects and the cue are neutral: no symbol, object or text of any
 religion ([content rules](../../docs/content-conventions.md#content-rules)).
 
+Checked against [Specials and normals](../../docs/content-conventions.md#specials-and-normals)
+(ticket 0671) for its normals: none maps a start, an effect or a cue of its own, so each starts
+with the match's command flash and tone only and nothing was changed (`tests/mannequin.test.ts`).
+Its own specials (the motion moves: `special`, `super`, `fireball`) do not yet have what the rule
+asks of a special (a start effect and cue of their own, a held, bigger key pose); they were out
+of the ticket's scope and are a follow-up.
+
 `src/clips.ts` is data only: `loadCharacter` checks each clip and reports an invalid one at its
 definition path (`character.presentation.clips.moves.light: Invalid clip "light": ...`).
 
@@ -106,7 +113,7 @@ PNGs are committed; no build step runs the script.
   clip; the four match clips exist and load, and `clipCoverage` reports none missing; the manifest
   covers the rig and the fireball's projectile texture and names files that exist; its own
   effects and cue are declared under `mannequin/` and mapped to the fireball's spawn and hit
-  only; each of the 18 moves starts in a
+  only, and no normal maps a start of its own (Specials and normals); each of the 18 moves starts in a
   scripted run (the fury-jab from the fury stance), and the fury-jab's cancel into the heavy is
   taken only while `marked` is set.
 - `tests/limbs.test.ts`: a slot on every arm and leg bone, behind the body, and in every move
