@@ -2,7 +2,8 @@
 // his moves, start inputs and start states, his air presses and his Reference texts. The README's
 // frame-data table is what it measures.
 import type { FrameDataOptions } from '@mortal-doctrine/simulation/testing';
-import { modeOf, MOVES, POINT_BLANK, session, START } from './harness';
+import { AIR_PRESS, modeOf, START } from '../src/testing';
+import { MOVES, POINT_BLANK, session } from './harness';
 
 export const FRAME_DATA: FrameDataOptions = {
   moves: MOVES,
@@ -14,11 +15,7 @@ export const FRAME_DATA: FrameDataOptions = {
       testament: [modeOf(id) ?? 'new', 'new'],
       meter: [meter, 0],
     }),
-  airPress: {
-    'air-knee': 26,
-    'air-kick': 23,
-    'air-stomp': 20,
-  },
+  airPress: AIR_PRESS,
   blockedMove: 'open-hand',
   projectileText: 'the purse, at point blank',
   crouchPassText: 'point blank; it passes over a crouching defender',

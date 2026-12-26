@@ -1,12 +1,14 @@
 // Public test fixtures (`@mortal-doctrine/character-dervish/testing`): the Dervish's two scripted
 // game plans (docs/characters/dervish.md, "Playstyles"), which the playstyle tests play (their
 // report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
-// snapshot, for tests only: not an AI opponent.
-import type { Perception } from '@mortal-doctrine/analysis';
+// snapshot, for tests only: not an AI opponent. And how each move starts: its start inputs and
+// its crafted start state, which his tests and the matchup matrix share.
+import type { FighterSetup, MatchupFighter, Perception } from '@mortal-doctrine/analysis';
 import type { Move } from '@mortal-doctrine/combat';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterState, SimulationState } from '@mortal-doctrine/simulation';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
+import { COMBAT } from './moves';
 
 const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
@@ -113,6 +115,98 @@ export const SPECIAL_INPUTS = {
   updraft: [...FDF, RIGHT | A3],
   'grand-finale': [...HCF, RIGHT | A3],
 } as const satisfies Record<string, readonly InputFrame[]>;
+
+const crouching = (button: InputFrame) => [DOWN, DOWN | button];
+
+/** The inputs that start each move from neutral, facing right, the button on the last frame. */
+export const START: Readonly<Record<string, readonly InputFrame[]>> = {
+  palm: [A1],
+  'toe-tap': crouching(A1),
+  'streamer-snap': [A2],
+  'streamer-skim': crouching(A2),
+  'streamer-lash': [A3],
+  'heel-sweep': crouching(A3),
+  spin: [A4],
+  'trance-spin': [A4],
+  'low-spin': crouching(A4),
+  // A neutral jump, the button on the next tick.
+  'air-knee': [UP, A1],
+  'air-heel': [UP, A2],
+  'air-lash': [UP, A3],
+  'air-spin': [UP, A4],
+  throw: [A5],
+  'back-throw': [LEFT | A5],
+  ...SPECIAL_INPUTS,
+};
+
+/**
+ * Ticks after the jump input on which each air move's button is pressed to hit a standing
+ * defender at point blank.
+ */
+export const AIR_PRESS: Readonly<Record<string, number>> = {
+  'air-knee': 26,
+  'air-heel': 23,
+  'air-lash': 18,
+  'air-spin': 22,
+};
+
+/** A neutral jump, then air move `id`'s button `press` ticks after the jump input. */
+export const airStart = (id: string, press: number): InputFrame[] => [
+  UP,
+  ...Array<InputFrame>(press - 1).fill(0),
+  START[id]?.[1] ?? 0,
+];
+
+/** The trance's length in unfrozen ticks. */
+export const TRANCE_FRAMES = 420;
+
+/** The start state a move's own conditions need: the trance, and the least whirl. */
+export function needs(id: string): { trance: boolean | undefined; whirl: number } {
+  let trance: boolean | undefined;
+  let whirl = 0;
+  for (const condition of COMBAT.moves.find((move) => move.id === id)?.requires ?? []) {
+    if (condition.kind === 'mode') trance = condition.value === 'on';
+    if (condition.kind === 'counter') whirl = condition.value;
+  }
+  return { trance, whirl };
+}
+
+/**
+ * The crafted start state of a move: the trance (with its whole timer) and the whirl its
+ * conditions need and 100 `meter`; a guard cancel starts out of 12 frames of blockstun, in its
+ * stance, holding its 50.
+ */
+export function startSetup(id: string): FighterSetup {
+  const { trance, whirl } = needs(id);
+  const state = { whirl, trance: trance ? 1 : 0 };
+  const timers = trance ? { stateTimers: { trance: TRANCE_FRAMES } } : {};
+  const move = COMBAT.moves.find((entry) => entry.id === id);
+  if (!move?.fromStun) return { state, ...timers, resources: { meter: 100 } };
+  return {
+    state,
+    ...timers,
+    resources: { meter: 50 },
+    action: { kind: 'stun', stun: 'blockstun', frames: 12, velocity: null },
+    crouching: move.stance === 'crouching',
+  };
+}
+
+/**
+ * The Dervish in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START`, the air
+ * moves pressed to hit a standing defender, and the guard cancels' buttons.
+ */
+export const MATCHUP: MatchupFighter = {
+  character: 'dervish',
+  start: {
+    ...START,
+    ...Object.fromEntries(
+      Object.entries(AIR_PRESS).map(([id, press]) => [id, airStart(id, press)]),
+    ),
+    'guard-cancel': [A3 | A4],
+    'guard-cancel-low': [DOWN | A3 | A4],
+  },
+  setup: startSetup,
+};
 
 /**
  * What a plan decides on a tick with nothing queued: the frames to play next, written facing

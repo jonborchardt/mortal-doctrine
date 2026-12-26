@@ -3,7 +3,7 @@
 // content package may not depend on another one.
 import type { Move } from '@mortal-doctrine/combat';
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
-import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
+import { InputBit } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
   deserializeState,
@@ -14,7 +14,9 @@ import {
 } from '@mortal-doctrine/simulation';
 import { route as playRoute, type Policy } from '@mortal-doctrine/simulation/testing';
 import { BISHOP } from '../src/index';
-import { guard, SPECIAL_INPUTS, view } from '../src/testing';
+import { guard, START, view, type Mode } from '../src/testing';
+
+export { modeOf, START, type Mode } from '../src/testing';
 
 export {
   from,
@@ -44,7 +46,6 @@ export function moveById(id: string): Move {
   return move;
 }
 
-export type Mode = 'new' | 'old';
 type Action = SimulationState['combat'][number]['action'];
 
 export interface Setup {
@@ -83,41 +84,6 @@ export function session(setup: Setup = {}): SimulationState {
       combat: [action ? { ...p0, action } : p0, fighter(1)],
     }),
   );
-}
-
-const crouching = (button: InputFrame) => [DOWN, DOWN | button];
-
-/** The inputs that start each move from neutral, facing right, the button on the last frame. */
-export const START: Readonly<Record<string, readonly InputFrame[]>> = {
-  'open-hand': [A1],
-  'knuckle-rap': crouching(A1),
-  usher: [A2],
-  'shin-kick': crouching(A2),
-  'glad-hand': [A3],
-  'leg-sweep': crouching(A3),
-  'finger-wag': [RIGHT | A3],
-  'turn-old': [A4],
-  'pole-jab': [A1],
-  'pole-skim': crouching(A1),
-  'banner-swing': [A2],
-  'pole-prod': crouching(A2),
-  hoist: [A3],
-  'box-drag': crouching(A3),
-  'box-drop': [RIGHT | A3],
-  'turn-new': [A4],
-  // A neutral jump, the button on the next tick.
-  'air-knee': [UP, A1],
-  'air-kick': [UP, A2],
-  'air-stomp': [UP, A3],
-  throw: [A5],
-  'back-throw': [LEFT | A5],
-  ...SPECIAL_INPUTS,
-};
-
-/** The Testament a move needs (`requires`), if any. */
-export function modeOf(id: string): Mode | undefined {
-  const condition = moveById(id).requires?.[0];
-  return condition?.kind === 'mode' ? (condition.value as Mode) : undefined;
 }
 
 export const meterOf = (state: SimulationState, player: 0 | 1): number =>
