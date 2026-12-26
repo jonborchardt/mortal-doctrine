@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { contrast, expectColours, sampleColours, type Rgb } from './canvas';
 import {
@@ -6,6 +7,15 @@ import {
   expectFitsAcross,
   restingPushboxes,
 } from './playground';
+import { expectPortraitsDrawn } from './portraits';
+
+/** The axe violations (WCAG 2.0 to 2.2, A and AA) on the whole page, one line per node. */
+async function violations(page: Page): Promise<string[]> {
+  const { violations: found } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
+    .analyze();
+  return found.flatMap(({ id, nodes }) => nodes.map(({ target }) => `${id}: ${target.join(' ')}`));
+}
 
 // What the page requested and what went wrong, collected from before the navigation.
 const requested = new WeakMap<Page, string[]>();
@@ -56,6 +66,7 @@ test('loads the game with a rendered canvas and advancing counters', async ({ pa
   const firstFrame = Number(await frame.textContent());
   await expect.poll(async () => Number(await frame.textContent())).toBeGreaterThan(firstFrame);
   await expect(page.getByTestId('render-fps')).toHaveText(/\d+/);
+  await expect(page.getByTestId('frame-ms')).toHaveText(/^\d+\.\d\d$/);
 });
 
 test('keyboard input moves player one', async ({ page }) => {
@@ -77,19 +88,24 @@ test('keyboard input moves player one', async ({ page }) => {
 // The match at rest: the fighters' pushbox edges (210 and 750 world units) plus the
 // 80-unit margin a side, so the camera shows 700 world units across the 960 px canvas (960 / 700
 // = 1.3714 px per world unit), centred on x = 480 between the fighters at 240 and 720, ground
-// line at y = 460. A mannequin's body attachment is centred 130 world units above its feet:
-// x = 480 -/+ 240 x 1.3714 = 150.9 and 809.1, y = 460 - 130 x 1.3714 = 281.7.
-const GROUND: Rgb = [120, 84, 56];
-const BODY_PLAIN: Rgb = [0x4f, 0x8f, 0xd9];
-// Player 2 of a mirror match wears the mannequin's alternate colours (ticket 0670): the body's
-// blue multiplied by its tint `0xc070ff` (`characters/mannequin/src/presentation.ts`).
-const BODY_ALTERNATE: Rgb = [0x3b, 0x3f, 0xd9];
+// line at y = 460. The default picks are the Bishop twice. His mitre's cream base fill
+// (`characters/bishop/art/mitre.svg`, the reference part of `tests/alternate.test.ts`) is solid
+// at (148, 224) after the round's intro, measured on a screenshot of this rest view; player 2,
+// mirrored about the canvas centre, at (812, 224). Below the ground line is the church's stone
+// floor, and between the fighters a pew of its nave, each measured there too.
+const FLOOR: Rgb = [0x3a, 0x35, 0x40];
+const PEW: Rgb = [0x45, 0x3c, 0x36];
+const MITRE_PLAIN: Rgb = [0xfb, 0xf5, 0xe0];
+// Player 2 of a mirror match wears the Bishop's alternate colours (ticket 0670): the mitre's
+// cream multiplied by its tint (`characters/bishop/src/presentation.ts`).
+const MITRE_ALTERNATE: Rgb = [0xad, 0xb5, 0xc5];
+// The renderer's clear colour: what a gap in the arena would show.
 const BACKGROUND: Rgb = [0x15, 0x13, 0x1c];
 const AT_REST = [
-  { point: { x: 480, y: 520 }, colour: GROUND },
-  { point: { x: 151, y: 282 }, colour: BODY_PLAIN },
-  { point: { x: 809, y: 282 }, colour: BODY_ALTERNATE },
-  { point: { x: 480, y: 282 }, colour: BACKGROUND },
+  { point: { x: 480, y: 520 }, colour: FLOOR },
+  { point: { x: 148, y: 224 }, colour: MITRE_PLAIN },
+  { point: { x: 812, y: 224 }, colour: MITRE_ALTERNATE },
+  { point: { x: 480, y: 380 }, colour: PEW },
 ];
 
 /**
@@ -99,15 +115,15 @@ const AT_REST = [
 async function expectMatchAtRest(page: Page) {
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
   await expectColours(page, AT_REST);
-  // The two bodies differ in lightness, not in hue alone (ticket 0670).
+  // The two mitres differ in lightness, not in hue alone (ticket 0670).
   const [one = BACKGROUND, two = BACKGROUND] = await sampleColours(page, [
-    { x: 151, y: 282 },
-    { x: 809, y: 282 },
+    { x: 148, y: 224 },
+    { x: 812, y: 224 },
   ]);
   expect(contrast(one, two)).toBeGreaterThanOrEqual(1.5);
 }
 
-test('draws the arena and both mannequins with live textures, also after a reload', async ({
+test('draws the church and both fighters with live textures, also after a reload', async ({
   page,
 }, testInfo) => {
   // The dev server renders in StrictMode: this stage is the second mount, built after the first
@@ -139,7 +155,7 @@ test('a jump spawns effects and triggers audio cues', async ({ page }) => {
   await page.keyboard.up('ArrowUp');
 });
 
-test('loads the Training Hall and its fixtures from its own origin without errors', async ({
+test('loads the church and its fighters from its own origin without errors', async ({
   page,
   baseURL,
 }) => {
@@ -148,49 +164,53 @@ test('loads the Training Hall and its fixtures from its own origin without error
   await expectMatchAtRest(page);
   const urls = requested.get(page) ?? [];
   const href = (path: string) => new URL(path, baseURL).href;
-  expect(urls).toContain(href('/content/arena-training-hall/manifest.json'));
-  expect(urls.some((url) => url.startsWith(href('/content/arena-training-hall/textures/')))).toBe(
-    true,
-  );
+  expect(urls).toContain(href('/content/arena-church/manifest.json'));
+  expect(urls.some((url) => url.startsWith(href('/content/arena-church/textures/')))).toBe(true);
   expect(urls.filter((url) => url.startsWith(href('/fixtures/arena/')))).toEqual([]);
-  expect(urls).toContain(href('/content/character-mannequin/manifest.json'));
-  expect(urls.some((url) => url.startsWith(href('/content/character-mannequin/textures/')))).toBe(
+  expect(urls).toContain(href('/content/character-bishop/manifest.json'));
+  expect(urls.some((url) => url.startsWith(href('/content/character-bishop/textures/')))).toBe(
     true,
   );
-  // Both fighters come from the mannequin character package, not the Studio fixtures.
+  // Both fighters come from the Bishop's character package, not the Studio fixtures, and
+  // nothing of the mannequin or the Training Hall is fetched.
   expect(urls.filter((url) => url.startsWith(href('/fixtures/')))).toEqual([]);
+  expect(urls.filter((url) => /character-mannequin|arena-training-hall/.test(url))).toEqual([]);
   for (const url of urls.filter((url) => /^https?:/.test(url))) {
     expect(new URL(url).origin, url).toBe(new URL(baseURL ?? '').origin);
   }
   expect(problems.get(page)).toEqual([]);
 });
 
-// ADR 0008: the game serves the church too, before it plays in it (M4.15).
-test('serves the church manifest and every texture it names', async ({ request }) => {
-  const response = await request.get('/content/arena-church/manifest.json');
-  expect(response.status()).toBe(200);
-  expect(response.headers()['content-type']).toBe('application/json');
-  const { textures } = (await response.json()) as { textures: Record<string, string> };
-  const paths = Object.values(textures);
-  expect(paths.length).toBeGreaterThan(0);
-  for (const path of paths) {
-    const texture = await request.get(new URL(path, response.url()).href);
-    expect(texture.status(), path).toBe(200);
-    expect(texture.headers()['content-type'], path).toBe('image/png');
-  }
-});
+// ADR 0008: the game serves the church and both fighters' assets, each manifest and every
+// texture it names (the production build copies the same directories into `dist/content/`).
+for (const name of ['arena-church', 'character-bishop', 'character-dervish']) {
+  test(`serves the ${name} manifest and every texture it names`, async ({ request }) => {
+    const response = await request.get(`/content/${name}/manifest.json`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('application/json');
+    const { textures } = (await response.json()) as { textures: Record<string, string> };
+    const paths = Object.values(textures);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) {
+      const texture = await request.get(new URL(path, response.url()).href);
+      expect(texture.status(), path).toBe(200);
+      expect(texture.headers()['content-type'], path).toBe('image/png');
+    }
+  });
+}
 
-// The Training Hall is 960 world units wide and the standing pushbox 60, so a fighter at a wall
-// stands 30 units from it. With both fighters at a wall the camera frames them at its closest
-// zoom, clamped to the arena's visual bounds: the canvas's left edge is `visualBounds.left` at
-// the left wall and its right edge `visualBounds.right` at the right wall. The ground image must
-// cover the view there, at both canvas edges below the ground line (y = 460).
-const EDGES = [
-  { x: 2, y: 520 },
-  { x: 958, y: 520 },
-].map((point) => ({ point, colour: GROUND }));
+// The church is 960 world units wide and the standing pushbox 60, so a fighter at a wall stands
+// 30 units from it. With both fighters at a wall the camera frames them at its closest zoom,
+// clamped to the arena's visual bounds: the canvas's left edge is `visualBounds.left` at the
+// left wall and its right edge `visualBounds.right` at the right wall. The church's images must
+// cover the view there, at both canvas edges: the floor below the ground line (y = 460) and the
+// wall above it. Its stone is textured, so each point is checked against the clear colour a gap
+// would show, as the Arena Lab's church test does.
+const EDGES = [2, 958].flatMap((x) =>
+  [120, 300, 440, 500, 520].map((y) => ({ point: { x, y }, colour: BACKGROUND, not: true })),
+);
 
-test('the ground covers the view at both camera extremes', async ({ page }, testInfo) => {
+test('the church covers the view at both camera extremes', async ({ page }, testInfo) => {
   await toMatch(page);
   await expect(page.getByTestId('sim-frame')).toHaveText(/\d+/, { timeout: 30_000 });
   const p1 = page.getByTestId('p1-x');
@@ -202,7 +222,7 @@ test('the ground covers the view at both camera extremes', async ({ page }, test
   await expect.poll(async () => Number(await p2.textContent())).toBeLessThan(200);
   await expectColours(page, EDGES);
   await page.screenshot({
-    path: testInfo.outputPath('game-training-hall-left.png'),
+    path: testInfo.outputPath('game-church-left.png'),
     fullPage: true,
   });
   await page.keyboard.up('ArrowLeft');
@@ -214,7 +234,7 @@ test('the ground covers the view at both camera extremes', async ({ page }, test
   await expect.poll(async () => Number(await p1.textContent())).toBeGreaterThan(760);
   await expectColours(page, EDGES);
   await page.screenshot({
-    path: testInfo.outputPath('game-training-hall-right.png'),
+    path: testInfo.outputPath('game-church-right.png'),
     fullPage: true,
   });
   await page.keyboard.up('ArrowRight');
@@ -335,3 +355,114 @@ test('a real match: health does not refill after a combo ends', async ({ page })
   await expect.poll(number('sim-frame'), { timeout: 15_000 }).toBeGreaterThan(frame + 120);
   expect(await number('p2-health')()).toBe(health);
 });
+
+// Character select (M4.15): a portrait per fighter beside its name, drawn from its rig and its
+// served textures. Each texture is requested once while the screen is shown: StrictMode's double
+// mount in development must not load a portrait twice.
+test('character select shows each fighter with a drawn portrait, each texture fetched once', async ({
+  page,
+  baseURL,
+}) => {
+  await expect(page.getByRole('button', { name: 'Start' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Character select' })).toBeVisible();
+  const fighters = page.getByRole('list', { name: 'Fighters' });
+  for (const [id, name] of [
+    ['bishop', 'The Bishop'],
+    ['dervish', 'The Dervish'],
+  ] as const) {
+    const figure = fighters.getByRole('figure', { name });
+    await expect(figure.locator('figcaption')).toHaveText(name);
+    await expect(figure.getByRole('img', { name: `Portrait of ${name}` })).toBeVisible();
+    await expect(page.getByTestId(`portrait-${id}`)).toBeVisible();
+  }
+  await expectPortraitsDrawn(page);
+  expect(await violations(page)).toEqual([]);
+
+  const textures = (requested.get(page) ?? []).filter((url) =>
+    url.startsWith(new URL('/content/character-', baseURL).href),
+  );
+  expect(textures.some((url) => url.includes('/textures/'))).toBe(true);
+  expect(repeated(textures.filter((url) => url.includes('/textures/')))).toEqual([]);
+  expect(problems.get(page)).toEqual([]);
+});
+
+/** The entries of `urls` that appear more than once. */
+const repeated = (urls: readonly string[]) =>
+  [...new Set(urls)].filter((url) => urls.indexOf(url) !== urls.lastIndexOf(url));
+
+// The three pairings (M4.15), each from the select screen on the keyboard: player 1 moves to
+// their pick with D, player 2 with Numpad 6, then U and 1 confirm. Textures are counted over the
+// match-load window only, from the confirm until the match canvas draws: the portraits' own
+// requests come before it, and the match fetches each texture of a character once, also when
+// both players picked it.
+const PAIRINGS = [
+  ['bishop', 'dervish'],
+  ['bishop', 'bishop'],
+  ['dervish', 'dervish'],
+] as const;
+const INDEX = { bishop: 0, dervish: 1 } as const;
+
+for (const [one, two] of PAIRINGS) {
+  test(`plays ${one} against ${two} in the church: drawn, running, a hit lands`, async ({
+    page,
+    baseURL,
+  }) => {
+    await expect(page.getByRole('button', { name: 'Start' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Character select' })).toBeVisible();
+    for (let step = 0; step < INDEX[one]; step++) await page.keyboard.press('KeyD');
+    for (let step = 0; step < INDEX[two]; step++) await page.keyboard.press('Numpad6');
+    const name = { bishop: 'The Bishop', dervish: 'The Dervish' };
+    await expect(
+      page.getByRole('button', { name: `Player 1: ${name[one]}`, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByRole('button', { name: `Player 2: ${name[two]}`, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expectPortraitsDrawn(page);
+
+    const window: string[] = [];
+    const record = (request: { url(): string }) => window.push(request.url());
+    page.on('request', record);
+    await page.keyboard.press('KeyU');
+    await page.keyboard.press('Digit1');
+    // The frame counter is written only by a fully built stage, after its first draw.
+    const frame = page.getByTestId('sim-frame');
+    await expect(frame).toHaveText(/\d+/, { timeout: 30_000 });
+    await expect(page.getByTestId('arena').locator('canvas')).toBeVisible();
+    page.off('request', record);
+
+    const textures = window.filter((url) =>
+      new RegExp(`^${new URL('/content/', baseURL).href}character-[a-z]+/textures/`).test(url),
+    );
+    expect(repeated(textures)).toEqual([]);
+    if (one === two) {
+      const own = new URL(`/content/character-${one}/textures/`, baseURL).href;
+      expect(textures.filter((url) => !url.startsWith(own))).toEqual([]);
+    }
+    await expect(page.getByTestId('arena')).toHaveAttribute(
+      'aria-label',
+      `Player 1's ${name[one]} against player 2's ${name[two]}`,
+    );
+
+    // Running: the frame counter advances.
+    const first = Number(await frame.textContent());
+    await expect.poll(async () => Number(await frame.textContent())).toBeGreaterThan(first);
+
+    // A hit lands: after the round's intro player one walks in and lands a light (U).
+    const number = (id: string) => async () => Number(await page.getByTestId(id).textContent());
+    await page.keyboard.down('KeyD');
+    await expect
+      .poll(async () => (await number('p2-x')()) - (await number('p1-x')()), { timeout: 15_000 })
+      .toBeLessThan(70);
+    await page.keyboard.up('KeyD');
+    await page.keyboard.press('KeyU');
+    await expect.poll(number('hits')).toBeGreaterThan(0);
+    await expect.poll(number('p2-health')).toBeLessThan(1000);
+
+    const urls = requested.get(page) ?? [];
+    expect(urls.filter((url) => /character-mannequin|arena-training-hall/.test(url))).toEqual([]);
+    expect(problems.get(page)).toEqual([]);
+  });
+}

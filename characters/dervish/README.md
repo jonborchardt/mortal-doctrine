@@ -20,7 +20,7 @@ numbers are a first pass inside the design's ranges; final balance comes from pl
 **Used by:** the Studio: the Character Lab and the Animation Lab list him, and the Combat
 Sandbox mounts him as either player (see [Combat Sandbox](#combat-sandbox));
 `apps/studio/tests/dervish-vs-mannequin.test.ts` and `sandbox-fighters.test.ts` (headless). The
-game app's roster does not list him yet (M4.15).
+game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 
 ## API
 
@@ -548,7 +548,7 @@ refills when a combo ends): it is the Sandbox's rule, not his data's. Air blocki
 mannequin's playground rule only; he keeps his own data's `airBlock` (absent, so off), so he
 cannot block in the air there either. His controls are listed under the lab's bindings, and his
 whirl and trance show in the lab's named-state readout.
-The game app's roster is M4.15.
+The game app's roster lists him since M4.15.
 
 ## Tests
 

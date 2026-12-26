@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-// Canvas colour sampling shared by the Studio lab specs. The sampled canvas is the one inside
-// the element with test id `arena`.
+// Canvas colour sampling shared by the Studio lab specs and the game's. The sampled canvas is
+// the one inside the element with test id `arena` unless another is given.
 
 export type Rgb = readonly [number, number, number];
 export type Point = { readonly x: number; readonly y: number };
@@ -46,8 +46,8 @@ async function readCanvas(
   page: Page,
   points: readonly Point[],
   colour?: Rgb,
+  canvas: Locator = arenaCanvas(page),
 ): Promise<{ colours: Rgb[]; count: number }> {
-  const canvas = arenaCanvas(page);
   const logicalWidth = Number(await canvas.getAttribute('width'));
   const png = (await canvas.screenshot()).toString('base64');
   return page.evaluate(
@@ -85,9 +85,9 @@ async function readCanvas(
   );
 }
 
-/** Number of canvas pixels within the colour tolerance of `colour`. */
-export async function countPixels(page: Page, colour: Rgb): Promise<number> {
-  return (await readCanvas(page, [], colour)).count;
+/** Number of pixels of `canvas` (default the arena's) within the colour tolerance of `colour`. */
+export async function countPixels(page: Page, colour: Rgb, canvas?: Locator): Promise<number> {
+  return (await readCanvas(page, [], colour, canvas)).count;
 }
 
 /** The colours at logical canvas points, read once (for a canvas that is not changing). */

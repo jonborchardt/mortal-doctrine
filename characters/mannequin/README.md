@@ -13,7 +13,7 @@ The Mannequin, the placeholder fighter, as the first character package (M3.05): 
 definition in the format of [content-conventions.md](../../docs/content-conventions.md#character-definition)
 and its asset manifest. The package's tests prove the format end to end.
 
-**Used by:** `apps/game` (`src/match.ts`) and the Studio's Combat Sandbox, Integration Lab and
+**Used by:** the Studio's Combat Sandbox, Integration Lab and
 Match Flow Lab (`apps/studio/src/labs/fighters.ts`), which serve `assets/` at
 `/content/character-mannequin/` and load the definition for both players (M3.06), the Studio's
 Character Lab (`/labs/character`), which reviews it (M3.07), and the Studio's Animation Lab
@@ -88,7 +88,7 @@ With `pnpm dev:studio` running, a saved edit of a file in `src/` shows in the Ch
 selection kept; an invalid edit shows its problems there. The workflow, the table of where each
 kind of mannequin data lives and the error forms are in
 [docs/development.md](../../docs/development.md#adding-a-character). An edit also changes what
-the game, the Combat Sandbox and the Integration Lab play.
+the Combat Sandbox and the Integration Lab play.
 
 ## Assets
 
