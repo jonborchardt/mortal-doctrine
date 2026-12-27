@@ -205,7 +205,7 @@ flowchart LR
   over-turn -->|either, 25 meter| reel
   under-turn -->|block, 25 meter| reel
   toe-tap -->|either| streamer-skim
-  toe-tap -->|either| low-spin
+  toe-tap -->|either, string| low-spin
   streamer-skim -->|hit| heel-sweep
   subgraph trance [In a trance]
     trance-spin -->|either| trance-over-turn
@@ -240,6 +240,11 @@ The branches that make these routes and not scripts:
   without it the string is over and both are negative.
 - **`streamer-lash`** branches on whirl: at 3 a hit confirms into `enter-trance` safely;
   otherwise into `reel`.
+- **`toe-tap`** branches on the target: into `streamer-skim` it is a combo (and on hit goes on to
+  `heel-sweep`); into `low-spin` it is a string, not a combo (#698). The window opens on move
+  frame 6 and `low-spin` has 12 frames of startup against `toe-tap`'s 12 of hitstun, so on hit
+  the low arrives as the hitstun ends and can be guarded; on block (blockstun 9) it is a frame
+  trap.
 
 ## Resources
 
