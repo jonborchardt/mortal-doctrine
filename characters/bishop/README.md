@@ -543,7 +543,11 @@ cannot block in the air there either. His controls are listed under the lab's bi
   among them) the lowest drawn point is on the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
 - `tests/headroom.test.ts`: under the production camera the mitre and the pole stay below the
   viewport top standing, through full jumps, in the three air moves and through `turn-old`; and
-  with both in the Old Testament, the pole in his hand, standing and through full jumps.
+  with both in the Old Testament, the pole in his hand, standing and through full jumps. Standing
+  (New and Old) and in the hoist they also stay below the HUD's meter and state rows (screen y
+  80, `hudRowsBottom(3)`), as does the top of every frame of `idle`, `walk`, `crouch`, the
+  grounded Old neutral clips and `hoist` at the closest framing (#677); the tall attack clips
+  and the airborne poses only keep the viewport top.
 - `tests/hurtboxes.test.ts` (#645): the three default hurtboxes; in each stance's neutral clip,
   New and Old, the box's top is at the head's crown or at most 10 units above it, under the
   mitre's tip.

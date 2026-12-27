@@ -707,7 +707,9 @@ The game app's roster lists him since M4.15.
   and `crouch` included) the lowest drawn point is on the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
 - `tests/headroom.test.ts`: under the production camera the hat, the wand and the ribbon stay
   below the viewport top standing, through full jumps, in the four air moves, in `updraft` and
-  in `streamer-lash`.
+  in `streamer-lash`. Standing they also stay below the HUD's meter and state rows (screen y 80,
+  `hudRowsBottom(3)`), as does the top of every frame of `idle`, `walk`, `crouch` and the
+  grounded trance neutral clips at the closest framing (#677).
 - `tests/limbs.test.ts`: on every frame of every clip each part's pivot is on its parent's
   joint: the limbs, the hat, both skirt panels, the wand in the right hand and each ribbon bone.
 - `tests/striking.test.ts`: on each move's first active frame its striking part is inside or
