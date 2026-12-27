@@ -1731,6 +1731,11 @@ test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves
   await pause(page);
   await button(page, 'Reset').click();
   await expect(readout(page, 'frame')).toHaveText('0');
+  // Ticket 0659: his Testament on the fighter. Idle in the New one: the smug face.
+  await expectReadouts(page, { 'p1-action': 'neutral', 'p1-named-state': 'testament new' });
+  await arenaCanvas(page).screenshot({
+    path: testInfo.outputPath('sandbox-bishop-testament-new.png'),
+  });
   await stepHolding(page, ['KeyU'], 1);
   await expectReadouts(page, { 'p1-action': 'move open-hand 0', 'p2-action': 'neutral' });
   await stepHolding(page, [], 14);
@@ -1746,6 +1751,11 @@ test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves
   // hand on move frame 16, drawn with its own texture (ticket 0586), not the tinted disc.
   await stepHolding(page, [], 15);
   await expectReadouts(page, { 'p1-action': 'neutral' });
+  // Idle in the Old Testament, the switch over: the stern face, the pole and the box in hand.
+  await expectReadouts(page, { 'p1-action': 'neutral', 'p1-named-state': 'testament old' });
+  await arenaCanvas(page).screenshot({
+    path: testInfo.outputPath('sandbox-bishop-testament-old.png'),
+  });
   const before = {
     purse: await countPixels(page, BISHOP_PURSE),
     disc: await countPixels(page, P1_DISC),
@@ -1759,6 +1769,22 @@ test('fighters: the Bishop mounts as player 1, is drawn and starts his own moves
   expect(await countPixels(page, BISHOP_PURSE)).toBeGreaterThan(before.purse + 100);
   expect(await countPixels(page, P1_DISC)).toBeLessThanOrEqual(before.disc);
   await arenaCanvas(page).screenshot({ path: testInfo.outputPath('sandbox-bishop-purse.png') });
+
+  // An air normal works in both Testaments and has one clip: in the Old one he keeps the stern
+  // face in it (ticket 0659); the pole and the box are stowed for as long as it lasts.
+  await stepHolding(page, [], 22);
+  await expectReadouts(page, { 'p1-action': 'neutral' });
+  await stepHolding(page, ['KeyW'], 1);
+  await stepHolding(page, ['KeyU'], 1);
+  await expectReadouts(page, { 'p1-action': 'move air-knee 0' });
+  await stepHolding(page, [], 5);
+  await expectReadouts(page, {
+    'p1-action': 'move air-knee 5',
+    'p1-named-state': 'testament old',
+  });
+  await arenaCanvas(page).screenshot({
+    path: testInfo.outputPath('sandbox-bishop-testament-old-air.png'),
+  });
 
   // Back to the mannequin: the default match again.
   await button(page, 'P1 Mannequin').click();
