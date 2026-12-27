@@ -318,9 +318,9 @@ state throws.
   lands a `hit`: a strike, a projectile, or a throw the attacker cannot tech. When a throw
   connects, the attacker presses its own throw input (the last frame of its throw's start
   inputs) on the first tick it is thrown, as the defender does for `techable`; a throw that
-  breaks is no punisher, one that still deals its damage is (the attacker has no throw input).
-  The engine lets a thrown fighter tech out of a move's recovery, so a throw punishes no
-  attacker that has a throw of its own. Each punisher has its first hit's `frame` and `damage`
+  breaks is no punisher, one that still deals its damage is (the attacker has no throw input,
+  or it was grabbed in its move's recovery, which the engine does not let it tech out of:
+  ADR 0010). Each punisher has its first hit's `frame` and `damage`
   and the run's `total`; `fastest` is the earliest hit, `mostDamaging` the largest total.
 - **`guardCancel`**: the defender's move with a `fromStun.blockstun` entry and the stance of its
   guard, holding exactly that entry's cost, pressed on the earliest tick after the move's last

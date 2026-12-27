@@ -213,14 +213,14 @@ describe('free play (no match rules)', () => {
     expect(stunOf(last(ticks), 1)).toBe('neutral');
   });
 
-  it('rejects a version-11 state, naming version 12', () => {
-    expect(SCHEMA_VERSION).toBe(12);
+  it('rejects a version-12 state, naming version 13', () => {
+    expect(SCHEMA_VERSION).toBe(13);
     const old = serializeState(createInitialState(FREE)).replace(
+      '"schemaVersion":13',
       '"schemaVersion":12',
-      '"schemaVersion":11',
     );
     expect(() => deserializeState(old)).toThrow(
-      'Unsupported simulation state schemaVersion 11; supported: 12',
+      'Unsupported simulation state schemaVersion 12; supported: 13',
     );
   });
 });

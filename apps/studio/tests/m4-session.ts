@@ -158,9 +158,10 @@ export function replayed(
 
 /**
  * The three scripted matches of the M4.16 acceptance, each over exactly three rounds. Bishop v
- * Dervish: Whirlwind against Mission, Pulpit in round 2, then Mission (player 1, player 0,
- * player 1 win by KO). Under the fighters' damage scaling (#697) Mission alone lost 2-0; since a
- * hit reel's follow-up is a reset (#696) it takes round 2 on its own too, and Pulpit keeps it.
+ * Dervish: Caravan against Mission, Whirlwind against Pulpit in round 2, then Caravan against
+ * Mission again (player 1 on health at time-up, player 0 by KO, player 1 at time-up). Since a
+ * throw out of a move's recovery cannot be teched (#692) Mission's throws beat Whirlwind, so
+ * Whirlwind against Mission no longer gives player 1 a round.
  * Bishop v Bishop: Mission against a fighter who does nothing, then the other way round, then
  * Mission against Mission: the match is mirror-symmetric in round 3, which ends in a double KO
  * (a draw). Dervish v Dervish: Whirlwind against nothing, then nothing against Caravan, then one
@@ -172,12 +173,12 @@ export const MATCHES = [
     fighters: ['bishop', 'dervish'],
     policies: (): [Policy, Policy] => [
       byRound(createMission(), createPulpit(), createMission()),
-      createWhirlwind(),
+      byRound(createCaravan(), createWhirlwind(), createCaravan()),
     ],
     rounds: [
-      { round: 1, end: 'ko', winner: 1 },
+      { round: 1, end: 'time-up', winner: 1 },
       { round: 2, end: 'ko', winner: 0 },
-      { round: 3, end: 'ko', winner: 1 },
+      { round: 3, end: 'time-up', winner: 1 },
     ],
     winner: 1,
   },

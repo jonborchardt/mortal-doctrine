@@ -1,7 +1,8 @@
 // Throws and throw techs through `step` (ticket 0323): connect and whiff, each throw protection
 // rule with its boundary, the forward and back throw frame tables (the combat README's), the
 // corner, the tech window and the tech pushback tables, simultaneous throws, strike versus throw,
-// mirror symmetry, determinism and restore on every tick. The pure rules and the schema are in
+// mirror symmetry, determinism and restore on every tick; no tech for a fighter grabbed in its
+// move's recovery (ticket 0692). The pure rules and the schema are in
 // packages/combat/tests/throw.test.ts.
 import { combatBoxes, type FighterCombatData, type Move } from '@mortal-doctrine/combat';
 import {
@@ -46,7 +47,7 @@ const FIGHTER = moveSetFighter(
 );
 const COMMANDS = moveSetCommands(FIGHTER);
 
-const { LEFT, RIGHT, UP, DOWN, A1, A2, A5 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A5 } = InputBit;
 const WIDTH = 96_000;
 const THROW = MOVE_SET_THROW_DATA;
 const { window: WINDOW, recovery: RECOVERY, pushback: PUSHBACK } = THROW.tech;
@@ -514,6 +515,133 @@ describe('throw tech', () => {
   });
 });
 
+/**
+ * Player 0's heavy (19 frames: recovery on move frames 7..18) on frame 0 against player 1 at its
+ * wall, blocked standing (blockstun ends on tick 20). Player 1 presses throw on `press`; player 0
+ * presses its own throw command on `tech`.
+ */
+const blockedHeavy = (press: number, tech: number): InputProvider =>
+  script({ 0: A3, [tech]: A5 }, (f) => (f < press ? RIGHT : f === press ? A5 : 0));
+/** Player 1's throw pressed on 20 connects on 23 (heavy frame 18), on 21 one tick later. */
+const LAST_RECOVERY = 23;
+const RECOVERY_THROW = blockedHeavy(20, LAST_RECOVERY + 1);
+
+describe('a throw that grabs a fighter in its move’s recovery (ticket 0692)', () => {
+  const techs = (ticks: readonly Tick[]) =>
+    ticks.flatMap((tick) => tick.events.filter((event) => event.type === 'throw-tech'));
+
+  it('cannot be teched: no `throw-tech`, the throw deals its damage on its damage frame', () => {
+    const ticks = trace(at(), RECOVERY_THROW, LAST_RECOVERY + THROW.frames + 1);
+    const H = LAST_RECOVERY;
+    expect(ticks[4]!.events.some((event) => event.type === 'block')).toBe(true);
+    expect(actionOf(ticks[H - 1], 0)).toMatchObject({ kind: 'move', move: 'heavy', frame: 17 });
+    expect(throws(ticks)).toEqual([
+      { type: 'throw', frame: H, attacker: 1, defender: 0, move: 'throw' },
+    ]);
+    expect(labels(ticks[H]!.events)).toEqual(['throw', 'move-end P1', 'stun-start thrown P1']);
+    expect(actionOf(ticks[H], 0)).toEqual({
+      kind: 'stun',
+      stun: 'thrown',
+      frames: 0,
+      velocity: null,
+      untechable: true,
+    });
+    // Player 0's throw command fires inside the window, and does nothing.
+    expect(H + 1).toBeLessThanOrEqual(H + WINDOW);
+    expect(
+      ticks[H + 1]!.events.some(
+        (event) => event.type === 'command' && event.player === 0 && event.command === 'throw',
+      ),
+    ).toBe(true);
+    expect(techs(ticks)).toEqual([]);
+    expect(ticks[H + THROW.damageFrame]!.events[0]).toMatchObject({
+      type: 'hit',
+      frame: H + THROW.damageFrame,
+      attacker: 1,
+      defender: 0,
+      move: 'throw',
+      damage: THROW.damage,
+    });
+    expect(ticks[H + THROW.damageFrame]!.state.combat[0].health).toBe(1000 - THROW.damage);
+  });
+
+  it.each([1, WINDOW])('cannot be teched on connect + %i either', (offset) => {
+    const ticks = trace(at(), blockedHeavy(20, LAST_RECOVERY + offset), LAST_RECOVERY + 30);
+    expect(thrownOn(ticks)).toBe(LAST_RECOVERY);
+    expect(techs(ticks)).toEqual([]);
+  });
+
+  it('boundary: grabbed on the last recovery frame no tech, grabbed neutral one tick later a tech', () => {
+    const late = trace(at(), blockedHeavy(21, LAST_RECOVERY + 2), LAST_RECOVERY + 10);
+    // Player 1's throw connects on 24, the tick player 0's heavy ends.
+    expect(thrownOn(late)).toBe(LAST_RECOVERY + 1);
+    expect(labels(late[LAST_RECOVERY + 1]!.events)).toEqual([
+      'move-end P1',
+      'throw',
+      'stun-start thrown P1',
+    ]);
+    expect(actionOf(late[LAST_RECOVERY + 1], 0)).toEqual({
+      kind: 'stun',
+      stun: 'thrown',
+      frames: 0,
+      velocity: null,
+    });
+    expect(techs(late)).toEqual([{ type: 'throw-tech', frame: LAST_RECOVERY + 2, player: 0 }]);
+    const early = trace(at(), RECOVERY_THROW, LAST_RECOVERY + 10);
+    expect(thrownOn(early)).toBe(LAST_RECOVERY);
+    expect(techs(early)).toEqual([]);
+  });
+
+  describe('a throw that grabs a fighter outside recovery still techs', () => {
+    /** The heavy with no hitbox, on player 0 only: it never touches the thrower. */
+    const HITLESS: FighterCombatData = {
+      ...FIGHTER,
+      moves: FIGHTER.moves.map((move) => (move.id === 'heavy' ? { ...move, hitboxes: [] } : move)),
+    };
+    const options = { ...OPTIONS, combat: [HITLESS, FIGHTER] } as const;
+    /** Player 1's throw on 10 connects on 13; player 0's heavy on `heavy`, the tech on 14. */
+    const grabbed = (heavy: number) =>
+      trace(
+        at(40_000, 47_000, options),
+        script({ [heavy]: A3, 14: A5 }, (f) => (f === 10 ? A5 : 0)),
+        40,
+      );
+
+    it.each([
+      ['startup', 12, 1, true],
+      ['active', 8, 5, true],
+      ['recovery', 4, 9, false],
+    ] as const)('in its %s (heavy frame on the connect tick)', (_phase, heavy, frame, tech) => {
+      const ticks = grabbed(heavy);
+      expect(thrownOn(ticks)).toBe(13);
+      expect(actionOf(ticks[12], 0)).toMatchObject({
+        kind: 'move',
+        move: 'heavy',
+        frame: frame - 1,
+      });
+      expect(techs(ticks)).toEqual(tech ? [{ type: 'throw-tech', frame: 14, player: 0 }] : []);
+    });
+
+    it('not in a move', () => {
+      const ticks = grabbed(99);
+      expect(thrownOn(ticks)).toBe(13);
+      expect(techs(ticks)).toEqual([{ type: 'throw-tech', frame: 14, player: 0 }]);
+    });
+  });
+
+  it('round-trips the untechable thrown stun at version 13 and rejects version 12', () => {
+    const ticks = trace(at(), RECOVERY_THROW, LAST_RECOVERY + 2);
+    const { state } = ticks[LAST_RECOVERY]!;
+    expect(state.combat[0].action).toMatchObject({ untechable: true });
+    const json = serializeState(state);
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 13 });
+    expect(deserializeState(json)).toEqual(state);
+    expect(() => deserializeState(JSON.stringify({ schemaVersion: 12, state }))).toThrow(
+      'Unsupported simulation state schemaVersion 12; supported: 13',
+    );
+  });
+});
+
 /** The players swapped and the arena mirrored. */
 const swapPlayer = (player: 0 | 1): 0 | 1 => (player === 0 ? 1 : 0);
 const mirrorState = (state: SimulationState): SimulationState => {
@@ -656,20 +784,27 @@ describe('determinism and restore', () => {
     ]);
   });
 
+  /** The session, and the untechable throw out of a blocked heavy's recovery (ticket 0692). */
+  const SCENARIOS = [
+    ['the session', start, SESSION, COUNT],
+    ['the recovery throw', () => at(), RECOVERY_THROW, LAST_RECOVERY + THROW.frames + 1],
+  ] as const;
+
   // A second 320-tick trace plus a serialize, validated restore and step on every tick: longer than
   // Vitest's 5 s default on a loaded runner.
-  it(
-    'is deterministic and equal tick by tick when restored on every tick',
+  it.each(SCENARIOS)(
+    '%s is deterministic and equal tick by tick when restored on every tick',
     { timeout: 60_000 },
-    () => {
-      expect(run().map((t) => serializeState(t.state))).toEqual(
-        ticks.map((t) => serializeState(t.state)),
+    (_name, initial, inputs, count) => {
+      const expected = trace(initial(), inputs, count);
+      expect(trace(initial(), inputs, count).map((t) => serializeState(t.state))).toEqual(
+        expected.map((t) => serializeState(t.state)),
       );
-      let state = start();
-      ticks.forEach((tick, i) => {
+      let state = initial();
+      expected.forEach((tick, i) => {
         const restored = deserializeState(serializeState(state));
         expect(restored, `tick ${i}`).toEqual(state);
-        const result = step(restored, SESSION(state.frame));
+        const result = step(restored, inputs(state.frame));
         expect(serializeState(result.state), `tick ${i}`).toBe(serializeState(tick.state));
         expect(result.events, `tick ${i}`).toEqual(tick.events);
         state = tick.state;
@@ -677,15 +812,18 @@ describe('determinism and restore', () => {
     },
   );
 
-  it('mirrors exactly with the players swapped', () => {
-    expectMirrored(start(), SESSION, COUNT);
-  });
+  it.each(SCENARIOS)(
+    '%s mirrors exactly with the players swapped',
+    (_name, initial, inputs, count) => {
+      expectMirrored(initial(), inputs, count);
+    },
+  );
 
   it('writes the current schemaVersion and rejects version-3 input with the found and supported versions', () => {
     const json = serializeState(ticks[30]!.state);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 12 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 13 });
     expect(() =>
       deserializeState(JSON.stringify({ schemaVersion: 3, state: ticks[30]!.state })),
-    ).toThrow('Unsupported simulation state schemaVersion 3; supported: 12');
+    ).toThrow('Unsupported simulation state schemaVersion 3; supported: 13');
   });
 });

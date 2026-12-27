@@ -52,9 +52,11 @@ const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
   // juggle limit (#697), and since a hit reel's follow-up is a reset (#696), the noise also misses
   // the Bishop's back + A5 and the Dervish's A1 in the air, which no plan presses (#680). Since a
   // crouch-motion special holds a crouching tick (#633), the matches play out differently and
-  // the noise also misses the Bishop's A2 in the air.
+  // the noise also misses the Bishop's A2 in the air. Since a throw out of a move's recovery
+  // cannot be teched (#692), the matches play out differently again and the noise also misses
+  // the Dervish's `updraft` and back + A5.
   bishop: ['air-stomp', 'air-kick', 'back-throw'],
-  dervish: ['air-knee'],
+  dervish: ['updraft', 'air-knee', 'back-throw'],
 };
 
 // Every match is simulated four times (live, restored, recorded and played back), which takes
