@@ -118,7 +118,7 @@ test('the routes flow works by keyboard', async ({ page }) => {
   const run = page.getByRole('button', { name: 'Run', exact: true });
   await tabTo(page, run);
   await page.keyboard.press('Enter');
-  await expect(status(page)).toHaveText(/^Done: /, { timeout: 60_000 });
+  await expect(status(page).getByRole('status')).toHaveText(/^Done: /, { timeout: 60_000 });
   await expect(run).toBeFocused();
 
   const route = page.getByRole('button', { name: 'Route 1', exact: true });
@@ -135,22 +135,37 @@ test('the routes flow works by keyboard', async ({ page }) => {
   await expect(forward).toBeFocused();
 });
 
-test('the search progress is a live region that changes while the search runs', async ({
+test('the search progress announces its transitions and quarters, not each step', async ({
   page,
 }) => {
   await openCharacterLab(page);
   await page.getByRole('button', { name: 'Show routes' }).click();
-  // The progress element is the panel's status: a polite live region.
-  await expect(page.getByRole('status').filter({ hasText: /^Not run\./ })).toHaveCount(1);
-  await expect(status(page)).toHaveAttribute('role', 'status');
+  // The progress element's announced part is a polite live region; the step count beside it is not.
+  const live = status(page).getByRole('status');
+  await expect(live).toHaveText(/^Not run\./);
   await page.getByLabel('Starter').selectOption('launcher');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(status(page)).toHaveText(/^Searching: [1-9]\d* of 200000 steps\.$/, {
+  await expect(live).toHaveText('Searching: 0% of the budget.');
+  await expect(page.getByTestId('routes-steps')).toHaveText(/^[1-9]\d* of 200000 steps\.$/, {
     timeout: 30_000,
   });
-  const first = (await status(page).textContent()) ?? '';
-  await expect(status(page)).not.toHaveText(first, { timeout: 30_000 });
-  await expect(status(page)).toHaveText(/^Searching: /);
+  await expect(live.getByTestId('routes-steps')).toHaveCount(0);
+  await expect(live).toHaveText('Searching: 25% of the budget.', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(status(page)).toHaveText(/^Cancelled at /);
+  await expect(live).toHaveText(/^Cancelled at /);
+});
+
+test('a search that ends while Cancel has the focus gives the focus to Run', async ({ page }) => {
+  await openCharacterLab(page);
+  await page.getByRole('button', { name: 'Show routes' }).click();
+  await page.getByLabel('Starter').selectOption('launcher');
+  await page.getByLabel('Budget (steps)').fill('20000');
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+  await tabTo(page, run);
+  await page.keyboard.press('Enter');
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  await tabTo(page, cancel);
+  await expect(status(page).getByRole('status')).toHaveText(/^Done: /, { timeout: 60_000 });
+  await expect(cancel).toBeDisabled();
+  await expect(run).toBeFocused();
 });

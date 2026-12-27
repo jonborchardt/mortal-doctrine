@@ -2,7 +2,7 @@
 // the selected character in one situation, searched in a Web Worker, its routes listed, and the
 // selected route played through production `step` on the production match stage with both
 // fighters. It shows what the explorer computes and adds no analysis.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_COMBO_BUDGET,
   METER_LEVELS,
@@ -98,13 +98,17 @@ function browserWorker(): SearchWorker {
 
 const yesNo = (value: boolean) => (value ? 'yes' : 'no');
 
-/** The status line: steps of budget, the stopped flags, or why the situation was not searched. */
+/**
+ * The announced part of the status line: the stopped flags or why the situation was not searched,
+ * and while running only each quarter of the budget, so a screen reader is not flooded with step
+ * counts (those are shown beside it, not announced).
+ */
 function statusText(status: SearchStatus): string {
   switch (status.kind) {
     case 'idle':
       return 'Not run. Choose a starter and a situation, then Run.';
     case 'running':
-      return `Searching: ${status.steps} of ${status.budget} steps.`;
+      return `Searching: ${Math.floor((status.steps * 4) / status.budget) * 25}% of the budget.`;
     case 'cancelled':
       return `Cancelled at ${status.steps} of ${status.budget} steps.`;
     case 'failed':
@@ -169,6 +173,7 @@ function Panel({ attacker }: { readonly attacker: RouteCharacter }) {
   });
   const controllerRef = useRef<SearchController | null>(null);
   const runRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const starters = useMemo(() => startersOf(attacker), [attacker]);
   const labels = ROUTE_FIGHTERS[attacker].starts.map(({ label }) => label);
 
@@ -214,11 +219,12 @@ function Panel({ attacker }: { readonly attacker: RouteCharacter }) {
     replaceQuery({ route: null, tick: null });
     controllerRef.current?.run({ ...selection, budget });
   };
-  const cancel = () => {
-    controllerRef.current?.cancel();
-    // Cancel is disabled once nothing runs: the focus goes back to Run.
-    runRef.current?.focus();
-  };
+  // Cancel is disabled once nothing runs (cancelled or finished): its focus goes back to Run.
+  useLayoutEffect(() => {
+    if (status.kind !== 'running' && document.activeElement === cancelRef.current) {
+      runRef.current?.focus();
+    }
+  }, [status.kind]);
 
   const done = status.kind === 'done' ? status : undefined;
   const search = done?.report.situations[0]?.search ?? null;
@@ -313,16 +319,25 @@ function Panel({ attacker }: { readonly attacker: RouteCharacter }) {
           Run
         </button>
         <button
+          ref={cancelRef}
           type="button"
           className={buttonClass}
-          onClick={cancel}
+          onClick={() => controllerRef.current?.cancel()}
           disabled={status.kind !== 'running'}
         >
           Cancel
         </button>
       </div>
-      <p role="status" data-testid="routes-status" className="font-mono text-sm">
-        {statusText(status)}
+      <p data-testid="routes-status" className="font-mono text-sm">
+        <span role="status">{statusText(status)}</span>
+        {status.kind === 'running' && (
+          <>
+            {' '}
+            <span data-testid="routes-steps">
+              {status.steps} of {status.budget} steps.
+            </span>
+          </>
+        )}
       </p>
       {routes.length > 0 && (
         <div className="overflow-x-auto">
@@ -348,6 +363,8 @@ function Panel({ attacker }: { readonly attacker: RouteCharacter }) {
                       className={`${buttonClass} ${index === routeIndex ? 'outline outline-2 outline-sky-400' : ''}`}
                       aria-pressed={index === routeIndex}
                       onClick={() => {
+                        // The selected route again: nothing, so the stage and the URL keep its tick.
+                        if (index === routeIndex) return;
                         setRouteIndex(index);
                         setStartTick(0);
                         replaceQuery({ route: index, tick: 0 });

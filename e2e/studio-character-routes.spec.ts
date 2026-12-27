@@ -140,9 +140,10 @@ test('a mannequin route is listed, stepped to its second hit and shows its damag
 test('a cancelled search stops, and the next run lists routes', async ({ page }) => {
   await openRoutes(page);
   await run(page, 'launcher', false);
-  await expect(status(page)).toHaveText(/^Searching: [1-9]\d* of 200000 steps\.$/, {
-    timeout: 30_000,
-  });
+  await expect(status(page)).toHaveText(
+    /^Searching: \d+% of the budget\. [1-9]\d* of 200000 steps\.$/,
+    { timeout: 30_000 },
+  );
   await button(page, 'Cancel').click();
   await expect(status(page)).toHaveText(/^Cancelled at \d+ of 200000 steps\.$/);
   await expect(button(page, 'Cancel')).toBeDisabled();
@@ -160,7 +161,7 @@ async function startLongSearch(page: Page): Promise<Worker> {
   const started = page.waitForEvent('worker', isSearch);
   await run(page, 'launcher', false);
   const worker = await started;
-  await expect(status(page)).toHaveText(/^Searching: [1-9]/, { timeout: 30_000 });
+  await expect(page.getByTestId('routes-steps')).toHaveText(/^[1-9]/, { timeout: 30_000 });
   return worker;
 }
 
@@ -292,8 +293,13 @@ test('a linked URL reopens the same route at the same tick', async ({ page, cont
   }
   const keys = ['tick', 'p1-action', 'p1-frame', 'p2-action', 'p2-frame', 'hits', 'damage'];
   const shown = await Promise.all(keys.map((key) => readout(page, key).textContent()));
+  // Selecting the selected route again changes nothing: the stage and the URL keep the tick.
+  await button(page, 'Route 2').click();
+  await twoFrames(page);
+  await expect(readout(page, 'tick')).toHaveText('7');
   const url = page.url();
   expect(new URL(url).searchParams.get('route')).toBe('1');
+  expect(new URL(url).searchParams.get('tick')).toBe('7');
 
   const other = await context.newPage();
   await other.goto(url);
