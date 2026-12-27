@@ -345,8 +345,8 @@ const BANNER_SWING = normal({
 });
 
 /**
- * Crouching A2: 11 / 4 / 18, aimed up and forward: its box starts above a crouching fighter's
- * head (10500), so it stops hops and passes over a crouch.
+ * Crouching A2: 11 / 4 / 18, aimed up and forward: its box starts at the top of his own
+ * crouching hurtbox (12000, the tallest crouch), so it stops hops and passes over a crouch.
  */
 const POLE_PROD = normal({
   id: 'pole-prod',
@@ -355,7 +355,7 @@ const POLE_PROD = normal({
   frames: [11, 4, 18],
   requires: OLD,
   strike: {
-    box: { x: 4000, y: 11_000, width: 9000, height: 8000 },
+    box: { x: 4000, y: 12_000, width: 9000, height: 7000 },
     damage: 60,
     level: 'mid',
     hitstop: 5,
@@ -699,9 +699,14 @@ const GUARD_CANCEL_LOW = guardCancel('guard-cancel-low', 'crouching');
  * first, so a motion wins over the button it also fires and `final-appeal` (whose input ends on
  * forward + A3) over an overhead; the Testament switches before the heavies, so A3 + A4 from
  * neutral switches; `back-throw` before `throw`; the guard cancels last, so they start only out
- * of blockstun. Buffer, throw protection and hurtboxes are the mannequin's values. Combo damage
+ * of blockstun. Buffer and throw protection are the mannequin's values. Combo damage
  * scaling and the juggle limit are below (4 air hits: `hoist` > `chain-swing` >
  * `final-appeal`), the Dervish's values too. No `airBlock`, no `gainOnWhiff`.
+ *
+ * The hurtboxes follow his drawn head, not the mitre (#645, `tests/hurtboxes.test.ts`): in each
+ * stance's neutral clip the box's top is at the head's crown or at most 10 units above it
+ * (standing 175 over 170, crouching 120 over 116, airborne 160 over 154). The mitre is costume
+ * only and has no box.
  */
 export const COMBAT: FighterCombatData = {
   maxHealth: 1000,
@@ -743,7 +748,7 @@ export const COMBAT: FighterCombatData = {
   state: [{ kind: 'mode', id: 'testament', values: ['new', 'old'] }],
   hurtboxes: {
     standing: [{ x: -2000, y: 0, width: 4000, height: 17_500 }],
-    crouching: [{ x: -2000, y: 0, width: 4000, height: 10_500 }],
-    airborne: [{ x: -1200, y: 2000, width: 2400, height: 15_500 }],
+    crouching: [{ x: -2000, y: 0, width: 4000, height: 12_000 }],
+    airborne: [{ x: -1200, y: 2000, width: 2400, height: 14_000 }],
   },
 };

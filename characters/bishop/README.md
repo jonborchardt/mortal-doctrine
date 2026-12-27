@@ -98,6 +98,16 @@ Plain data in `src/`, one file per part:
   after a `hoist`. The air moves' proximity boxes reach down to the ground from the top of a
   jump. `scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` and `maxAirHits` is 4, the Dervish's values
   too (the mannequin authors neither).
+- **Hurtboxes (#645).** The mitre has no hurtbox: it is costume only, on its own bone so that it
+  can lag and tilt, and a box that followed it would let follow-through animation decide a hit.
+  The rule: in each stance's neutral clip (`idle`, `crouch`, `air` and the Old Testament's three)
+  the top of the stance's default hurtbox is at the head's crown (the end of the `head` bone) or at
+  most 10 units above it; `tests/hurtboxes.test.ts` measures it. Standing: 175 over a crown of 170.
+  Crouching: 120 over 116. Airborne: 160 over 154. Move poses are not held to the rule (a stance
+  box, not a pose box). Deliberately kept from the first pass: the standing box, every box's `x`
+  and width, and the airborne bottom (20, so the drawn shins are uncovered and a jump leaves low
+  attacks at once, as on every fighter). `pole-prod`'s hitbox starts at the crouching box's top
+  (y 12000), so it still passes over a crouching Bishop, the tallest crouch.
 
 Nothing in the design needed a field the schemas reject.
 
@@ -218,7 +228,7 @@ torso opens no gap.
 | Part (bishop.md)                    | Slot and attachments                                                                                                                 |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `head`                              | `head`: `head` (raised eyebrow, smug smile) or `head-stern` (the Old Testament's face).                                              |
-| `mitre`                             | `mitre`. Costume only: its own bone, so it can tilt and lag.                                                                         |
+| `mitre`                             | `mitre`. Costume only: its own bone, so it can tilt and lag. No hurtbox covers it.                                                   |
 | `torso`                             | `torso`: the robe's chest and the cope over the shoulders. Costume only.                                                             |
 | `pelvis`                            | `pelvis`: `pelvis` (the skirt) or `pelvis-crouch` (bunched over the knees; the crouch clips also shorten it). Costume only.          |
 | `cope-tail`                         | `cope-tail`: the cope's back drape, a follow-through part. Costume only.                                                             |
@@ -534,6 +544,9 @@ cannot block in the air there either. His controls are listed under the lab's bi
 - `tests/headroom.test.ts`: under the production camera the mitre and the pole stay below the
   viewport top standing, through full jumps, in the three air moves and through `turn-old`; and
   with both in the Old Testament, the pole in his hand, standing and through full jumps.
+- `tests/hurtboxes.test.ts` (#645): the three default hurtboxes; in each stance's neutral clip,
+  New and Old, the box's top is at the head's crown or at most 10 units above it, under the
+  mitre's tip.
 - `tests/limbs.test.ts`: on every frame of every clip (the four Old neutral clips too) each part's pivot is on its parent's
   joint, the pole is in the left hand or the crook of the right arm, and the box is in the right
   hand or at the belt.
