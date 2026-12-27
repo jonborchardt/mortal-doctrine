@@ -23,8 +23,8 @@ hit a limited number of times (see Combos). A hit can launch a grounded defender
 knock it down: it lies down for authored frames, cannot be hit, and gets up through a fixed
 wake-up (see Knockdown and launchers). A throw is an unblockable close-range move with a throw box
 instead of hitboxes: it locks both fighters in a paired sequence that deals its damage, places the
-defender and knocks it down, and the defender can break it with its own throw command (see
-Throws). A hit on a fighter in the startup or active frames of its own move is a counter-hit,
+defender and knocks it down, and the defender can break it with its own throw command unless it
+was grabbed in its move's recovery (see Throws). A hit on a fighter in the startup or active frames of its own move is a counter-hit,
 flagged on the `hit` event, and can carry authored bonuses; a hit can also make an airborne or
 launched defender rebound off the arena wall or the ground, a limited number of times per combo
 (see Counter-hits and bounces). A fighter's data can declare named resources (meters): hits,
@@ -227,13 +227,15 @@ projectiles?, state?, stateTimers?, guarding?, throwProtected?, ko? }, …]`. `k
   - `{ kind: 'throw', move, frame }`: in the paired sequence of a connected throw; `move` names
     a move of `data` that has `throw`, and `0 ≤ frame < throw.frames` is the sequence frame (0 on
     the connect tick). Allowed exactly when the opponent is in `thrown` stun;
-  - `{ kind: 'stun', stun, frames, velocity, down?, bounce?, elapsed? }`: no control (but see
+  - `{ kind: 'stun', stun, frames, velocity, down?, bounce?, elapsed?, untechable? }`: no control (but see
     Actions out of stun). `stun` is `hitstun` (hit on
     the ground), `blockstun` (blocked on the ground), `air-blockstun` (blocked in the air), `air`
     (hit in the air or launched, lasts until landing), `landing` (recovery after landing in `air`
     or `air-blockstun`), `falling` (`air` with a knockdown pending), `down` (knocked down),
     `wakeup` (getting up from `down`) or `thrown` (held in the opponent's throw; allowed exactly
-    when the opponent is in a `throw` action).
+    when the opponent is in a `throw` action). `untechable` (`true`; absent = techable) is
+    allowed on `thrown` only: the throw connected in the recovery of this fighter's move, so it
+    cannot be teched (see Throws).
     `frames` (≥ 0) counts the unfrozen stunned ticks still to come: at most `LANDING_RECOVERY`
     for `landing`, at most `WAKE_UP_FRAMES − 1` for `wakeup` and always 0 for `air`, `falling`
     and `thrown`. `velocity` is `{ vx, vy }` while the hit's pushback or launch has not been handed
@@ -266,6 +268,7 @@ the opponent in a `throw`) or `state.combat.0.action` (a `throw` without the opp
 `state.combat.0.action.frame` (a sequence frame not below `throw.frames`),
 `state.combat.0.action.move` (a `throw` action on a move without `throw`),
 `state.combat.1.throwProtected` (0, or above `data.throwProtection`),
+`state.combat.1.action.untechable` (on a stun other than `thrown`),
 `state.combat.0.guarding` (`false`, or `true` on a fighter that is not neutral),
 `state.combat.0.buffered.0.frames`,
 `state.combat.0.action.blocked.0`, `state.combat.0.data.scaling.1`,
@@ -324,7 +327,8 @@ collect events, then `frame + 1`.
   tick's commands and the buffered ones; a move that starts applies its `onStart` effects (see
   Named state); if nothing starts, the buffer is updated (see Buffer and
   cancels). A fighter in a `throw` or `thrown` selects nothing. Last, a thrown fighter whose own
-  throw command fired on this tick inside the tech window breaks the throw (see Throws).
+  throw command fired on this tick inside the tech window breaks the throw, unless its stun is
+  `untechable` (see Throws).
 - **Proximity guard, `updateProximityGuard`**, between phases 3 and 4, reads the slice after
   phase 3, the start-of-tick fighters and this tick's raw input frames, and sets or removes each
   fighter's `guarding` flag; `step` hands the flags to movement (see Proximity guard). No events.
@@ -1171,7 +1175,10 @@ player-swapped mirror of itself.
 **The paired sequence.** On the connect tick `H`: `throw`, then (a defender in a move) `move-end`
 `interrupted` and `stun-start` `thrown`. The attacker's action becomes `{ kind: 'throw', move,
 frame: 0 }`, the defender's `{ kind: 'stun', stun: 'thrown', frames: 0, velocity: null }` (no
-hurtboxes, its `guarding` flag cleared). There is no hitstop. Each later tick phase 3 advances the
+hurtboxes, its `guarding` flag cleared), with `untechable: true` when the defender's action as
+phase 6 sees it is a move on a recovery frame (`movePhase`, the reading the counter-hit rule
+uses: a blocked, hit or whiffed move, a whiffed throw move included; a move cancelled into on
+this tick counts as that move). There is no hitstop. Each later tick phase 3 advances the
 sequence frame; both fighters stay locked and only decelerate, and neither selects a move (their
 commands are buffered as for any stunned fighter).
 
@@ -1198,7 +1205,10 @@ commands are buffered as for any stunned fighter).
 - the thrown fighter's command for one of its own throw moves fires (this tick's `command`
   events only, not the buffer) on a tick `H + 1 .. H + tech.window`, which is phase 3 of that
   tick; several of its throw commands on one tick (back + A5 fires both `throw` and
-  `back-throw`) are one tech;
+  `back-throw`) are one tech. Not when its stun is `untechable` (#692, ADR 0010): a fighter
+  grabbed in its move's recovery cannot tech, so a throw is a real punish of a blocked or whiffed
+  move. Grabbed in its move's startup or active frames, or while not in a move (neutral; the
+  tick its move ends counts as neutral), it techs;
 - two throws connect on the same tick (phase 6).
 
 The result on `T`: `throw-tech` (the breaker's `player`; one per fighter for two throws), then per

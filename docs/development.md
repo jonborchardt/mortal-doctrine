@@ -461,8 +461,11 @@ the standing pushboxes touch.
 | Throw                  | Whether the attacker's throw after the blocked move reaches (for a throw: the move itself), and whether the defender's tech on its first tick breaks it.                                                                            |
 
 A defender's throw is a punisher only when the attacker cannot tech it (see
-`packages/analysis/README.md`), so against an attacker that has a throw a plus move inside throw
-reach can be flagged `unpunishable-plus`.
+`packages/analysis/README.md`). A fighter grabbed in a move's recovery cannot tech
+([ADR 0010](decisions/0010-no-throw-tech-out-of-recovery.md)), so a throw punishes a blocked or
+whiffed move whose recovery it reaches; grabbed in startup, active frames or after the move has
+ended, the attacker techs, so a plus move inside throw reach can still be flagged
+`unpunishable-plus`.
 
 **Reading the flags.** As with the tournament, a flag is a finding for a person: it names the
 move and what was measured, and the pair's table prints, under "Scripts", the run behind every
