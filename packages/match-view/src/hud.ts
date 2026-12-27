@@ -14,11 +14,6 @@ const RESOURCE = { y: 44, height: 6, row: 12, labelGap: 6 } as const;
 // Each named state on its own row under the resources, from the bar's outer end: a counter as
 // square pips with its id beside them, a mode (and a counter of more than `maxPips`) as text.
 const STATE = { pip: 6, step: 9, maxPips: 10 } as const;
-/**
- * The bottom, in logical pixels, of `rows` persistent rows (resources and named states) under the
- * health bars: where the HUD's meter and state rows end. Exposed through the `testing` entry.
- */
-export const hudRowsBottom = (rows: number) => RESOURCE.y + rows * RESOURCE.row;
 const COMBO_Y = 48;
 // The match part (M4.04): each name above its bar's outer end, the timer in the gap between the
 // bars, the round-win markers under each bar's inner end and the announcement centred.
@@ -60,6 +55,12 @@ const COMBO_STYLE = {
   fill: COLOURS.frame,
   stroke: { color: COLOURS.back, width: 4 },
 } as const;
+
+/**
+ * The bottom, in logical pixels, of `rows` persistent rows (resources and named states) under the
+ * health bars: where the HUD's meter and state rows end. Exposed through the `testing` entry.
+ */
+export const hudRowsBottom = (rows: number) => RESOURCE.y + rows * RESOURCE.row;
 
 /**
  * A named state's text: a mode's id and value name, with its whole seconds left while timed; a

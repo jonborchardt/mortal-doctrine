@@ -88,7 +88,7 @@ describe('camera headroom over the Bishop', () => {
     });
     let state = initial;
     let highest = 0;
-    let own = 0;
+    let ownHighest = 0;
     let widest = 0;
     const started = new Set<string>();
     const checked = new Set<string>();
@@ -103,7 +103,7 @@ describe('camera headroom over the Bishop', () => {
       widest = Math.max(widest, visible.right - visible.left);
       const { action } = state.combat[0];
       if (action.kind === 'move') started.add(action.move);
-      own = Math.max(own, state.fighters[0].y);
+      ownHighest = Math.max(ownHighest, state.fighters[0].y);
       for (const player of [0, 1] as const) {
         const fighter = state.fighters[player];
         highest = Math.max(highest, fighter.y);
@@ -126,9 +126,9 @@ describe('camera headroom over the Bishop', () => {
     expect([...started]).toEqual(move ? [move] : []);
     if (inputs[0] === 0) {
       // Standing (the hoist too): he never left the ground, at the closest framing the headroom
-      // allows, so the jump checks below do not apply. The hoist launches the other at point
-      // blank; standing, nobody left the ground.
-      expect(own).toBe(0);
+      // allows, so the jump checks below do not apply. Standing with no move, nobody left the
+      // ground; in the hoist only player 0 is checked (it launches the other at point blank).
+      expect(ownHighest).toBe(0);
       if (!move) expect(highest).toBe(0);
       return;
     }
