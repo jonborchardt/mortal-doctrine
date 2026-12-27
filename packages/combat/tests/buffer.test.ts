@@ -1,6 +1,7 @@
 // The input buffer on the combat slice alone (`updateCombatActions`): the boundary table, ageing,
 // single use, frozen ticks and the schema. Through `step`: packages/simulation/tests/
 // buffer-cancels.test.ts.
+import type { CommandDefinition } from '@mortal-doctrine/commands';
 import { describe, expect, it } from 'vitest';
 import {
   combatSliceSchema,
@@ -10,8 +11,17 @@ import {
   type CombatEvent,
   type CombatFighter,
   type CombatSlice,
+  type FighterCombatData,
+  type Move,
 } from '../src/index';
-import { FIXTURE_COMBAT_DATA, JAB } from '../src/testing';
+import {
+  AIR_KICK,
+  FIXTURE_COMBAT_DATA,
+  FIXTURE_COMMANDS,
+  JAB,
+  SPECIAL,
+  SWEEP,
+} from '../src/testing';
 
 const STANDING: CombatFighter = { x: 40_000, y: 0, grounded: true, crouching: false, facing: 1 };
 const FIGHTERS = [STANDING, { ...STANDING, x: 80_000, facing: -1 }] as const;
@@ -159,6 +169,155 @@ describe('ageing and single use', () => {
       commands: [{ player: 1, command: 'kick' }],
     });
     expect(result.slice[0].buffered).toEqual([]);
+  });
+});
+
+describe('a crouch-motion command holds a crouching tick for its standing move (ticket 0633)', () => {
+  const CROUCHING: CombatFighter = { ...STANDING, crouching: true };
+  const AIRBORNE: CombatFighter = { ...STANDING, y: 5000, grounded: false };
+  /** A one-step motion without a down step, like the Bishop's `overhead`. */
+  const FORWARD_KICK: CommandDefinition = {
+    id: 'forward-kick',
+    motion: ['forward'],
+    trigger: { buttons: ['A2'], edge: 'press', chordWindow: 0 },
+    maxFrames: 1,
+  };
+  const DEFINITIONS = [...FIXTURE_COMMANDS, SPECIAL, FORWARD_KICK];
+  /** Standing `special` (quarter-circle forward + A2) and the crouching normal of A2. */
+  const STANDING_SPECIAL: Move = { ...JAB, id: 'standing-special', command: 'special' };
+  const LOW_KICK: Move = { ...SWEEP, id: 'low-kick', command: 'kick' };
+  const METER = [{ id: 'meter', max: 100, start: 0 }] as const;
+
+  /** Player 0 neutral with `moves` and a `buffer`; player 1 the fixture. */
+  const sliceOf = (moves: readonly Move[], buffer = 5, meter?: number): CombatSlice => {
+    const data: FighterCombatData = {
+      ...FIXTURE_COMBAT_DATA,
+      buffer,
+      moves,
+      ...(meter === undefined ? {} : { resources: METER }),
+    };
+    const p0 = { data, action: NEUTRAL, health: 1000, hitstop: 0, buffered: [], combo: null };
+    const value: CombatSlice = [
+      meter === undefined ? p0 : { ...p0, resources: { meter } },
+      { ...p0, data: FIXTURE_COMBAT_DATA },
+    ];
+    expect(combatSliceSchema.parse(value)).toEqual(value);
+    return value;
+  };
+
+  /**
+   * Phase 3 for `stances.length` ticks, player 0 in `stances[t]` at the start of tick `t`, its
+   * commands on tick 0 being `pressed`, with `definitions` (`null`: none). Starts as `"<id> <tick>"`.
+   */
+  function play(
+    start: CombatSlice,
+    pressed: readonly string[],
+    stances: readonly CombatFighter[],
+    definitions: readonly CommandDefinition[] | null = DEFINITIONS,
+  ) {
+    let current = start;
+    const starts: string[] = [];
+    const buffered: Buffered[] = [];
+    stances.forEach((self, frame) => {
+      const commands = (frame === 0 ? pressed : []).map((command) => ({
+        player: 0 as const,
+        command,
+      }));
+      const result = updateCombatActions(current, {
+        frame,
+        fighters: [self, FIGHTERS[1]],
+        commands,
+        ...(definitions ? { definitions } : {}),
+      });
+      expect(combatSliceSchema.parse(result.slice)).toEqual(result.slice);
+      current = result.slice;
+      buffered.push(current[0].buffered);
+      for (const event of result.events) {
+        if (event.type === 'move-start') starts.push(`${event.move} ${event.frame}`);
+      }
+    });
+    return { starts, buffered };
+  }
+  const crouchThenStand = (crouching: number) => [
+    ...Array.from({ length: crouching }, () => CROUCHING),
+    STANDING,
+    STANDING,
+  ];
+
+  it('starts nothing while crouching and the special on the first standing tick', () => {
+    const pressed = ['special', 'kick'];
+    const once = play(sliceOf([STANDING_SPECIAL, LOW_KICK]), pressed, crouchThenStand(1));
+    expect(once.starts).toEqual(['standing-special 1']);
+    expect(once.buffered[0]).toEqual([
+      { command: 'special', frames: 5 },
+      { command: 'kick', frames: 5 },
+    ]);
+    // The hold repeats while he still crouches.
+    const longer = play(sliceOf([STANDING_SPECIAL, LOW_KICK]), pressed, crouchThenStand(3));
+    expect(longer.starts).toEqual(['standing-special 3']);
+  });
+
+  it('does not hold for a plain press or a one-step motion without a down step', () => {
+    for (const command of ['heavy', 'forward-kick']) {
+      const moves = [{ ...STANDING_SPECIAL, command }, LOW_KICK];
+      expect(play(sliceOf(moves), [command, 'kick'], crouchThenStand(1)).starts).toEqual([
+        'low-kick 0',
+      ]);
+    }
+  });
+
+  it('does not hold for a command with a crouching move of its own', () => {
+    const own: Move = { ...SWEEP, id: 'crouching-special', command: 'special' };
+    const moves = [STANDING_SPECIAL, LOW_KICK, own];
+    expect(play(sliceOf(moves), ['special', 'kick'], crouchThenStand(1)).starts).toEqual([
+      'low-kick 0',
+    ]);
+  });
+
+  it('does not hold for a special whose requires fails or whose cost is not payable', () => {
+    const costed: Move = { ...STANDING_SPECIAL, cost: { resource: 'meter', amount: 50 } };
+    const required: Move = {
+      ...STANDING_SPECIAL,
+      requires: [{ kind: 'resource', resource: 'meter', compare: 'gte', value: 10 }],
+    };
+    for (const special of [costed, required]) {
+      const moves = [special, LOW_KICK];
+      expect(play(sliceOf(moves, 5, 0), ['special', 'kick'], crouchThenStand(1)).starts).toEqual([
+        'low-kick 0',
+      ]);
+      // Payable, it holds.
+      expect(play(sliceOf(moves, 5, 50), ['special', 'kick'], crouchThenStand(1)).starts).toEqual([
+        'standing-special 1',
+      ]);
+    }
+  });
+
+  it('does not hold an airborne fighter for a grounded special', () => {
+    const moves = [STANDING_SPECIAL, LOW_KICK, AIR_KICK];
+    expect(play(sliceOf(moves), ['special', 'kick'], [AIRBORNE, AIRBORNE]).starts).toEqual([
+      'air-kick 0',
+    ]);
+  });
+
+  it('does not hold without the definitions', () => {
+    const moves = [STANDING_SPECIAL, LOW_KICK];
+    expect(play(sliceOf(moves), ['special', 'kick'], crouchThenStand(1), null).starts).toEqual([
+      'low-kick 0',
+    ]);
+  });
+
+  it('starts nothing from the press if he crouches until the buffer runs out', () => {
+    const moves = [STANDING_SPECIAL, LOW_KICK];
+    const result = play(sliceOf(moves), ['special', 'kick'], crouchThenStand(6));
+    expect(result.starts).toEqual([]);
+    expect(result.buffered[5]).toEqual([]);
+  });
+
+  it('with buffer 0 the crouching normal starts on the press tick, as before', () => {
+    const moves = [STANDING_SPECIAL, LOW_KICK];
+    expect(play(sliceOf(moves, 0), ['special', 'kick'], crouchThenStand(1)).starts).toEqual([
+      'low-kick 0',
+    ]);
   });
 });
 

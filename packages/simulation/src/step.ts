@@ -68,13 +68,16 @@ export function step(state: SimulationState, inputs: FrameInputs): StepResult {
   //    tick's commands plus the buffered ones select a move for the start-of-tick stance: any
   //    move for a neutral fighter, a cancel target for a fighter in an open cancel window.
   //    A fighter that starts no move (in a move or stun, or neutral with no move for its stance)
-  //    buffers this tick's commands. Once the round is decided a throw's damage tick deals
-  //    nothing.
+  //    buffers this tick's commands. A neutral fighter's standing special of a crouch-motion
+  //    command (read from the definitions) holds a crouching tick: the crouching normal of its
+  //    button does not start, and the special starts once he stands (#633). Once the round is
+  //    decided a throw's damage tick deals nothing.
   const actions = updateCombatActions(state.combat, {
     frame,
     fighters: state.fighters,
     commands: commands.events,
     decided,
+    definitions: state.commands.definitions,
   });
   // 3b. Proximity guard: a grounded, neutral fighter holding back (without up) with a hurtbox
   //    inside the proximity box of the opponent's move (after phase 3, start-of-tick positions)
