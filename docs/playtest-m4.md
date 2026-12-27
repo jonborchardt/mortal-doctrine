@@ -58,7 +58,7 @@ risk before Caravan's trance arrives.
 - The soak never started the Dervish's `air-lash`, `air-knee` or `back-throw` (#680): note
   whether players use them.
 - Content: watch the finished art against the content rules; the owner's judgement of satire
-  parity and the weapon replacements is #682 (and `air-spin`'s hitboxes on the skirt, #655).
+  parity and the weapon replacements is #682 (`air-spin`'s hitboxes on the skirt, #655, are done).
 
 ## "Reopen if" checklist
 

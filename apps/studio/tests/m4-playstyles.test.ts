@@ -19,8 +19,8 @@ import { gameSession, meterSpent, sum, type FighterId } from './m4-session';
 const FINDINGS: readonly string[] = [
   'Pulpit wins every pairing (#679)',
   'Pulpit in Pulpit v Whirlwind: pole-jab 94/127 starts (#679)',
-  'Whirlwind in Pulpit v Whirlwind: reel 88/173 starts (#679)',
-  'Whirlwind in Whirlwind v Pulpit: reel 88/173 starts (#679)',
+  'Whirlwind in Pulpit v Whirlwind: reel 88/167 starts (#679)',
+  'Whirlwind in Whirlwind v Pulpit: reel 88/167 starts (#679)',
   'Pulpit in Whirlwind v Pulpit: pole-jab 94/127 starts (#679)',
   'Caravan in Mission v Caravan: streamer-lash 148/166 starts (#679)',
   'Caravan in Caravan v Mission: streamer-lash 148/166 starts (#679)',

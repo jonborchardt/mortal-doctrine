@@ -345,7 +345,7 @@ const LOW_SPIN: Move = {
 
 const airSpinHit = (x: number): Hitbox =>
   hitbox({
-    box: { x, y: -1000, width: 4500, height: 6000 },
+    box: { x, y: 3000, width: 4500, height: 6000 },
     damage: 50,
     level: 'high',
     hitstop: 4,

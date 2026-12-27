@@ -525,10 +525,9 @@ recorded sets; whether an opponent reads them in play is a playtesting call.
 **Striking surfaces and boxes.** `tests/striking.test.ts` checks, on each move's first active
 frame, that the part in "Strikes with" is inside or touching each hitbox of the first hit (or the
 throw's box). In an unarmed strike the streamer hand is drawn back behind him, so the ribbon is
-not in the box. One disagreement is left to the data: `air-spin`'s two boxes sit at his legs and
-skirt hem (10 below his origin to 50 above), below where forearms can be; the pose dips and
-swings both arms steeply down so the hands touch the top of each box. Ticket #655 proposes
-raising the boxes to forearm height. `src/moves.ts` is unchanged.
+not in the box. `air-spin`'s two boxes are at forearm height (30 to 90 units above his origin,
+since #655), so the pose's hands sit near the bottom edge of each box. Raised, they reach a
+standing defender only on the way down: the cross-up presses the button 15 ticks after the jump.
 
 ### Review evidence
 
