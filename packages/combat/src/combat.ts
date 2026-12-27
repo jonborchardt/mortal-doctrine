@@ -710,11 +710,25 @@ export const fighterCombatDataSchema = z
         });
       }
       move.cancels.forEach((cancel, cancelIndex) => {
-        if (data.moves.some((other) => other.id === cancel.into)) return;
+        const path = ['moves', index, 'cancels', cancelIndex, 'into'];
+        const target = data.moves.find((other) => other.id === cancel.into);
+        if (!target) {
+          ctx.addIssue({ code: 'custom', path, message: `unknown move "${cancel.into}"` });
+          return;
+        }
+        // A cancel target's stance must be the locked fighter's, and a grounded fighter in a move
+        // keeps `crouching` as it is: a standing move never reaches a crouching target, and a
+        // crouching move reaches a standing one only by leaving the ground (upward `motion`).
+        const dead =
+          (move.stance === 'standing' && target.stance === 'crouching') ||
+          (move.stance === 'crouching' &&
+            target.stance === 'standing' &&
+            !move.motion?.some((range) => range.vy > 0));
+        if (!dead) return;
         ctx.addIssue({
           code: 'custom',
-          path: ['moves', index, 'cancels', cancelIndex, 'into'],
-          message: `unknown move "${cancel.into}"`,
+          path,
+          message: `${move.stance} move "${move.id}" can never cancel into ${target.stance} move "${target.id}"`,
         });
       });
     });

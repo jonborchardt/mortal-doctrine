@@ -119,7 +119,10 @@ onStart?, requires? }`. `id` and
   `either` or `always` (see Buffer and cancels). Entries may overlap and may name the same
   target. `cost` (optional, one amount): taking this entry also costs it, on top of the target
   move's own `cost` (see Resources). `requires` (optional): the entry is taken only while all
-  of its conditions hold, on top of the target move's own `requires` (see Conditions).
+  of its conditions hold, on top of the target move's own `requires` (see Conditions). An entry
+  between a standing and a crouching move that could never be taken is rejected: a `standing`
+  move into a `crouching` one, and a `crouching` move into a `standing` one unless the
+  crouching move has a `motion` range with `vy > 0` (see Buffer and cancels).
 - `motion` (optional; absent = none) is a list of `{ from, to, vx, vy }` over move frames,
   inclusive, `0 ≤ from ≤ to < T`, ascending and non-overlapping, `vx` and `vy` int32 in
   sub-units/frame: `vx` > 0 is toward the fighter's own facing (authored facing right, like
@@ -245,7 +248,8 @@ projectiles?, state?, stateTimers?, guarding?, throwProtected?, ko? }, …]`. `k
 Invalid data is rejected with the failing path, e.g. `state.combat.0.data.moves.1.startup`,
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.hitstun`,
 `state.combat.0.data.moves.0.hitboxes.0.boxes.0.level`, `state.combat.1.action.frames`,
-`state.combat.1.hitstop`, `state.combat.0.data.moves.0.cancels.0.into` (unknown move),
+`state.combat.1.hitstop`, `state.combat.0.data.moves.0.cancels.0.into` (unknown move, or
+a standing move into a crouching one or the reverse, which could never be taken),
 `…cancels.0.to` (`from > to` or `to ≥ T`), `…moves.0.motion.0.to` (`from > to` or `to ≥ T`),
 `…moves.0.motion.1.from` (overlapping or unordered), `…moves.0.motion.0.vx` (not an int32),
 `…moves.0.proximity.width`, `…moves.0.airUnblockable`, `state.combat.0.data.airBlock`,
@@ -433,7 +437,11 @@ in its `buffered` list. Then exactly one of three things happens:
    the moves those entries name (`into`); move-list order still decides between several, and the
    stance must match as always. A target is open only through an entry whose `cost` plus the
    target's `cost` the fighter can pay; of several entries into it, the first in list order that
-   is open is used. If one starts, that is a **cancel**.
+   is open is used. If one starts, that is a **cancel**. A grounded fighter in a move keeps
+   `crouching` as it is, so a standing move never cancels into a crouching one, and a crouching
+   move cancels into a standing one only after leaving the ground (a `motion` range with
+   `vy > 0`) and landing while still in the move; the data schema rejects a cancel entry that
+   could therefore never be taken (ticket 0600).
 3. **Still stunned:** nothing can start, with one exception. In a `hitstun` or `blockstun` that
    goes on after this tick, the D3 rule runs over the candidates, restricted to the moves whose
    `fromStun` has an entry for that stun kind that is past its `after`, under its `limit` and
