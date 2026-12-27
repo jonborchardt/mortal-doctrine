@@ -79,9 +79,12 @@ export const queryValue = (key: string): string | null =>
 /** `queryValue` as a whole number; `NaN` when missing or not a number. */
 export const queryFrame = (): number => Number.parseInt(queryValue('frame') ?? '', 10);
 
-/** Sets `values` in the page's query in place: no navigation, no history entry. */
-export function replaceQuery(values: Readonly<Record<string, string | number>>): void {
+/** Sets `values` in the page's query in place (`null` removes a key): no navigation, no history entry. */
+export function replaceQuery(values: Readonly<Record<string, string | number | null>>): void {
   const url = new URL(window.location.href);
-  for (const [key, value] of Object.entries(values)) url.searchParams.set(key, String(value));
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) url.searchParams.delete(key);
+    else url.searchParams.set(key, String(value));
+  }
   if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url);
 }

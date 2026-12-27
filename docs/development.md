@@ -559,6 +559,25 @@ The search model, the start rules and the flags' constants are in the
 `COMBO_STARTS` (its named-state starts, the default first) in its `./testing` and a line in
 `apps/studio/src/balance/roster.ts`, besides its `MATCHUP` entry.
 
+**In the Character Lab (M5.06).** To see a route rather than read its script, open
+`/labs/character`, choose the character (player 1, the attacker) and press **Show routes**. Pick a
+starter, the situation (named start, start `meter`, position, defender stance, hit or counter-hit)
+and a defender (player 2), then **Run**: the explorer searches that one situation in a Web Worker
+with the **Budget** field's steps (default 200,000), the same search as `pnpm balance combos` for
+the Bishop and the Dervish (the mannequin's start inputs are its own `./testing`). The status line
+counts the steps, says whether the search stopped on its budget or reached the depth cap, or why
+the situation was not searched; **Cancel** stops it, and so do changing the selection and leaving
+the lab. Each listed route shows its moves, hits, damage, `meter` spent and ending; selecting it
+plays its inputs through the simulation on the match stage with both fighters (the church). **Step
+back a tick**, **Step forward a tick** and **Play** move through it from tick 0 (the walk-in
+before the starter is part of the route), with the readout per tick (each fighter's action and
+move frame, the combo's hits and damage counted as the explorer counts them, both `meter`s), the
+move list (each move start with its tick), **Show boxes**, and **Copy replay**, which puts the
+route's replay in the text area and on the clipboard for the Replay Lab's Import (disabled with
+the reason for a `crafted` route). The URL keeps the selection (`defender`, `starter`, `named`,
+`meter`, `position`, `stance`, `hit`, `budget`, `route`, `tick`): opening it runs the search again
+and selects the route at its tick, so a finding can be linked from a ticket.
+
 ## Diagnostics and performance
 
 - The Simulation Lab shows target and measured tick rate, render FPS, simulation update time per

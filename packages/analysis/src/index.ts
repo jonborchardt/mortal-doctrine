@@ -91,6 +91,7 @@ export {
 } from './matchup-report';
 export {
   COMBO_DEPTH_CAP,
+  COMBO_PROGRESS_STEPS,
   combos,
   DEFAULT_COMBO_BUDGET,
   HEALTH_BAR_METER_SHARE,
@@ -100,6 +101,7 @@ export {
   METER_WORTH_SHARE,
   ONE_STARTER_RATIO,
   playRoute,
+  routeFrames,
   routeReplay,
   TOP_ROUTES,
   WALK_BACK_CAP,

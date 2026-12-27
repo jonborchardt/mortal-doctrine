@@ -448,7 +448,7 @@ with the two M4 fighters: it is the balance and expression tooling, and the new 
 | M5.03 | #637 | Imperfect scripted opponents and a tournament (done) | P2       | 01, 02                                   | simulation  |
 | M5.04 | #638 | Matchup matrix: block, hit and whiff answers (done)  | P2       | 03                                       | simulation  |
 | M5.05 | #639 | Combo explorer (done)                                | P2       | 03                                       | simulation  |
-| M5.06 | #640 | Character Lab: explore and step combo routes         | P2       | 05                                       | application |
+| M5.06 | #640 | Character Lab: explore and step combo routes (done)  | P2       | 05                                       | application |
 | M5.07 | #641 | Balance baseline of the M4 game                      | P2       | 03, 04, 05, #592, #699, #700, #701, #703 | docs        |
 | M5.10 | #747 | M5 acceptance                                        | P2       | 01–07                                    | application |
 

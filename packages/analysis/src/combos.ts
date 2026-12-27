@@ -66,6 +66,12 @@ export const METER_WORTH_SHARE = 0.1;
  */
 export const ONE_STARTER_RATIO = 2;
 
+/**
+ * Steps between two calls of `ComboOptions.progress`. 1,000: about thirty milliseconds of search,
+ * often enough for a progress bar, rare enough that reporting costs nothing measurable.
+ */
+export const COMBO_PROGRESS_STEPS = 1000;
+
 /** The steps of the per-`meter` figures: the damage each extra 25 `meter` buys. */
 export const METER_STEP = 25;
 
@@ -117,6 +123,19 @@ export interface ComboOptions {
   readonly budget?: number;
   /** Routes reported per situation. Absent: `TOP_ROUTES`. */
   readonly top?: number;
+  /** The one named-state start, by label. Absent: each of `attacker.starts`. */
+  readonly named?: string;
+  /** The one position. Absent: both, or `cornered` with `corner`. */
+  readonly position?: Position;
+  /** The one defender stance. Absent: each. */
+  readonly stance?: DefenderStance;
+  /** The one hit kind. Absent: each. */
+  readonly hit?: HitKind;
+  /**
+   * Called with the steps a situation's search has taken and its budget, after every
+   * `COMBO_PROGRESS_STEPS` steps. It only observes: the search is the same with or without it.
+   */
+  readonly progress?: (steps: number, budget: number) => void;
 }
 
 export interface Situation {
@@ -663,6 +682,10 @@ function search(ctx: Context, situation: Situation, found: Found) {
   const defender = (tick: number): InputFrame => prelude.inputs[tick]?.[1] ?? 0;
   const order = ctx.initial.combat[0].data.moves.map(({ id }) => id);
   let steps = 0;
+  const stepped = () => {
+    steps++;
+    if (steps % COMBO_PROGRESS_STEPS === 0) ctx.options.progress?.(steps, ctx.budget);
+  };
   let nodes = 0;
   let counter = 0;
   const stopped = { budget: false, depth: false };
@@ -728,7 +751,7 @@ function search(ctx: Context, situation: Situation, found: Found) {
         seen[considered++] = tick;
       }
       const next = step(state, [0, defender(tick)]);
-      steps++;
+      stepped();
       states.push(next.state);
       // A hit after the combo's end on the same tick starts another combo.
       for (const event of next.events) {
@@ -788,7 +811,7 @@ function search(ctx: Context, situation: Situation, found: Found) {
         const frame = raw(state, 0, frames[at]!);
         played.push(frame);
         const next = step(state, [frame, defender(from + at)]);
-        steps++;
+        stepped();
         state = next.state;
         events.push(...next.events);
       }
@@ -1015,14 +1038,23 @@ export function combos(options: ComboOptions): ComboReport {
     .map(({ id }) => id)
     .filter((id) => attacker.start[id] !== undefined && (options.starters?.includes(id) ?? true));
   const meters = options.meter === undefined ? METER_LEVELS : [options.meter];
-  const positions: readonly Position[] = options.corner ? ['cornered'] : ['midscreen', 'cornered'];
+  const positions: readonly Position[] = options.position
+    ? [options.position]
+    : options.corner
+      ? ['cornered']
+      : ['midscreen', 'cornered'];
+  const labels = attacker.starts
+    .map(({ label }) => label)
+    .filter((label) => options.named === undefined || label === options.named);
+  const stances = options.stance ? [options.stance] : STANCES;
+  const kinds = options.hit ? [options.hit] : HITS;
   const situations: SituationResult[] = [];
   for (const starter of starters) {
-    for (const { label } of attacker.starts) {
+    for (const label of labels) {
       for (const meter of meters) {
         for (const position of positions) {
-          for (const stance of STANCES) {
-            for (const hit of HITS) {
+          for (const stance of stances) {
+            for (const hit of kinds) {
               const situation = { starter, named: label, meter, position, stance, hit };
               situations.push(situationResult(ctx, situation));
             }
@@ -1053,9 +1085,22 @@ export function combos(options: ComboOptions): ComboReport {
 
 type Players = Pick<ComboOptions, 'attacker' | 'defender' | 'session'>;
 
-/** The route's start state: the session's initial state with the attacker's setup. */
-const routeStart = ({ attacker, defender, session }: Players, route: ComboRoute) =>
-  crafted(createInitialState(session([attacker.character, defender.character])), route.setups[0]);
+/**
+ * What `playRoute` plays: the route's start state (the session's initial state with the
+ * attacker's setup) and player 0's and player 1's input frames from tick 0, decoded.
+ */
+export function routeFrames(
+  { attacker, defender, session }: Players,
+  route: ComboRoute,
+): { start: SimulationState; inputs: readonly [InputFrame[], InputFrame[]] } {
+  return {
+    start: crafted(
+      createInitialState(session([attacker.character, defender.character])),
+      route.setups[0],
+    ),
+    inputs: [decode(route.inputs[0]), decode(route.inputs[1])],
+  };
+}
 
 /**
  * Plays `route` (either kind) through `step` from its start state: the state after its last
@@ -1065,7 +1110,8 @@ export function playRoute(
   players: Players,
   route: ComboRoute,
 ): { state: SimulationState; events: SimulationEvent[] } {
-  return replay(routeStart(players, route), [decode(route.inputs[0]), decode(route.inputs[1])]);
+  const { start, inputs } = routeFrames(players, route);
+  return replay(start, inputs);
 }
 
 /**

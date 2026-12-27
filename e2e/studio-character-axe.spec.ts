@@ -6,6 +6,8 @@ import { openLab } from './lab';
 // the Character Lab: at rest, and on the light's first active frame. The flow there (select the
 // move, step, set a named state value) is driven by the keyboard only. Two tests, not one long
 // scenario (docs/testing.md, ticket 0212): together they timed out under full-suite load (0648).
+// The Routes panel (ticket 0640): axe with a route selected, its flow by keyboard, and its search
+// progress as a live region.
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 
 /** The axe violations on the whole page (Studio shell and lab), as `rule: target html summary` lines. */
@@ -74,4 +76,81 @@ test('the character lab flow works by keyboard and has no axe violations there',
       .first(),
   ).toHaveText('yes');
   expect(await violations(page)).toEqual([]);
+});
+
+// Ticket 0640: the Routes panel. The mannequin's `heavy` lists two routes in a few hundred steps;
+// its `launcher` searches the whole default budget, long enough to watch the progress change.
+const status = (page: Page) => page.getByTestId('routes-status');
+
+/** Opens the Routes panel, runs the heavy and selects its first route. */
+async function openRoute(page: Page) {
+  await openCharacterLab(page);
+  await page.getByRole('button', { name: 'Show routes' }).click();
+  await page.getByLabel('Starter').selectOption('heavy');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(status(page)).toHaveText(/^Done: /, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Route 1', exact: true }).click();
+  await expect(page.getByTestId('route-stage').locator('canvas')).toHaveCount(1);
+  await expect(page.getByTestId('route-tick')).toHaveText('0', { timeout: 30_000 });
+}
+
+test('the routes panel with a route selected has no axe violations', async ({ page }) => {
+  await openRoute(page);
+  expect(await violations(page)).toEqual([]);
+});
+
+test('the routes flow works by keyboard', async ({ page }) => {
+  await openCharacterLab(page);
+  const show = page.getByRole('button', { name: 'Show routes' });
+  await tabTo(page, show);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Hide routes' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+
+  // The heavy is the fourth starter (after the super, the special and the fireball).
+  const starter = page.getByRole('combobox', { name: 'Starter' });
+  await tabTo(page, starter);
+  for (let press = 0; press < 3; press++) await page.keyboard.press('ArrowDown');
+  await expect(starter).toHaveValue('heavy');
+
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+  await tabTo(page, run);
+  await page.keyboard.press('Enter');
+  await expect(status(page)).toHaveText(/^Done: /, { timeout: 60_000 });
+  await expect(run).toBeFocused();
+
+  const route = page.getByRole('button', { name: 'Route 1', exact: true });
+  await tabTo(page, route);
+  await page.keyboard.press('Enter');
+  await expect(route).toHaveAttribute('aria-pressed', 'true');
+  await expect(route).toBeFocused();
+
+  const forward = page.getByRole('button', { name: 'Step forward a tick' });
+  await expect(forward).toBeEnabled({ timeout: 30_000 });
+  await tabTo(page, forward);
+  for (let press = 0; press < 3; press++) await page.keyboard.press('Enter');
+  await expect(page.getByTestId('route-tick')).toHaveText('3');
+  await expect(forward).toBeFocused();
+});
+
+test('the search progress is a live region that changes while the search runs', async ({
+  page,
+}) => {
+  await openCharacterLab(page);
+  await page.getByRole('button', { name: 'Show routes' }).click();
+  // The progress element is the panel's status: a polite live region.
+  await expect(page.getByRole('status').filter({ hasText: /^Not run\./ })).toHaveCount(1);
+  await expect(status(page)).toHaveAttribute('role', 'status');
+  await page.getByLabel('Starter').selectOption('launcher');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(status(page)).toHaveText(/^Searching: [1-9]\d* of 200000 steps\.$/, {
+    timeout: 30_000,
+  });
+  const first = (await status(page).textContent()) ?? '';
+  await expect(status(page)).not.toHaveText(first, { timeout: 30_000 });
+  await expect(status(page)).toHaveText(/^Searching: /);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(status(page)).toHaveText(/^Cancelled at /);
 });
