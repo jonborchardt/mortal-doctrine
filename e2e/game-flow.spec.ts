@@ -113,25 +113,19 @@ function readMatch(page: Page) {
 
 /**
  * Player 1 walks in and presses the heavy once every `HEAVY_GAP_FRAMES` simulation frames until
- * the announcement has shown `KO`; see docs/testing.md (tickets 0654, 0671, 0745). Both the gap
- * and the walk gate count from the frame read after the press: he walks again only once a later
- * read shows the simulation stepped past it, so the press was sampled with forward released.
+ * the announcement has shown `KO`; see docs/testing.md (tickets 0654, 0671, 0745).
  */
 async function knockOut(page: Page, walk: () => Promise<void>, heavy: () => Promise<void>) {
   await recordAnnouncements(page);
-  let reference: number | undefined;
-  let gated = false;
+  const start = (await readMatch(page)).frame;
+  let pressFrame: number | undefined;
   await expect
     .poll(async () => {
-      let read = await readMatch(page);
-      reference ??= read.frame;
-      if (read.frame - reference >= HEAVY_GAP_FRAMES) {
+      const read = await readMatch(page);
+      if (read.frame - (pressFrame ?? start) >= HEAVY_GAP_FRAMES) {
         await heavy();
-        read = await readMatch(page);
-        reference = read.frame;
-        gated = true;
-      } else if (!gated || read.frame > reference) {
-        gated = false;
+        pressFrame = (await readMatch(page)).frame;
+      } else if (pressFrame === undefined || read.frame > pressFrame) {
         await walk();
       }
       return read.announced;
