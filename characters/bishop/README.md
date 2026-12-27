@@ -158,7 +158,9 @@ he lands (`landing`), and their advantage varies with the height of the hit (`-`
 
 A 25-`meter` `turn-old` out of `outreach` leaves him +9 on hit (enough to link `pole-jab`, 7)
 and +2 on block. A 25-`meter` `turn-new` out of `chain-swing` leaves him +4 on hit (too little
-to link `open-hand`, 4: the switch out of Old is one-way) and -4 on block. Every value is inside
+to link `open-hand`, 4) and -4 on block. Out of `collection` the `turn-new` window opens on move
+frame 24, 8 frames after the purse spawns: whatever range the purse hits at, no New move links
+after it. The switch out of Old is one-way through both `chain-swing` and `collection`. Every value is inside
 bishop.md's range (`tests/moves.test.ts` holds the ranges).
 
 ## Evidence
@@ -177,7 +179,8 @@ content package may not depend on another one; the mannequin is the opponent in 
   design gives it; each of the 21 cancel edges is taken when its `on` holds and
   `moveAvailability` names `on` (or `cost`, one `meter` short) when it is closed; the one link
   (`turn-old` into `pole-jab`) continues the combo, and `turn-new` out of a landed `chain-swing`
-  does not link into `open-hand`.
+  does not link into `open-hand`, nor `turn-new` behind a `collection` purse that hit into
+  `open-hand` point blank or `outreach` at range in the corner.
 - **Two playstyles** (`tests/playstyles.test.ts`, `apps/studio/tests/bishop-vs-mannequin.test.ts`):
   the Pulpit and Mission plans each play a full match (default rules) against each other, from
   each side, and against the mannequin. Each run logs the plan's move starts and the `meter` it

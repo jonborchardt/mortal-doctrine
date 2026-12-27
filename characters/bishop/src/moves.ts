@@ -470,7 +470,8 @@ const PURSE: NonNullable<Move['projectile']> = {
 
 /**
  * Quarter-circle forward + A1: 48 frames, no hitbox of its own; the purse spawns on move frame
- * 16. From the frame after the spawn, hit or not, it cancels into `turn-new` for 25 `meter`.
+ * 16. From move frame 24 (#699), hit or not, it cancels into `turn-new` for 25 `meter`; no New
+ * move links after a purse hit from there.
  */
 const COLLECTION: Move = {
   id: 'collection',
@@ -481,7 +482,7 @@ const COLLECTION: Move = {
   recovery: 30,
   hitboxes: [],
   hurtboxes: [],
-  cancels: [{ ...cancel('turn-new', 17, 30, 'always'), ...SWITCH_COST }],
+  cancels: [{ ...cancel('turn-new', 24, 30, 'always'), ...SWITCH_COST }],
   proximity: proximity(8000),
   requires: OLD,
   projectile: PURSE,
