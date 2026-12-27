@@ -261,13 +261,15 @@ its 26 moves. This is weak evidence: the Caravan plan does not press `low-spin` 
 in a trance and its `updraft` did not land in one. The data allows it (those three build in a
 trance, `tests/whirl.test.ts`), so it stays a question for playtesting; #634 records it.
 
-**`updraft`'s input** (ticket #633). The design's motion ends on down-forward, a crouch, and a
-move starts from the stance at the start of the tick: with A3 pressed on the down-forward tick,
-or on the first forward tick after it, `heel-sweep` (crouching A3) starts and the buffered
-`updraft` is dropped. It starts only when the button comes after a tick on which he already
-stands (`SPECIAL_INPUTS.updraft`: forward, down, down-forward, forward, forward + A3).
-`tests/moves.test.ts` shows both. The same holds for every motion special whose button has a
-crouching normal; the data is not changed.
+**`updraft`'s input** (ticket #633, fixed). The design's motion ends on down-forward, a crouch,
+and a move starts from the stance at the start of the tick. Since #633 the special's
+crouch-motion command holds the tick (combat README, Buffer and cancels, case 1): with A3 pressed
+on the down-forward tick, or on the first forward tick after it, `heel-sweep` no longer starts,
+and `updraft` starts on the first tick he stands, inside the 5-frame buffer. If he keeps holding
+down past the buffer, neither starts; starting it straight from a crouch is left to ticket 0600.
+The same now holds for every motion special whose button has a crouching normal (quarter-circle
+forward + A2 on the first forward tick is `reel`). `tests/moves.test.ts` shows it; the data and
+`SPECIAL_INPUTS.updraft` (forward, down, down-forward, forward, forward + A3) are unchanged.
 
 **The scripted plans against each other** (ticket #634, for playtesting): all three rounds of
 the Caravan against Whirlwind match end on the timer, 2 rounds to 1 for Caravan. Whirlwind's
