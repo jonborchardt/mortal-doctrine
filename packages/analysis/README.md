@@ -341,7 +341,8 @@ state throws.
 - **`tickThrow`**: after the move is blocked at point blank the attacker starts its throw on its
   first actionable tick without walking, or, while the defender's throw protection would make
   that whiff, the fewest ticks later (`delay`). `reaches`: it connects. `techable`: the
-  defender's throw input on the first tick it is thrown breaks it. **`throw`**: the same for a
+  defender's throw input on the first tick it is thrown breaks it (false when it is grabbed in
+  its move's recovery, ADR 0010). **`throw`**: the same for a
   move that is a throw.
 - **`freePressure`**: present when, after the move is blocked at point blank, the attacker's
   fastest-startup ground strike started on its first actionable tick hits and the attacker is not

@@ -526,7 +526,7 @@ const blockedHeavy = (press: number, tech: number): InputProvider =>
 const LAST_RECOVERY = 23;
 const RECOVERY_THROW = blockedHeavy(20, LAST_RECOVERY + 1);
 
-describe('a throw that grabs a fighter in its move’s recovery (ticket 0692)', () => {
+describe("a throw that grabs a fighter in its move's recovery (ticket 0692)", () => {
   const techs = (ticks: readonly Tick[]) =>
     ticks.flatMap((tick) => tick.events.filter((event) => event.type === 'throw-tech'));
 
@@ -789,8 +789,8 @@ describe('determinism and restore', () => {
     ['the recovery throw', () => at(), RECOVERY_THROW, LAST_RECOVERY + THROW.frames + 1],
   ] as const;
 
-  // A second 320-tick trace plus a serialize, validated restore and step on every tick: longer than
-  // Vitest's 5 s default on a loaded runner.
+  // A second trace of each scenario plus a serialize, validated restore and step on every tick:
+  // longer than Vitest's 5 s default on a loaded runner.
   it.each(SCENARIOS)(
     '%s is deterministic and equal tick by tick when restored on every tick',
     { timeout: 60_000 },

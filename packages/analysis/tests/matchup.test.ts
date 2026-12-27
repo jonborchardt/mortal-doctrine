@@ -619,8 +619,8 @@ describe('stances, throw protection and a move of two hits', { timeout: 60_000 }
   it('does not count a throw he can tech: a plus move inside throw reach is unpunishable', () => {
     // tap is blocked on tick 2 with no pushback: he acts on tick 10, the defender on 11: +1.
     // The gap stays 8000, inside the defender's throw (below 8500): started on tick 11 it
-    // connects on 13, after tap has ended, so he presses his own throw on 14 and breaks it. jab would hit on 14 and
-    // smash on 19: guarded.
+    // connects on 13, after tap has ended, so he presses his own throw on 14 and breaks it. jab
+    // would hit on 14 and smash on 19: guarded.
     expect(cells(row('tap')?.blocked.pointBlank)).toEqual({
       gap: 8000,
       guard: 'standing',

@@ -285,7 +285,9 @@ after phase 5, end-of-tick fighters, arena width)` moves and ages each projectil
   defender's `x` (`attacker.x + facing × throw.x`, so behind for a back throw) before walls and
   pushboxes. The defender's own throw command in the tech window, or two throws on one tick,
   break it (`throw-tech`): both fighters get grounded `blockstun` with the tech's recovery and
-  pushback, through the usual `reactionMovement`.
+  pushback, through the usual `reactionMovement`. A defender grabbed in its move's recovery is
+  `untechable` and cannot tech (combat README Throws section,
+  [ADR 0010](decisions/0010-no-throw-tech-out-of-recovery.md)).
 - **Counter-hits and bounces (M2b.04 #324).** An unblocked hit on a defender in the startup or
   active frames of its own move (not recovery) is a counter-hit: its `hit` event has
   `counter: true`, and the hitbox's optional `counter` (a partial override of its reaction fields)
