@@ -217,9 +217,10 @@ describe('cancel targets', () => {
   });
 
   it('a target of another stance does not start', () => {
-    const crouchingHeavy: Move = { ...CHAIN_HEAVY, stance: 'crouching' };
+    // Airborne, not crouching: the schema rejects a standing move's cancel into a crouching one.
+    const airborneHeavy: Move = { ...CHAIN_HEAVY, stance: 'airborne' };
     expect(
-      hitThenPress(dataOf(CHAIN_LIGHT, crouchingHeavy, CHAIN_SPECIAL), ['heavy']),
+      hitThenPress(dataOf(CHAIN_LIGHT, airborneHeavy, CHAIN_SPECIAL), ['heavy']),
     ).toMatchObject({ move: 'light', frame: 5 });
   });
 });
@@ -239,6 +240,58 @@ describe('schema', () => {
       moves: [withCancel({ into: 'nope', from: 4, to: 7, on: 'hit' })],
     };
     expect(pathsOf(fighterCombatDataSchema.safeParse(data))).toEqual(['moves.0.cancels.0.into']);
+  });
+
+  describe('a cancel between a standing and a crouching move (ticket 0600)', () => {
+    const CANCEL = { into: 'heavy', from: 5, to: 6, on: 'hit' } as const;
+    const parse = (source: Partial<Move>, target: Move['stance']) =>
+      fighterCombatDataSchema.safeParse(
+        dataOf(
+          CHAIN_SPECIAL,
+          { ...CHAIN_LIGHT, ...source, cancels: [CANCEL] },
+          { ...CHAIN_HEAVY, stance: target, cancels: [] },
+        ),
+      );
+    const issuesOf = (source: Partial<Move>, target: Move['stance']) =>
+      parse(source, target).error?.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        message: issue.message,
+      }));
+    const HOP = [{ from: 0, to: 1, vx: 0, vy: 2000 }];
+
+    it('rejects a standing move into a crouching one', () => {
+      expect(issuesOf({ stance: 'standing' }, 'crouching')).toEqual([
+        {
+          path: 'moves.1.cancels.0.into',
+          message: 'standing move "light" can never cancel into crouching move "heavy"',
+        },
+      ]);
+    });
+
+    it('rejects a crouching move with no upward motion into a standing one', () => {
+      const expected = [
+        {
+          path: 'moves.1.cancels.0.into',
+          message: 'crouching move "light" can never cancel into standing move "heavy"',
+        },
+      ];
+      expect(issuesOf({ stance: 'crouching' }, 'standing')).toEqual(expected);
+      // A slide forward or a push down never leaves the ground.
+      const flat = [{ from: 0, to: 1, vx: 2000, vy: -500 }];
+      expect(issuesOf({ stance: 'crouching', motion: flat }, 'standing')).toEqual(expected);
+    });
+
+    it('accepts a crouching move that leaves the ground into a standing one', () => {
+      expect(parse({ stance: 'crouching', motion: HOP }, 'standing').success).toBe(true);
+    });
+
+    it('accepts a standing move into an airborne one, and entries inside one stance', () => {
+      expect(parse({ stance: 'standing' }, 'airborne').success).toBe(true);
+      expect(parse({ stance: 'standing' }, 'standing').success).toBe(true);
+      expect(parse({ stance: 'crouching' }, 'crouching').success).toBe(true);
+      // The upward motion does not make a standing move's fighter crouch.
+      expect(issuesOf({ stance: 'standing', motion: HOP }, 'crouching')).toHaveLength(1);
+    });
   });
 
   it('rejects from > to, to ≥ T and an unknown condition', () => {
