@@ -983,7 +983,8 @@ describe('createHud: names and the match (M4.04)', () => {
     hud.update(drawFrame(MATCH));
     expect(text(hud, 'timer')?.text).toBe('99');
     // The bars' inner ends are at 460 and 500.
-    const [plate] = plates(hud);
+    const timer = text(hud, 'timer')!;
+    const plate = plates(hud).find(({ y, h }) => y <= timer.y && timer.y <= y + h);
     expect(plate!.x).toBeGreaterThanOrEqual(464);
     expect(plate!.x + plate!.w).toBeLessThanOrEqual(496);
     hud.destroy();

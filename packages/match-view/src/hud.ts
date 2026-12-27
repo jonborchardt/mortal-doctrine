@@ -160,7 +160,7 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
       if (container.destroyed) return;
       ({ memory, view } = hudStep(memory, state, events));
       match = matchHud(state);
-      // A wide announcement plate reaches the combo readouts, so they hide while one shows.
+      // Any announcement hides the combo readouts: a wide plate would reach them.
       const announcing = match.announcement !== null;
       bars.clear();
       view.forEach(({ health, trail, combo, resources, state: named }, player) => {
