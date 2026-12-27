@@ -76,10 +76,15 @@ export const CUES: readonly CueDefinition[] = [
 /**
  * The camera configuration without `bounds`, which are an arena's (`arena.visualBounds`): the
  * caller adds them. A 960×540 viewport; visible width 48000 (2 px per world unit) to 104000
- * sub-units. The headroom covers the airborne mannequin pose: the raised hand (`grip-right`) is
- * 199 world units above the feet (`characters/mannequin/tests/headroom.test.ts`) and the 56-unit
- * staff sprite, held 45° from upright, ends about 238 above them. `land` and `wall-contact`
- * shake; a hit shakes harder and longer than a block, and both are shorter than a landing.
+ * sub-units. The headroom, 29000, keeps a grounded fighter clear of the HUD bars: at the closest
+ * zoom every top up to 248 world units above the feet is drawn below the bars band's bottom at
+ * y 66 px (the health bars and the first two rows under them, `hud.ts`). The Bishop's pole
+ * (about 233) and the mannequin's staff tip (about 238) clear it, measured by the Bishop and
+ * mannequin headroom tests. In the air the tops stay inside the viewport, but near a jump's apex
+ * a raised staff, pole or hat may be drawn under the HUD bars, which draw over the stage: that is
+ * deliberate, because keeping it clear would need a view wider than the arena (the apex fit is
+ * already 102261 of the 104000 the maximum width and the placeholder arena allow). `land` and
+ * `wall-contact` shake; a hit shakes harder and longer than a block, and both are shorter than a landing.
  * The camera package's `FIXTURE_CAMERA_CONFIG` (its `testing` entry) is a separate copy on
  * purpose: production code imports no `testing` entry.
  */
@@ -88,7 +93,7 @@ export const CAMERA_DEFAULTS: Omit<CameraConfig, 'bounds'> = {
   minVisibleWidth: 48_000,
   maxVisibleWidth: 104_000,
   margin: 8000,
-  headroom: 25_000,
+  headroom: 29_000,
   groundMargin: 80,
   smoothing: 0.15,
   shake: {

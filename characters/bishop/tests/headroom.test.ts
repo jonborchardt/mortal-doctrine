@@ -1,7 +1,8 @@
 // The production camera's headroom (`CAMERA_CONFIG`, the framing the game and the labs use)
-// against the Bishop: the mitre and the appeal pole stay below the viewport top standing,
-// through a full jump and in his three air moves, in the New Testament and, with the pole in
-// his hand, in the Old one (#663).
+// against the Bishop: the mitre and the appeal pole stay below the HUD bars while he is on the
+// ground and below the viewport top while he is in the air, standing, through a full jump and in
+// his three air moves, in the New Testament and, with the pole in his hand, in the Old one (#663).
+// Near a jump's apex the HUD may draw over the pole on purpose (ticket 0646, `CAMERA_DEFAULTS`).
 import { visibleSpan } from '@mortal-doctrine/camera';
 import { createPresenter, poseFor, sessionOptions } from '@mortal-doctrine/match-view';
 import { CAMERA_CONFIG } from '@mortal-doctrine/match-view/testing';
@@ -31,6 +32,14 @@ const OLD_INITIAL: SimulationState = {
 const { LEFT, RIGHT, UP, A1, A2, A3 } = InputBit;
 // Floating-point slack, in pixels.
 const SLACK = 1e-6;
+/**
+ * The bottom of the HUD bars band, in pixels (`packages/match-view/src/hud.ts`): the health bars
+ * at y 20–38, then the first two 6 px rows under them at y 44 and 56 (each fighter's meter and
+ * its second row), ending at 62, plus the frame stroke and slack.
+ */
+const HUD_BARS_BOTTOM = 66;
+/** The highest a top may be drawn: under the HUD bars on the ground, in the viewport in the air. */
+const lowestTop = (fighterY: number) => (fighterY === 0 ? HUD_BARS_BOTTOM : 0) - SLACK;
 const { bounds, maxVisibleWidth, viewport } = CAMERA_CONFIG;
 /** The tops that must stay in view: the mitre's tip and both ends of the pole that is shown. */
 const TOPS = ['mitre', 'pole-crook', 'pole-held'];
@@ -55,7 +64,7 @@ describe('camera headroom over the Bishop', () => {
     { name: 'standing, Old Testament', inputs: [0, 0], old: true },
     { name: 'neutral jumps, Old Testament', inputs: [UP, UP], old: true },
     { name: 'forward jumps, Old Testament', inputs: [UP | RIGHT, UP | LEFT], old: true },
-  ])('keeps the mitre and the pole below the viewport top: $name', (run) => {
+  ])('keeps the mitre and the pole clear of the HUD bars: $name', (run) => {
     const { inputs, attack, move, old } = run;
     const initial = old ? OLD_INITIAL : PRESENTATION.initial;
     const presenter = createPresenter({
@@ -90,7 +99,7 @@ describe('camera headroom over the Bishop', () => {
           const length = RIG.bones.find((candidate) => candidate.id === bone)?.length ?? 0;
           const top = Math.max(transform.ty, transform.ty + transform.b * length);
           const y = worldToScreen(steady, 0, fighter.y + top * SUBUNITS_PER_UNIT).y;
-          expect(y, `${id} on frame ${state.frame}`).toBeGreaterThanOrEqual(-SLACK);
+          expect(y, `${id} on frame ${state.frame}`).toBeGreaterThanOrEqual(lowestTop(fighter.y));
         }
       }
     }
@@ -108,7 +117,7 @@ describe('camera headroom over the Bishop', () => {
     expect(widest).toBeLessThan(Math.min(maxVisibleWidth, bounds.right - bounds.left));
   });
 
-  it('keeps the planted pole of the Old Testament below the viewport top', () => {
+  it('keeps the planted pole of the Old Testament below the HUD bars', () => {
     // A4 from neutral: `turn-old` plants the pole in front of him, in his hands from frame 0.
     const presenter = createPresenter({
       ...PRESENTATION,
@@ -126,9 +135,10 @@ describe('camera headroom over the Bishop', () => {
       held += 1;
       const { b, ty } = pole.transform;
       const length = RIG.bones.find(({ id }) => id === pole.bone)?.length ?? 0;
-      const top = Math.max(ty, ty + b * length) * SUBUNITS_PER_UNIT;
+      const { y } = state.fighters[0];
+      const top = y + Math.max(ty, ty + b * length) * SUBUNITS_PER_UNIT;
       expect(worldToScreen(steady, 0, top).y, `frame ${state.frame}`).toBeGreaterThanOrEqual(
-        -SLACK,
+        lowestTop(y),
       );
     }
     // The 15 frames of the switch and the 20 after it: since #663 the Old neutral clips keep the

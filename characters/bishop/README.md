@@ -542,8 +542,10 @@ cannot block in the air there either. His controls are listed under the lab's bi
 - `tests/grounded.test.ts`: on every frame of every grounded clip (the Old idle, walk and crouch
   among them) the lowest drawn point is on the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
 - `tests/headroom.test.ts`: under the production camera the mitre and the pole stay below the
-  viewport top standing, through full jumps, in the three air moves and through `turn-old`; and
-  with both in the Old Testament, the pole in his hand, standing and through full jumps.
+  HUD bars (y 66 px) while he is on the ground and below the viewport top while he is in the air,
+  standing, through full jumps, in the three air moves and through `turn-old`; and with both in
+  the Old Testament, the pole in his hand, standing and through full jumps. Near a jump's apex
+  the HUD may draw over the pole on purpose (ticket 0646).
 - `tests/hurtboxes.test.ts` (#645): the three default hurtboxes; in each stance's neutral clip,
   New and Old, the box's top is at the head's crown or at most 10 units above it, under the
   mitre's tip.

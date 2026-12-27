@@ -149,8 +149,13 @@ the engines are `@mortal-doctrine/effects`, `audio` and `camera`. `EFFECTS` and
 `EFFECT_MAPPING` are the effects package's `CORE_EFFECTS` and `CORE_MAPPING`, `CUES` the audio
 package's `CORE_CUES` (cue ids `command`, `jump`, `land`, `wall`, unchanged), each with the two
 additions below. `CAMERA_DEFAULTS` is a 960×540 viewport, visible width 48000 to 104000
-sub-units, margin 8000, headroom 25000, ground margin 80, smoothing 0.15, with `land` (12 px, 12
-frames) and `wall-contact` (6 px, 8 frames) shakes and the two below. It has no `bounds`: they
+sub-units, margin 8000, headroom 29000, ground margin 80, smoothing 0.15, with `land` (12 px, 12
+frames) and `wall-contact` (6 px, 8 frames) shakes and the two below. The headroom keeps a
+grounded fighter below the HUD bars: at the closest zoom any top up to 248 world units above the
+feet is drawn below y 66 px, the bottom of the health bars and the first two rows under them.
+Near a jump's apex a raised staff, pole or hat may be drawn under the HUD bars, which draw over
+the stage; that is deliberate, because keeping it clear would need a view wider than the arena
+(ticket 0646). It has no `bounds`: they
 are an arena's, so `CameraConfig` makes the caller add them
 (`{ ...CAMERA_DEFAULTS, bounds: arena.visualBounds }`). `STAGE_DEFAULTS` is the viewport and
 the effects; the caller adds `arena`, `arenaManifest` and `characters`. `SEED` is the seed.
@@ -596,7 +601,8 @@ mount.dispose();
   `apps/studio/tests/integration-poses.test.ts`.
 - The mannequin's own look is tested in its package (`characters/mannequin/tests`, moved there
   with its data, ticket 0558): `headroom.test.ts` (the airborne mannequin, jumping attack
-  included, stays below the viewport top under `CAMERA_CONFIG`, the production camera defaults), `grounded.test.ts` (it stands on
+  included, stays below the HUD bars on the ground and the viewport top in the air under
+  `CAMERA_CONFIG`, the production camera defaults), `grounded.test.ts` (it stands on
   its origin, standing and crouching) and `limbs.test.ts` (a slot on every arm and leg bone, the
   right forearm ending where the held staff begins in every move clip).
 - `tests/combat-presentation.test.ts` covers the core combat presentation (the production defaults) with a real
