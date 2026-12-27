@@ -306,7 +306,9 @@ Combos).
   the paired sequence's length; `damage` lands on sequence frame `damageFrame`; on frame `frames`
   the opponent is released `x` in front of the thrower (negative: behind) and is down for
   `knockdown` frames. The thrown fighter's own throw command on sequence frames `1..window`
-  breaks it: both take `recovery` frames of blockstun and `pushback` apart. Rules: a throw move
+  breaks it: both take `recovery` frames of blockstun and `pushback` apart, unless the fighter was
+  grabbed in its own move's recovery, which cannot be teched
+  ([ADR 0010](decisions/0010-no-throw-tech-out-of-recovery.md)). Rules: a throw move
   has no hitboxes, is not `airborne`, and `window` stays below `damageFrame`; keep `recovery`
   above the fighter's `buffer`. Fighter field `throwProtection` (frames, absent = 0) makes a
   fighter unthrowable for that long after each `stun-end`. Details in the combat README's Throws

@@ -274,8 +274,9 @@ const stunEntrySchema = z
  * defender's hurtboxes on the move's active frames. On a connect the pair is locked for `frames`
  * ticks: sequence frame `damageFrame` deals `damage`, and on the last tick the defender is put at
  * `x` from the attacker (along its facing; negative is behind it) and goes `down` for `knockdown`
- * frames. The defender's own throw command on sequence frames `1..tech.window` breaks it: both
- * fighters enter `blockstun` for `tech.recovery` frames with `tech.pushback` speed apart.
+ * frames. The defender's own throw command on sequence frames `1..tech.window` breaks it (not
+ * when grabbed in a move's recovery: the `thrown` stun's `untechable`): both fighters enter
+ * `blockstun` for `tech.recovery` frames with `tech.pushback` speed apart.
  */
 const throwSchema = z
   .strictObject({
@@ -783,6 +784,11 @@ const actionSchema = z.discriminatedUnion('kind', [
        */
       projectile: z.literal(true).optional(),
       /**
+       * `thrown` only: present (`true`) when the throw connected while this fighter was in the
+       * recovery frames of a move (`movePhase`), so its throw command cannot break it.
+       */
+      untechable: z.literal(true).optional(),
+      /**
        * A projectile's hitstop on its defender: the unfrozen ticks still to come on which this
        * fighter is held (its position, stun countdown, `elapsed` and pending velocity wait; its
        * commands only enter its buffer). Counted down in phase 6. Absent: not held.
@@ -796,6 +802,9 @@ const actionSchema = z.discriminatedUnion('kind', [
       elapsed: positive.optional(),
     })
     .superRefine((action, ctx) => {
+      if (action.untechable && action.stun !== 'thrown') {
+        ctx.addIssue({ code: 'custom', path: ['untechable'], message: 'is only for thrown stun' });
+      }
       if (action.elapsed !== undefined && fromStunKind(action) === undefined) {
         ctx.addIssue({
           code: 'custom',
@@ -2062,7 +2071,8 @@ function cancelHolds(
  * buffer, whatever the fighter is doing (a neutral fighter's command that fits no move in its
  * stance can start one on a later tick). A fighter in a throw or `thrown` selects nothing.
  * Last, the throws: a thrown fighter one of whose own throw moves' commands fired on this tick
- * (not a buffered one), on sequence frame `1..tech.window`, breaks the throw (`techApart`:
+ * (not a buffered one), on sequence frame `1..tech.window`, breaks the throw unless it was
+ * grabbed in a move's recovery (its stun's `untechable`) (`techApart`:
  * `throw-tech`, `move-end` `interrupted` for the thrower and `stun-start` `blockstun` for both);
  * otherwise a throw on its `damageFrame` deals its damage (`throwDamage`: `hit`, `combo`,
  * `combo-end`; the defender gains its `gainOnBeingHit`, `resource-change` after them), unless
@@ -2258,7 +2268,8 @@ export function updateCombatActions(
   };
   /**
    * The thrown fighter that breaks its throw on this tick: one of its own throw moves' commands
-   * fired on sequence frame `1..tech.window`. With the tech each fighter takes from the
+   * fired on sequence frame `1..tech.window`, unless it was grabbed in a move's recovery
+   * (`untechable`). With the tech each fighter takes from the
    * opponent's throw: the thrower's for the breaker, the breaker's first fired throw move (in
    * move-list order) for the thrower.
    */
@@ -2269,7 +2280,7 @@ export function updateCombatActions(
     if (action.kind !== 'stun' || action.stun !== 'thrown' || opponent.action.kind !== 'throw') {
       return [];
     }
-    if (slice[player].ko) return [];
+    if (slice[player].ko || action.untechable) return [];
     if (!held || opponent.action.frame + 1 > held.tech.window) return [];
     const own = data.moves.find((move) => move.throw && firedBy(player).includes(move.command));
     if (!own?.throw) return [];
@@ -3413,7 +3424,9 @@ interface Thrower {
  * Phase 6 for the tick's connecting throws (`first`, and `second` when both players' connect).
  * One: `throw`, then for the defender `move-end` `interrupted` if it was in a move and
  * `stun-start` `thrown`; the attacker enters the `throw` action on sequence frame 0 and the
- * defender `thrown` stun (its `guarding` flag cleared). Two: they tech each other (`techApart`, a
+ * defender `thrown` stun (its `guarding` flag cleared), `untechable` when the defender's action
+ * here is a move in its recovery frames (a move cancelled into on this tick counts as that move).
+ * Two: they tech each other (`techApart`, a
  * `throw-tech` for each player), each fighter taking the opponent's throw's tech. No hitstop.
  */
 function connectThrows(
@@ -3442,11 +3455,22 @@ function connectThrows(
     );
   }
   events.push(Object.freeze({ type: 'stun-start', frame, player: defender, kind: 'thrown' }));
+  const running = currentMove(target);
+  const recovering =
+    target.action.kind === 'move' &&
+    running !== undefined &&
+    movePhase(running, target.action.frame) === 'recovery';
   const next: [CombatSlice[number], CombatSlice[number]] = [slice[0], slice[1]];
   next[attacker] = { ...slice[attacker], action: { kind: 'throw', move, frame: 0 } };
   next[defender] = {
     ...withGuarding(target, false),
-    action: { kind: 'stun', stun: 'thrown', frames: 0, velocity: null },
+    action: {
+      kind: 'stun',
+      stun: 'thrown',
+      frames: 0,
+      velocity: null,
+      ...(recovering ? { untechable: true as const } : {}),
+    },
   };
   return { slice: next, events };
 }
