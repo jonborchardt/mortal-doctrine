@@ -28,7 +28,8 @@ export type ProjectileTextures = ReadonlyMap<string, Texture>;
  * (`textures[player]`) has a texture for its spawning move is that texture, mirrored when the
  * projectile faces left, inside its owner's marker (see `MARKERS`); any other is a disc tinted by
  * its owner. Sprites, markers and discs are kept for reuse and hidden when unused. The textures
- * stay the caller's: it registers the renderable, and the renderer's destroy destroys it with every sprite, marker and disc, not the textures.
+ * stay the caller's: it registers the renderable, and the renderer's destroy destroys it with every
+ * sprite, marker and disc, not the textures.
  */
 export function createProjectileRenderable(
   textures: readonly (ProjectileTextures | undefined)[] = [],
@@ -77,7 +78,7 @@ export function createProjectileRenderable(
               });
               // Light grey, not white, so the tinted line is never the disc's exact colour.
               shape(marker).stroke({ width: 0.15, color: 0xd0d0d0 });
-              marker.tint = TINTS[owner] ?? TINTS[0];
+              marker.tint = TINTS[owner]!;
               pool.push(marker);
               container.addChild(marker);
             }
