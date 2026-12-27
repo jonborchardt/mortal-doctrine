@@ -389,7 +389,7 @@ What the design relies on outside the combat data, each with its ticket:
 | ----------------------------------------------------------- | ------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `testament` returns to `new` each round; `meter` is carried | #578   | Existing (M4.02)           | Already in its rules; no field in this data. Without it the mode simply persists between rounds.                                                                                                                                 |
 | The opponent can see the current Testament                  | #599   | New, logged by this ticket | A named-state readout in the HUD model, and neutral clips chosen by one mode's value in the clip table. Without it the rules work but the mode shows only through the moves; the counterplay to the switch then leans on memory. |
-| A crouching normal into a standing special                  | #600   | New, logged by this ticket | A move stance list, or a cancel entry that crosses grounded stances. **Not used:** the routes above stay inside one stance.                                                                                                      |
+| A crouching normal into a standing special                  | #600   | New, logged by this ticket | A move stance list, or a cancel entry that crosses grounded stances. **Not used:** the routes above stay inside one stance. The data schema now rejects such an entry, because it could never be taken.                          |
 
 ## Content-rules check
 

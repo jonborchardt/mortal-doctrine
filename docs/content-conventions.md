@@ -269,7 +269,10 @@ Combos).
   optional `chip`.
 - **Cancels.** `cancels: [{ into, from, to, on }]` (required, `[]` for none): on move frames
   `from..to` the move can be cancelled into `into` (a move of the same data) when `on` holds:
-  `hit`, `block`, `either` or `always`. Move-list order is priority among several.
+  `hit`, `block`, `either` or `always`. Move-list order is priority among several. The target's
+  stance must be the fighter's, so the schema rejects an entry from a standing move into a
+  crouching one, and from a crouching move into a standing one unless the crouching move leaves
+  the ground (a `motion` range with `vy > 0`).
 - **Motion.** Optional `motion: [{ from, to, vx, vy }]`: on move frames `from..to` (inclusive,
   ascending, non-overlapping) the move sets the fighter's velocity in sub-units/frame, `vx`
   toward its own facing (authored facing right) and `vy` up. Movement's walls, separation limit
