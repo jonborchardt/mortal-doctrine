@@ -29,9 +29,6 @@ export const ROUTE_FIGHTERS: Readonly<Record<RouteCharacter, ComboFighter>> = {
 export const isRouteCharacter = (id: string | null): id is RouteCharacter =>
   id !== null && Object.hasOwn(ROUTE_FIGHTERS, id);
 
-/** The loaded character of `id`, for the stage. */
-export const routeCharacter = (id: RouteCharacter) => LOADED[id];
-
 /** One start situation of one starter: what the panel searches. */
 export interface RouteSelection {
   /** Player 0. */

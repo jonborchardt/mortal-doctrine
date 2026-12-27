@@ -21,6 +21,7 @@ import { CAMERA_CONFIG, STAGE } from '@mortal-doctrine/match-view/testing';
 import type { View } from '@mortal-doctrine/renderer';
 import { serializeReplay } from '@mortal-doctrine/replay';
 import { TICK_MS } from '@mortal-doctrine/sim-core';
+import { LOADED } from '../../balance/roster';
 import { LAB_ARENAS } from '../arenas';
 import { queryValue, replaceQuery } from '../selection';
 import {
@@ -40,7 +41,6 @@ import {
   isRouteCharacter,
   POSITIONS,
   ROUTE_FIGHTERS,
-  routeCharacter,
   routePlayers,
   STANCES,
   startersOf,
@@ -55,20 +55,6 @@ const buttonClass =
 const fieldClass = 'rounded bg-neutral-800 px-2 py-1 text-sm';
 const tableClass = 'font-mono text-xs [&_td]:pr-4 [&_th]:pr-4 [&_th]:text-left [&_th]:font-normal';
 const captionClass = 'mb-1 text-left text-sm text-neutral-400';
-
-/** The URL query keys of the panel, next to the lab's `character`, `move` and `frame`. */
-export const ROUTE_QUERY_KEYS = [
-  'defender',
-  'starter',
-  'named',
-  'meter',
-  'position',
-  'stance',
-  'hit',
-  'budget',
-  'route',
-  'tick',
-] as const;
 
 /** The query's whole number at `key` when it is at least `min`. */
 const queryCount = (key: string, min: number): number | undefined => {
@@ -298,7 +284,7 @@ function Panel({ attacker }: { readonly attacker: RouteCharacter }) {
           'routes-defender',
           defender,
           (Object.keys(ROUTE_FIGHTERS) as RouteCharacter[]).map(
-            (id) => [id, routeCharacter(id).name] as const,
+            (id) => [id, LOADED[id].name] as const,
           ),
           (value) => {
             if (isRouteCharacter(value)) change({ defender: value });
@@ -451,10 +437,7 @@ function RouteView({
     if (!host || !root) return;
     let disposed = false;
     let teardown = () => {};
-    const characters = [
-      routeCharacter(request.attacker),
-      routeCharacter(request.defender),
-    ] as const;
+    const characters = [LOADED[request.attacker], LOADED[request.defender]] as const;
     const { arena, manifest } = LAB_ARENAS.church;
     const mount = mountMatchStage(host, { ...STAGE, arena, arenaManifest: manifest, characters });
     mount.ready
@@ -497,7 +480,6 @@ function RouteView({
           shownFor = own;
           return views;
         };
-        let playingNow = false;
         const player = createRoutePlayer(
           renderer,
           ({ index, tick, readout, advanced }) => {
@@ -522,10 +504,9 @@ function RouteView({
             write('damage', String(readout.damage));
             write('p1-meter', String(readout.meter[0]));
             write('p2-meter', String(readout.meter[1]));
-            if (!playingNow) replaceQuery({ tick: index });
+            if (!player.playing) replaceQuery({ tick: index });
           },
           (now) => {
-            playingNow = now;
             if (!now) replaceQuery({ tick: player.index });
             setPlaying(now);
           },
