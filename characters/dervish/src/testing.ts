@@ -306,7 +306,7 @@ const jumpIn = (button: InputFrame): InputFrame[] => [
 ];
 
 /** From close: a forward jump over the opponent with `air-spin` early, to hit behind him. */
-const CROSS_UP: readonly InputFrame[] = [UP | RIGHT, ...Array<InputFrame>(9).fill(0), A4];
+const CROSS_UP: readonly InputFrame[] = [UP | RIGHT, ...Array<InputFrame>(14).fill(0), A4];
 
 /**
  * Caravan: patient spacing. Spaced `spin`s (which build whirl on a whiff) from out of reach, the

@@ -53,9 +53,11 @@ const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
   // the Bishop's back + A5 and the Dervish's A1 in the air, which no plan presses (#680). Since a
   // crouch-motion special holds a crouching tick (#633), the matches play out differently and
   // the noise also misses the Bishop's A2 in the air. A throw out of a move's recovery cannot be
-  // teched (#692), so the noise also misses the Dervish's `updraft` and back + A5.
-  bishop: ['air-stomp', 'air-kick', 'back-throw'],
-  dervish: ['updraft', 'air-knee', 'back-throw'],
+  // teched (#692), so the noise missed the Dervish's `updraft` and back + A5. Since `air-spin`'s
+  // boxes are at forearm height and Whirlwind's cross-up is pressed later (#655), the matches play
+  // out differently again and the noise starts all of those but the Dervish's A1 in the air.
+  bishop: [],
+  dervish: ['air-knee'],
 };
 
 // Every match is simulated four times (live, restored, recorded and played back), which takes

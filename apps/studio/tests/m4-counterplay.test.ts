@@ -677,7 +677,7 @@ const DERVISH_ROWS: Readonly<Record<string, Readonly<Record<string, () => boolea
     'an early hoist beats the air-spin cross-up': () => {
       const result = dervish(
         { gap: 7000, sides: [{}, { state: OLD }] },
-        scripted({ 0: UP | RIGHT, 10: A4 }),
+        scripted({ 0: UP | RIGHT, 15: A4 }),
         hoistAntiAir(10_000),
       );
       return lost(result) && result.dealt === 0 && hitBy(result.events, 'hoist');
