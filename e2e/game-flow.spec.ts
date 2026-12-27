@@ -122,6 +122,9 @@ async function knockOut(page: Page, walk: () => Promise<void>, heavy: () => Prom
   await expect
     .poll(async () => {
       const read = await readMatch(page);
+      // Return at once: the match result shows 180 frames after KO, and the caller must arm its
+      // result tap before then (ticket 0745).
+      if (read.announced.includes('KO')) return read.announced;
       if (read.frame - (pressFrame ?? start) >= HEAVY_GAP_FRAMES) {
         await heavy();
         pressFrame = (await readMatch(page)).frame;
