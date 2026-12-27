@@ -111,6 +111,10 @@ Plain data in `src/`, one file per part:
     `over-turn` from 21 to 30 and `under-turn` from 28 to 34, `trance-reel` into
     `trance-over-turn` from 24 to 30 and `trance-under-turn` from 30 to 36. The block entry
     comes first. The engine takes the first entry into a target that can be taken.
+  - `toe-tap` into `low-spin` is a string, not a combo (#698): the entry is `on: 'either'` on
+    move frames 6 to 11, and `low-spin`'s 12 frames of startup against `toe-tap`'s 12 of hitstun
+    mean that on hit the low arrives as the hitstun ends and can be guarded; on block, with 9
+    frames of blockstun, it is a frame trap. `toe-tap` into `streamer-skim` is the combo.
   - `air-spin` is one hit group with two boxes, in front of him and behind him.
   - `updraft` lifts him with `motion` (`vy` 600 on move frames 6 to 10; he lands again inside
     its recovery), launches a grounded defender (`launchGrounded`) into a soft knockdown on
