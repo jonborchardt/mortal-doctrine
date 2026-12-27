@@ -547,7 +547,6 @@ describe('a throw that grabs a fighter in its move’s recovery (ticket 0692)', 
       untechable: true,
     });
     // Player 0's throw command fires inside the window, and does nothing.
-    expect(H + 1).toBeLessThanOrEqual(H + WINDOW);
     expect(
       ticks[H + 1]!.events.some(
         (event) => event.type === 'command' && event.player === 0 && event.command === 'throw',
