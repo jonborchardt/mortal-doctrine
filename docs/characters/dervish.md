@@ -180,6 +180,9 @@ target move's own condition and effect, "50 meter" the target's own `cost`, and 
 cancel entry's (`cost: { resource: 'meter', amount: 25 }`). `palm` and `streamer-snap` also
 carry an entry for the trance version of each target (`trance-spin`, `trance-reel`), not drawn:
 the target's `requires` picks. `under-turn` cancels on block only because on hit it knocks down.
+`reel` and `trance-reel` carry two entries into each follow-up: on block a string (the window
+opens on the frame after the last hit), on hit a reset (the window opens later, so the follow-up
+arrives after the opponent's hitstun has ended and can be guarded).
 
 ```mermaid
 flowchart LR
@@ -194,8 +197,10 @@ flowchart LR
   spin -->|either, 1 whirl| under-turn
   spin -->|hit, 3 whirl| enter-trance
   spin -->|either, 25 meter| reel
-  reel -->|either, 1 whirl| over-turn
-  reel -->|either, 1 whirl| under-turn
+  reel -->|block, 1 whirl| over-turn
+  reel -->|hit, reset, 1 whirl| over-turn
+  reel -->|block, 1 whirl| under-turn
+  reel -->|hit, reset, 1 whirl| under-turn
   reel -->|hit, 50 meter| grand-finale
   over-turn -->|either, 25 meter| reel
   under-turn -->|block, 25 meter| reel
@@ -206,8 +211,10 @@ flowchart LR
     trance-spin -->|either| trance-over-turn
     trance-spin -->|either| trance-under-turn
     trance-spin -->|either, 25 meter| trance-reel
-    trance-reel -->|either| trance-over-turn
-    trance-reel -->|either| trance-under-turn
+    trance-reel -->|block| trance-over-turn
+    trance-reel -->|hit, reset| trance-over-turn
+    trance-reel -->|block| trance-under-turn
+    trance-reel -->|hit, reset| trance-under-turn
     trance-reel -->|hit, 50 meter| grand-finale
     trance-over-turn -->|either, 25 meter| trance-reel
     trance-under-turn -->|block, 25 meter| trance-reel
@@ -221,14 +228,16 @@ string.
 The branches that make these routes and not scripts:
 
 - **`reel`** branches on hit or block, on whirl and on `meter`. On hit its first hit has just
-  built 1 whirl, so `over-turn` or `under-turn` is always open (a mix-up after a hit is a reset,
-  not a combo: the opponent has recovered and must guess), and `grand-finale` is open with 50
-  `meter` (a true combo). On block it built nothing: a follow-up is open only with whirl banked
-  earlier, and without it he is −8 to −6.
+  built 1 whirl, so `over-turn` or `under-turn` is always open, late (a mix-up after a hit is a
+  reset, not a combo: the combo ends, the opponent has recovered and must guess, standing against
+  `over-turn`, crouching against `under-turn`), and `grand-finale` is open with 50 `meter` (a
+  true combo). On block it built nothing: a follow-up is open only with whirl banked earlier (a
+  string, from the frame after the last hit), and without it he is −8 to −6. `trance-reel` is
+  the same in a trance.
 - **`spin`** branches the same way and adds a third exit at 3 whirl: `enter-trance` on hit.
-- **`over-turn` / `under-turn`** branch on `meter`: with 25, back into `reel` to keep going
-  (which on hit builds the whirl for the next follow-up); without it the string is over and both
-  are negative.
+- **`over-turn` / `under-turn`** branch on `meter`: with 25, back into `reel` (which on hit
+  builds the whirl for the next follow-up, whose own hit is then a reset again: another guess);
+  without it the string is over and both are negative.
 - **`streamer-lash`** branches on whirl: at 3 a hit confirms into `enter-trance` safely;
   otherwise into `reel`.
 
@@ -263,8 +272,9 @@ match, as universal-mechanics.md decides. That is match flow's rule (#578), not 
 data. The Dervish has no `resources` entry beyond `meter`, so #578 needs no per-round resource
 field for him.
 
-`airBlock` is absent (off). `throwProtection`, `buffer`, `scaling` and `maxAirHits` start from
-the mannequin's values and are tuned in M4.11.
+`airBlock` is absent (off). `throwProtection` and `buffer` start from the mannequin's values.
+`scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` (a combo's eighth and later hits deal 30 %) and
+`maxAirHits` is 4, the Bishop's values (#697).
 
 ## Playstyles
 
@@ -359,6 +369,7 @@ SVG sources, about a thousand shapes.
 | `hat`                               | **Costume only.** The tall felt hat, its own part so it can lag and tilt. Plain, no symbol.          |
 | `torso`                             | The short jacket. **Costume only.**                                                                  |
 | `pelvis`                            | The waist and the skirt's top.                                                                       |
+| `sash-tails-1`, `-2`, `-3`          | **Costume only.** One, two or three tails of his sash on the waist: his whirl count (#664).          |
 | `skirt-left`, `skirt-right`         | **Costume only.** The skirt's two panels; they flare with a turn and never carry a hitbox.           |
 | `upper-arm-left`, `upper-arm-right` | Sleeves.                                                                                             |
 | `forearm-left`, `forearm-right`     | Each with its hand.                                                                                  |
@@ -380,9 +391,9 @@ not be confused with the Bishop, whose silhouette is widest at the shoulders.
 - `enter-trance` (stops, arms crossed on the chest, head tilted, a long still beat) against every
   attack: it has no hitbox and the opponent must be able to see that it is safe to hit.
 - Each trance move against its plain move: same pose, but the trance versions are faster and the
-  trance itself shows on him: the face of the trance, worn in the trance moves and in his
-  neutral clips for as long as it runs (`clips.neutral`), and the HUD's readout of its seconds
-  left (#599). A pale-gold flash and a bell mark its start (`enter-trance`); no effect follows
+  trance itself shows on him: the face of the trance, worn in every pose of the match view for
+  as long as it runs (`clips.attachmentsByMode`, #666; the trance moves and his neutral clips,
+  `clips.neutral`, key it themselves), and the HUD's readout of its seconds left (#599). A pale-gold flash and a bell mark its start (`enter-trance`); no effect follows
   a running trance.
 
 **Deliberate look-alike startup (one):** `over-turn` and `under-turn` (and their trance versions)

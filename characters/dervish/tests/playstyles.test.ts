@@ -5,10 +5,14 @@
 // from the events with the whirl built inside each: the design's "one trance follows another too
 // soon" watch item. Against the mannequin the same plans play in apps/studio/tests (a content
 // package may not depend on another one).
-import type { PlayerStats } from '@mortal-doctrine/analysis';
+import {
+  PLAYSTYLE_DISTANCE_THRESHOLD,
+  profileDistance,
+  usageProfile,
+  type PlayerStats,
+} from '@mortal-doctrine/analysis';
 import { checkMatch } from '@mortal-doctrine/analysis/testing';
 import type { SimulationEvent } from '@mortal-doctrine/simulation';
-import { coreMoves } from '@mortal-doctrine/simulation/testing';
 import { describe, expect, it } from 'vitest';
 import { createCaravan, createWhirlwind } from '../src/testing';
 import { MATCH, MOVES } from './harness';
@@ -164,11 +168,16 @@ describe.each([
     expect(advancingCancel + grandFinale).toBeGreaterThanOrEqual(25);
   });
 
-  it('the moves that make up 80% of each plan share fewer than half with the other', () => {
-    const [a, b] = [coreMoves(startsOf(caravan)), coreMoves(startsOf(whirlwind))];
-    const shared = a.filter((move) => b.includes(move));
-    expect(shared.length * 2).toBeLessThan(a.length);
-    expect(shared.length * 2).toBeLessThan(b.length);
+  it('the plans are different playstyles: their move-start distance is at least the threshold', () => {
+    const distance = profileDistance(
+      usageProfile(result, caravanPlayer),
+      usageProfile(result, whirlwindPlayer),
+    );
+    console.log(
+      `${name}: Caravan against Whirlwind distance ${JSON.stringify(distance)}, ` +
+        `threshold ${PLAYSTYLE_DISTANCE_THRESHOLD}`,
+    );
+    expect(distance.moves).toBeGreaterThanOrEqual(PLAYSTYLE_DISTANCE_THRESHOLD);
   });
 
   it('reports the whirl built inside each trance: 3 inside one is a recorded finding', () => {

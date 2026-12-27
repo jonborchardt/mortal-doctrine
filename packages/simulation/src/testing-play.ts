@@ -166,25 +166,6 @@ export function route(
   return Object.assign(policy, { reached: () => started });
 }
 
-/**
- * The moves that make up 80% of a plan's starts: the most started first (ties by id), until
- * their starts together reach that share of all of them.
- */
-export function coreMoves(report: { readonly starts: Readonly<Record<string, number>> }): string[] {
-  const ranked = Object.entries(report.starts).sort(
-    ([a, countA], [b, countB]) => countB - countA || a.localeCompare(b),
-  );
-  const all = ranked.reduce((sum, [, count]) => sum + count, 0);
-  const core: string[] = [];
-  let covered = 0;
-  for (const [move, count] of ranked) {
-    if (covered >= 0.8 * all) break;
-    core.push(move);
-    covered += count;
-  }
-  return core;
-}
-
 /** Steps recorded `inputs` from `from` (from its frame on), returning every tick's result. */
 export function play(inputs: readonly FrameInputs[], from: SimulationState): StepResult[] {
   let state = from;

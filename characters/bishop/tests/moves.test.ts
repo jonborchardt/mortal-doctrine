@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // Every move starts from each start state the design gives it, every edge of the cancel graph is
-// taken (and refused when its condition fails), the two links connect, and the README's
+// taken (and refused when its condition fails), the one link connects, and the README's
 // frame-data table is what scripted runs measure, inside the design's ranges. Node only to read
 // the README.
 import { readFileSync } from 'node:fs';
@@ -252,7 +252,7 @@ describe('the cancel graph', () => {
   });
 });
 
-describe('the two links', () => {
+describe('the links', () => {
   /** The route against a defender that takes it; the combo count when `last` hits. */
   function linked(steps: readonly string[], last: string): number | undefined {
     const { events } = run(
@@ -271,8 +271,10 @@ describe('the two links', () => {
     expect(linked(['outreach', 'turn-old', 'pole-jab'], 'pole-jab')).toBe(2);
   });
 
-  it('turn-new, cancelled into from a landed chain-swing, links into open-hand', () => {
-    expect(linked(['chain-swing', 'turn-new', 'open-hand'], 'open-hand')).toBe(3);
+  it('turn-new, cancelled into from a landed chain-swing, does not link into open-hand', () => {
+    // #695: the switch out of Old is one-way. open-hand, a New move, still hits (so turn-new was
+    // taken), but player 1 is out of hitstun first, so it opens a fresh combo.
+    expect(linked(['chain-swing', 'turn-new', 'open-hand'], 'open-hand')).toBe(1);
   });
 });
 
@@ -455,5 +457,23 @@ describe('frame data', () => {
     expect(soft).toBeGreaterThan(0);
     expect(frames('leg-sweep')).toBeGreaterThan(soft);
     expect(frames('final-appeal')).toBeGreaterThan(soft);
+  });
+
+  it('hoist > chain-swing > final-appeal stays whole under the juggle limit: five hits, four in the air', () => {
+    // chain-swing's inputs from tick 14, final-appeal's from tick 30: the timing that lands most.
+    const { states } = run(
+      session({ testament: ['old', 'new'], meter: [50, 0] }),
+      scripted(
+        from(0, START.hoist ?? []),
+        from(14, START['chain-swing'] ?? []),
+        from(30, START['final-appeal'] ?? []),
+      ),
+      idle,
+      240,
+    );
+    const most = (key: 'hits' | 'airHits') =>
+      Math.max(...states.map((state) => state.combat[0].combo?.[key] ?? 0));
+    expect(most('hits')).toBe(5);
+    expect(most('airHits')).toBe(4);
   });
 });

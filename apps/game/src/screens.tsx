@@ -18,20 +18,27 @@ const BUTTON = `rounded bg-neutral-800 px-4 py-2 hover:bg-neutral-700 ${FOCUS} d
 const PRESSED =
   'aria-pressed:bg-sky-800 aria-pressed:ring-2 aria-pressed:ring-sky-300 aria-pressed:hover:bg-sky-700';
 
+/**
+ * Polls (animation frames, about 1 s at 60 Hz) after the result screen mounts during which an
+ * attack button does not confirm, so a tap just after the KO does not start a rematch. A design
+ * call from ticket 0653; `e2e/game-flow.spec.ts` waits for it and follows this value.
+ */
+const RESULT_CONFIRM_GRACE_FRAMES = 60;
+
 /** Menu input while the calling screen is mounted; created before paint, so no press is lost. */
-function useMenu(onAction: (player: 0 | 1, action: MenuAction) => void) {
+function useMenu(onAction: (player: 0 | 1, action: MenuAction) => void, confirmGraceFrames = 0) {
   const act = useEffectEvent(onAction);
   useLayoutEffect(() => {
-    const menu = createMenuInput((player, action) => act(player, action));
+    const menu = createMenuInput((player, action) => act(player, action), { confirmGraceFrames });
     return () => menu.dispose();
-  }, []);
+  }, [confirmGraceFrames]);
 }
 
 /**
  * Either player's directions move focus between the enabled buttons in `ref` and an attack
  * button activates the focused one (or focuses the first when focus is elsewhere).
  */
-function useFocusMenu(ref: RefObject<HTMLElement | null>) {
+function useFocusMenu(ref: RefObject<HTMLElement | null>, confirmGraceFrames = 0) {
   useMenu((_player, action) => {
     const controls = [...(ref.current?.querySelectorAll<HTMLElement>('button:enabled') ?? [])];
     const index = controls.findIndex((control) => control === document.activeElement);
@@ -43,7 +50,7 @@ function useFocusMenu(ref: RefObject<HTMLElement | null>) {
     const step = action === 'next' ? 1 : -1;
     const target = index < 0 ? (step > 0 ? 0 : controls.length - 1) : index + step;
     controls[(target + controls.length) % controls.length]?.focus();
-  });
+  }, confirmGraceFrames);
 }
 
 export function TitleScreen({ onStart }: { onStart: () => void }) {
@@ -102,6 +109,16 @@ export function SelectScreen({
       <p className="text-center text-sm text-neutral-300">
         Each player picks with their own directions and confirms with an attack button.
       </p>
+      <ul aria-label="Fighters" className="flex flex-wrap justify-center gap-6">
+        {ROSTER.map((fighter) => (
+          <li key={fighter.id}>
+            <figure className="flex flex-col items-center gap-2">
+              <Portrait fighter={fighter} />
+              <figcaption className="font-semibold">{fighter.name}</figcaption>
+            </figure>
+          </li>
+        ))}
+      </ul>
       <div className="flex flex-wrap justify-center gap-6">
         {([0, 1] as const).map((player) => (
           <section
@@ -143,6 +160,42 @@ export function SelectScreen({
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * A fighter's portrait (`portrait.ts`), loaded lazily so PixiJS stays out of the select screen's
+ * first paint; the names and buttons beside it work before it arrives and if it fails. Leaving
+ * the screen releases its renderer and textures.
+ */
+function Portrait({ fighter }: { fighter: Fighter }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = ref.current;
+    if (!host) return;
+    let disposed = false;
+    let teardown = () => {};
+    import('./portrait')
+      .then(({ mountPortrait }) => {
+        if (disposed) return;
+        const portrait = mountPortrait(host, fighter);
+        teardown = () => portrait.dispose();
+        return portrait.ready;
+      })
+      .catch((cause: unknown) => console.error(cause));
+    return () => {
+      disposed = true;
+      teardown();
+    };
+  }, [fighter]);
+  return (
+    <div
+      ref={ref}
+      data-testid={`portrait-${fighter.id}`}
+      role="img"
+      aria-label={`Portrait of ${fighter.name}`}
+      className="aspect-[160/220] w-32 rounded bg-neutral-900"
+    />
   );
 }
 
@@ -220,6 +273,9 @@ export function MatchScreen({
               FPS <span data-testid="render-fps" data-readout="fps" />
             </span>
             <span>
+              Frame CPU (ms) <span data-testid="frame-ms" data-readout="frame-ms" />
+            </span>
+            <span>
               P1 x <span data-testid="p1-x" data-readout="p1-x" />
             </span>
             <span>
@@ -287,7 +343,7 @@ export function ResultScreen({
   onSelect: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useFocusMenu(ref);
+  useFocusMenu(ref, RESULT_CONFIRM_GRACE_FRAMES);
   const text = winner === null ? 'Draw' : `Player ${winner + 1} wins`;
   // Written into the live region after it mounts, so screen readers announce it (focus is on
   // Rematch, not the heading).
@@ -332,11 +388,11 @@ const CONTROLS: readonly (readonly [string, string, string, string])[] = [
   ['Walk', 'A / D or ← →', 'Numpad 4 / 6', 'D-pad or left stick'],
   ['Jump', 'W or ↑', 'Numpad 8', 'Up'],
   ['Crouch', 'S or ↓', 'Numpad 5', 'Down'],
-  ['Light (low when crouching)', 'U', '1', 'X'],
-  ['Overhead (jump attack in the air)', 'I', '2', 'Y'],
-  ['Heavy (sweep when crouching)', 'O', '3', 'RB'],
-  ['Lunge (moves forward; wall bounce when crouching)', 'J', '4', 'A'],
-  ['Launcher (ground bounce when crouching)', 'L', '6', 'RT'],
+  ['Light', 'U', '1', 'X'],
+  ['Medium', 'I', '2', 'Y'],
+  ['Heavy', 'O', '3', 'RB'],
+  ['Mechanic (Bishop: Testament switch; Dervish: whirl spin)', 'J', '4', 'A'],
+  ['Throw (back throw when holding back)', 'K', '5', 'B'],
 ];
 const COLUMNS = ['Player 1', 'Player 2', 'Gamepad'] as const;
 
@@ -394,9 +450,9 @@ function Bindings() {
         ))}
       </ul>
       <p>
-        Special: down, down-forward, forward, then the overhead button. Block: hold back (away from
-        the opponent). Gamepads: the first pad drives player 2, the second pad player 1. Sound plays
-        after the first key or pointer press.
+        Block: hold back (away from the opponent). Guard cancel: heavy + mechanic while blocking.
+        Gamepads: the first pad drives player 2, the second pad player 1. Sound plays after the
+        first key or pointer press.
       </p>
     </div>
   );

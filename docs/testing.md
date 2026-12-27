@@ -54,8 +54,7 @@ Every simulation-layer subsystem must show:
   `FrameDataOptions`: moves, start inputs, start state per move, air presses, the blocked move
   of the guard cancels and the optional Reference texts; `cells`, `HEADER`, `frameDataTable`),
   the README table check (`compareFrameDataTable(readme, rows)`: the test reads the README),
-  the mirrored-match helpers (`play`, `mirrorOf`, `mirrorCombat`, `sorted`) and
-  `coreMoves(report)`.
+  and the mirrored-match helpers (`play`, `mirrorOf`, `mirrorCombat`, `sorted`).
 - Simulation fixtures today: `held(...bits)` (builds an `InputFrame`), `IDLE`, `P1_RIGHT`,
   `P1_LEFT`, `SEEDED_OPTIONS` (non-default seed and history capacity), `walkCycleScript` (an
   `InputProvider` mapping absolute frame → `FrameInputs`; left/right only) and
@@ -138,13 +137,22 @@ Every simulation-layer subsystem must show:
   shown (ticket 0301). `e2e/game-flow.spec.ts` does it on each game screen (title, select,
   match, result).
 - The game's browser tests in `e2e/game.spec.ts` open `/?debug` (readouts and Combat boxes
-  toggle) and reach the match through the flow with the shared `toMatch` helper;
-  `e2e/game-flow.spec.ts` plays whole matches without it, once on the keyboard and once on
-  stubbed gamepads (`navigator.getGamepads`).
-- A scripted fight repeats a move that advances by itself (the lunge), since a press repeated
-  inside the input buffer leaves no neutral frames to walk on. A stubbed pad state must last one
+  toggle) and reach the match through the flow with the shared `toMatch` helper (the default
+  picks, the Bishop twice, in the church); they also play each pairing of the Bishop and the
+  Dervish, counting texture requests over the match-load window only (from the confirm until the
+  match canvas draws), and check the select screen's portraits (`e2e/portraits.ts`).
+  `e2e/game-flow.spec.ts` plays whole matches without it, once on the keyboard (the Bishop
+  against the Dervish) and once on stubbed gamepads (`navigator.getGamepads`, the Bishop twice).
+- A scripted fight must leave neutral frames to walk on, since a press repeated inside the input
+  buffer chains move into move. The game's fight (player 1, the Bishop) walks in holding forward
+  and presses the heavy alone once every 2 s of wall clock, not every so many polls, so a slow
+  runner's slow polls neither starve the fight into `Time up` nor leave no walk between presses:
+  the press poll releases forward, because forward + heavy is his overhead (ticket 0591; the
+  mannequin's lunge, which advanced by itself, did this before). A stubbed pad state must last one
   animation frame, as the game polls pads once per frame (`setPads`, `e2e/game-flow.spec.ts`,
-  ticket 0654).
+  ticket 0654). `KO` shows for 90 frames only, so the fight records every announcement in the
+  page (a `MutationObserver`) and waits for `KO` among them, not for a poll to land on it
+  (ticket 0671).
 
 ## Visual evidence
 

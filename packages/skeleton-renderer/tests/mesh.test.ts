@@ -142,6 +142,24 @@ describe('skeleton renderable meshes', () => {
     renderable.destroy();
   });
 
+  it('tints a listed mesh attachment and leaves the other unchanged', () => {
+    const renderable = createSkeletonRenderable({
+      rig: TWO_SKINS,
+      layer: 'fighters',
+      textures: stubTextures(TWO_SKINS).loaded,
+      meshes: TWO_SKIN_MESHES,
+      tints: { 'limb-skin': 0x8094c0 },
+    });
+    renderable.update(FRAME);
+    expect(meshOf(renderable.container, 'limb-skin').tint).toBe(0x8094c0);
+    expect(meshOf(renderable.container, 'limb-bare').tint).toBe(0xffffff);
+    renderable.destroy();
+
+    const plain = create(TWO_SKINS, stubTextures(TWO_SKINS).loaded, TWO_SKIN_MESHES);
+    expect(meshOf(plain.container, 'limb-skin').tint).toBe(0xffffff);
+    plain.destroy();
+  });
+
   it('destroy destroys the meshes, their geometry and the container, releasing textures once', () => {
     const { textures, loaded, release } = stubTextures(TWO_SKINS);
     const renderable = create(TWO_SKINS, loaded, TWO_SKIN_MESHES);

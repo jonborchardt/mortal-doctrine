@@ -1,7 +1,8 @@
 // The Bishop's own effects and cues in a headless Bishop-against-Bishop run, through the match's
 // own composition (`matchEffects`, `toneAudio` on a fake audio context, `createPresenter`): his
-// switch, his purse leaving the hand, the purse's hit and a strike's hit each spawn his effect and
-// play his cue once; presenting a frame again adds none; the recording played back gives the same.
+// switches, his purse leaving the hand, the purse's hit, a strike's hit and the start and the hit
+// of `outreach` (a special, ticket 0671) each spawn his effect and play his cue once; presenting a
+// frame again adds none; the recording played back gives the same.
 import { createAudioPlayer } from '@mortal-doctrine/audio';
 import { createFakeAudioContext, FakeGestureTarget } from '@mortal-doctrine/audio/testing';
 import { createEffectsRenderable } from '@mortal-doctrine/effects';
@@ -29,15 +30,18 @@ const INITIAL = createInitialState(OPTIONS);
 
 /**
  * Player 0 switches to the Old Testament (A4), throws the purse (`collection`), which flies across
- * and hits player 1, then walks in and lands `pole-jab` (A1 in Old). Player 1 stands still.
- * Returns the inputs, tick by tick.
+ * and hits player 1, then walks in and lands `pole-jab` (A1 in Old), switches back to the New
+ * Testament (A4) and walks in to land `outreach`. Player 1 stands still. Returns the inputs, tick
+ * by tick.
  */
 function script(): FrameInputs[] {
   const queue: InputFrame[] = [A4, ...Array<InputFrame>(20).fill(0), ...START.collection!];
   const inputs: FrameInputs[] = [];
   let state = INITIAL;
   let struck = false;
-  for (let frame = 0; frame < 320; frame++) {
+  let turned = false;
+  let reached = false;
+  for (let frame = 0; frame < 480; frame++) {
     const free = state.combat.every(
       (c) => c.action.kind === 'neutral' && c.hitstop === 0 && !c.projectiles?.length,
     );
@@ -46,6 +50,13 @@ function script(): FrameInputs[] {
     if (input === 0 && frame > 60 && free && !struck) {
       input = close ? A1 : RIGHT;
       struck = close;
+    } else if (input === 0 && free && struck && !turned) {
+      input = A4;
+      turned = true;
+    } else if (input === 0 && free && turned && !reached) {
+      queue.push(...(close ? START.outreach! : [RIGHT]));
+      input = queue.shift()!;
+      reached = close;
     }
     inputs.push([input, 0]);
     state = step(state, [input, 0]).state;
@@ -107,7 +118,7 @@ function createHeadless() {
   return { presenter, summary, release: () => effects.destroy() };
 }
 
-/** The four events of the script whose look and sound are his own. */
+/** The seven events of the script whose look and sound are his own. */
 function ownEvents() {
   const find = (what: string, where: (event: (typeof EVENTS)[number]) => boolean) => {
     const found = EVENTS.filter(where);
@@ -135,6 +146,21 @@ function ownEvents() {
       effect: 'bishop/hit-glint',
       cue: 'bishop/hit',
     },
+    {
+      event: find('turn-new start', (e) => e.type === 'move-start' && e.move === 'turn-new'),
+      effect: 'bishop/turn-new',
+      cue: 'bishop/turn-new',
+    },
+    {
+      event: find('outreach start', (e) => e.type === 'move-start' && e.move === 'outreach'),
+      effect: 'bishop/outreach-surge',
+      cue: 'bishop/surge',
+    },
+    {
+      event: find('outreach hit', (e) => e.type === 'hit' && e.move === 'outreach'),
+      effect: 'bishop/heavy-thud',
+      cue: 'bishop/thud',
+    },
   ];
 }
 
@@ -144,12 +170,12 @@ describe('his own effects and cues, headless', () => {
   const expected = live.summary();
   live.release();
 
-  it('plays the switch, the purse, its hit and a strike hit, all by player 0', () => {
+  it('plays the switches, the purse, its hit, a strike hit and `outreach`, all by player 0', () => {
     const own = ownEvents();
     for (const { event } of own) {
       expect('player' in event ? event.player : 'attacker' in event && event.attacker).toBe(0);
     }
-    expect(EVENTS.filter((e) => e.type === 'hit')).toHaveLength(2);
+    expect(EVENTS.filter((e) => e.type === 'hit')).toHaveLength(3);
   });
 
   it('spawns his effect and plays his cue exactly once for each of them', () => {

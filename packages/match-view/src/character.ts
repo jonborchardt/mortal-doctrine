@@ -65,6 +65,21 @@ const clipsSchema = z
       })
       .readonly()
       .optional(),
+    stateAttachment: z
+      .strictObject({
+        state: z.string().min(1),
+        slot: z.string().min(1),
+        values: z.record(z.string(), z.string().min(1)).readonly(),
+      })
+      .readonly()
+      .optional(),
+    attachmentsByMode: z
+      .strictObject({
+        state: z.string().min(1),
+        values: z.record(z.string(), z.record(z.string(), z.string().min(1)).readonly()).readonly(),
+      })
+      .readonly()
+      .optional(),
   } satisfies Record<keyof ClipTable, z.ZodType>)
   .readonly();
 
@@ -89,8 +104,10 @@ type PresentationTargets = z.infer<typeof targetsSchema>;
  * and `clips` in their authored form (degrees) and, optionally, the character's own `effects`
  * and `cues` (ids `<character>/<name>`; a cue's `variations` are sound ids of the audio
  * package's `TONES`), the `mapping` of its events (and, under `moves`, of one move's events) to
- * them, and under `projectiles` the manifest texture id a projectile-spawning move's projectile
- * is drawn with. Strict at every level it adds.
+ * them, under `projectiles` the manifest texture id a projectile-spawning move's projectile
+ * is drawn with, and under `alternate` the colour (24-bit) each listed rig attachment's texture
+ * is multiplied by when the character is player 2 of a mirror match. Strict at every level it
+ * adds.
  */
 export const fullCharacterDefinitionSchema = characterDefinitionSchema
   .unwrap()
@@ -120,6 +137,7 @@ export const fullCharacterDefinitionSchema = characterDefinitionSchema
           .readonly()
           .optional(),
         projectiles: z.record(z.string(), z.string().min(1)).readonly().optional(),
+        alternate: z.record(z.string(), z.int().min(0).max(0xffffff)).readonly().optional(),
       })
       .readonly(),
   })
@@ -140,6 +158,11 @@ export interface CharacterPresentation {
   };
   /** Projectile-spawning move id → the manifest texture id its projectile is drawn with. */
   readonly projectiles: Readonly<Record<string, string>>;
+  /**
+   * Rig attachment id → the 24-bit colour its texture is multiplied by when this character is
+   * player 2 of a mirror match (`mountMatchStage`).
+   */
+  readonly alternate: Readonly<Record<string, number>>;
 }
 
 /** What `loadCharacter` returns: the runtime values a match is built from. */
@@ -168,11 +191,15 @@ const message = (cause: unknown): string =>
  * schema, `loadRig` and `loadClip` for every clip (the one degrees-to-radians conversion), then
  * the cross-checks: every clip's bone channels name bones of the rig, and `clipCoverage` reports
  * no gap for the definition's moves, and `clips.neutral` names a mode of the definition and
- * values of it; then the presentation data: own effect and cue ids start
- * with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the mapping names moves
- * of the definition and effects and cues of its own, and `projectiles` names moves that spawn a
- * projectile. Throws one error listing every problem of the first stage
- * that fails, each with its definition path (`character.presentation.clips.moves.<moveId>: ...`).
+ * values of it, and `clips.stateAttachment` names a counter of the definition, values in its
+ * range, a slot of the rig and attachments of that slot, and `clips.attachmentsByMode` names a
+ * mode of the definition, values of it, slots of the rig and for each an attachment of that slot;
+ * then the presentation data: own effect
+ * and cue ids start with `<id>/` and are unique, a cue's variations are sounds of `TONES`, the
+ * mapping names moves of the definition and effects and cues of its own, and `projectiles` names
+ * moves that spawn a projectile, and `alternate` names attachments of the rig. Throws one error
+ * listing every problem of the first stage that fails, each with its definition path
+ * (`character.presentation.clips.moves.<moveId>: ...`).
  */
 export function loadCharacter(data: unknown): LoadedCharacter {
   parseCharacterDefinition(data);
@@ -242,14 +269,27 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     ...optional('timeOutLoss'),
     ...optional('ko'),
   };
+  /** The definition's state `state`, with a problem when it is missing or not of `kind`. */
+  const stateOfKind = (path: string, state: string, kind: 'mode' | 'counter') => {
+    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
+    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
+    else if (entry.kind !== kind) {
+      problems.push(`${path}.state: state "${state}" is a ${entry.kind}, not a ${kind}`);
+    }
+    return entry;
+  };
+  /** A problem at `where` unless `attachment` is an attachment of the rig's slot `slot`. */
+  const checkAttachment = (where: string, slot: string, attachment: string) => {
+    const owner = presentation.rig.attachments.find(({ id }) => id === attachment)?.slot;
+    if (owner === undefined) problems.push(`${where}: unknown attachment "${attachment}"`);
+    else if (owner !== slot) {
+      problems.push(`${where}: attachment "${attachment}" belongs to slot "${owner}"`);
+    }
+  };
   if (authored.neutral) {
     const { state, values } = authored.neutral;
     const path = 'character.presentation.clips.neutral';
-    const entry = gameplay.combat.state?.find((candidate) => candidate.id === state);
-    if (!entry) problems.push(`${path}.state: unknown state "${state}"`);
-    else if (entry.kind !== 'mode') {
-      problems.push(`${path}.state: state "${state}" is a counter, not a mode`);
-    }
+    const entry = stateOfKind(path, state, 'mode');
     const loaded = Object.entries(values).map(([value, set]): [string, NeutralClips] => {
       if (entry?.kind === 'mode' && !entry.values.includes(value)) {
         problems.push(`${path}.values.${value}: unknown value "${value}"`);
@@ -261,6 +301,44 @@ export function loadCharacter(data: unknown): LoadedCharacter {
       ];
     });
     clips = { ...clips, neutral: { state, values: Object.fromEntries(loaded) } };
+  }
+  if (authored.stateAttachment) {
+    const { state, slot, values } = authored.stateAttachment;
+    const path = 'character.presentation.clips.stateAttachment';
+    const entry = stateOfKind(path, state, 'counter');
+    if (!presentation.rig.slots.some((candidate) => candidate.id === slot)) {
+      problems.push(`${path}.slot: unknown slot "${slot}"`);
+    }
+    for (const [value, attachment] of Object.entries(values)) {
+      // Canonical decimal only ("1", not "01" or "1.0"): `poseFor` looks up `String(value)`.
+      if (
+        entry?.kind === 'counter' &&
+        !(/^(0|-?[1-9]\d*)$/.test(value) && +value >= entry.min && +value <= entry.max)
+      ) {
+        problems.push(
+          `${path}.values.${value}: "${value}" is not an integer from ${entry.min} to ${entry.max}`,
+        );
+      }
+      checkAttachment(`${path}.values.${value}`, slot, attachment);
+    }
+    clips = { ...clips, stateAttachment: authored.stateAttachment };
+  }
+  if (authored.attachmentsByMode) {
+    const { state, values } = authored.attachmentsByMode;
+    const path = 'character.presentation.clips.attachmentsByMode';
+    const entry = stateOfKind(path, state, 'mode');
+    for (const [value, slots] of Object.entries(values)) {
+      if (entry?.kind === 'mode' && !entry.values.includes(value)) {
+        problems.push(`${path}.values.${value}: unknown value "${value}"`);
+      }
+      for (const [slot, attachment] of Object.entries(slots)) {
+        const where = `${path}.values.${value}.${slot}`;
+        if (!presentation.rig.slots.some((candidate) => candidate.id === slot)) {
+          problems.push(`${where}: unknown slot "${slot}"`);
+        } else checkAttachment(where, slot, attachment);
+      }
+    }
+    clips = { ...clips, attachmentsByMode: authored.attachmentsByMode };
   }
 
   for (const { key, problem } of coverageProblems(gameplay.combat.moves, clips)) {
@@ -279,6 +357,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     moves: presentation.mapping?.moves ?? {},
   };
   const projectiles = presentation.projectiles ?? {};
+  const alternate = presentation.alternate ?? {};
   const own = (kind: 'effect' | 'cue', list: readonly { readonly id: string }[]): Set<string> => {
     const ids = new Set<string>();
     list.forEach((entry, index) => {
@@ -324,6 +403,13 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     }
   }
 
+  const attachments = new Set(presentation.rig.attachments.map((attachment) => attachment.id));
+  for (const attachment of Object.keys(alternate)) {
+    if (!attachments.has(attachment)) {
+      problems.push(`${at}.alternate.${attachment}: unknown attachment "${attachment}"`);
+    }
+  }
+
   if (!rig || problems.length > 0) {
     throw new Error(`Invalid character definition: ${problems.join('; ')}`);
   }
@@ -333,7 +419,7 @@ export function loadCharacter(data: unknown): LoadedCharacter {
     gameplay,
     rig,
     clips,
-    presentation: { effects, cues, mapping, projectiles },
+    presentation: { effects, cues, mapping, projectiles, alternate },
     manifestUrl: `/content/character-${id}/manifest.json`,
   };
 }

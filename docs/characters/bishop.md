@@ -167,7 +167,7 @@ standing normals are the special starters; the crouching normals chain only amon
 Solid arrows are `cancels` entries, labelled with their `on` and any cost. "50 meter" is the
 target move's own `cost`; "25 meter" is the cancel entry's
 (`cost: { resource: 'meter', amount: 25 }`). The `collection` entry is `on: 'always'` with
-`from` the frame after the purse spawns. Dotted arrows are links: the next move starts after the
+`from` the frame after the purse spawns. The dotted arrow is a link: the next move starts after the
 first has ended, because the opponent is still stunned.
 
 ```mermaid
@@ -198,7 +198,6 @@ flowchart LR
   chain-swing -->|either, 25 meter| turn-new
   collection -->|always, after the spawn, 25 meter| turn-new
   turn-old -.->|link on hit| pole-jab
-  turn-new -.->|link on hit| open-hand
 ```
 
 The branches that make these routes and not scripts:
@@ -246,8 +245,10 @@ match, as universal-mechanics.md decides. That is match flow's rule (#578), not 
 data. The Bishop has no character resource beyond `meter`, so #578 needs no per-round resource
 field for him.
 
-`airBlock` is absent (off). `throwProtection`, `buffer`, `scaling` and `maxAirHits` start from
-the mannequin's values and are tuned in M4.08.
+`airBlock` is absent (off). `throwProtection` and `buffer` start from the mannequin's values.
+`scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` (a combo's eighth and later hits deal 30 %) and
+`maxAirHits` is 4, the fewest that keep `hoist` > `chain-swing` > `final-appeal` whole (five
+hits, the last four on an airborne defender); the Dervish has the same values (#697).
 
 ## Playstyles
 

@@ -218,7 +218,10 @@ below names what it does. [`characters/bishop`](../characters/bishop/README.md) 
    Sandbox (step 4) until the rig and clips exist. Its tests may not import another character
    (`pnpm check:boundaries`): a test that plays two characters against each other lives in an
    app, as `apps/studio/tests/bishop-vs-mannequin.test.ts` and
-   `apps/studio/tests/dervish-vs-mannequin.test.ts` do.
+   `apps/studio/tests/dervish-vs-mannequin.test.ts` do. The Bishop and the Dervish against each
+   other under the game's own session (whole matches, soak, mirror, plans, counterplay) are
+   `apps/studio/tests/m4-*.test.ts` (M4.16); the owner's playtest is
+   [playtest-m4.md](playtest-m4.md).
 
 3. **Add the assets**: `assets/manifest.json` (`schemaVersion: 1`, `textures` mapping each rig
    attachment id to a file under `assets/`, as `characters/mannequin/assets/manifest.json` does)
@@ -248,7 +251,8 @@ below names what it does. [`characters/bishop`](../characters/bishop/README.md) 
    loaded value per player to `mountMatchStage` (`characters`), `sessionOptions` and `poseFor`
    (`apps/game/src/match.ts` with `apps/game/vite.config.ts` and `apps/game/package.json`;
    `apps/studio/src/labs/fighters.ts`). The game's select screen lists the definitions in
-   `apps/game/src/roster.ts`; `match.ts` loads the two picks. The Combat Sandbox offers each
+   `apps/game/src/roster.ts` (the Bishop and the Dervish) and draws each one's portrait
+   (`portrait.ts`); `match.ts` loads the two picks. The Combat Sandbox offers each
    player the characters of `SANDBOX_FIGHTERS` (`apps/studio/src/labs/sandbox/fighters.ts`): add
    the loaded character there to make it playable in the lab.
 
@@ -325,9 +329,232 @@ How to read the result (`{ players: [p0, p1], rounds }`):
   and per player the `damage` dealt and the `health` at the end. A session without match rules
   has no rounds.
 
-Events only: nothing is sampled per tick (time in neutral and distances are M5.02). Its one limit
-(a cost-free `fromStun` start on the tick a stun ran out counts as a stun start) is in the
-README.
+- `players[p].states[id]` of a counter also has `up` and `down`: its changes to a higher and to a
+  lower value.
+
+Events only: nothing is sampled per tick (time in neutral and positions are not measured). Its
+one limit (a cost-free `fromStun` start on the tick a stun ran out counts as a stun start) is in
+the README.
+
+### Usage profiles and playstyle distance
+
+How differently two players, or two scripted plans, used a character (M5.02).
+`usageProfile(stats, player)` normalizes a player's statistics into four components (move starts;
+damage by source and by move; resource spending by use; mode time and counter direction), and
+`profileDistance(a, b)` returns, per component and `combined` (their mean), a number from 0 (the
+same shares) to 1 (nothing in common): the share of play that differs. `mergeProfiles` joins the
+profiles of several matches, `profileDiversity` gives the mean pairwise distance and the most
+similar pair of a set, and `replayProfiles(replay)` returns both players' profiles of a replay.
+
+There is no runner: the report is the log of the playstyle tests. Run them with output:
+
+```sh
+pnpm --filter @mortal-doctrine/character-bishop exec vitest run tests/playstyles.test.ts --silent=false
+pnpm --filter @mortal-doctrine/character-dervish exec vitest run tests/playstyles.test.ts --silent=false
+pnpm --filter @mortal-doctrine/studio exec vitest run tests/bishop-vs-mannequin.test.ts tests/dervish-vs-mannequin.test.ts --silent=false
+```
+
+Each run prints one line such as `Pulpit against Mission distance {"moves":0.847...,
+"damage":0.453...,"resources":1,"states":0.884...,"combined":0.796...}, threshold 0.7`. The test
+fails only when `moves` is below `PLAYSTYLE_DISTANCE_THRESHOLD`: the two plans then start much
+the same moves, which is a finding for a person to look at, not a verdict on the fighter. Never
+change a plan, a fighter's data or the threshold to move the number. The measured distances of
+the roster and the reason for the threshold are in the
+[README](../packages/analysis/README.md#measured-distances).
+
+### Balance tournament
+
+`pnpm balance tournament` plays every scripted plan of the roster against every plan, from both
+sides, over several seeds of human-like error, and prints a Markdown report that says where to
+look (M5.03). It is a command, not part of `pnpm check`; `pnpm check` runs only its smoke test
+(`apps/studio/tests/balance-tournament.test.ts`: one seed, `perfect`).
+
+```sh
+pnpm balance tournament                                   # all characters, 5 seeds, strong
+pnpm balance tournament --characters bishop --seeds 10 --error average
+pnpm -s balance tournament > report.md                    # -s: the report only
+```
+
+| Option         | Values                                 | Default  |
+| -------------- | -------------------------------------- | -------- |
+| `--characters` | a comma-separated list of the roster's | all      |
+| `--seeds`      | a positive integer `n`: seeds `1..n`   | 5        |
+| `--error`      | `perfect`, `strong`, `average`         | `strong` |
+
+A wrong value exits with code 1 and lists the valid ones. The 4 entrants of the M4 roster are 16
+ordered pairings: 80 matches at 5 seeds, about 20 seconds.
+
+**The presets** are rough stand-ins, not measurements of people. `reactionFrames`: a plan sees
+its opponent that many ticks late (its own fighter as it is). `dropRate`: the share of its input
+sequences played as neutral instead.
+
+| Preset    | `reactionFrames` | `dropRate` | Note                                                                     |
+| --------- | ---------------- | ---------- | ------------------------------------------------------------------------ |
+| `perfect` | 0                | 0          | The plans as scripted: they guard and tech everything they can.          |
+| `strong`  | 12               | 2%         | From 12 frames no plan techs a throw on reaction (the tech window is 8). |
+| `average` | 18               | 10%        |                                                                          |
+
+A seed sets only the two players' error; under `perfect` every seed is the same match. The same
+options give the same report, byte for byte.
+
+**Reading the report.** The win matrix is by ordered pairing (row: player 0; column: player 1):
+`matches 3-1 of 5` is three wins for the row, one for the column and one won by nobody (a draw,
+or a match that reached the tick cap and is listed under "Matches that did not end"). The plan
+table counts each plan's wins from both sides, the mirror left out. The move tables are per
+character over all matches of its plans.
+
+**Reading the flags.** A flag is a finding for a person, with the pairing, seed and ticks of the
+matches behind it: run the same command to play them again. It is never a pass or a fail, and
+the plans are scripts, so every flag is first a question about the script. Never change a
+fighter's data, a plan or a threshold to quiet a flag: a finding becomes a new ticket.
+
+- **dominant plan**: wins at least 70% of its matches against every other entrant. Look at what
+  the other plans do against it: is there an answer in the move list the scripts do not use?
+- **dominated plan**: wins at most 30% against every other entrant. The script may lack a way
+  in, or the playstyle may be weak; the matches listed show which.
+- **stalemate pairing**: at least half the rounds of an ordered pairing end on the timer
+  (time-up or draw). Neither plan gets through the other; under `perfect` this is often two
+  perfect guards.
+- **unused move**: no plan of the character ever started it. It cannot tell a dead move from a
+  gap in the scripts.
+- **one-move damage**: one move deals over 40% of a character's damage across its plans. Does
+  the character have another way to deal damage, or do the scripts lean on one route?
+- **unbought use**: a cost (a move's, a cancel's, a start out of a stun) no plan ever paid. The
+  price may be too high for what it buys, or the scripts never bank for it.
+
+The thresholds are heuristics, each one documented constant of `@mortal-doctrine/analysis`; the
+report prints the ones it used. The model (what a sequence is, the seeds, the tick cap) is in the
+[README](../packages/analysis/README.md#human-error-and-the-tournament). The roster and the
+command live in `apps/studio/src/balance/` (`roster.ts`: add a character's plans there);
+`scripts/balance.ts` is the Node entry, which loads them through Vite.
+
+### Matchup matrix
+
+`pnpm balance matchup <attacker> <defender>` prints, for every move of the attacker, what the
+defender can do about it on block, with its guard cancel, on hit, on whiff and against a tick
+throw (M5.04), computed by simulation with real inputs. Without arguments it prints only the
+flags of every ordered pair of the roster and the flags that hold against the whole roster. It
+is a command, not part of `pnpm check`; `pnpm check` runs the fixture test
+(`packages/analysis/tests/matchup.test.ts`), the fighters' comparison with their hand-written
+answers (`characters/*/tests/counterplay.test.ts`) and a smoke test
+(`apps/studio/tests/balance-matchup.test.ts`).
+
+```sh
+pnpm -s balance matchup bishop dervish > matchup.md       # one pair: table, flags, scripts
+pnpm -s balance matchup                                   # every ordered pair: flags only
+```
+
+An unknown character, or one argument, exits with code 1 and the usage. One pair of the M4
+roster takes about 30 seconds, all four about two minutes.
+
+**Reading a row.** Gaps are distances between the fighters' x; point blank (printed) is where
+the standing pushboxes touch.
+
+| Column                 | Meaning                                                                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Furthest / outside gap | The largest gap at which the move still connects, and the next step, where it whiffs. `-`: it connects nowhere (it then whiffs at point blank) or everywhere.                                                                       |
+| Blocked, point blank   | The advantage (positive: the attacker acts first) and the guard that blocks it; the defender moves that, started on its first actionable tick, hit while the attacker guards; the fastest and the most damaging (its run's damage). |
+| Blocked, furthest      | The same at the furthest gap: pushback decides most punishes.                                                                                                                                                                       |
+| Guard cancel           | The defender's guard cancel against each cancel the attacker can take on block, and against none: `beats` (it hits, the attacker lands nothing), `trades`, `loses` (it does not hit: the cost is spent for nothing).                |
+| On hit                 | The advantage (`KD`: the hit knocks down) and the attacker moves that link.                                                                                                                                                         |
+| Whiff punished by      | The defender moves that hit the whiffed move, started 12 ticks after it starts, each with the ticks it walks forward first.                                                                                                         |
+| Throw                  | Whether the attacker's throw after the blocked move reaches (for a throw: the move itself), and whether the defender's tech on its first tick breaks it.                                                                            |
+
+A defender's throw is a punisher only when the attacker cannot tech it (see
+`packages/analysis/README.md`), so against an attacker that has a throw a plus move inside throw
+reach can be flagged `unpunishable-plus`.
+
+**Reading the flags.** As with the tournament, a flag is a finding for a person: it names the
+move and what was measured, and the pair's table prints, under "Scripts", the run behind every
+cell (`replayScript` of `@mortal-doctrine/analysis` plays one again). Never change a fighter's
+data or a threshold to quiet a flag: a finding becomes a new ticket.
+
+- **unpunishable-plus**: blocked at point blank and at its furthest range, no move of this
+  defender punishes the move and the attacker acts first. Is there another answer (a guard
+  cancel, a jump, backing off)? Under "Against the whole roster" when it holds for every defender.
+- **no-whiff-punish**: no move of this defender hits the whiffed move on a 12-tick reaction.
+  Expected of the fastest buttons; a slow move here is safe to throw out.
+- **always-punished**: at both ranges this defender punishes the blocked move for at least 20%
+  of the attacker's health. A move too risky to use is also a finding. The punisher starts from
+  its own crafted state (its mode, its `meter`), so check that the state is one a match reaches.
+- **free-pressure**: after the blocked move the attacker's fastest move beats every move of this
+  defender started on its first actionable tick. The guard and the guard cancel are its answers.
+
+What the matrix cannot see (answers started on sight, reads, jumps, anti-airs, routes) stays in
+the fighters' counterplay scenarios. The cell rules and the thresholds are in the
+[README](../packages/analysis/README.md#the-matchup-matrix). A new roster fighter needs a
+`MATCHUP` entry in its `./testing` (its start inputs and crafted start states) and a line in
+`apps/studio/src/balance/roster.ts`.
+
+### Combo explorer
+
+`pnpm balance combos <character>` searches the simulation, with real inputs, for the routes each
+starter of the character can take from a hit, and prints a Markdown report of the best by damage
+and by damage per `meter`, with its flags (M5.05). It is a command, not part of `pnpm check`;
+`pnpm check` runs the fixture tests (`packages/analysis/tests/combos.test.ts`), a smoke test of
+one starter per roster fighter with a small budget (`apps/studio/tests/balance-combos.test.ts`)
+and the command's options (`apps/studio/tests/balance-command.test.ts`).
+
+```sh
+pnpm -s balance combos bishop --starter open-hand --meter 0 > combos.md   # one starter, no meter
+pnpm -s balance combos dervish --starter reel --corner --timing all       # cornered, every link tick
+pnpm -s balance combos bishop --defender dervish > combos.md              # every starter: minutes
+```
+
+| Option       | Values                                 | Default                       |
+| ------------ | -------------------------------------- | ----------------------------- |
+| `--starter`  | one of the character's moves           | every move with start inputs  |
+| `--meter`    | `0`, `50`, `100`: the attacker's start | each of the three             |
+| `--corner`   | (no value): cornered starts only       | midscreen and cornered        |
+| `--timing`   | `all`: a link on every tick it is free | a link on the first free tick |
+| `--defender` | a roster character                     | the character itself          |
+
+A wrong value exits with code 1 and the usage. Each start situation (starter x named-state start
+x `meter` x position x defender stance x hit) is searched with up to 200,000 steps, so a whole
+character takes many minutes; `--starter`, `--meter` and `--corner` narrow it. One starter at one
+`meter` level takes seconds to a few minutes, longest when a search runs to its budget.
+
+**Reading the report.** The header prints the search bounds, the thresholds, the start rules
+(how each situation is reached from the round's start with inputs) and the known limits (no
+movement between hits, a defender that does nothing, one defender per run). Then the flags, a
+table of the best route at each `meter` level, and per situation its start (the tick of the first
+`hit`, the ticks walked back, the defender's counter-hit move), its search (steps, nodes, whether
+it stopped on its budget or reached the depth cap), the damage each extra 25 `meter` buys and its
+routes:
+
+| Column               | Meaning                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Route                | The starter, then each move started, by its start inputs, in a cancel window or on a free tick.                          |
+| Damage, Share        | The combo's damage (after scaling) and its share of the defender's health.                                               |
+| Meter spent / gained | From the start of the run: a costed starter's cost counts.                                                               |
+| Ticks                | From the first `hit` to the combo's end.                                                                                 |
+| Ending               | Knocked down or not, who can act first and by how many ticks, the distance between the fighters, the defender cornered.  |
+| Kind                 | `replay`: from the round's start (no `meter`, the default named state); `crafted`: from a start with `meter` or a state. |
+
+Under each table, one line per route is its script: the attacker's setup and both players'
+run-length encoded frames from tick 0 (`playRoute` of `@mortal-doctrine/analysis` plays it again;
+`routeReplay` turns a `replay` route into a `Replay` for the Replay Lab). Situations that could
+not be built are listed at the end with why: a finding about the start rule or the move, not a
+gap to work around.
+
+**Reading the flags.** As with the other balance tools, a flag is a finding for a person, and a
+search stopped on its budget reports the best it found, not the best there is. Never change a
+fighter's data or a threshold to quiet a flag: a finding becomes a new ticket.
+
+- **health-bar**: a route spending no `meter` takes over half the defender's health, or any route
+  over 70%. The universal-mechanics decision against a combo escape is reopened on such routes;
+  check first that the start is one a match reaches.
+- **possible-loop**: a route came back to a state equal to an earlier one of it but for health
+  and the combo counter, or was still going at the depth cap. Watch the route (its script).
+- **meter-never-worth-it**: starting with `meter`, nothing spending it adds more than 10% of
+  health. Expected of a starter with no costed follow-up; a finding when the design gives one.
+- **one-starter**: one starter's best route is more than double every other starter's in the same
+  situation. Only with two starters or more.
+
+The search model, the start rules and the flags' constants are in the
+[README](../packages/analysis/README.md#the-combo-explorer). A new roster fighter needs its
+`COMBO_STARTS` (its named-state starts, the default first) in its `./testing` and a line in
+`apps/studio/src/balance/roster.ts`, besides its `MATCHUP` entry.
 
 ## Diagnostics and performance
 
@@ -341,12 +568,15 @@ README.
   resolution; a readout lists every fixture's update count, destroy count and texture release. The game
   is a versus game for two players on one machine: title (Start and both players' bindings) →
   character select (each player picks with their own directions and confirms with an attack
-  button; the roster is `apps/game/src/roster.ts`) → a match under `DEFAULT_MATCH_RULES` in the
-  Training Hall with the HUD on the canvas → result (the winner or a draw, then Rematch or
-  Character select). Menus work on keyboard and gamepad (`apps/game/src/menu-input.ts`). With
-  `?debug` (`http://localhost:5173/?debug`) the match screen also shows frame number, FPS, each
-  player's x and health, counts of effects spawned, audio cues triggered, hits and blocks, and a
-  Combat boxes toggle.
+  button; the roster is `apps/game/src/roster.ts`: the Bishop and the Dervish, each shown by
+  name beside a portrait of its neutral standing pose, drawn by `apps/game/src/portrait.ts` with
+  the production rig evaluation and skeleton renderer from its served textures, lazily loaded
+  and released when the screen is left) → a match under `DEFAULT_MATCH_RULES` in the church
+  (`@mortal-doctrine/arena-church`, the Bishop's home) with the HUD on the canvas → result (the
+  winner or a draw, then Rematch or Character select). Menus work on keyboard and gamepad
+  (`apps/game/src/menu-input.ts`). With `?debug` (`http://localhost:5173/?debug`) the match
+  screen also shows frame number, FPS, frame CPU time, each player's x and health, counts of
+  effects spawned, audio cues triggered, hits and blocks, and a Combat boxes toggle.
 - The Input Lab (`/labs/input`) shows, per player, raw device state (held keys, gamepad buttons
   and stick), presses latched for the next tick, the frames sampled each tick, and a log of
   latched taps. Pause and Step make single ticks observable.
@@ -435,7 +665,20 @@ README.
   through the same path, paused only), Reset (start positions, full health, cleared effects and
   audio) and a Combat boxes toggle; readouts show the frame, each fighter's x, y, state, health and
   combo (the HUD's own view model), counts of hits, blocks, effects spawned and audio cues, render
-  FPS and frame CPU time. Both players' bindings are on screen. Its composition also runs headless
+  FPS and frame CPU time. Both players' bindings are on screen: a Controls table with walk, jump,
+  crouch and one row per button `A1` to `A6` (each player's key, the name that player's fighter
+  has for the button, and the pad button). Under the canvas each player has an input display
+  (`inputs.ts`; `apps/studio/tests/sandbox-inputs.test.ts`): the input history the simulation
+  keeps (`state.input.history`) as runs, newest first, each a facing-relative arrow (`→` is
+  forward), the buttons by name and the frames held, the whole history read with the fighter's
+  current facing; a run that reaches the oldest kept frame of a full history reads as a lower
+  bound (`60+`). Under the Controls table each player has a move list (`moves.ts`;
+  `apps/studio/tests/sandbox-moves.test.ts`) built from the chosen character's definition, never
+  written by hand: one row per move in priority order with its command's motion as arrows, its
+  buttons by name, the player's keys, its stance, and what it needs (`requires`, `cost`,
+  `fromStun`); the Now column is `moveAvailability` for the fighter's current action, `ok` or `no`
+  and every reason as text, unfiltered (during a move only that move's cancels count). Both are
+  written by the frame loop only when the snapshot changed. Its composition also runs headless
   in `apps/studio/tests/sandbox-fight.test.ts`. Training tools, all lab-local and headless-tested
   (`dummy.ts`, `readouts.ts`; `apps/studio/tests/sandbox-dummy.test.ts`,
   `sandbox-readouts.test.ts`): a Player 2 dummy replaces player 2's device with ordinary input
@@ -677,6 +920,32 @@ times a second (22 hits and 107 effects in the 10 s sampled). Caveats as in M3: 
 one display frame's value read once a second, not an average; GPU time is not included; other
 processes on the machine were not controlled; one run only. One desktop's numbers say nothing
 about lower-end hardware. No CI job checks these numbers.
+
+### M4.15 game, Bishop v Dervish in the church (2026-12-25, game)
+
+Ticket 0591, on its branch from `main` at `8ea8e35` with the roster, portrait and frame CPU
+readout changes. Same machine as the baseline: Intel Core i7-4930K, Windows 10 Pro 10.0.19045,
+Node v24.19.0, Playwright 1.65.1 Chromium 159.0.8154.6, headed dev build of the game (Vite dev
+server, `?debug`) with vsync. The game's match screen, reached through title and character
+select: player 1 the Bishop, player 2 the Dervish, in the church, under `DEFAULT_MATCH_RULES`.
+
+| Measurement                                                                        | Result                                          |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Game match screen, live play, both fighters walking in and attacking               | 60 FPS in eighteen of twenty samples, 61 in two |
+| Frame CPU (`renderer.frameCpuMs`), twenty samples about 1 s apart, two runs of ten | 1.0 to 2.1 ms, median 1.3 ms                    |
+
+Frame CPU is within the range of the M4.14 church run in the Combat Sandbox (1.1 to 2.3 ms,
+median 1.5 ms) and of the M4.10 and M4.13 runs, and every sample is under 13% of the 16.7 ms
+frame budget. The frame draws the church, the Bishop and the Dervish with their own effects, and
+the HUD; the debug overlay was off. The samples came from a Playwright script (a local, untracked
+Node script using `chromium.launch({ headless: false })`) that confirmed the picks on the
+keyboard, held both players' forward keys (D and Numpad 4) for 4 s, then pressed lights, mediums,
+heavies and jumps for both four times a second, and read the `?debug` readouts `FPS` and
+`Frame CPU (ms)` once a second (17 hits and 83 effects in the first run's 10 s, 17 hits and 81
+effects in the second). Caveats as in M3: each sample is one display frame's value read once a
+second, not an average; GPU time is not included; other processes on the machine were not
+controlled. One desktop's numbers say nothing about lower-end hardware. No CI job checks these
+numbers.
 
 ### Bench re-baseline (2026-12-23, ticket 0561)
 

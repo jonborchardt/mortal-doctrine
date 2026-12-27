@@ -13,13 +13,16 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@mortal-doctrine/arena-training-hall": "workspace:*",
+    "@mortal-doctrine/arena-church": "workspace:*",
     "@mortal-doctrine/audio": "workspace:*",
-    "@mortal-doctrine/character-mannequin": "workspace:*",
+    "@mortal-doctrine/character-bishop": "workspace:*",
+    "@mortal-doctrine/character-dervish": "workspace:*",
     "@mortal-doctrine/input": "workspace:*",
     "@mortal-doctrine/match-view": "workspace:*",
+    "@mortal-doctrine/renderer": "workspace:*",
     "@mortal-doctrine/sim-core": "workspace:*",
     "@mortal-doctrine/simulation": "workspace:*",
+    "@mortal-doctrine/skeleton-renderer": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

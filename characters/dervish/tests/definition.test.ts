@@ -326,10 +326,10 @@ describe('the universal mechanics, on the data', () => {
     );
   });
 
-  it("starts from the mannequin's buffer and throw protection, with no scaling or juggle limit", () => {
+  it("starts from the mannequin's buffer and throw protection, with damage scaling and a juggle limit of 4", () => {
     expect(combat.buffer).toBe(5);
     expect(combat.throwProtection).toBe(6);
-    expect(combat.scaling).toBeUndefined();
-    expect(combat.maxAirHits).toBeUndefined();
+    expect(combat.scaling).toEqual([100, 90, 80, 70, 60, 50, 40, 30]);
+    expect(combat.maxAirHits).toBe(4);
   });
 });

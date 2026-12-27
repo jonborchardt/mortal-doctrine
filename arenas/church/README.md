@@ -9,9 +9,10 @@ The Church arena, the Christian fighter's home (M4.14): one definition holding b
 arena rules a match is created with and the presentation data drawn for it. The package's tests
 are the consistency check between the two halves.
 
-**Used by** `apps/studio`: the Arena Lab (`/labs/arena`) and the Combat Sandbox (`/labs/sandbox`)
-draw it when Church is chosen under Arena. `apps/studio` and `apps/game` both serve `assets/` at
-`/content/arena-church/` (ADR 0008). The game does not play in it yet (M4.15).
+**Used by** `apps/game`, which plays every match in it (`src/roster.ts`, M4.15), and
+`apps/studio`: the Arena Lab (`/labs/arena`) and the Combat Sandbox (`/labs/sandbox`) draw it
+when Church is chosen under Arena. `apps/studio` and `apps/game` both serve `assets/` at
+`/content/arena-church/` (ADR 0008).
 
 **Non-goals:** animated elements, lighting, weather, a crowd; stage hazards or non-standard
 walls; a layer drawn over the fighters or parallax above 1 (an engine non-goal of

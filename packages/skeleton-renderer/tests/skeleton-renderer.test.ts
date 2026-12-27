@@ -231,6 +231,42 @@ describe('createSkeletonRenderable', () => {
     expect(held.visible).toBe(false);
   });
 
+  it('multiplies a listed attachment by its tint, following attachment swaps', () => {
+    const { loaded } = stubTextures(MANNEQUIN);
+    const renderable = createSkeletonRenderable({
+      rig: MANNEQUIN,
+      layer: 'fighters',
+      textures: loaded,
+      tints: { 'body-plain': 0x8094c0, staff: 0x404040 },
+    });
+    renderable.update(FRAME);
+    const body = spriteOf(renderable.container, 'body');
+    const held = spriteOf(renderable.container, 'held-right');
+    expect(body.tint).toBe(0x8094c0);
+    // Not listed: drawn unchanged.
+    expect(spriteOf(renderable.container, 'face').tint).toBe(0xffffff);
+
+    // The slot swaps to an unlisted attachment and loses the tint; another gains its own.
+    renderable.setPose({ attachments: { body: 'body-robe', 'held-right': 'staff' } }, 1, ORIGIN);
+    renderable.update(FRAME);
+    expect(body.tint).toBe(0xffffff);
+    expect(held.tint).toBe(0x404040);
+
+    renderable.setPose({}, 1, ORIGIN);
+    renderable.update(FRAME);
+    expect(body.tint).toBe(0x8094c0);
+  });
+
+  it('draws every sprite untinted without the option', () => {
+    const { loaded } = stubTextures(MANNEQUIN);
+    const renderable = create(MANNEQUIN, loaded);
+    renderable.setPose({ attachments: { 'held-right': 'staff' } }, 1, ORIGIN);
+    renderable.update(FRAME);
+    expect(renderable.container.children.map((child) => child.tint)).toEqual([
+      0xffffff, 0xffffff, 0xffffff,
+    ]);
+  });
+
   it('destroy is synchronous, destroys its display objects and releases the textures once', () => {
     const { textures, loaded, release } = stubTextures(NON_HUMANOID);
     const renderable = create(NON_HUMANOID, loaded);

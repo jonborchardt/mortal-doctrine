@@ -24,6 +24,11 @@ interface SkeletonRenderableOptions {
    * mesh is drawn deformed; a slot's attachments are either all meshes or all sprites.
    */
   readonly meshes?: readonly Mesh[];
+  /**
+   * Attachment id → 24-bit colour its texture is multiplied by (Pixi `tint`). An attachment not
+   * listed is drawn unchanged.
+   */
+  readonly tints?: Readonly<Record<string, number>>;
 }
 
 export interface SkeletonRenderable extends Renderable {
@@ -62,7 +67,10 @@ export function createSkeletonRenderable({
   layer,
   textures,
   meshes = [],
+  tints = {},
 }: SkeletonRenderableOptions): SkeletonRenderable {
+  const tintOf = (attachment: string): number =>
+    Object.hasOwn(tints, attachment) ? (tints[attachment] ?? 0xffffff) : 0xffffff;
   let released = false;
   const release = () => {
     if (released) return;
@@ -95,6 +103,7 @@ export function createSkeletonRenderable({
         uvs: new Float32Array(mesh.vertices.flatMap(({ uv }) => [uv.x, uv.y])),
         indices: new Uint32Array(mesh.triangles.flat()),
       });
+      display.tint = tintOf(mesh.attachment);
       return [mesh.attachment, { mesh, display }];
     }),
   );
@@ -153,8 +162,9 @@ export function createSkeletonRenderable({
         }
         const texture = slot.attachment === null ? undefined : textures.textures[slot.attachment];
         child.visible = texture !== undefined;
-        if (!texture) continue;
+        if (!texture || slot.attachment === null) continue;
         child.texture = texture;
+        child.tint = tintOf(slot.attachment);
         const { a, b, c, d, tx, ty } = slotDisplayTransform(slot.transform, facing, origin, view);
         child.setFromMatrix(matrix.set(a, b, c, d, tx, ty));
       }

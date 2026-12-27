@@ -50,8 +50,12 @@ describe('the Bishop limbs', () => {
   });
 
   it('covers every clip of the clip table', () => {
-    // 27 moves, 2 throw sequences, 4 stance stuns and 14 single clips.
-    expect(ALL_CLIPS).toHaveLength(47);
+    // 27 moves, 2 throw sequences, 4 stance stuns, 14 single clips and the 4 neutral clips of
+    // the Old Testament (#663).
+    expect(ALL_CLIPS).toHaveLength(51);
+    expect(ALL_CLIPS.map(([key]) => key)).toEqual(
+      expect.arrayContaining(['idle', 'walk', 'crouch', 'air'].map((key) => `neutral.old.${key}`)),
+    );
   });
 
   it.each(ALL_CLIPS)('keeps every part on its joint and the props in place: %s', (key, clip) => {

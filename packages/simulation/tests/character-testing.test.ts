@@ -1,12 +1,11 @@
 // The character test helpers of `./testing` (ticket 0632) on the placeholder fighter: scripted
 // policies and the run loop, a match to its end, a route through the cancel graph, the
-// frame-data measurer and the README table check, the mirrored-match helpers and `coreMoves`.
+// frame-data measurer and the README table check, and the mirrored-match helpers.
 import { mirrorFrame } from '@mortal-doctrine/movement/testing';
 import { InputBit, type FrameInputs, type InputFrame } from '@mortal-doctrine/sim-core';
 import { describe, expect, it } from 'vitest';
 import {
   compareFrameDataTable,
-  coreMoves,
   frameDataTable,
   from,
   GAMEPLAY_CHARACTER,
@@ -178,11 +177,5 @@ describe('character test helpers', () => {
     } as const;
     expect(mirrorOf(change, 100_000)).toEqual({ ...change, player: 1 });
     expect(mirrorOf({ ...change, player: 1 }, 100_000)).toEqual(change);
-  });
-
-  it('coreMoves keeps the most started moves up to 80% of the starts, ties by id', () => {
-    expect(coreMoves({ starts: { a: 5, b: 3, c: 1, d: 1 } })).toEqual(['a', 'b']);
-    expect(coreMoves({ starts: { b: 2, a: 2, c: 1 } })).toEqual(['a', 'b']);
-    expect(coreMoves({ starts: {} })).toEqual([]);
   });
 });

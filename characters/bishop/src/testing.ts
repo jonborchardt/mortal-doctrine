@@ -1,14 +1,23 @@
 // Public test fixtures (`@mortal-doctrine/character-bishop/testing`): the Bishop's two scripted
 // game plans (docs/characters/bishop.md, "Playstyles"), which the playstyle tests play (their
 // report is the match statistics of `@mortal-doctrine/analysis`). Policies that read the
-// snapshot, for tests only: not an AI opponent.
+// snapshot, for tests only: not an AI opponent. And how each move starts: its start inputs and
+// its crafted start state, which his tests and the matchup matrix share; and his named-state
+// starts in the combo explorer.
+import type {
+  FighterSetup,
+  MatchupFighter,
+  NamedStart,
+  Perception,
+} from '@mortal-doctrine/analysis';
 import type { Move } from '@mortal-doctrine/combat';
 import { mirror } from '@mortal-doctrine/commands/testing';
 import { InputBit, type InputFrame } from '@mortal-doctrine/sim-core';
 import type { FighterState, SimulationState } from '@mortal-doctrine/simulation';
 import type { Policy } from '@mortal-doctrine/simulation/testing';
+import { COMBAT } from './moves';
 
-const { LEFT, RIGHT, DOWN, A1, A2, A3, A4, A5 } = InputBit;
+const { LEFT, RIGHT, UP, DOWN, A1, A2, A3, A4, A5 } = InputBit;
 
 type Combat = SimulationState['combat'][number];
 
@@ -36,12 +45,17 @@ const moveOf = (combat: Combat): Move | undefined => {
     : undefined;
 };
 
-export function view(state: SimulationState, player: 0 | 1): View {
+/**
+ * `player`'s view of `state`. With a `perception` (`@mortal-doctrine/analysis`: human error) the
+ * opponent's fields are the opponent as the perception shows it; its own are always the state's.
+ */
+export function view(state: SimulationState, player: 0 | 1, perception?: Perception): View {
   const other = player === 0 ? 1 : 0;
+  const seen = perception?.opponent(state, player);
   const me = state.fighters[player];
-  const opponent = state.fighters[other];
+  const opponent = seen?.fighter ?? state.fighters[other];
   const combat = state.combat[player];
-  const opponentCombat = state.combat[other];
+  const opponentCombat = seen?.combat ?? state.combat[other];
   const distance = Math.abs(opponent.x - me.x);
   const { action } = combat;
   return {
@@ -84,6 +98,102 @@ export const SPECIAL_INPUTS = {
   'final-appeal': [...HCF, RIGHT | A3],
 } as const satisfies Record<string, readonly InputFrame[]>;
 
+const crouching = (button: InputFrame) => [DOWN, DOWN | button];
+
+/** The inputs that start each move from neutral, facing right, the button on the last frame. */
+export const START: Readonly<Record<string, readonly InputFrame[]>> = {
+  'open-hand': [A1],
+  'knuckle-rap': crouching(A1),
+  usher: [A2],
+  'shin-kick': crouching(A2),
+  'glad-hand': [A3],
+  'leg-sweep': crouching(A3),
+  'finger-wag': [RIGHT | A3],
+  'turn-old': [A4],
+  'pole-jab': [A1],
+  'pole-skim': crouching(A1),
+  'banner-swing': [A2],
+  'pole-prod': crouching(A2),
+  hoist: [A3],
+  'box-drag': crouching(A3),
+  'box-drop': [RIGHT | A3],
+  'turn-new': [A4],
+  // A neutral jump, the button on the next tick.
+  'air-knee': [UP, A1],
+  'air-kick': [UP, A2],
+  'air-stomp': [UP, A3],
+  throw: [A5],
+  'back-throw': [LEFT | A5],
+  ...SPECIAL_INPUTS,
+};
+
+/**
+ * Ticks after the jump input on which each air move's button is pressed to hit a standing
+ * defender at point blank.
+ */
+export const AIR_PRESS: Readonly<Record<string, number>> = {
+  'air-knee': 26,
+  'air-kick': 23,
+  'air-stomp': 20,
+};
+
+export type Mode = 'new' | 'old';
+
+/** The Testament a move needs (`requires`), if any. */
+export function modeOf(id: string): Mode | undefined {
+  const condition = COMBAT.moves.find((move) => move.id === id)?.requires?.[0];
+  return condition?.kind === 'mode' ? (condition.value as Mode) : undefined;
+}
+
+/**
+ * The crafted start state of a move: the Testament it needs and 100 `meter`; a guard cancel
+ * starts out of 12 frames of blockstun, in its stance, holding its 50.
+ */
+export function startSetup(id: string): FighterSetup {
+  const state = { testament: modeOf(id) === 'old' ? 1 : 0 };
+  const move = COMBAT.moves.find((entry) => entry.id === id);
+  if (!move?.fromStun) return { state, resources: { meter: 100 } };
+  return {
+    state,
+    resources: { meter: 50 },
+    action: { kind: 'stun', stun: 'blockstun', frames: 12, velocity: null },
+    crouching: move.stance === 'crouching',
+  };
+}
+
+/** A neutral jump, then the button `press` ticks after the jump input. */
+const jumpIn = (press: number, button: InputFrame): InputFrame[] => [
+  UP,
+  ...Array<InputFrame>(press - 1).fill(0),
+  button,
+];
+
+/**
+ * The Bishop in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START`, the air
+ * moves pressed to hit a standing defender, and the guard cancels' buttons.
+ */
+export const MATCHUP: MatchupFighter = {
+  character: 'bishop',
+  start: {
+    ...START,
+    ...Object.fromEntries(
+      Object.entries(AIR_PRESS).map(([id, press]) => [id, jumpIn(press, START[id]?.[1] ?? 0)]),
+    ),
+    'guard-cancel': [A3 | A4],
+    'guard-cancel-low': [DOWN | A3 | A4],
+  },
+  setup: startSetup,
+};
+
+/**
+ * The Bishop's named-state starts in the combo explorer (`combos` of `@mortal-doctrine/analysis`):
+ * New Testament (the default), then Old, whose moves need it.
+ */
+export const COMBO_STARTS: readonly NamedStart[] = [
+  { label: 'new', setup: {} },
+  { label: 'old', setup: { state: { testament: 1 } } },
+];
+
 /**
  * What a plan decides on a tick with nothing queued: the frames to play next, written facing
  * right. `follow` is the plan's answer while it is in a move (asked until it returns frames,
@@ -98,27 +208,33 @@ export interface Plan {
 
 /**
  * A policy from a plan. It plays queued frames to the end, holds its guard while stunned, techs
- * a throw and does nothing outside a match's `fight`. `count` counts its neutral decisions, for a plan's
- * fixed rotation (no randomness).
+ * a throw and does nothing outside a match's `fight`. With a `perception` it sees its opponent
+ * through it and each sequence of `follow` or `neutral` may be dropped (stun responses never
+ * are). `count` counts its neutral decisions, for a plan's fixed rotation (no randomness).
  */
-export function planPolicy(create: () => Plan): () => Policy {
-  return () => {
+export function planPolicy(create: () => Plan): (perception?: Perception) => Policy {
+  return (perception) => {
     const plan = create();
     let queue: InputFrame[] = [];
     let count = 0;
     let followed: { move: string; frame: number } | undefined;
+    /** A sequence the plan answered with, or as many neutral frames when the perception drops it. */
+    const played = (frames: readonly InputFrame[]): InputFrame[] =>
+      perception?.drops() ? frames.map(() => 0) : [...frames];
     return (state, player) => {
       if (state.match && state.match.phase !== 'fight') {
         queue = [];
         followed = undefined;
         return 0;
       }
-      const v = view(state, player);
+      const v = view(state, player, perception);
       const { action } = v.combat;
       if (queue.length === 0) {
         if (action.kind === 'stun') {
-          // Thrown: the throw tech, on the first frame of its window.
-          queue = [action.stun === 'thrown' ? A5 : guard(v)];
+          // Thrown: the throw tech, as soon as it sees the opponent in its throw (with no
+          // perception: on the first frame of its window).
+          const thrown = action.stun === 'thrown' && v.opponentCombat.action.kind === 'throw';
+          queue = [thrown ? A5 : guard(v)];
           if (plan.guardCancels && action.stun === 'blockstun' && v.meter >= 50) {
             queue = [(v.me.crouching ? DOWN : 0) | A3 | A4, 0];
           }
@@ -129,10 +245,10 @@ export function planPolicy(create: () => Plan): () => Policy {
           }
           const frames = followed ? undefined : plan.follow(v);
           if (frames) followed = { move: action.move, frame: action.frame };
-          queue = [...(frames ?? [0])];
+          queue = frames ? played(frames) : [0];
         } else if (action.kind === 'neutral' && v.me.grounded) {
           followed = undefined;
-          queue = [...plan.neutral(v, count++)];
+          queue = played(plan.neutral(v, count++));
         }
       }
       const frame = queue.shift() ?? 0;

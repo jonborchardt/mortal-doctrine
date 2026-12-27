@@ -11,6 +11,7 @@ import { checkCharacterTextures, clipCoverage, loadCharacter } from '@mortal-doc
 import { parseTextureManifest } from '@mortal-doctrine/renderer';
 import { describe, expect, it } from 'vitest';
 import { BISHOP } from '../src/index';
+import { longestRun } from './poses';
 
 const LOADED = loadCharacter(BISHOP);
 const { moves: MOVES } = LOADED.gameplay.combat;
@@ -149,15 +150,11 @@ describe('the Bishop move animation', () => {
     (id, move) => {
       const clip = clipOf(id);
       expect(keyed(clip).length, id).toBeGreaterThan(keyFrames(move).length);
-      const poses = Array.from({ length: move.startup + 1 }, (_, frame) =>
-        JSON.stringify(sample(clip, frame)),
+      const longest = longestRun(
+        (frame) => JSON.stringify(sample(clip, frame)),
+        0,
+        move.startup + 1,
       );
-      let longest = 1;
-      let run = 1;
-      for (let frame = 1; frame < poses.length; frame++) {
-        run = poses[frame] === poses[frame - 1] ? run + 1 : 1;
-        longest = Math.max(longest, run);
-      }
       expect(longest, `${id}: longest held run`).toBeLessThanOrEqual(Math.ceil(move.startup / 2));
     },
   );

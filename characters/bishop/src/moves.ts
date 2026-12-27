@@ -507,7 +507,9 @@ const chainHit = (group: number, hitstun: number): Hitbox =>
 /**
  * Quarter-circle back + A3: 18 / 7 / 24, the collection box swung on its chain: two hits (groups
  * 0 and 1, move frames 18..20 and 22..24). After the second, on hit it cancels into
- * `final-appeal` (50 `meter`), and on hit or block into `turn-new` for 25.
+ * `final-appeal` (50 `meter`), and on hit or block into `turn-new` for 25. That window opens late
+ * (move frame 28): `turn-new` leaves him +4 on hit, too little for `open-hand` to link, so the
+ * switch out of Old is one-way (#695).
  */
 const CHAIN_SWING: Move = {
   id: 'chain-swing',
@@ -523,7 +525,7 @@ const CHAIN_SWING: Move = {
   hurtboxes: [],
   cancels: [
     cancel('final-appeal', 23, 34, 'hit'),
-    { ...cancel('turn-new', 23, 34, 'either'), ...SWITCH_COST },
+    { ...cancel('turn-new', 28, 34, 'either'), ...SWITCH_COST },
   ],
   proximity: proximity(14_000),
   requires: OLD,
@@ -697,12 +699,15 @@ const GUARD_CANCEL_LOW = guardCancel('guard-cancel-low', 'crouching');
  * first, so a motion wins over the button it also fires and `final-appeal` (whose input ends on
  * forward + A3) over an overhead; the Testament switches before the heavies, so A3 + A4 from
  * neutral switches; `back-throw` before `throw`; the guard cancels last, so they start only out
- * of blockstun. Buffer, throw protection, hurtboxes, scaling and the juggle limit (none) are the
- * mannequin's values. No `airBlock`, no `gainOnWhiff`.
+ * of blockstun. Buffer, throw protection and hurtboxes are the mannequin's values. Combo damage
+ * scaling and the juggle limit are below (4 air hits: `hoist` > `chain-swing` >
+ * `final-appeal`), the Dervish's values too. No `airBlock`, no `gainOnWhiff`.
  */
 export const COMBAT: FighterCombatData = {
   maxHealth: 1000,
   buffer: 5,
+  scaling: [100, 90, 80, 70, 60, 50, 40, 30],
+  maxAirHits: 4,
   moves: [
     FINAL_APPEAL,
     COLLECTION,

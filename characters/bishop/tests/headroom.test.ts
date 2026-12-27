@@ -1,6 +1,7 @@
 // The production camera's headroom (`CAMERA_CONFIG`, the framing the game and the labs use)
 // against the Bishop: the mitre and the appeal pole stay below the viewport top standing,
-// through a full jump and in his three air moves.
+// through a full jump and in his three air moves, in the New Testament and, with the pole in
+// his hand, in the Old one (#663).
 import { visibleSpan } from '@mortal-doctrine/camera';
 import { createPresenter, poseFor, sessionOptions } from '@mortal-doctrine/match-view';
 import { CAMERA_CONFIG } from '@mortal-doctrine/match-view/testing';
@@ -18,6 +19,15 @@ const PRESENTATION = {
   pose: fighterPose,
 };
 
+/** Both players in the Old Testament from the start: the neutral clips with the pole in hand. */
+const OLD_INITIAL: SimulationState = {
+  ...PRESENTATION.initial,
+  combat: [
+    { ...PRESENTATION.initial.combat[0], state: { testament: 1 } },
+    { ...PRESENTATION.initial.combat[1], state: { testament: 1 } },
+  ],
+};
+
 const { LEFT, RIGHT, UP, A1, A2, A3 } = InputBit;
 // Floating-point slack, in pixels.
 const SLACK = 1e-6;
@@ -26,7 +36,14 @@ const { bounds, maxVisibleWidth, viewport } = CAMERA_CONFIG;
 const TOPS = ['mitre', 'pole-crook', 'pole-held'];
 
 describe('camera headroom over the Bishop', () => {
-  it.each<{ name: string; inputs: FrameInputs; attack?: FrameInputs; move?: string }>([
+  it.each<{
+    name: string;
+    inputs: FrameInputs;
+    attack?: FrameInputs;
+    move?: string;
+    /** Both in the Old Testament: the pole in the left hand is the one measured. */
+    old?: boolean;
+  }>([
     { name: 'standing', inputs: [0, 0] },
     { name: 'neutral jumps', inputs: [UP, UP] },
     // Toward each other: the closest framing a jump is seen at.
@@ -35,13 +52,19 @@ describe('camera headroom over the Bishop', () => {
     { name: 'the air knee', inputs: [UP, 0], attack: [A1, 0], move: 'air-knee' },
     { name: 'the air kick', inputs: [UP, 0], attack: [A2, 0], move: 'air-kick' },
     { name: 'the air stomp', inputs: [UP, 0], attack: [A3, 0], move: 'air-stomp' },
-  ])('keeps the mitre and the pole below the viewport top: $name', ({ inputs, attack, move }) => {
+    { name: 'standing, Old Testament', inputs: [0, 0], old: true },
+    { name: 'neutral jumps, Old Testament', inputs: [UP, UP], old: true },
+    { name: 'forward jumps, Old Testament', inputs: [UP | RIGHT, UP | LEFT], old: true },
+  ])('keeps the mitre and the pole below the viewport top: $name', (run) => {
+    const { inputs, attack, move, old } = run;
+    const initial = old ? OLD_INITIAL : PRESENTATION.initial;
     const presenter = createPresenter({
       ...PRESENTATION,
+      initial,
       audio: { play: () => {} },
       draw: () => {},
     });
-    let state = PRESENTATION.initial;
+    let state = initial;
     let highest = 0;
     let widest = 0;
     const started = new Set<string>();
@@ -71,8 +94,8 @@ describe('camera headroom over the Bishop', () => {
         }
       }
     }
-    // The mitre and the carried pole were measured; the run did what its name says.
-    expect([...checked].sort()).toEqual(['mitre', 'pole-crook']);
+    // The mitre and the pole he carries were measured; the run did what its name says.
+    expect([...checked].sort()).toEqual(['mitre', old ? 'pole-held' : 'pole-crook']);
     expect([...started]).toEqual(move ? [move] : []);
     if (inputs[0] === 0) {
       // Standing: nobody left the ground, at the closest framing the headroom allows.
@@ -108,7 +131,8 @@ describe('camera headroom over the Bishop', () => {
         -SLACK,
       );
     }
-    // The whole switch: 15 frames with the pole in his hand.
-    expect(held).toBe(15);
+    // The 15 frames of the switch and the 20 after it: since #663 the Old neutral clips keep the
+    // pole in his hand, so it is held from the tick the switch starts (125) to the end (159).
+    expect(held).toBe(35);
   });
 });

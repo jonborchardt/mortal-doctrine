@@ -318,6 +318,201 @@ describe('clipFor with neutral clips per mode value (#599)', () => {
   });
 });
 
+describe('poseFor with a slot attachment per counter value (#664)', () => {
+  /** `TABLE` showing `mark-N` in the slot `mark` while the counter `streak` is at N (1 to 3). */
+  const MARKED: ClipTable = {
+    ...TABLE,
+    stateAttachment: {
+      state: 'streak',
+      slot: 'mark',
+      values: { '1': 'mark-1', '2': 'mark-2', '3': 'mark-3' },
+    },
+  };
+  /** `state` with player 1's data declaring `MOVE_SET_STATE` (or `named`) and `streak` at `streak`. */
+  const at = (
+    state: SimulationState,
+    streak: number,
+    named: FighterCombatData['state'] = MOVE_SET_STATE,
+  ): SimulationState => {
+    const [c0, c1] = state.combat;
+    const data = { ...c1.data, state: named };
+    return { ...state, combat: [c0, { ...c1, data, state: { marked: 0, streak, stance: 0 } }] };
+  };
+  const CASES: readonly (readonly [string, SimulationState])[] = [
+    ['neutral', posed(NEUTRAL, 'standing')],
+    ['a move', posed(move('poke', 5), 'standing')],
+    ['a stun', posed(stun('hitstun', 4), 'crouching')],
+  ];
+
+  it.each(CASES)(
+    'shows the listed attachment in the slot for each listed value: %s',
+    (_, state) => {
+      for (const value of [1, 2, 3]) {
+        const sampled = poseFor(TABLE, at(state, value), 1);
+        expect(poseFor(MARKED, at(state, value), 1)).toEqual({
+          ...sampled,
+          attachments: { ...sampled.attachments, mark: `mark-${value}` },
+        });
+      }
+    },
+  );
+
+  it.each(CASES)(
+    'returns the sampled pose for an unlisted value, no entry, no counter: %s',
+    (_, state) => {
+      const sampled = poseFor(TABLE, state, 1);
+      expect(sampled.attachments).not.toHaveProperty('mark');
+      // 0 is not listed.
+      expect(poseFor(MARKED, at(state, 0), 1)).toEqual(sampled);
+      // A table without the entry, at a value the other table lists.
+      expect(poseFor(TABLE, at(state, 2), 1)).toEqual(sampled);
+      // The fighter's data lacks the state, or has it as a mode.
+      expect(poseFor(MARKED, state, 1)).toEqual(sampled);
+      const mode = [{ kind: 'mode', id: 'streak', values: ['off', 'on', 'up'] }] as const;
+      expect(poseFor(MARKED, at(state, 1, mode), 1)).toEqual(sampled);
+      // The other player, whose data has no such state.
+      expect(poseFor(MARKED, at(state, 2), 0)).toEqual(poseFor(TABLE, state, 0));
+    },
+  );
+
+  it('leaves `clipFor` unchanged', () => {
+    for (const [, state] of CASES) {
+      for (const value of [0, 1, 2, 3]) {
+        expect(clipFor(MARKED, at(state, value), 1)).toEqual(clipFor(TABLE, at(state, value), 1));
+      }
+    }
+  });
+});
+
+describe('poseFor with slot attachments per mode value (#666)', () => {
+  /** `TABLE` showing `face-fury` and `aura-fury` while the mode `stance` is at `fury`. */
+  const BY_MODE: ClipTable = {
+    ...TABLE,
+    attachmentsByMode: {
+      state: 'stance',
+      values: { fury: { face: 'face-fury', aura: 'aura-fury' } },
+    },
+  };
+  /** A clip that keys the `face` slot itself. */
+  const KEYED = loadClip(
+    defineClip('my-keyed', 9, {
+      bones: {},
+      attachments: { face: [{ frame: 0, attachment: 'face-plain' }] },
+    }),
+  );
+  const KEYED_MOVES = new Map([...TABLE.moves, ['poke', KEYED]]);
+  /** `state` with player 1's data declaring `named`, the mode `stance` at `stance`. */
+  const at = (
+    state: SimulationState,
+    stance: number,
+    named: FighterCombatData['state'] = MOVE_SET_STATE,
+    streak = 0,
+  ): SimulationState => {
+    const [c0, c1] = state.combat;
+    const data = { ...c1.data, state: named };
+    return { ...state, combat: [c0, { ...c1, data, state: { marked: 0, streak, stance } }] };
+  };
+  const guarding = (state: SimulationState): SimulationState => ({
+    ...state,
+    combat: [state.combat[0], { ...state.combat[1], guarding: true }],
+  });
+  const roundEnd: SimulationState = {
+    ...posed(NEUTRAL, 'standing'),
+    match: {
+      ...createInitialState({ match: RULES }).match!,
+      phase: 'round-end',
+      elapsed: 4,
+      roundWinner: 1,
+    },
+  };
+  const CASES: readonly (readonly [string, SimulationState])[] = [
+    ['neutral', posed(NEUTRAL, 'standing')],
+    ['a move', posed(move('poke', 5), 'standing')],
+    ['a stun', posed(stun('hitstun', 4), 'crouching')],
+    ['the proximity guard', guarding(posed(NEUTRAL, 'standing'))],
+    ['a throw', posed({ kind: 'throw', move: 'test-throw', frame: 3 }, 'standing')],
+    ['a round-end match clip', roundEnd],
+  ];
+  const FURY = 1;
+  const CALM = 0;
+
+  it('reads the fixture as expected: `stance` is a mode whose value 1 is `fury`', () => {
+    const stance = MOVE_SET_STATE.find(({ id }) => id === 'stance');
+    expect(stance).toMatchObject({ kind: 'mode' });
+    expect(stance?.kind === 'mode' && stance.values[FURY]).toBe('fury');
+    expect(clipFor(TABLE, roundEnd, 1).clip.id).toBe('my-win');
+  });
+
+  it.each(CASES)('replaces exactly the listed slots at a listed value: %s', (_, state) => {
+    const sampled = poseFor(TABLE, at(state, FURY), 1);
+    expect(sampled.attachments).not.toHaveProperty('face');
+    expect(poseFor(BY_MODE, at(state, FURY), 1)).toEqual({
+      ...sampled,
+      attachments: { ...sampled.attachments, face: 'face-fury', aura: 'aura-fury' },
+    });
+  });
+
+  it("overrides a clip's own key for a listed slot", () => {
+    const state = at(posed(move('poke', 5), 'standing'), FURY);
+    const sampled = poseFor({ ...TABLE, moves: KEYED_MOVES }, state, 1);
+    expect(sampled.attachments?.face).toBe('face-plain');
+    expect(poseFor({ ...BY_MODE, moves: KEYED_MOVES }, state, 1)).toEqual({
+      ...sampled,
+      attachments: { ...sampled.attachments, face: 'face-fury', aura: 'aura-fury' },
+    });
+  });
+
+  it.each(CASES)(
+    'returns the sampled pose for an unlisted value, no entry, no mode: %s',
+    (_, state) => {
+      const sampled = poseFor(TABLE, state, 1);
+      // `calm` is not listed.
+      expect(poseFor(BY_MODE, at(state, CALM), 1)).toEqual(sampled);
+      // A table without the entry, at a value the other table lists.
+      expect(poseFor(TABLE, at(state, FURY), 1)).toEqual(sampled);
+      // The fighter's data lacks the state, or has it as a counter.
+      expect(poseFor(BY_MODE, state, 1)).toEqual(sampled);
+      const counter = [{ kind: 'counter', id: 'stance', min: 0, max: 3, start: 0 }] as const;
+      expect(poseFor(BY_MODE, at(state, FURY, counter), 1)).toEqual(sampled);
+      // A value name that is an inherited property name is not a listed value.
+      const odd = [{ kind: 'mode', id: 'stance', values: ['constructor', 'fury'] }] as const;
+      expect(poseFor(BY_MODE, at(state, 0, odd), 1)).toEqual(sampled);
+      expect(poseFor(BY_MODE, at(state, 1, odd), 1).attachments?.face).toBe('face-fury');
+      // The other player, whose data has no such state.
+      expect(poseFor(BY_MODE, at(state, FURY), 0)).toEqual(poseFor(TABLE, state, 0));
+    },
+  );
+
+  it('leaves `clipFor` unchanged', () => {
+    for (const [, state] of CASES) {
+      for (const value of [CALM, FURY]) {
+        expect(clipFor(BY_MODE, at(state, value), 1)).toEqual(clipFor(TABLE, at(state, value), 1));
+      }
+    }
+  });
+
+  it('applies both entries, the counter last: it wins on a shared slot', () => {
+    const state = at(posed(stun('hitstun', 4), 'crouching'), FURY, MOVE_SET_STATE, 2);
+    const sampled = poseFor(TABLE, state, 1);
+    const mark = { state: 'streak', values: { '2': 'mark-2' } };
+    // Each sets its own slot.
+    expect(poseFor({ ...BY_MODE, stateAttachment: { ...mark, slot: 'mark' } }, state, 1)).toEqual({
+      ...sampled,
+      attachments: {
+        ...sampled.attachments,
+        face: 'face-fury',
+        aura: 'aura-fury',
+        mark: 'mark-2',
+      },
+    });
+    // One shared slot: the counter's attachment is shown.
+    expect(poseFor({ ...BY_MODE, stateAttachment: { ...mark, slot: 'face' } }, state, 1)).toEqual({
+      ...sampled,
+      attachments: { ...sampled.attachments, face: 'mark-2', aura: 'aura-fury' },
+    });
+  });
+});
+
 describe('clipFor in a match (M4.04)', () => {
   const MATCH = createInitialState({ match: RULES }).match!;
   /** `posed` with a match slice patched by `match`, and `ko` on player 1 when asked. */

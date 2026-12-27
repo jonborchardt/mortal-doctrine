@@ -2,17 +2,17 @@
 
 Directional; refined as subsystems mature. Work is tracked as orch tickets, not in this file.
 
-| Milestone                                              | Goal                                                                                                                |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.**                 |
-| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.**            |
-| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins. **Done.**         |
-| **M2b** — Extended combat mechanics                    | Moves that move the fighter, knockdown, throws, bounces, air block, resources, projectiles, stun actions. **Done.** |
-| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab. **Done.**               |
-| **M4** — First playable game                           | Two complete fighters, each with at least two meaningfully different playstyles; one arena, match flow.             |
-| **M5** — Six-character roster                          | Four more fighters; balance and expression tooling.                                                                 |
-| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                                          |
-| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                                             |
+| Milestone                                              | Goal                                                                                                                                                                  |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **M0** — Project and autonomous development foundation | Workspace, tooling, enforced boundaries, conventions, Studio lab convention, hello world. **Done.**                                                                   |
+| **M1** — Independent technical subsystems              | Core subsystems built and verified in isolation, each with tests and (if visual) a Studio lab. **Done.**                                                              |
+| **M2** — Combat engine and combat playground           | Hit/hurt boxes, attack resolution, hitstun/blockstun, combos, a playable sandbox with mannequins. **Done.**                                                           |
+| **M2b** — Extended combat mechanics                    | Moves that move the fighter, knockdown, throws, bounces, air block, resources, projectiles, stun actions. **Done.**                                                   |
+| **M3** — Character production pipeline                 | Character package format, schemas, rig/animation authoring, asset manifests, Character Lab. **Done.**                                                                 |
+| **M4** — First playable game                           | Two complete fighters, each with at least two meaningfully different playstyles; one arena, match flow. Owner's playtest pending ([sheet](playtest-m4.md)). **Done.** |
+| **M5** — Six-character roster                          | Four more fighters; balance and expression tooling.                                                                                                                   |
+| **M6** — Complete single-player and local multiplayer  | Menus, settings, AI opponents, local versus, audio polish.                                                                                                            |
+| **M7** — Online multiplayer                            | Rollback netcode built on the deterministic simulation.                                                                                                               |
 
 ## M1 backlog
 
@@ -214,8 +214,8 @@ truth), as for M1 to M3. This table only maps planning ids to tickets.
 | M4.12 | #588 | Muslim fighter: rig, part art and blocked-in clips (built)              | P1       | 11, 06         | content                  |
 | M4.13 | #589 | Muslim fighter: move animation, effects, sounds (built)                 | P1       | 12, 05, 04     | content                  |
 | M4.14 | #590 | Church arena: the Christian fighter's home (built)                      | P1       | —              | content                  |
-| M4.15 | #591 | The game plays the two fighters in the church                           | P1       | 07, 10, 13, 14 | application              |
-| M4.16 | #592 | M4 integration and acceptance                                           | P1       | 01–15          | application              |
+| M4.15 | #591 | The game plays the two fighters in the church (built)                   | P1       | 07, 10, 13, 14 | application              |
+| M4.16 | #592 | M4 integration and acceptance (built)                                   | P1       | 01–15          | application              |
 
 Parallel waves: {01, 02, 05, 06, 14} → {03, 08, 11} → {04, 09, 12} → {07, 10, 13} → 15 → 16.
 Critical path: 01 → 08 → 09 → 10 → 15 → 16 (and the same through 11 → 12 → 13); 02 → 03 → 04
@@ -272,7 +272,7 @@ cue on the frames they happen.
 M4.07 as built (#583; [development.md](development.md#diagnostics-and-performance)): `apps/game`
 is title → character select → match → result → rematch or back to select for two players on one
 machine. The roster and arena list (`apps/game/src/roster.ts`) are content data only: the
-mannequin and the Training Hall until M4.15. Each player picks and confirms on their own device;
+mannequin and the Training Hall until M4.15 (now the Bishop, the Dervish and the church). Each player picks and confirms on their own device;
 the match is `DEFAULT_MATCH_RULES` with the match presentation of M4.04, no health refill and
 `airBlock` as the character's data says; the result names `match.result.winner`. Menus take
 keyboard and gamepad through `createInputCapture`, polled outside React, and focus starts on each
@@ -305,8 +305,8 @@ the mitre and the pole under the camera's headroom, and every part on its joint.
 Lab and the Animation Lab list him, and the Combat Sandbox lets each player pick him or the
 mannequin (the mannequin stays the default; #618's stand-in drawing stays open). The game app's
 character choice is M4.07; in-betweens, effects, sounds and the coin purse's art are M4.10. The
-neutral clips always show the New Testament (the clip table can now pick them by a mode's
-value, `clips.neutral`, #599; his Old Testament neutral clips are not authored yet). The silhouette comparison with the Dervish
+neutral clips showed the New Testament only (the clip table can pick them by a mode's
+value, `clips.neutral`, #599; his Old Testament neutral clips came with #663). The silhouette comparison with the Dervish
 came with his rig (M4.12, below).
 
 M4.10 as built (#586; [character-bishop README](../characters/bishop/README.md)): the Bishop
@@ -316,9 +316,9 @@ follow-through to the last active frame and a recovery that settles fast first, 
 hits of `chain-swing` and `final-appeal` have poses of their own on their hit frames. The 20
 moves with a `requires` show their Testament on every frame (New: the pole in the crook, the box
 at the belt, the smug face; Old: the pole and the box in his hands, the stern face), and the two
-switches change face and pole inside their 15 frames; neutral, stun and the seven both-Testament
+switches change face and pole inside their 15 frames; stun and the seven both-Testament
 moves still show the New set (#599 added `clips.neutral` for the neutral clips and the HUD's
-Testament readout; authoring his Old neutral clips is a follow-up). His own effects and tone cues are mapped for his hits, his
+Testament readout; #663 authored his Old idle, walk, crouch and air with it). His own effects and tone cues are mapped for his hits, his
 six specials and the two switches, and the coin purse of `collection` is drawn with its own
 texture. Package tests hold the key frames, the in-betweens, the startups that are not one held
 pose, the props and face of each Testament on every frame, the one deliberate look-alike startup,
@@ -373,9 +373,12 @@ move (on the one event that is its whirl gain), a follow-up's start and his spec
 projectile, so there is no projectile art. Package tests hold the key frames, the in-betweens,
 the startups that are not one held pose, the recorded look-alikes, the face on every frame and
 in a session with the trance off, on and run out, and his effects and cues once per event live,
-on repeated presents and in a replay. Not visible on the fighter: the trance in the stun clips,
-the guard pose, the match clips and the moves without a trance version (#666), and the whirl
-count (#664). The frame budget
+on repeated presents and in a replay. Not visible on the fighter as M4.13 built him: the trance
+in the stun clips, the guard pose, the match clips and the moves without a trance version, and
+the whirl count. Both are on him since: the whirl count as the tails of his sash (#664,
+`clips.stateAttachment`), and the face of the trance in every pose of the match view for as long
+as the trance runs (#666, `clips.attachmentsByMode`, an engine change in match-view), which in a
+match is from the first frame of `enter-trance`. The frame budget
 with two Dervishes is in
 [Diagnostics and performance](development.md#m413-dervish-2026-12-25-combat-sandbox).
 
@@ -390,6 +393,44 @@ game and the Studio serve `/content/arena-church/`, and the game plays in it fro
 "foreground" pillar edges and candle stands are gameplay-plane props outside the walls; a layer
 drawn over the fighters is ticket #612.
 
+M4.15 as built (#591; [development.md](development.md#diagnostics-and-performance)): the game's
+roster is the Bishop and the Dervish (`apps/game/src/roster.ts`) and its one arena is the church,
+whose entry records the Bishop as its home fighter (data only: nothing selects an arena by it);
+the mannequin and the Training Hall left the game and stay in the Studio. Character select shows
+each fighter by name beside a portrait of its neutral standing pose, drawn by the production rig
+evaluation and skeleton renderer from the fighter's served textures (`apps/game/src/portrait.ts`,
+one renderer per roster fighter, lazily loaded so PixiJS stays out of the first paint, released
+when the screen is left). A mirror match fetches each texture once and draws player 2 in the
+alternate colours (#670). The `?debug` readouts gained frame CPU time. Tests: the flow on
+keyboard (the Bishop against the Dervish, rematch) and gamepads in `e2e/game-flow.spec.ts`, the
+three pairings, the portraits, the served assets and the church at both camera extremes in
+`e2e/game.spec.ts`, and `apps/game/tests/portrait.test.ts` (a disposed portrait releases its
+renderer and textures). The frame budget is in
+[Diagnostics and performance](development.md#m415-game-bishop-v-dervish-in-the-church-2026-12-25-game).
+The title's Controls table still names the mannequin's moves (#675).
+
+M4.16 as built (#592; [playtest sheet](playtest-m4.md)): headless acceptance of the game as one
+thing, tests and docs only, in `apps/studio/tests/m4-*.test.ts` under the game's own session
+(`m4-session.ts`: the production `SEED`, `sessionOptions` of the two loaded fighters, the church,
+`DEFAULT_MATCH_RULES`). `m4-matches.test.ts`: Bishop v Dervish (4,060 ticks; player 1, player 0,
+player 1 win by KO), Bishop v Bishop (2,678 ticks; KO, KO, then a double KO: a draw) and Dervish v
+Dervish (7,996 ticks; KO, KO, then a time-out won on health), each over exactly three rounds; run
+again each gives the same hash every tick, its recording replays through the export format with
+no desync to the same hash, and a state restored in `intro`, `fight`, `round-end` and `match-end`
+continues identically. `m4-soak.test.ts`: 20 matches drawn from one seeded RNG (pairing and plans
+from shuffle bags, the match seed, 1 to 4% noise frames), 111,793 ticks, 46,936 events, 40
+seeded restores equal to the uninterrupted runs, every recording replayed without a desync; the
+Dervish's `air-lash`, `air-knee` and `back-throw` never started (#680). `m4-mirror.test.ts`: the
+Bishop and Dervish mirrors with the inputs swapped and mirrored are mirrored every tick, with the
+opposite winner. `m4-playstyles.test.ts`: Pulpit and Mission against Caravan and Whirlwind from
+both sides (8 matches, `checkMatch` clean): Pulpit won all four pairings and three plans lean on
+one move in one pairing (#679). `m4-counterplay.test.ts`: all 9 Bishop and 11 Dervish
+Counterplay rows and the four plans' "Loses to" lines have a working answer from the other
+fighter's own moves; no finding. Local times on the baseline machine: 27 s, 44 s, 7 s, 8 s and
+5 s. The browser flow is `e2e/game-flow.spec.ts` (M4.07, M4.15) and the frame budget M4.15's
+measurement; the content-rules review is recorded in #592's build summary, with the owner's
+judgement left open (#682). M4 is done; the owner's playtest is pending.
+
 ## M5 backlog
 
 Orch is the source of truth for the specifications. Filed on 2026-12-24, before M4 closed: the tooling half of M5, the roster decision and the fighter designs. #632 (one home for the character test helpers) is an existing ticket that M5.01 depends on; #592 is M4's acceptance.
@@ -397,10 +438,10 @@ Orch is the source of truth for the specifications. Filed on 2026-12-24, before 
 | ID    | orch | Ticket                                                | Priority | Depends on         | Layer(s)    |
 | ----- | ---- | ----------------------------------------------------- | -------- | ------------------ | ----------- |
 | M5.01 | #635 | Match statistics from a match's events                | P2       | #632               | simulation  |
-| M5.02 | #636 | Usage profiles and playstyle distance                 | P2       | 01                 | simulation  |
-| M5.03 | #637 | Imperfect scripted opponents and a tournament         | P2       | 01, 02             | simulation  |
-| M5.04 | #638 | Matchup matrix: block, hit and whiff answers          | P2       | 03                 | simulation  |
-| M5.05 | #639 | Combo explorer                                        | P2       | 03                 | simulation  |
+| M5.02 | #636 | Usage profiles and playstyle distance (done)          | P2       | 01                 | simulation  |
+| M5.03 | #637 | Imperfect scripted opponents and a tournament (done)  | P2       | 01, 02             | simulation  |
+| M5.04 | #638 | Matchup matrix: block, hit and whiff answers (done)   | P2       | 03                 | simulation  |
+| M5.05 | #639 | Combo explorer (done)                                 | P2       | 03                 | simulation  |
 | M5.06 | #640 | Character Lab: explore and step combo routes          | P2       | 05                 | application |
 | M5.07 | #641 | Balance baseline of the M4 game                       | P2       | 03, 04, 05, #592   | docs        |
 | M5.08 | #642 | Decide which four religions the M5 fighters personify | P2       | — (owner decision) | —           |
@@ -545,6 +586,36 @@ Gaps, as orch tickets (`orch ticket show <id>`):
   fixtures into `characters/mannequin` with #558, which covers #560.)
 - **#561** Re-baseline (or explain) the `pnpm bench` move-set fight row.
 - **#563** Character Lab polish.
+
+## M5 readiness
+
+Checked by M4.16 (#592) on 2026-12-25 through `apps/studio/tests/m4-*.test.ts`, the e2e game
+flow and the docs. "Done" means M5 can rely on it as built; a gap names the ticket that closes
+it. M4 is done: two fighters with two scripted plans each play whole matches in the church under
+the game's rules, deterministically.
+
+| Item                           | Status  | Evidence or gap                                                                                                                                                                                                   |
+| ------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fighters as content packages   | done    | `characters/bishop`, `characters/dervish`: one definition each, loaded by the game and the labs; package tests per fighter                                                                                        |
+| Match rules with real fighters | done    | `m4-matches.test.ts`: three-round matches with KO wins for each player, a time-out and a double KO                                                                                                                |
+| Determinism under match rules  | done    | `m4-matches.test.ts` (per-tick hashes, replay, a restore in each phase), `m4-soak.test.ts` (20 matches, 40 restores, replays)                                                                                     |
+| Mirror symmetry                | done    | `m4-mirror.test.ts` in the church                                                                                                                                                                                 |
+| Plans and match statistics     | done    | `checkMatch` (`@mortal-doctrine/analysis/testing`), `m4-playstyles.test.ts`; findings #679 (with #619, #634) for #641                                                                                             |
+| Counterplay across fighters    | done    | `m4-counterplay.test.ts`; the rows are written again with the other fighter answering: one home for the helpers is #632, #656, #668                                                                               |
+| Soak move coverage             | gap     | #680: three Dervish moves never start in the plan-driven soak                                                                                                                                                     |
+| Game flow and accessibility    | done    | `e2e/game-flow.spec.ts` (title, select, match, result, rematch, axe on each screen, `role="status"` announcements); open: #651 (loading not announced), #675 (Controls table)                                     |
+| Frame budget                   | done    | [M4.15 game, Bishop v Dervish in the church](development.md#m415-game-bishop-v-dervish-in-the-church-2026-12-25-game): median frame CPU 1.3 ms                                                                    |
+| Content rules                  | partial | Agent's review in #592's summary, no violation found; the owner's judgement of satire parity and the weapons: #682; `air-spin`'s hitboxes on the skirt: #655                                                      |
+| Playtest                       | pending | [playtest-m4.md](playtest-m4.md): the owner's step                                                                                                                                                                |
+| Balance and expression tooling | gap     | M5.01 to M5.07 (#635 to #641)                                                                                                                                                                                     |
+| A third fighter                | gap     | Roster and select layout for six, per-pair tests generated from the roster, every fighter's shared command ids agreeing (`sessionOptions` throws otherwise): #681; the designs #643 after the owner's choice #642 |
+| A second arena                 | gap     | An arena choice for a match (the game plays `ARENAS[0]`; `home` is data only): #681; the mosque: #593                                                                                                             |
+| Docs                           | gap     | `docs/testing.md` names the mannequin and the Training Hall as the game's (#683); the match-view README too (#676)                                                                                                |
+
+Gaps, as orch tickets (`orch ticket show <id>`): **#679** balance findings of the plans;
+**#680** soak move coverage; **#681** what a third fighter and a second arena need (held as a
+question for the owner); **#682** the owner's content judgement; **#683** stale `docs/testing.md`.
+Existing: #593, #632, #635 to #643, #651, #655, #656, #668, #675, #676.
 
 ## M3 planning input: character artwork
 

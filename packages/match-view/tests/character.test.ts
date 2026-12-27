@@ -273,6 +273,186 @@ describe('clips.neutral: neutral clips per mode value (#599)', () => {
   });
 });
 
+describe('clips.stateAttachment: a slot attachment per counter value (#664)', () => {
+  type Entry = { state: string; slot: string; values: Record<string, string> };
+  /** The placeholder showing its staff in `held-right` while its counter `streak` is at 2. */
+  const withEntry = (change: (entry: Entry) => void = () => {}): unknown =>
+    broken((copy) => {
+      const entry: Entry = { state: 'streak', slot: 'held-right', values: { '2': 'staff' } };
+      change(entry);
+      copy.presentation.clips.stateAttachment = entry;
+    });
+  const ENTRY = { state: 'streak', slot: 'held-right', values: { '2': 'staff' } };
+
+  it('loads a valid entry onto the clip table, and round-trips the schema', () => {
+    const { clips, rig } = loadCharacter(withEntry());
+    expect(clips.stateAttachment).toEqual(ENTRY);
+    expect({ ...clips, stateAttachment: undefined }).toEqual({
+      ...CLIPS,
+      stateAttachment: undefined,
+    });
+    expect('stateAttachment' in LOADED.clips).toBe(false);
+    expect(loadCharacter(JSON.parse(JSON.stringify(withEntry()))).clips).toEqual(clips);
+    // The loaded table drives `poseFor` by the snapshot's counter value.
+    const initial = createInitialState(sessionOptions([LOADED, LOADED]));
+    const [p1, p2] = initial.combat;
+    const held = (streak: number, player: 0 | 1) => {
+      const state: SimulationState = {
+        ...initial,
+        combat: [{ ...p1, state: { ...p1.state, streak } }, p2],
+      };
+      return evaluate(rig, poseFor(clips, state, player)).slots.find(
+        (slot) => slot.id === 'held-right',
+      )?.attachment;
+    };
+    expect([0, 1, 2, 3].map((streak) => held(streak, 0))).toEqual([null, null, 'staff', null]);
+    expect(held(2, 1)).toBeNull();
+  });
+
+  it.each([
+    [
+      'a state the definition does not declare',
+      (entry: Entry) => void (entry.state = 'testament'),
+      'character.presentation.clips.stateAttachment.state: unknown state "testament"',
+    ],
+    [
+      'a mode as the state',
+      (entry: Entry) => void (entry.state = 'stance'),
+      'character.presentation.clips.stateAttachment.state: state "stance" is a mode, not a counter',
+    ],
+    [
+      'a slot the rig does not have',
+      (entry: Entry) => void (entry.slot = 'tail'),
+      'character.presentation.clips.stateAttachment.slot: unknown slot "tail"',
+    ],
+    [
+      "a value above the counter's range",
+      (entry: Entry) => void (entry.values['4'] = 'staff'),
+      'character.presentation.clips.stateAttachment.values.4: "4" is not an integer from 0 to 3',
+    ],
+    [
+      "a value below the counter's range",
+      (entry: Entry) => void (entry.values['-1'] = 'staff'),
+      'character.presentation.clips.stateAttachment.values.-1: "-1" is not an integer from 0 to 3',
+    ],
+    [
+      'a value that is not an integer',
+      (entry: Entry) => void (entry.values['1.5'] = 'staff'),
+      'character.presentation.clips.stateAttachment.values.1.5: "1.5" is not an integer from 0 to 3',
+    ],
+    [
+      'a value that is not a decimal integer',
+      (entry: Entry) => void (entry.values['02'] = 'staff'),
+      'character.presentation.clips.stateAttachment.values.02: "02" is not an integer from 0 to 3',
+    ],
+    [
+      'an attachment the rig does not have',
+      (entry: Entry) => void (entry.values['2'] = 'sword'),
+      'character.presentation.clips.stateAttachment.values.2: unknown attachment "sword"',
+    ],
+    [
+      'an attachment of another slot',
+      (entry: Entry) => void (entry.values['2'] = 'face-angry'),
+      'character.presentation.clips.stateAttachment.values.2: attachment "face-angry" belongs to slot "face"',
+    ],
+  ])('rejects %s, with its path', (_name, change, problem) => {
+    expect(() => loadCharacter(withEntry(change))).toThrow(problem);
+    expect(() => loadCharacter(withEntry(change))).toThrow(/^Invalid character definition: /);
+  });
+
+  it('rejects an unknown key and a missing one, by the schema', () => {
+    expect(() =>
+      loadCharacter(withEntry((entry) => Object.assign(entry, { fallback: 'staff' }))),
+    ).toThrow(/character\.presentation\.clips\.stateAttachment: .*"fallback"/);
+    expect(() =>
+      loadCharacter(withEntry((entry) => void delete (entry as Partial<Entry>).slot)),
+    ).toThrow(/character\.presentation\.clips\.stateAttachment\.slot: /);
+  });
+});
+
+describe('clips.attachmentsByMode: slot attachments per mode value (#666)', () => {
+  type Entry = { state: string; values: Record<string, Record<string, string>> };
+  const ENTRY = { state: 'stance', values: { fury: { 'held-right': 'staff' } } };
+  /** The placeholder showing its staff in `held-right` while its mode `stance` is at `fury`. */
+  const withEntry = (change: (entry: Entry) => void = () => {}): unknown =>
+    broken((copy) => {
+      const entry: Entry = structuredClone(ENTRY);
+      change(entry);
+      copy.presentation.clips.attachmentsByMode = entry;
+    });
+
+  it('loads a valid entry onto the clip table unchanged, and round-trips the schema', () => {
+    const { clips, rig } = loadCharacter(withEntry());
+    expect(clips.attachmentsByMode).toEqual(ENTRY);
+    expect({ ...clips, attachmentsByMode: undefined }).toEqual({
+      ...CLIPS,
+      attachmentsByMode: undefined,
+    });
+    expect('attachmentsByMode' in LOADED.clips).toBe(false);
+    expect(loadCharacter(JSON.parse(JSON.stringify(withEntry()))).clips).toEqual(clips);
+    // The loaded table drives `poseFor` by the snapshot's mode value.
+    const initial = createInitialState(sessionOptions([LOADED, LOADED]));
+    const [p1, p2] = initial.combat;
+    const held = (stance: number, player: 0 | 1) => {
+      const state: SimulationState = {
+        ...initial,
+        combat: [{ ...p1, state: { ...p1.state, stance } }, p2],
+      };
+      return evaluate(rig, poseFor(clips, state, player)).slots.find(
+        (slot) => slot.id === 'held-right',
+      )?.attachment;
+    };
+    expect([0, 1].map((stance) => held(stance, 0))).toEqual([null, 'staff']);
+    expect(held(1, 1)).toBeNull();
+  });
+
+  const at = 'character.presentation.clips.attachmentsByMode';
+  it.each([
+    [
+      'a state the definition does not declare',
+      (entry: Entry) => void (entry.state = 'testament'),
+      `${at}.state: unknown state "testament"`,
+    ],
+    [
+      'a counter as the state',
+      (entry: Entry) => void (entry.state = 'streak'),
+      `${at}.state: state "streak" is a counter, not a mode`,
+    ],
+    [
+      'a value the mode lacks',
+      (entry: Entry) => void (entry.values.rage = entry.values.fury!),
+      `${at}.values.rage: unknown value "rage"`,
+    ],
+    [
+      'a slot the rig does not have',
+      (entry: Entry) => void (entry.values.fury!.tail = 'staff'),
+      `${at}.values.fury.tail: unknown slot "tail"`,
+    ],
+    [
+      'an attachment the rig does not have',
+      (entry: Entry) => void (entry.values.fury!['held-right'] = 'sword'),
+      `${at}.values.fury.held-right: unknown attachment "sword"`,
+    ],
+    [
+      'an attachment of another slot',
+      (entry: Entry) => void (entry.values.fury!['held-right'] = 'face-angry'),
+      `${at}.values.fury.held-right: attachment "face-angry" belongs to slot "face"`,
+    ],
+  ])('rejects %s, with its path', (_name, change, problem) => {
+    expect(() => loadCharacter(withEntry(change))).toThrow(problem);
+    expect(() => loadCharacter(withEntry(change))).toThrow(/^Invalid character definition: /);
+  });
+
+  it('rejects an unknown key and a missing one, by the schema', () => {
+    expect(() =>
+      loadCharacter(withEntry((entry) => Object.assign(entry, { slot: 'held-right' }))),
+    ).toThrow(/character\.presentation\.clips\.attachmentsByMode: .*"slot"/);
+    expect(() =>
+      loadCharacter(withEntry((entry) => void delete (entry as Partial<Entry>).state)),
+    ).toThrow(/character\.presentation\.clips\.attachmentsByMode\.state: /);
+  });
+});
+
 /** The placeholder's own presentation: an effect, a cue, both mapped, and its fireball's art. */
 const OWN = {
   effects: [
@@ -312,7 +492,27 @@ describe('presentation data', () => {
       cues: [],
       mapping: { events: {}, moves: {} },
       projectiles: {},
+      alternate: {},
     });
+  });
+
+  it('loads the alternate colours, and rejects an unknown attachment or a value out of range', () => {
+    const [attachment] = LOADED.rig.attachments;
+    if (!attachment) throw new Error('The placeholder rig has no attachment');
+    const withAlternate = (alternate: Record<string, number>): unknown =>
+      broken((copy) => Object.assign(copy.presentation, { alternate }));
+    const data = withAlternate({ [attachment.id]: 0x8094c0 });
+    expect(loadCharacter(data).presentation.alternate).toEqual({ [attachment.id]: 0x8094c0 });
+    expect(loadCharacter(JSON.parse(JSON.stringify(data)))).toEqual(loadCharacter(data));
+
+    expect(() => loadCharacter(withAlternate({ 'no-such-part': 0x8094c0 }))).toThrow(
+      'character.presentation.alternate.no-such-part: unknown attachment "no-such-part"',
+    );
+    for (const value of [-1, 0x1000000, 0.5]) {
+      expect(() => loadCharacter(withAlternate({ [attachment.id]: value }))).toThrow(
+        `character.presentation.alternate.${attachment.id}: `,
+      );
+    }
   });
 
   it('resolves an event to the move entry, then the event entry, each part on its own', () => {

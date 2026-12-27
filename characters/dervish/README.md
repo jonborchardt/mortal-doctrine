@@ -20,7 +20,7 @@ numbers are a first pass inside the design's ranges; final balance comes from pl
 **Used by:** the Studio: the Character Lab and the Animation Lab list him, and the Combat
 Sandbox mounts him as either player (see [Combat Sandbox](#combat-sandbox));
 `apps/studio/tests/dervish-vs-mannequin.test.ts` and `sandbox-fighters.test.ts` (headless). The
-game app's roster does not list him yet (M4.15).
+game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 
 ## API
 
@@ -36,15 +36,24 @@ game app's roster does not list him yet (M4.15).
 
 `./testing`:
 
-| Export                                 | Meaning                                                                                                                                                                                     |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createCaravan()`, `createWhirlwind()` | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                             |
-| `planPolicy(create)`, `Plan`, `guard`  | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw. |
-| `view(state, player)`, `View`          | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                             |
-| `SPECIAL_INPUTS`                       | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                            |
+| Export                                         | Meaning                                                                                                                                                                                                                                               |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createCaravan()`, `createWhirlwind()`         | A fresh `Policy` for each playstyle of dervish.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                                                                       |
+| `planPolicy(create)`, `Plan`, `guard`          | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards while stunned (low, standing only against a `high`) and techs a throw.                                                           |
+| `view(state, player)`, `View`                  | What a policy reads of a snapshot from one side: distance, whirl, trance, `meter`, the move it is in, whether it is threatened.                                                                                                                       |
+| `SPECIAL_INPUTS`                               | The input frames of the motion specials, facing right. Each ends on a standing tick (see [Findings](#findings)).                                                                                                                                      |
+| `START`, `AIR_PRESS`, `airStart(id, press)`    | The inputs that start each move from neutral, facing right; per air move, the tick after the jump its button is pressed on to hit a standing defender; and the jump with that press.                                                                  |
+| `startSetup(id)`, `needs(id)`, `TRANCE_FRAMES` | The crafted start state of a move (the trance with its whole timer and the whirl it needs, 100 `meter`; a guard cancel out of blockstun with 50), as a `FighterSetup` of `@mortal-doctrine/analysis`; what its `requires` needs; the trance's length. |
+| `MATCHUP`                                      | The Dervish in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START` with the air moves timed and the guard cancels' buttons, and `startSetup`.                                                                                      |
+| `COMBO_STARTS`                                 | The Dervish's named-state starts in the combo explorer (`combos` of `@mortal-doctrine/analysis`): `none` (the default), `whirl 3`, and `trance` with its whole timer.                                                                                 |
 
-The `Policy` type and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
-`@mortal-doctrine/simulation/testing`'s; what each plan did is the match statistics of
+Each plan factory (`createCaravan`, `createWhirlwind`, and what `planPolicy` returns) and `view` take an optional
+`Perception` of `@mortal-doctrine/analysis` (human error, M5.03): the plan then sees its opponent
+through it, techs a throw when it sees the opponent in its `throw` action, and each `neutral` or
+`follow` answer may be dropped (played as as many neutral frames). With none it plays as before.
+
+The `Policy` type is `@mortal-doctrine/simulation/testing`'s; how differently the two plans play
+is `profileDistance` of `@mortal-doctrine/analysis`; what each plan did is the match statistics of
 `@mortal-doctrine/analysis` (`checkMatch` of its `./testing` plays the match and checks their
 conservation invariants): move starts by id and how each started, the `meter` spent by use
 (`resources.meter.spent`: the guard cancels under `stun`, the advancing cancel under `cancel`,
@@ -83,7 +92,7 @@ Plain data in `src/`, one file per part:
   fires), each trance move before its plain one, a follow-up with no whirl falls through to its
   button (`qcb-heavy` starts `streamer-lash`), `back-throw` before `throw`, the guard cancels
   last (they start only out of blockstun; A3 + A4 from neutral starts `spin`).
-- **Cancel routes** are the 31 entries of dervish.md: the 19 plain edges and 8 trance edges of
+- **Cancel routes** are the 35 entries of dervish.md: the 21 plain edges and 10 trance edges of
   its graph and the 4 it does not draw (`palm` and `streamer-snap` into `trance-spin` and
   `trance-reel`, with the same `on` as the plain entry). No entry has a condition of its own:
   whirl and the trance are the target's `requires`.
@@ -96,6 +105,12 @@ Plain data in `src/`, one file per part:
   - The six 25-`meter` cancel windows open late in their source move (for `spin`, on move frame
     17 of 31), so that a blocked one leaves the gap the design names ("a gap of `reel`'s
     startup"): the defender is free 5 frames before the first hit of the `reel` arrives.
+  - `reel` and `trance-reel` have two entries into each follow-up (#696): on block from the
+    frame after the last hit (`reel` 19, `trance-reel` 20, to 30), a string; on hit later, so
+    the opponent's hitstun ends first and the follow-up is a reset he can guard: `reel` into
+    `over-turn` from 21 to 30 and `under-turn` from 28 to 34, `trance-reel` into
+    `trance-over-turn` from 24 to 30 and `trance-under-turn` from 30 to 36. The block entry
+    comes first. The engine takes the first entry into a target that can be taken.
   - `air-spin` is one hit group with two boxes, in front of him and behind him.
   - `updraft` lifts him with `motion` (`vy` 600 on move frames 6 to 10; he lands again inside
     its recovery), launches a grounded defender (`launchGrounded`) into a soft knockdown on
@@ -103,7 +118,8 @@ Plain data in `src/`, one file per part:
   - `grand-finale` relaunches an airborne defender low, so its later hits reach.
   - `under-turn` and `trance-under-turn` knock down for 14 frames (soft), `heel-sweep` and the
     last hit of `grand-finale` for 40 (hard).
-  - `scaling` and `maxAirHits` are absent, as in the mannequin's data.
+  - `scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` and `maxAirHits` is 4, the Bishop's values too
+    (the mannequin authors neither).
 
 Nothing in the design needed a field the schemas reject: the box behind him, a `motion` range
 with `vx` 0, the hurtbox replacement, a negative `throw.x` and `onHit` on one hit group of two
@@ -112,7 +128,7 @@ all parse and behave as the design says (`tests/moves.test.ts`, `tests/whirl.tes
 ## Frame data
 
 Measured by `tests/moves.test.ts` from scripted runs (`measure` of
-`@mortal-doctrine/simulation/testing`, with his start inputs and states in `tests/frame-data.ts`)
+`@mortal-doctrine/simulation/testing`, with his start inputs in `src/testing.ts` and his start states in `tests/frame-data.ts`)
 and compared with this table: the test fails, printing the measured table, when they differ. Frames at 60 Hz.
 "On hit" and "On block" are his advantage: the tick the defender's last stun ends minus the tick
 his move ends (`KD`: the hit knocks down or launches into a knockdown). "Level" is which guard
@@ -180,20 +196,31 @@ test.
   taken with 24.
 - **Moves and routes** (`tests/moves.test.ts`): every move starts from each start state the
   design gives it (43 scripted starts: in and out of a trance where the move has no trance
-  condition, the guard cancels out of standing and crouching blockstun). Each of the 31 cancel
+  condition, the guard cancels out of standing and crouching blockstun). Each of the 35 cancel
   entries is taken when its `on` holds, and `moveAvailability` names `on` when it does not,
   `cost` one `meter` short, and `requires` when the target's whirl or trance condition fails.
   Also: `updraft` rises, its startup is passed by `streamer-snap` and hit by `toe-tap`;
   `air-spin` hits behind him after a jump over the opponent; `reel` stops when its hits begin
   and `trance-reel` travels further; `reel` into `grand-finale` is one combo of seven hits.
+- **Reset after a hit reel** (`tests/reel-reset.test.ts`, #696): `reel` into `over-turn` and
+  `under-turn`, and `trance-reel` into the trance versions, played as early as they are taken
+  after a hit: the reel's combo ends (2 or 3 hits) before the follow-up hits, which is hit 1 of
+  a new combo; a guard taken after the last reel hit blocks the follow-up when it is the right
+  one (standing against the high, crouching against the low) and is hit when it is not; blocked,
+  the cancel is taken on the same move frame as before, on hit later (authoring choices above). Over the
+  production roster, the combo explorer finds no route against a standing or crouching defender
+  with a follow-up straight after `reel` or `trance-reel`
+  (`apps/studio/tests/balance-combos-dervish-reel.test.ts`).
 - **Two playstyles** (`tests/playstyles.test.ts`, `apps/studio/tests/dervish-vs-mannequin.test.ts`):
   the Caravan and Whirlwind plans each play a full match (default rules) against each other,
   from each side, and against the mannequin. Each run logs the plan's move starts, the `meter`
   it spent by use, the whirl it spent on follow-ups and its trances. Caravan enters a trance
   (three in the plan match, two against the mannequin), spends no whirl on a plain follow-up and
   spends `meter` on the guard cancel; Whirlwind never enters a trance, spends its whirl on
-  follow-ups and its `meter` on the advancing cancel and `grand-finale`; the moves that make up
-  80% of each plan's starts share fewer than half with the other's.
+  follow-ups and its `meter` on the advancing cancel and `grand-finale`; the plans' move-start
+  distance (`profileDistance` of `@mortal-doctrine/analysis`) is at least
+  `PLAYSTYLE_DISTANCE_THRESHOLD`, and each run logs the four component distances, the combined
+  number and the threshold.
 - **Counterplay** (`tests/counterplay.test.ts`): each of the eleven core options of dervish.md's
   Counterplay table loses to an answer the table names, in a scripted scenario. Where a row names
   a projectile, its other answer is used (the opponent is a second Dervish).
@@ -259,7 +286,7 @@ records it.
 
 `src/rig.ts`: a rig of his own, a side view facing right. His left side is the near one: the
 left arm and leg are drawn in front of the body, the right ones, and the streamer in his right
-hand, behind it. 20 bones, 18 slots, 19 attachments. A sprite starts at its bone's pivot and runs
+hand, behind it. 20 bones, 19 slots, 22 attachments. A sprite starts at its bone's pivot and runs
 along the bone, so every part hangs from a joint: the skirt's panels and the waist from a pivot 6
 above the hips, under the jacket's sash, so a leaning torso opens no gap.
 
@@ -276,14 +303,30 @@ above the hips, under the jacket's sash, so a leaning torso opens no gap.
 | `shin-left`, `shin-right`           | One slot each, one source (`shin.svg`), with the soft boot.                                                                                                                                 |
 | `streamer-wand`                     | `streamer-wand`, on a bone at the right hand.                                                                                                                                               |
 | `streamer-ribbon`                   | A chain of three bones from the wand's tip, one slot each: `streamer-ribbon`, `streamer-ribbon-mid` (the same source) and `streamer-ribbon-tip` (its swallowtail end, a source of its own). |
+| `sash-tails`                        | The whirl count (#664), on the `pelvis` bone, over the skirt's front panel and under the jacket: empty at 0 whirl, `sash-tails-1`, `-2` or `-3` at 1, 2 or 3. Costume only.                 |
 
-So the design's 16 parts are 18 slots (the ribbon is three), and one slot, `head`, has an
-alternative attachment. The skirt needs none for the crouch: the clips shorten its panels along
+So the design's 16 parts are 18 slots (the ribbon is three) and one more for the whirl count,
+and one slot, `head`, has an alternative attachment.
+
+**The whirl count on him.** The crimson sash has tails that hang from his waist down the front of
+the skirt, each ending in a gold tuft: none at 0 whirl, one at 1, two at 2 and three at 3, side
+by side, so the count is the number of tails (and of tufts). The first hangs straight down the
+middle of the front panel, behind where his near hand rests in idle, so the whole tail shows at
+1; the second and third fan out to his front, where the hand covers their tops and their lower
+halves and tufts show. The `pelvis` bone carries them, so
+they follow his waist in every pose and are mirrored with him. The clip table's
+`stateAttachment` (`{ state: 'whirl', slot: 'sash-tails', values }`, `src/clips.ts`) sets the
+slot from the counter in every pose `poseFor` returns: neutral, moves, stuns and match clips,
+trance off or on. No clip keys the slot. The tails are not in `alternate`: player 2 of a mirror
+match keeps their crimson and gold on his slate skirt. Measured (WCAG contrast): their ink
+outline against the skirt is 10.0 to 13.7 on cream and 3.5 to 4.6 on slate; the crimson is 3.4
+to 4.7 on cream. The skirt needs none for the crouch: the clips shorten its panels along
 their length instead (below), and the crouch and the clips that hold it draw the near leg in front
 of the skirt, so the knee and the shin show.
 
-Art: `art/` holds `parts.json` and 13 SVG sources (about 540 shapes; with the sources that draw
-two parts, about 720 on the figure), rasterized into the 19 textures of `assets/` with
+Art: `art/` holds `parts.json` and 16 SVG sources (about 540 shapes; with the sources that draw
+two parts, about 720 on the figure; the three `sash-tails-N.svg` add 18 shapes a tail),
+rasterized into the 22 textures of `assets/` with
 `node scripts/content-art.ts characters/dervish`
 ([Content art](../../docs/development.md#content-art)). Each source says in a comment where its
 pivot and its bone's +x are. Colours are plain: a teal jacket, a cream skirt, a crimson sash, a
@@ -292,7 +335,8 @@ tan felt hat, brown boots.
 **Content rules** ([Content rules](../../docs/content-conventions.md#content-rules); dervish.md,
 "Content-rules check"). No figure, no lettering, no calligraphy and no symbol is drawn anywhere:
 no source has a `<text>` element, and the trim is abstract only: a gold zigzag band with beads
-(the jacket's hem, cuffs and shoulder caps), buttons, stitches and a stripe down the ribbon. The skirt has no trim: one plain cream cloth with
+(the jacket's hem, cuffs and shoulder caps), buttons, stitches, a stripe down the ribbon and the
+sash's tails with their gold tufts (plain ribbons, the sash's own cloth). The skirt has no trim: one plain cream cloth with
 two folds and a stitched hem in its own colour, no pleats and no band. The hat is plain felt with
 no band. No key pose
 strikes with the hat, the skirt or the jacket (`tests/striking.test.ts` names each move's
@@ -328,15 +372,38 @@ character definition carries no constraints or meshes, so the poses are forward 
   recovery settled 75% toward the stance halfway through, fast first. No startup is one held
   pose. Where a pose of the rule needs its own value, the move gives it: the shared turn of the
   four follow-ups (`TURN_IN` to `TURN`, below).
+- **Finishing poses** (ticket 0671, [Specials and normals](../../docs/content-conventions.md#specials-and-normals)):
+  every special holds its first recovery pose still for 10 frames (`FINISH`, the `hold` of
+  `move`), then settles over the rest of its recovery; no normal holds a pose for more than one
+  frame of its active and recovery frames. Each finishing pose is bigger than the moves on the
+  special's button (the size measure of the rule): `reel` and `trance-reel` stop dead with both
+  arms flung out level, front and back, the skirt a bell and the ribbon streaming behind him;
+  `updraft` hangs at the top of the gust in the same open pose; `over-turn` lands its heel in a
+  long lunge with the left arm thrown up and the streamer flung back; `under-turn` half rises on
+  the right knee, the swept leg still out, the left arm thrown up in front; `enter-trance` takes the
+  whirler's pose, head back, the streamer hand raised up and back, the left hand out low in front;
+  `grand-finale` holds its bow. The trance versions share the poses. Only the 13 poses and holds
+  of the specials changed, inside the moves' durations: no frame data, and no normal's clip.
 - **A turn** cannot be drawn in a side view. The spins show it with the skirt's bell (the two
   panels swing apart), the hat's lag (it tips one way, then the other on the next hit) and the
   ribbon circling behind him and over the top.
-- **Trance.** The four trance moves wear `head-trance` on every frame; `enter-trance` changes to
-  it on frame 17, its one active frame; every other move wears `head` on every frame. In
-  neutral he wears it for as long as the trance runs: `clips.neutral` (state `trance`, value
-  `on`) lists a second `idle`, `walk`, `crouch` and `air` (`neutral.on.idle` and so on in the
-  Animation Lab), the plain four with `head-trance` on every frame: the same poses, lengths and
-  loop, so the face is the only difference (`tests/attachments.test.ts`).
+- **Trance.** As clips (what the Animation Lab plays): the four trance moves wear `head-trance`
+  on every frame; `enter-trance` changes to it on frame 17, its one active frame; every other
+  move clip, every stun clip and every match clip wears `head` on every frame; and
+  `clips.neutral` (state `trance`, value `on`) lists a second `idle`, `walk`, `crouch` and `air`
+  (`neutral.on.idle` and so on in the Animation Lab), the plain four with `head-trance` on every
+  frame: the same poses, lengths and loop, so the face is the only difference. In the match view
+  (the game, the Combat Sandbox, the Character Lab, the Match Stage Lab) he wears the face of
+  the trance in every pose for as long as the trance runs (#666): the clip table's
+  `attachmentsByMode` (`{ state: 'trance', values: { on: { head: 'head-trance' } } }`,
+  `src/clips.ts`) sets the `head` slot of every pose `poseFor` returns while the mode is `on`:
+  hitstun, blockstun, the air stun, `landing`, `falling`, `down`, `wakeup`, `thrown`, the
+  proximity-guard pose, the throw sequences, `win` and `timeOutLoss`, and every move without a
+  trance version. The face follows the mode's value and nothing else: `enter-trance` turns the
+  trance on on its start tick, so in a match he wears the face from the move's first frame, not
+  from clip frame 17; and when the trance runs out inside a stun or a move, the face changes
+  back on that tick (the four trance moves key it themselves and keep it to their end)
+  (`tests/attachments.test.ts`).
 - **Other clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
   `walk`), `crouch`, `air`, `landing`, hitstun and blockstun (standing, crouching), `airStun`,
   `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
@@ -345,25 +412,16 @@ character definition carries no constraints or meshes, so the poses are forward 
 - **Known limit.** Since #599 the HUD shows the whirl count as pips and a running trance with
   its seconds left, and the clip table picks the neutral clips by the trance (`clips.neutral`):
   a Dervish in a trance wears its face standing, walking, crouching and in the air, in the four
-  trance moves and from frame 17 of `enter-trance`. What of whirl and the trance is still not
-  visible on the fighter:
-  - **The trance outside neutral and the trance moves.** The clip table has one clip per stun,
-    per match clip and per move, so inside a running trance he wears his everyday face in the
-    stun clips (hitstun, blockstun, the air stun, `landing`, `falling`, `down`, `wakeup`,
-    `thrown`), in the proximity-guard pose (the blockstun clip), in the throw sequences, in the
-    match clips and in every move without a trance version (the normals, `low-spin`,
-    `air-spin`, `updraft`, `grand-finale`, the throws and the guard cancels); the face of the
-    trance returns when he is neutral again. Showing it there needs an engine change: ticket
-    #666. After a round ends a neutral fighter shows `win` or `timeOutLoss`, not the neutral
-    clips, and the round reset returns the trance to `off`. The gold flash on `enter-trance`
-    marks the start of a trance, not that one is running: an effect does not follow the
-    fighter or the trance's timer.
-  - **The whirl count (0 to 3).** Nothing on the standing fighter shows it (`clips.neutral`
-    takes a mode, not a counter); the HUD's pips and the Sandbox's named-state readout do. The
-    marks (Effects and sounds) name a kind of move, a "building move" and a "follow-up", not a
-    count: the build mark also shows when the counter is already at 3, and `reel`'s gain (its
-    first hit group only, on hit) has no mark, because a mapping cannot single out one hit
-    group. Ticket #664.
+  trance moves and from frame 17 of `enter-trance`. Since #664 the whirl count is on him too, as
+  the tails of his sash ([Rig and art](#rig-and-art)), and since #666 the face of the trance is
+  on him in every other pose as well (Trance, above). What is still not shown:
+  - **No effect follows a running trance.** The gold flash on `enter-trance` marks the start of
+    a trance, not that one is running: an effect does not follow the fighter or the trance's
+    timer. The round reset returns the trance to `off`.
+  - **The marks name a kind of move, not a count.** The marks (Effects and sounds) name a
+    "building move" and a "follow-up": the build mark also shows when the counter is already at
+    3, and `reel`'s gain (its first hit group only, on hit) has no mark, because a mapping cannot
+    single out one hit group. The tails of his sash show the count, that gain included.
 - **Non-move clips** are M4.12's: the review of the played round's frame strips (walk, crouch,
   jump, hitstun, blockstun, down, wake-up) found no defect in them, so none was changed; the
   neutral clips of the trance are the same four with the other face. The match samples one
@@ -431,6 +489,11 @@ both arms on his chest from frame 0 until he lets go in the recovery) against ev
 stance and differ on frame 0 in their legs (`air-knee`, `air-heel`) or arms (`air-lash`,
 `air-spin`); the guard cancels start from the guard, standing and crouching.
 
+**Specials and normals (ticket 0671).** A special's finishing pose (Finishing poses, above) is
+its read after the strike: no normal holds still, and no normal's largest key pose is as big as
+a special's on the same button. Measured by `tests/specials.test.ts` (holds: every special 10,
+every normal 1; sizes in the docs rule's check results).
+
 **Review report (M4.13).** From the key-pose screenshots, the sheet of every move's frame 0 and
 the frame strips of the final clips (Review evidence, below). No pair of different moves was
 found with the same startup, and no pose was changed after the review. Hard to tell apart at
@@ -469,7 +532,7 @@ with `frame` 0, the move's `startup` and its `startup + active`; with `frame` at
 screenshot of the figure under the move list holds the three key poses and the first active frame
 with its boxes. The stand, deep-crouch and knee-raise poses are in the Animation Lab:
 `/labs/animation?rig=character-dervish&clip=idle&frame=0`, `clip=crouch` and
-`clip=moves.air-knee&frame=5`. The part sheet is the 19 files of `assets/textures/`, one per
+`clip=moves.air-knee&frame=5`. The part sheet is the 22 files of `assets/textures/`, one per
 attachment id. Beside the Bishop and the mannequin at game scale: the Combat Sandbox, "P1 The
 Dervish" with "P2 The Bishop" or "P2 Mannequin". `e2e/studio-character.spec.ts` (a move's key
 poses and boxes) and `e2e/studio-sandbox.spec.ts` (him against the mannequin, then the Bishop)
@@ -505,37 +568,71 @@ made again the same way:
   (the building move's teal burst) and eight ticks after `under-turn` starts (the follow-up's
   crimson burst). An effect ages with the stepped ticks, so it is still spreading there.
 
+The ticket 0671 evidence (its job artifacts, `evidence/`, with the script `evidence.mjs`) is made
+the same way:
+
+- **Per special, beside its normal:** the frame strip of every move frame of the special (from
+  `/labs/character?character=dervish&move=<special>&frame=0`, Step once per frame, the stepped
+  pose captured) beside the strip of the standing normal on its button (`reel` beside
+  `streamer-snap`, `updraft`, `over-turn` and `grand-finale` beside `streamer-lash`,
+  `under-turn` beside `palm`, `enter-trance` beside `spin`; the trance versions beside the same).
+- **A normal, then the special:** `/labs/sandbox`, "P1 The Dervish" and "P2 The Dervish", Pause,
+  Reset, both walk in (D and Numpad 4), then P1 `streamer-snap` (I) and, once free, `reel`
+  (S, S+D, D, D+I), both hitting; the canvas every second tick, and on `reel`'s start tick and
+  its hit ticks. Listen to it live at `/labs/sandbox` for the cues: the capture has no sound.
+
 ## Effects and sounds
 
 `src/presentation.ts` (M4.13, the format of M4.05): his own effects (ids `dervish/<name>`) and
 cues (on the audio package's `TONES`) and what each event of his maps to. Everything else uses
-the match's core defaults (a block, the start of a normal, a command). He has no projectile, so
-`projectiles` is absent.
+the match's core defaults (a block, a command: the command flash and tone of every press, a
+special's included). He has no projectile, so
+`projectiles` is absent. `alternate` is player 2's colours in a mirror match: the skirt
+multiplied by `0x8094c0` (cream to slate) and the jacket by `0xff80ff` (teal to navy)
+(`tests/alternate.test.ts`).
 
-| Event                                                             | Effect                                                  | Cue                                   |
-| ----------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------- |
-| Any hit of his (`events.hit`)                                     | `dervish/hit-spark`: a teal spark                       | `dervish/hit`: a thump                |
-| `spin` start (a building move)                                    | `dervish/whirl-build`: a teal burst at his skirt        | `dervish/whirl-build`: a high tone    |
-| `low-spin` start (a building move)                                | `dervish/whirl-build`                                   | `dervish/whirl-build`                 |
-| `air-spin` hit (a building move)                                  | `dervish/whirl-build`, where it lands                   | `dervish/whirl-build`                 |
-| `updraft` hit (a building move)                                   | `dervish/whirl-build`, where it lands                   | `dervish/updraft-hit`: a low thud     |
-| `updraft` start                                                   | `dervish/updraft-gust`: a cream gust at his skirt       | `dervish/updraft`: a rising tone      |
-| `over-turn` start, `under-turn` start (a follow-up)               | `dervish/whirl-spend`: a crimson burst at his skirt     | `dervish/whirl-spend`: a low tone     |
-| `enter-trance` start (the trance marker)                          | `dervish/trance`: a big pale-gold flash at his chest    | `dervish/trance`: a bell              |
-| `reel` hit, `trance-reel` hit                                     | `dervish/reel-burst`: a cream burst                     | `dervish/reel`: a thump or a low thud |
-| `streamer-snap`, `streamer-skim`, `streamer-lash`, `air-lash` hit | `dervish/ribbon-snap`: pink sparks, the ribbon's colour | `dervish/ribbon`: a clack             |
-| `grand-finale` start                                              | `dervish/finale-flash`: a big pale-gold flash           | `dervish/finale`: a long sting        |
-| `grand-finale` hit                                                | `dervish/finale-burst`: a big pale-gold burst           | his hit cue                           |
+| Event                                                             | Effect                                                     | Cue                                         |
+| ----------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------- |
+| Any hit of his (`events.hit`), his normals' hits                  | `dervish/hit-spark`: a teal spark                          | `dervish/hit`: a thump                      |
+| `streamer-snap`, `streamer-skim`, `streamer-lash`, `air-lash` hit | `dervish/ribbon-snap`: pink sparks, the ribbon's colour    | `dervish/ribbon`: a clack                   |
+| `spin` start (a building move)                                    | `dervish/whirl-build`: a teal burst at his skirt           | `dervish/whirl-build`: a high tone          |
+| `low-spin` start (a building move)                                | `dervish/whirl-build`                                      | `dervish/whirl-build`                       |
+| `air-spin` hit (a building move)                                  | `dervish/whirl-build`, where it lands                      | `dervish/whirl-build`                       |
+| `reel` start, `trance-reel` start                                 | `dervish/reel-rush`: a big cream burst at his skirt        | `dervish/reel-rush`: a rising tone          |
+| `reel` hit, `trance-reel` hit                                     | `dervish/reel-burst`: a big cream burst                    | `dervish/reel`: a low thud or a sting       |
+| `updraft` start                                                   | `dervish/updraft-gust`: a big cream gust at his skirt      | `dervish/updraft`: a rising tone            |
+| `updraft` hit (a building move)                                   | `dervish/whirl-build`, where it lands                      | `dervish/updraft-hit`: a low thud           |
+| `over-turn` start, `under-turn` start (a follow-up)               | `dervish/whirl-spend`: a big crimson burst at his skirt    | `dervish/whirl-spend`: a long sting         |
+| `trance-over-turn` start, `trance-under-turn` start               | `dervish/trance-flare`: a big pale-gold flash at his skirt | `dervish/trance-turn`: a bell               |
+| The four follow-ups' hits                                         | `dervish/turn-crash`: a crimson burst                      | `dervish/turn-hit`: a low thud              |
+| `enter-trance` start (the trance marker)                          | `dervish/trance`: a big pale-gold flash at his chest       | `dervish/trance`: a bell                    |
+| `grand-finale` start                                              | `dervish/finale-flash`: a big pale-gold flash              | `dervish/finale`: a long sting              |
+| `grand-finale` hit                                                | `dervish/finale-burst`: a big pale-gold burst              | `dervish/finale-hit`: a low thud or a sting |
 
-The two marks name a kind of move, not a count (see the Known limit under [Clips](#clips)). A
+The two marks name a kind of move, not a count: the count is the tails of his sash
+([Rig and art](#rig-and-art)). A
 **building move** shows its mark on the one event that is its whirl gain: `spin` and `low-spin`
 when they start, also on a whiff; `air-spin` and `updraft` when they hit, and nothing when they
 are blocked (a block uses the core default). `reel` has no mark. A **follow-up** shows its mark
-when it starts, which is when it spends whirl; the trance follow-ups spend none and show none.
-The tones are a small set, so some cues share one: the trance's bell is the round bell's tone,
-the finale's sting the wall's, and `dervish/hit` and `dervish/reel` share the thump. The effects
-are colour flashes and bursts in his costume's colours only: no symbol, no lettering and no
-devotional object.
+when it starts, which is when it spends whirl; the trance follow-ups spend none and flare gold
+instead.
+
+**Specials and normals** (ticket 0671, [the rule](../../docs/content-conventions.md#specials-and-normals)):
+every special has its own start and its own hit; each start effect is at least twice his hit
+spark (a sprite's size, a burst's reach both ways: 120 to 170 against 42), bigger and no
+shorter-lived than anything a normal shows (the command flash, 40 and 400 ms; the ribbon snap,
+100), and its cues use none of a normal's tones: no command tone (every press plays one), no
+thump and no clack. They share the five left (`jump-voice`, `land-thud`, `wall-sting`,
+`round-bell`, `ko-boom`) among themselves and with the A4 moves: the trance's bell is the round
+bell's tone, the stings the wall's. One recorded exception: `updraft` hits with the build mark
+(it is a building move) and its own cue. His normals map no start: they start with the command
+flash and tone alone, and hit with his teal spark or, the streamer's, the pink snap. Changed by
+the ticket: `reel`, `trance-reel`, `trance-over-turn` and `trance-under-turn` gained a start;
+the follow-ups and `grand-finale` a hit cue and the follow-ups a hit effect; `updraft-gust`
+grew (90 to 130, 350 to 450 ms), `reel-burst` grew (a 140 reach to 180) and `whirl-spend` grew
+(150 to 170, 500 ms); `dervish/reel` moved off the thump (to a low thud or a sting) and
+`dervish/whirl-spend` off the low command tone (to the sting). The effects are colour flashes and
+bursts in his costume's colours only: no symbol, no lettering and no devotional object.
 
 ## Combat Sandbox
 
@@ -545,8 +642,9 @@ the mannequin being the default. The Sandbox's free-play health refill applies t
 refills when a combo ends): it is the Sandbox's rule, not his data's. Air blocking is the
 mannequin's playground rule only; he keeps his own data's `airBlock` (absent, so off), so he
 cannot block in the air there either. His controls are listed under the lab's bindings, and his
-whirl and trance show in the lab's named-state readout.
-The game app's roster is M4.15.
+whirl and trance show in the lab's named-state readout, and his whirl on him as the tails of his
+sash.
+The game app's roster lists him since M4.15.
 
 ## Tests
 
@@ -562,16 +660,40 @@ The game app's roster is M4.15.
   the recorded sets (the four turns, identical on frames 0 to 6 and apart by frame 7, and each
   trance move with its plain move, told apart by the face); his effects, cues and mapping load
   with `dervish/` ids, the build mark is mapped on exactly its four events and no projectile
-  texture is named; the manifest has exactly the rig's 19 attachments and every file exists.
+  texture is named; the manifest has exactly the rig's 22 attachments and every file exists.
 - `tests/attachments.test.ts`: on every frame of every move clip the `head` slot shows
   `head-trance` exactly in the four trance moves and from frame 17 of `enter-trance`;
   `clips.neutral` is keyed by `trance` for `on` only, and each of its four clips is the plain
   clip (same length and bone transforms on every frame) with `head-trance`; in a session a
   Dervish shows `head` before `enter-trance`, the `on` clips with `head-trance` standing,
   walking, crouching and in the air while the trance runs, and `head` again once its timer has
-  run out, while the opponent shows `head` throughout.
+  run out, while the opponent shows `head` throughout. The trance in every pose (#666): the clip
+  table's `attachmentsByMode` names `trance`, `on` and `head: 'head-trance'`; in scripted
+  sessions with the trance on, `poseFor` shows `head-trance` on every tick, with ticks reached
+  in hitstun (the opponent's `palm`), the proximity guard and blockstun, the air stun and
+  `landing`, `falling`, `thrown`, `down` and `wakeup`, his own throw and its sequence, `palm`,
+  `streamer-snap`, `updraft` and `grand-finale`, while the clip as sampled shows `head`; the
+  same sessions with the trance off show `head`; a `round-end` snapshot shows it in `win` and
+  `timeOutLoss` with the trance on and `head` with it off; `enter-trance` shows it from its
+  first frame in a session; a trance that runs out inside a hitstun changes the face back on
+  that tick; and the opponent shows `head` on every tick. The whirl count (#664): the clip table's
+  `stateAttachment` names `whirl`, `sash-tails` and one attachment for each of 1, 2 and 3; no
+  clip keys the slot; standing, walking, crouching and in the air, trance off and on, the slot
+  shows four different values for whirl 0 to 3 (nothing at 0) while the opponent at 0 shows
+  nothing; and in a session of three `spin`s, an `over-turn`, a fourth `spin` and
+  `enter-trance` the slot equals the counter's attachment on every tick and changes on exactly
+  the ticks the counter does.
+- `tests/specials.test.ts` (ticket 0671): the rule of
+  [Specials and normals](../../docs/content-conventions.md#specials-and-normals), driven by the
+  definition (specials from the commands' motions, the command tones and flash from the core
+  `command` cue and effect): every special starts and hits with his own effect and cue, on none
+  of a normal's ids or tones; no normal starts with one; every start effect is twice his hit
+  spark, lives at least 400 ms and outsizes and outlives every normal's effect; every special
+  holds a pose at least 6 frames, longer than any grounded normal; and its largest key pose
+  outsizes the moves on its button.
 - `tests/effects.test.ts`: a headless Dervish-against-Dervish run through `matchEffects`,
-  `toneAudio` (fake audio context) and `createPresenter`: the start of `enter-trance`, of two
+  `toneAudio` (fake audio context) and `createPresenter`: the start and both hits of `reel`, the
+  start of `enter-trance`, of two
   `spin`s, a `low-spin` and an `under-turn`, an `updraft` hit and a `palm` hit each spawn his
   effect and play his cue once, and a blocked `updraft` shows none of his; presenting a frame
   again adds none; the recording played back with `@mortal-doctrine/replay` gives the same.
@@ -589,11 +711,12 @@ The game app's roster is M4.15.
 - `tests/whirl.test.ts`: whirl, the trance and the three uses of `meter`.
 - `tests/playstyles.test.ts`: the two plans against each other, and the whirl built in a trance.
 - `tests/counterplay.test.ts`: counterplay, the answer matrix, the plans against their
-  counter-policies.
+  counter-policies; and the matchup matrix of the mirror (`@mortal-doctrine/analysis`) against
+  both: every move-based answer has its cell, and what has none is listed by name (#688).
 - `tests/determinism.test.ts`: repeat, restore, replay and mirror over one long match.
 - `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers: his crafted start
-  states, start inputs and the measurer's parameters. The character-independent helpers
+  states and the measurer's parameters (the start inputs are `./testing`'s `START`). The character-independent helpers
   (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
-  cancels, the frame-data measurer, the mirror helpers, `coreMoves`) are
+  cancels, the frame-data measurer, the mirror helpers) are
   `@mortal-doctrine/simulation/testing`'s. `tests/poses.ts` is the pose tests' (the loaded
-  character, its clips by table key, the drawn span of a pose).
+  character, its clips by table key, the drawn span of a pose, up and across).

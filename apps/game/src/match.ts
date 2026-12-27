@@ -143,6 +143,7 @@ export function startMatch(
 
         write('frame', String(state.frame));
         write('fps', String(Math.round(renderer.fps)));
+        write('frame-ms', renderer.frameCpuMs.toFixed(2));
         write('p1-x', String(state.fighters[0].x / SUBUNITS_PER_UNIT));
         write('p2-x', String(state.fighters[1].x / SUBUNITS_PER_UNIT));
         write('effects-spawned', String(effectsSpawned));

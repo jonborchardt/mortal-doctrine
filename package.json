@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "check:boundaries": "node scripts/check-boundaries.ts",
     "bench": "vitest bench --run --reporter=verbose",
+    "balance": "node scripts/balance.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm check:boundaries && pnpm test && pnpm build",
     "check:all": "pnpm check && pnpm test:e2e"
   },

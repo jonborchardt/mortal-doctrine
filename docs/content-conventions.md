@@ -123,6 +123,123 @@ the roadmap's [M3 planning input: character artwork](roadmap.md#m3-planning-inpu
   - Review evidence for a character's moves shows the key poses side by side. The Character Lab
     (`/labs/character`) produces it: pick the move and screenshot its key poses.
 
+## Specials and normals
+
+Decided by the owner on 2026-12-25 after playtesting the Dervish (ticket 0671), for every
+fighter: **all special moves should look special, and all basic moves should look pretty
+basic.** A normal is a plain, quick strike; a special is unmistakable, from its pose, its hold,
+an effect and a sound that no normal has. The rule binds every fighter, and the M5 fighter
+designs (#643) follow it. **(implemented: the Bishop, the Dervish and the mannequin,
+`tests/specials.test.ts` of each)**
+
+- **Classes.** A **special** is a move whose command has a motion of two or more steps (a
+  quarter circle, a dragon punch, a half circle). A **mechanic move** is a move on the A4 press,
+  the button of the fighter's own mechanic (the Dervish's `whirl`, the Bishop's `testament`): it
+  keeps its own mark, which shows a state change, and is outside the rule. Every other move is a
+  **normal**: the plain presses, the one-direction command normals (`finger-wag`, `box-drop`),
+  the throws and the guard cancels. A **grounded normal** is a normal whose stance is standing or
+  crouching, throws and guard cancels included.
+- **Comparison moves.** A special is set against the standing normals on its button (a plain
+  press of that button, or one direction with it), in every mode the fighter has (both
+  Testaments for the Bishop). On a button with no standing normal, against the standing moves of
+  its plain press (`enter-trance`, on A4: `spin` and `trance-spin`).
+- **What every press plays.** The match fires a `command` event for every recognised command, a
+  plain press included, and plays the core `command` cue (one of `command-low`, `command-mid`,
+  `command-high`) and spawns `core/command-flash` (size 40, 400 ms) for it. A special fires them
+  too; its own cue and effect, on its `move-start`, come on top. A special's cues therefore use
+  no command tone and no tone of a normal's hit cue, or it would sound like a press.
+- **A special must have:**
+  - on `move-start`, an effect and a cue of the fighter's own
+    (`mapping.moves[<id>]['move-start']`); a projectile move keeps its `projectile-spawn` entry
+    as well;
+  - when it has a hitbox or a projectile, a `hit` entry with an effect and a cue of its own,
+    neither the fighter's `events.hit` ones;
+  - a startup effect at least twice the size of the fighter's `events.hit` effect, living at
+    least 400 ms, and bigger than and at least as long-lived as every normal's effect (below);
+  - a held pose: its longest still run in the active and recovery frames is at least 6 frames
+    and longer than that of every grounded normal of the fighter. The Bishop and the Dervish
+    hold their first recovery pose, a finishing pose, for 10 frames (`hold` of `move` in their
+    `src/clips.ts`), inside the move's duration;
+  - a bigger pose: its largest key pose is bigger than that of each of its comparison moves.
+- **A normal must not have:** a `move-start` entry (it starts with the command flash and tone
+  alone); an effect or a cue id that a special maps; an effect bigger than, or longer-lived than,
+  any special's startup effect of the fighter. A **normal's cues** are the core `command` cue and
+  its hit cue (its own `hit` entry, else `events.hit`); a **normal's tones** are their
+  `variations`; a **normal's effects** are `core/command-flash` and its hit effect (its own, else
+  `events.hit`). No tone of a cue a special maps (`move-start`, `hit`, `projectile-spawn`) may be
+  a normal's tone. With the synthesized `TONES` of today that leaves five tones to the specials
+  (`jump-voice`, `land-thud`, `wall-sting`, `round-bell`, `ko-boom`); `switch-low` and
+  `switch-high` are a mechanic move's (the Bishop's two Testament switches).
+- **Sharing allowed.** A trance move may share effects, cues and tones with its plain move;
+  `over-turn` and `under-turn` share the whirl spend mark; specials share tones with each other
+  and with mechanic moves. The other core cues (a block, a landing, a jump, a KO) play for every
+  move alike and are outside the rule. One recorded exception: `updraft`'s hit keeps the
+  Dervish's whirl gain mark `dervish/whirl-build` (it is a building move, like his A4 moves),
+  with a cue of its own.
+- **Measures.** An effect's size is a sprite's `size` or a particle burst's `2 × distance`, its
+  life `lifetimeMs`. A move's **pose hold** is its longest run of consecutive active and recovery
+  frames whose sampled bones are equal (to a millionth, since a held pose is interpolated
+  between two equal keys). A move's **pose size** is the largest, over the key frames of its
+  clip (the frames keyed for the torso), of the bounding-box area, in rig space, of the bone
+  segments under the drawn slots, body and props (the x and y extent of `drawnSpan` in the
+  character's `tests/poses.ts`). The mannequin has no bone keyed in every clip, so its key
+  frames are the frames keyed on any bone track of the clip. A fighter without an `events.hit`
+  (the mannequin) is measured against the match default it shows: `core/hit-spark` (120) and the
+  `hit` cue.
+
+**Check results (2026-12-26, ticket 0671).** Pose holds: every special of the Bishop and the
+Dervish holds 10 frames; every grounded normal 1, but the Bishop's `knuckle-rap`, 8 (its
+recovery pose is the crouch itself). Pose sizes (thousands of square world units), each special
+against its comparison moves:
+
+| Fighter | Special                           | Size | Comparison moves (size)                                      |
+| ------- | --------------------------------- | ---- | ------------------------------------------------------------ |
+| Dervish | `reel`, `trance-reel`             | 40.9 | `streamer-snap` (27.3)                                       |
+| Dervish | `updraft`                         | 40.5 | `streamer-lash` (33.8)                                       |
+| Dervish | `over-turn`, `trance-over-turn`   | 40.8 | `streamer-lash` (33.8)                                       |
+| Dervish | `under-turn`, `trance-under-turn` | 38.3 | `palm` (35.6)                                                |
+| Dervish | `enter-trance`                    | 37.3 | `spin`, `trance-spin` (34.2)                                 |
+| Dervish | `grand-finale`                    | 43.3 | `streamer-lash` (33.8)                                       |
+| Bishop  | `outreach`                        | 38.0 | `usher` (17.8), `banner-swing` (37.1)                        |
+| Bishop  | `collection`                      | 46.7 | `open-hand` (17.3), `pole-jab` (37.3)                        |
+| Bishop  | `chain-swing`                     | 37.9 | `glad-hand` (26.2), `hoist` (32.1), `finger-wag`, `box-drop` |
+| Bishop  | `final-appeal`                    | 44.2 | as `chain-swing`                                             |
+
+The mannequin (2026-12-26, ticket 0684): every special holds 10 frames; every grounded normal 2
+(`light`, `fury-jab`, the throws) or 3.
+
+| Fighter   | Special    | Size | Comparison moves (size)    |
+| --------- | ---------- | ---- | -------------------------- |
+| Mannequin | `special`  | 30.8 | `overhead` (25.6)          |
+| Mannequin | `super`    | 22.0 | `light`, `fury-jab` (20.5) |
+| Mannequin | `fireball` | 23.7 | `heavy` (20.5)             |
+
+- **The Dervish.** Every special gained the finishing pose and its 10-frame hold; `updraft`,
+  `under-turn` and `enter-trance` needed it to outsize their comparison moves. `reel`,
+  `trance-reel`, `trance-over-turn` and `trance-under-turn` gained a start (a cream rush; a gold
+  flare); the four follow-ups a hit (a crimson crash) and `grand-finale` a hit cue; the
+  `updraft` gust, the `reel` burst and the spend mark grew. Retuned special cues:
+  `dervish/reel` (`hit-thump`, `land-thud` to `land-thud`, `wall-sting`) and
+  `dervish/whirl-spend` (`command-low` to `wall-sting`). No normal needed toning down: none maps
+  a start, and their effects (the command flash, his hit spark, the ribbon snap) are smaller
+  than every special's start.
+- **The Bishop.** Every special gained the finishing pose and its 10-frame hold. `outreach`,
+  `collection` and `chain-swing` gained a start, `final-appeal` a hit cue; the heavy thud, the
+  coin burst and the chain clank grew. Retuned special cues: `bishop/jingle` (`command-high` to
+  `round-bell`), `bishop/coins` (`command-high`, `block-clack` to `round-bell`, `land-thud`) and
+  `bishop/clank` (`block-clack` to `land-thud`, `wall-sting`). Normals toned down, in
+  presentation data: `finger-wag` lost its start (the cream flash at the raised hand and the
+  `tut` on `command-mid`, both removed; the raised hand of its long startup is still its tell),
+  and `box-drop` no longer shares `outreach`'s heavy thud and its cue (it hits with his glint).
+  No normal's clip changed.
+- **The mannequin.** Its normals map no start and no effect or cue of their own: nothing
+  changed. Its specials (`special`, `super`, `fireball`; ticket 0684) each gained a start (a
+  pale mint burst from the chest, 240 across or more, and a cue), `special` and `super` a hit
+  effect and cue, the fireball a hit cue off the core thump, and each the finishing pose with
+  its 10-frame hold, which all three needed to outsize their comparison moves. Its A4 moves
+  (`lunge`, `wall-bounce`) are in the mechanic move class and unchanged. No frame data, hitbox
+  or strike pose changed.
+
 ## Moves and boxes
 
 **(implemented: `fighterCombatDataSchema` in `@mortal-doctrine/combat`)** A fighter's combat
@@ -286,6 +403,7 @@ everything a fighter is built from.
       moves: { 'chi-ball': { 'projectile-spawn': { effect: 'monk/chi-burst' } } },
     },
     projectiles: { 'chi-ball': 'chi-ball' }, // move id -> manifest texture id
+    alternate: { robe: 0x8094c0 }, // rig attachment id -> colour its texture is multiplied by
   },
 }
 ```
@@ -299,7 +417,13 @@ everything a fighter is built from.
   keyed by move id; `hitstun` and `blockstun` are `{ standing, crouching }`; the single clips
   are `airStun`, `landing`, `falling`, `down`, `wakeup`, `thrown`, `idle`, `walk`, `crouch`,
   `air`, and the match clips `intro`, `win`, `timeOutLoss` and `ko`, M4.04). Angles are in
-  degrees; the rig and clip loaders convert them once.
+  degrees; the rig and clip loaders convert them once. Two optional entries follow a fighter's
+  named state: `neutral: { state, values }` gives the four neutral clips by the value of one
+  mode (#599), and `stateAttachment: { state, slot, values }` sets one rig slot's attachment by
+  the value of one counter, in every pose (#664: the Dervish's whirl count); a third,
+  `attachmentsByMode: { state, values }`, sets rig slots' attachments (slot id to attachment id)
+  by the value of one mode, in every pose (#666: the face of the Dervish's trance); a value not
+  listed changes nothing.
 - `presentation` may also carry the character's own look and sound, all optional:
   - `effects`: effect definitions (`@mortal-doctrine/effects`), ids `<character>/<name>`;
   - `cues`: `{ id, bus, variations }`, ids `<character>/<name>`. Cues are synthesized tones:
@@ -317,7 +441,15 @@ everything a fighter is built from.
   - `projectiles`: for a projectile-spawning move, the id of the manifest texture its projectile
     is drawn with. The art is authored facing right, centred on the image, and is drawn as wide
     as the projectile's hitbox and mirrored when it flies left. Without an entry the projectile
-    is a disc tinted by player.
+    is a disc tinted by player;
+  - `alternate` **(implemented)**: player 2's colour scheme in a mirror match, a record from a rig
+    attachment id to a 24-bit colour (an integer `0..0xffffff`, like an effect's `colour`). The
+    renderer multiplies that attachment's texture by the colour, per channel
+    (`base * tint / 255`), so a tint can only darken; an attachment not listed is drawn
+    unchanged. `mountMatchStage` applies it to player 2's fighter exactly when both players'
+    characters have the same `id`; in any other match, and for player 1, nothing is tinted.
+    Choose tints whose result differs from the original in lightness, not in hue alone, and
+    stays clear of a dark background. Colour only: it adds no symbol, lettering or garment.
 - The definition composes the existing schemas (combat data, command list, movement parameters,
   rig, clip) and redefines none. It is strict: an unknown key is an error.
 - The asset manifest location is derived from `id`, not authored:
@@ -332,7 +464,8 @@ everything a fighter is built from.
   (`character.presentation.cues.0.variations.1`); the mapping names moves of the definition and
   the character's own effects and cues (`character.presentation.mapping.moves.<move>`,
   `character.presentation.mapping.events.hit.effect`); `projectiles` names moves that spawn a
-  projectile (`character.presentation.projectiles.<move>`). Once the manifest is loaded,
+  projectile (`character.presentation.projectiles.<move>`); `alternate` names attachments of the
+  rig (`character.presentation.alternate.<attachment>`). Once the manifest is loaded,
   `checkCharacterTextures` checks that every rig attachment has a texture of its id and that
   every projectile texture is in the manifest.
 - Not in the definition: constraints and meshes, atlases, recorded sounds, camera behaviour.

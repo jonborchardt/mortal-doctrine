@@ -20,7 +20,7 @@ inside the design's ranges; final balance comes from playtesting.
 **Used by:** the Studio: the Character Lab and the Animation Lab list him, and the Combat
 Sandbox mounts him as either player (see [Combat Sandbox](#combat-sandbox));
 `apps/studio/tests/bishop-vs-mannequin.test.ts` and `sandbox-fighters.test.ts` (headless). The
-game app still mounts the mannequin: its character choice is M4.07.
+game app's roster lists him (`apps/game/src/roster.ts`, M4.15).
 
 ## API
 
@@ -36,15 +36,24 @@ game app still mounts the mannequin: its character choice is M4.07.
 
 `./testing`:
 
-| Export                                | Meaning                                                                                                                                                        |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createPulpit()`, `createMission()`   | A fresh `Policy` for each playstyle of bishop.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                 |
-| `planPolicy(create)`, `Plan`, `guard` | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards by level while stunned and techs a throw. |
-| `view(state, player)`, `View`         | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                    |
-| `SPECIAL_INPUTS`                      | The input frames of the four motion specials, facing right.                                                                                                    |
+| Export                                | Meaning                                                                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createPulpit()`, `createMission()`   | A fresh `Policy` for each playstyle of bishop.md. A policy keeps its own memory (queued inputs, a rotation counter): one per player and match.                                                 |
+| `planPolicy(create)`, `Plan`, `guard` | Builds a policy from a plan: what to do when free (`neutral`) and inside a move (`follow`). Every such policy guards by level while stunned and techs a throw.                                 |
+| `view(state, player)`, `View`         | What a policy reads of a snapshot from one side: distance, Testament, `meter`, the move it is in, whether it is threatened.                                                                    |
+| `SPECIAL_INPUTS`                      | The input frames of the four motion specials, facing right.                                                                                                                                    |
+| `START`, `AIR_PRESS`                  | The inputs that start each move from neutral, facing right; and, per air move, the tick after the jump its button is pressed on to hit a standing defender.                                    |
+| `startSetup(id)`, `modeOf(id)`        | The crafted start state of a move (the Testament it needs, 100 `meter`; a guard cancel out of blockstun with 50), as a `FighterSetup` of `@mortal-doctrine/analysis`; and the Testament alone. |
+| `MATCHUP`                             | The Bishop in the matchup matrix (`matchup` of `@mortal-doctrine/analysis`): `START` with the air moves timed and the guard cancels' buttons, and `startSetup`.                                |
+| `COMBO_STARTS`                        | The Bishop's named-state starts in the combo explorer (`combos` of `@mortal-doctrine/analysis`): `new` (the default), then `old`.                                                              |
 
-The `Policy` type and `coreMoves(report)` (the moves that make up 80% of a report's starts) are
-`@mortal-doctrine/simulation/testing`'s; what each plan did is the match statistics of
+Each plan factory (`createPulpit`, `createMission`, and what `planPolicy` returns) and `view` take an optional
+`Perception` of `@mortal-doctrine/analysis` (human error, M5.03): the plan then sees its opponent
+through it, techs a throw when it sees the opponent in its `throw` action, and each `neutral` or
+`follow` answer may be dropped (played as as many neutral frames). With none it plays as before.
+
+The `Policy` type is `@mortal-doctrine/simulation/testing`'s; how differently the two plans play
+is `profileDistance` of `@mortal-doctrine/analysis`; what each plan did is the match statistics of
 `@mortal-doctrine/analysis` (`checkMatch` of its `./testing` plays the match and checks their
 conservation invariants): move starts by id and how each started, the `meter` spent by use
 (`resources.meter.spent`: the guard cancels under `stun`, the Testament cancels under `cancel`,
@@ -87,14 +96,15 @@ Plain data in `src/`, one file per part:
   nothing hits a fighter that is down and the design cancels it into `final-appeal` on hit.
   `chain-swing` and `final-appeal` relaunch an airborne defender low, so their later hits reach
   after a `hoist`. The air moves' proximity boxes reach down to the ground from the top of a
-  jump. `scaling` and `maxAirHits` are absent, as in the mannequin's data.
+  jump. `scaling` is `[100, 90, 80, 70, 60, 50, 40, 30]` and `maxAirHits` is 4, the Dervish's values
+  too (the mannequin authors neither).
 
 Nothing in the design needed a field the schemas reject.
 
 ## Frame data
 
 Measured by `tests/moves.test.ts` from scripted runs (`measure` of
-`@mortal-doctrine/simulation/testing`, with his start inputs and states in `tests/frame-data.ts`)
+`@mortal-doctrine/simulation/testing`, with his start inputs in `src/testing.ts` and his start states in `tests/frame-data.ts`)
 and compared with this table: the test fails, printing the measured table, when they differ.
 Frames at 60 Hz. "On hit" and "On block" are his advantage: the tick the defender's last stun
 ends minus the tick his move ends (`KD`: the hit knocks down or launches into a knockdown). "Level" is which guard
@@ -137,7 +147,9 @@ he lands (`landing`), and their advantage varies with the height of the hit (`-`
 <!-- frame-data:end -->
 
 A 25-`meter` `turn-old` out of `outreach` leaves him +9 on hit (enough to link `pole-jab`, 7)
-and +2 on block. Every value is inside bishop.md's range (`tests/moves.test.ts` holds the ranges).
+and +2 on block. A 25-`meter` `turn-new` out of `chain-swing` leaves him +4 on hit (too little
+to link `open-hand`, 4: the switch out of Old is one-way) and -4 on block. Every value is inside
+bishop.md's range (`tests/moves.test.ts` holds the ranges).
 
 ## Evidence
 
@@ -153,14 +165,17 @@ content package may not depend on another one; the mannequin is the opponent in 
   costed Testament cancel is taken with 25, spends exactly 25, and is not taken with 24.
 - **Moves and routes** (`tests/moves.test.ts`): every move starts from each start state the
   design gives it; each of the 21 cancel edges is taken when its `on` holds and
-  `moveAvailability` names `on` (or `cost`, one `meter` short) when it is closed; the two links
-  (`turn-old` into `pole-jab`, `turn-new` into `open-hand`) continue the combo.
+  `moveAvailability` names `on` (or `cost`, one `meter` short) when it is closed; the one link
+  (`turn-old` into `pole-jab`) continues the combo, and `turn-new` out of a landed `chain-swing`
+  does not link into `open-hand`.
 - **Two playstyles** (`tests/playstyles.test.ts`, `apps/studio/tests/bishop-vs-mannequin.test.ts`):
   the Pulpit and Mission plans each play a full match (default rules) against each other, from
   each side, and against the mannequin. Each run logs the plan's move starts and the `meter` it
   spent by use. Pulpit takes one raw `turn-old` a round (the round reset puts him back in New),
   never pays for a switch and spends on the guard cancel; Mission pays for at least one switch a
-  match; the moves that make up 80% of each plan's starts share fewer than half with the other's.
+  match; the plans' move-start distance (`profileDistance` of `@mortal-doctrine/analysis`) is at
+  least `PLAYSTYLE_DISTANCE_THRESHOLD`, and each run logs the four component distances, the
+  combined number and the threshold.
 - **Counterplay** (`tests/counterplay.test.ts`): each of the nine core options of bishop.md's
   Counterplay table loses to the answer the table names, in a scripted scenario.
 - **No dominant option** (same file): each of the 27 moves, from its design start state, and
@@ -253,25 +268,42 @@ meshes (match-view README, Character definition), so the poses are forward angle
   fast first. No startup is one held pose. Where a pose of the rule needs its own value, the move
   gives it: the shared reach of `collection` and `chain-swing` (`REACH_DEEP`, below), and
   `leg-sweep`'s cope, lifted so its follow-through stays off the floor.
+- **Finishing poses** (ticket 0671, [Specials and normals](../../docs/content-conventions.md#specials-and-normals)):
+  every special holds its first recovery pose still for 10 frames (`FINISH`, the `hold` of
+  `move`), then settles over the rest of its recovery; no normal holds a pose that long (the
+  longest is `knuckle-rap`'s 8, whose recovery pose is the crouch itself). Each finishing pose is
+  bigger than the moves on the special's button (the size measure of the rule): `outreach` stays
+  in the lunge, the left hand reaching far out in front, the pole tipped back over his shoulder
+  and the cope flying; `collection` leaves the throwing hand out in front, palm up, the pole
+  swung back and slanting up behind him; `chain-swing` dangles the box out at arm's length on
+  its chain; `final-appeal` holds its bow over the dropped box. Only the 4 poses and holds of the
+  specials changed, inside the moves' durations: no frame data, and no normal's clip.
 - **Testament.** The 20 moves with a `requires` show it on every frame: the 8 New moves the pole
   in the crook of his right arm, the box at his belt and the smug `head`; the 10 Old moves the
   pole in his left hand, the box on its chain in his right and `head-stern`, except that
   `collection` keeps the box at the belt (he throws the purse) and `chain-swing` draws it out on
   frame 8. `turn-old` changes to the stern face on frame 7 with the pole planted in his hands from
   frame 0; `turn-new` tucks the pole into his arm from frame 0 and smiles again on frame 7.
-- **Other clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
-  `walk`), `crouch`, `air`, `landing`, hitstun and blockstun (standing, crouching), `airStun`,
+- **Neutral clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
+  `walk`), `crouch` and `air`, twice: the plain four show the New Testament, and
+  `clips.neutral: { state: 'testament', values: { old: { idle, walk, crouch, air } } }` gives the
+  Old Testament its own (`idle-old`, `walk-old`, `crouch-old`, `air-old`, #663): the stances his
+  Old moves end in (`STAND_OLD`, `CROUCH_OLD`), the plain walk's legs over the same 32 frames and
+  an air pose with the pole upright in his left hand. `new` is not listed, so it uses the plain
+  four.
+- **Other clips.** `landing`, hitstun and blockstun (standing, crouching), `airStun`,
   `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
   `intro`, `win`, `timeOutLoss` and `ko`.
-- **Known limit.** A clip is chosen by move id or by movement, never by the Testament, so two
-  things always show the New Testament (pole in the crook of his arm, box at his belt, the smug
-  face): the neutral, movement and stun clips, and the seven moves that work in both Testaments
-  (`air-knee`, `air-kick`, `air-stomp`, `throw`, `back-throw`, `guard-cancel`,
-  `guard-cancel-low`, with the two throw sequences). An Old Testament move ends in the Old stance
-  and then pops back. Since #599 the HUD shows the current Testament (`testament new` /
-  `testament old`) and the clip table can pick the neutral clips by it
-  (`clips.neutral: { state: 'testament', values: { old: { idle, walk, crouch, air } } }`); the
-  Old neutral clips are not authored yet, and stun clips and the seven moves stay New.
+- **Known limit.** Idle, walk, crouch and air follow the Testament (#663), as the HUD's readout
+  does (`testament new` / `testament old`, #599), and an Old Testament move ends in the pose of
+  the Old neutral clip that follows it. Every other clip is chosen by move id or by stun, never
+  by the Testament (the clip table has no per-mode entry for them), so in the Old Testament
+  these still show the New one (pole in the crook of his arm, box at his belt, the smug face)
+  for as long as they last: the stun clips (hitstun, blockstun, `airStun`), `landing` and the
+  other single clips (`falling`, `down`, `wakeup`, `thrown`, the match clips), and the seven
+  moves that work in both Testaments (`air-knee`, `air-kick`, `air-stomp`,
+  `throw`, `back-throw`, `guard-cancel`, `guard-cancel-low`, with the two throw sequences). An
+  air move out of an Old jump therefore changes to the New props and back.
 - **Non-move clips** are M4.09's: review found no defect in them, so none was changed.
 
 ### Authoring notes: startups
@@ -328,6 +360,11 @@ New normal (upright). The three air moves start from the same airborne
 stance and differ in their legs on frame 0; the guard cancels start from the guard, standing
 and crouching.
 
+**Specials and normals (ticket 0671).** A special's finishing pose (Finishing poses, above) is
+its read after the strike: no normal holds still as long, and no normal's largest key pose is as
+big as a special's on the same button (both Testaments' normals count). Measured by
+`tests/specials.test.ts`; sizes in the docs rule's check results.
+
 **Review report (M4.10).** From the key-pose screenshots and frame strips of the final clips
 (Review evidence, below): `open-hand` and `usher` could not be told apart on frame 0 (the left
 hand at the chest in both), so `open-hand`'s startup now cocks the palm up beside the ear.
@@ -369,27 +406,60 @@ can be made again the same way:
   `pole-jab`'s and with the purse in flight (Old), and on move frame 7 of `turn-old` and of
   `turn-new` (mid-switch).
 
+The ticket 0671 evidence (its job artifacts, `evidence/`, with the script `evidence.mjs`) is made
+the same way:
+
+- **Per special, beside its normal:** the frame strip of every move frame of the special (from
+  `/labs/character?character=bishop&move=<special>&frame=0`, Step once per frame, the stepped
+  pose captured) beside the strip of the standing normal on its button in the special's own
+  Testament (`outreach` beside `usher`, `collection` beside `pole-jab`, `chain-swing` and
+  `final-appeal` beside `hoist`).
+- **A normal, then the special:** `/labs/sandbox`, "P1 The Bishop" and "P2 The Bishop", Pause,
+  Reset, both walk in (D and Numpad 4), then P1 `usher` (I) and, once free, `outreach` (S, S+D,
+  D, D+I), both hitting; the canvas every second tick, and on `outreach`'s start tick and hit
+  tick. Listen to it live at `/labs/sandbox` for the cues: the capture has no sound.
+
 ## Effects and sounds
 
 `src/presentation.ts` (M4.10, the format of M4.05): his own effects (ids `bishop/<name>`) and
 cues (on the audio package's `TONES`) and what each event of his maps to. Everything else uses
-the match's core defaults (a block, the start of a normal, a command).
+the match's core defaults (a block, a command: the command flash and tone of every press, a
+special's included). `alternate` is player
+2's colours in a mirror match: the mitre, cope, robe and upper sleeves multiplied by `0xb0bce0`,
+cream to a darker blue-grey (`tests/alternate.test.ts`, which also measures his lilac and gold
+effect colours against the placeholder arena's purple and green blocks and its sky, ticket 0660).
 
-| Event                                   | Effect                                    | Cue                                    |
-| --------------------------------------- | ----------------------------------------- | -------------------------------------- |
-| Any hit of his (`events.hit`)           | `bishop/hit-glint`: a gold glint          | `bishop/hit`: a thump or a clack       |
-| `turn-old` start                        | `bishop/turn-old`: a lilac flash at chest | `bishop/turn-old`: a low boom          |
-| `turn-new` start                        | `bishop/turn-new`: a cream flash at chest | `bishop/turn-new`: a bell              |
-| `collection`: the purse leaves the hand | `bishop/purse-toss`: a small gold flash   | `bishop/jingle`: a high tone           |
-| `collection`: the purse hits            | `bishop/coin-burst`: gold coins           | `bishop/coins`: a high tone or a clack |
-| `chain-swing` hit                       | `bishop/chain-clank`: grey steel sparks   | `bishop/clank`: a clack                |
-| `outreach` hit, `box-drop` hit          | `bishop/heavy-thud`: a cream burst        | `bishop/thud`: a low thud              |
-| `finger-wag` start                      | `bishop/wag-flash`: at the raised hand    | `bishop/tut`: a mid tone (voice bus)   |
-| `final-appeal` start                    | `bishop/appeal-flash`: a big gold flash   | `bishop/appeal`: a long sting          |
-| `final-appeal` hit                      | `bishop/appeal-burst`: a big gold burst   | his hit cue                            |
+| Event                                            | Effect                                              | Cue                                   |
+| ------------------------------------------------ | --------------------------------------------------- | ------------------------------------- |
+| Any hit of his (`events.hit`), his normals' hits | `bishop/hit-glint`: a gold glint                    | `bishop/hit`: a thump or a clack      |
+| `turn-old` start                                 | `bishop/turn-old`: a lilac flash at chest           | `bishop/turn-old`: a short low tone   |
+| `turn-new` start                                 | `bishop/turn-new`: a cream flash at chest           | `bishop/turn-new`: a short high tone  |
+| `outreach` start                                 | `bishop/outreach-surge`: a big cream burst at skirt | `bishop/surge`: a rising tone         |
+| `outreach` hit                                   | `bishop/heavy-thud`: a big cream burst              | `bishop/thud`: a low thud             |
+| `collection` start                               | `bishop/collection-call`: a big gold flash at chest | `bishop/call`: a rising tone (voice)  |
+| `collection`: the purse leaves the hand          | `bishop/purse-toss`: a small gold flash             | `bishop/jingle`: a bell               |
+| `collection`: the purse hits                     | `bishop/coin-burst`: gold coins                     | `bishop/coins`: a bell or a low thud  |
+| `chain-swing` start                              | `bishop/chain-whirl`: a big steel burst at chest    | `bishop/chain-whirl`: a long sting    |
+| `chain-swing` hit                                | `bishop/chain-clank`: grey steel sparks             | `bishop/clank`: a low thud or a sting |
+| `final-appeal` start                             | `bishop/appeal-flash`: a big gold flash             | `bishop/appeal`: a long sting         |
+| `final-appeal` hit                               | `bishop/appeal-burst`: a big gold burst             | `bishop/appeal-hit`: a boom or a thud |
 
-The tones are a small set, so some events share one (the purse's jingle and coins). The effects
-keep off the purse's russet, which the sandbox e2e test counts. `projectiles: { collection:
+**Specials and normals** (ticket 0671, [the rule](../../docs/content-conventions.md#specials-and-normals)):
+every special has its own start and its own hit; each start effect is at least twice his hit
+glint (a sprite's size, a burst's reach both ways: 110 to 150 against 46), bigger and no
+shorter-lived than anything a normal shows (the command flash, 40 and 400 ms; the glint), and
+its cues use none of a normal's tones: no command tone (every press plays one), no thump and no
+clack. They share the five left (`jump-voice`, `land-thud`, `wall-sting`, `round-bell`,
+`ko-boom`) among themselves. The two switches have tones of their own (`switch-low`,
+`switch-high`), which nothing else plays, and flashes that end with the switch. His normals map nothing: they start with
+the command flash and tone alone and hit with his glint. Changed by the ticket: `finger-wag`
+lost its start (the cream `wag-flash` at the raised hand and the `tut`, both removed; the raised
+hand is still its tell) and `box-drop` no longer shares `outreach`'s heavy thud (it hits with
+the glint); `outreach`, `collection` and `chain-swing` gained a start, `final-appeal` a hit cue;
+`heavy-thud`, `coin-burst` and `chain-clank` grew; `bishop/jingle` (a high command tone) and
+`bishop/coins` (a high command tone or a clack) moved to the bell (`coins`: or a low thud), and
+`bishop/clank` (a clack) to a low thud or a sting. The effects keep off the purse's russet, which
+the sandbox e2e test counts. `projectiles: { collection:
 'coin-purse' }` names the purse's texture.
 
 ## Combat Sandbox
@@ -419,28 +489,45 @@ cannot block in the air there either. His controls are listed under the lab's bi
   rig's 19 attachments and the purse, and every file exists.
 - `tests/attachments.test.ts`: on every frame of every move clip, exactly one pole slot and one
   box slot, and the props and face of the move's Testament (the two switches changing over).
+  The neutral clips: `clips.neutral` is keyed by `testament` with `old` only; the four Old clips
+  show the held pole, the held box and the stern face on every frame and the four plain ones the
+  New set; the Old walk loops over the plain walk's 32 frames; every Old move that ends in the
+  Old Testament (and `turn-old`) ends in the pose of the Old idle or crouch; and in a session
+  each player is shown in the four clips of his own Testament, through `turn-new` and `turn-old`.
+- `tests/specials.test.ts` (ticket 0671): the rule of
+  [Specials and normals](../../docs/content-conventions.md#specials-and-normals), driven by the
+  definition (specials from the commands' motions, the command tones and flash from the core
+  `command` cue and effect): every special starts and hits with his own effect and cue, on none
+  of a normal's ids or tones, and shares no mark with another move; no normal starts with one;
+  every start effect is twice his hit glint, lives at least 400 ms and outsizes and outlives
+  every normal's effect; every special holds a pose at least 6 frames, longer than any grounded
+  normal; and its largest key pose outsizes the moves on its button, in both Testaments. And
+  the two switches' flashes and tones.
 - `tests/effects.test.ts`: a headless Bishop-against-Bishop run through `matchEffects`,
   `toneAudio` (fake audio context) and `createPresenter`: his `turn-old` start, purse spawn,
-  purse hit and a `pole-jab` hit each spawn his effect and play his cue once; presenting a frame
+  purse hit, a `pole-jab` hit, his `turn-new` start and the start and hit of `outreach` each
+  spawn his effect and play his cue once; presenting a frame
   again adds none; the recording played back with `@mortal-doctrine/replay` gives the same.
-- `tests/grounded.test.ts`: on every frame of every grounded clip the lowest drawn point is on
-  the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
+- `tests/grounded.test.ts`: on every frame of every grounded clip (the Old idle, walk and crouch
+  among them) the lowest drawn point is on the ground line; `down` and `ko` lie on the floor; the wake-up never sinks into it.
 - `tests/headroom.test.ts`: under the production camera the mitre and the pole stay below the
-  viewport top standing, through full jumps, in the three air moves and through `turn-old`.
-- `tests/limbs.test.ts`: on every frame of every clip each part's pivot is on its parent's
+  viewport top standing, through full jumps, in the three air moves and through `turn-old`; and
+  with both in the Old Testament, the pole in his hand, standing and through full jumps.
+- `tests/limbs.test.ts`: on every frame of every clip (the four Old neutral clips too) each part's pivot is on its parent's
   joint, the pole is in the left hand or the crook of the right arm, and the box is in the right
   hand or at the belt.
-- `tests/moves.test.ts`: every move starts; the cancel graph; the two links; the frame-data
+- `tests/moves.test.ts`: every move starts; the cancel graph; the one link; the frame-data
   table above and the design's ranges.
 - `tests/testament.test.ts`: the Testament and the three uses of `meter`.
 - `tests/playstyles.test.ts`: the two plans against each other.
 - `tests/counterplay.test.ts`: counterplay, the answer matrix, the plans against their
-  counter-policies.
+  counter-policies; and the matchup matrix of the mirror (`@mortal-doctrine/analysis`) against
+  both: every move-based answer has its cell, and what has none is listed by name (#688).
 - `tests/determinism.test.ts`: repeat, restore, replay and mirror over one long match.
 - `tests/harness.ts` and `tests/frame-data.ts` are their shared helpers: his crafted start
-  states, start inputs and the measurer's parameters. The character-independent helpers
+  states and the measurer's parameters (the start inputs are `./testing`'s `START`). The character-independent helpers
   (scripted inputs, the run loop, `playMatch`, the `route` policy that plays a route through his
-  cancels, the frame-data measurer, the mirror helpers, `coreMoves`) are
+  cancels, the frame-data measurer, the mirror helpers) are
   `@mortal-doctrine/simulation/testing`'s;
   `tests/poses.ts` is the pose tests' (the loaded character, its clips by table key, the drawn
-  span of a pose).
+  span of a pose, up and across).
