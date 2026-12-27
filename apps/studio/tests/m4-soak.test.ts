@@ -56,9 +56,8 @@ const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
   // teched (#692), so the noise missed the Dervish's `updraft` and back + A5. Since `air-spin`'s
   // boxes are at forearm height and Whirlwind's cross-up is pressed later (#655), the matches play
   // out differently again and the noise starts all of those but the Dervish's A1 in the air.
-  // Since `collection`'s switch to New opens on move frame 24 (#699), the matches play out
-  // differently again: the noise starts the Dervish's A1 in the air but misses the Bishop's A2
-  // in the air.
+  // Since `collection`'s switch to New opens on move frame 24 (#699), the noise starts the
+  // Dervish's A1 in the air but misses the Bishop's A2 in the air.
   bishop: ['air-kick'],
   dervish: [],
 };
