@@ -140,6 +140,19 @@ describe('schema', () => {
       '1.throwProtected',
     ]);
   });
+
+  it('takes `untechable` on a thrown stun only (ticket 0692)', () => {
+    const value = slice(sequence(1), { ...THROWN, untechable: true });
+    expect(combatSliceSchema.parse(JSON.parse(JSON.stringify(value)))).toEqual(value);
+    const blockstun = { kind: 'stun', stun: 'blockstun', frames: 3, velocity: null } as const;
+    const [a, b] = initialCombat([FIGHTER, FIGHTER]);
+    const result = combatSliceSchema.safeParse([
+      a,
+      { ...b, action: { ...blockstun, untechable: true } },
+    ]);
+    expect(pathsOf(result)).toEqual(['1.action.untechable']);
+    expect(pathsOf(combatSliceSchema.safeParse([a, { ...b, action: blockstun }]))).toBe(undefined);
+  });
 });
 
 describe('the throw box and the placement', () => {

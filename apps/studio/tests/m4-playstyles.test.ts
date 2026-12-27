@@ -24,10 +24,8 @@ const FINDINGS: readonly string[] = [
   'Pulpit in Whirlwind v Pulpit: pole-jab 94/127 starts (#679)',
   'Caravan in Mission v Caravan: streamer-lash 148/166 starts (#679)',
   'Caravan in Caravan v Mission: streamer-lash 148/166 starts (#679)',
-  // Since Mission's chain-swing > turn-new opens on frame 28 (#695) and a hit reel's follow-up
-  // is a reset (#696).
-  'Whirlwind in Mission v Whirlwind: reel 42/80 starts (#679)',
-  'Whirlwind in Whirlwind v Mission: reel 42/80 starts (#679)',
+  // Whirlwind's reel does not dominate against Mission (reel 31/77 starts): a throw out of a
+  // move's recovery cannot be teched (#692), and Mission throws it out of its recoveries.
 ];
 
 /** The share of a plan's move starts at or above which one move dominates its usage. */

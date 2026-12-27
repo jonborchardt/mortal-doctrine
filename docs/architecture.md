@@ -119,7 +119,7 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   in renderers, React state or closures.
 - State is plain JSON-compatible data, defined by a Zod schema (`simulationStateSchema`) and
   round-trippable through `serializeState` / `deserializeState`. The serialized form is
-  `{ "schemaVersion": 12, "state": … }` (2 since M2b.05 #325: the combat slice gained the
+  `{ "schemaVersion": 13, "state": … }` (2 since M2b.05 #325: the combat slice gained the
   `guarding` flag and the `air-blockstun` stun; 3 since M2b.02 #322: the `falling`, `down` and
   `wakeup` stuns, the stun's `down` field and the hitboxes' optional `launchGrounded` and
   `knockdown`; 4 since M2b.03 #323: the `throw` action, the `thrown` stun, the fighter's
@@ -133,7 +133,9 @@ DOM-free `tsconfig` (copy `packages/simulation`); the determinism rules then app
   `state` and `stateTimers`; 10 since M4.02 #578: match flow — the optional `match` slice and
   the fighter's optional `ko` flag; 11 since M4.03 #579: the round timer — the rules' optional
   `timerFrames` and the match slice's optional `timer`; 12 since M4.04 #580: the match slice's
-  optional `roundWinner`); an unsupported version throws naming the found and
+  optional `roundWinner`; 13 since #692: the `thrown` stun's optional `untechable` flag, set
+  when the throw connected in the recovery of the thrown fighter's move); an unsupported version
+  throws naming the found and
   supported versions, invalid state throws naming the failing path, and nothing is partially
   restored. There is no migration framework until a real migration exists. The version is part
   of every replay state checksum, so a bump makes earlier replays report a desync
@@ -283,7 +285,9 @@ after phase 5, end-of-tick fighters, arena width)` moves and ages each projectil
   defender's `x` (`attacker.x + facing × throw.x`, so behind for a back throw) before walls and
   pushboxes. The defender's own throw command in the tech window, or two throws on one tick,
   break it (`throw-tech`): both fighters get grounded `blockstun` with the tech's recovery and
-  pushback, through the usual `reactionMovement`.
+  pushback, through the usual `reactionMovement`. A defender grabbed in its move's recovery is
+  `untechable` and cannot tech (combat README Throws section,
+  [ADR 0010](decisions/0010-no-throw-tech-out-of-recovery.md)).
 - **Counter-hits and bounces (M2b.04 #324).** An unblocked hit on a defender in the startup or
   active frames of its own move (not recovery) is a counter-hit: its `hit` event has
   `counter: true`, and the hitbox's optional `counter` (a partial override of its reaction fields)

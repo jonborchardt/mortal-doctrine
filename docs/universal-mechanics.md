@@ -20,7 +20,7 @@ experienced players (the twenty-match criterion in the design principles) is the
 | Guard cancel (out of blockstun) | Yes, every fighter, 50 meter                                                 |
 | Combo escape (out of hitstun)   | No                                                                           |
 | Parry, just-defend, guard break | No                                                                           |
-| Throw escape                    | As built: press your own throw in the tech window                            |
+| Throw escape                    | Your own throw in the tech window, except when grabbed in a move's recovery  |
 | Air blocking                    | Off for every M4 fighter                                                     |
 | Proximity guard                 | On: every strike authors a `proximity` box                                   |
 | Knockdown and wake-up           | As built: fixed wake-up, no OTG, invulnerable while down                     |
@@ -74,9 +74,12 @@ defence.
 
 **Blocking**, as built: high, mid and low against standing and crouching guard; no guard break.
 
-**Throw escape**, as built: the thrown fighter presses its own throw in the tech window (8 frames
-in the move set); throw protection after every stun's end. A throw is how the attacker beats a
-blocker, and the tech is the blocker's answer to the throw, so both have a read.
+**Throw escape**: the thrown fighter presses its own throw in the tech window (8 frames in the
+move set); throw protection after every stun's end. A throw is how the attacker beats a blocker,
+and the tech is the blocker's answer to the throw, so both have a read. A fighter grabbed in a
+move's **recovery** frames cannot tech: a throw is a real punish of a blocked or whiffed move
+([ADR 0010](decisions/0010-no-throw-tech-out-of-recovery.md)). Grabbed in a move's startup or
+active frames, or while not in a move, it techs as before.
 
 **Guard cancel: yes, for every fighter.** A move that starts out of `blockstun` (`fromStun.blockstun`)
 for **50 meter**, with no `after` and no `limit` (the price is the limit).

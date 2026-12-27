@@ -318,9 +318,9 @@ state throws.
   lands a `hit`: a strike, a projectile, or a throw the attacker cannot tech. When a throw
   connects, the attacker presses its own throw input (the last frame of its throw's start
   inputs) on the first tick it is thrown, as the defender does for `techable`; a throw that
-  breaks is no punisher, one that still deals its damage is (the attacker has no throw input).
-  The engine lets a thrown fighter tech out of a move's recovery, so a throw punishes no
-  attacker that has a throw of its own. Each punisher has its first hit's `frame` and `damage`
+  breaks is no punisher, one that still deals its damage is (the attacker has no throw input,
+  or it was grabbed in its move's recovery, which the engine does not let it tech out of:
+  ADR 0010). Each punisher has its first hit's `frame` and `damage`
   and the run's `total`; `fastest` is the earliest hit, `mostDamaging` the largest total.
 - **`guardCancel`**: the defender's move with a `fromStun.blockstun` entry and the stance of its
   guard, holding exactly that entry's cost, pressed on the earliest tick after the move's last
@@ -341,7 +341,8 @@ state throws.
 - **`tickThrow`**: after the move is blocked at point blank the attacker starts its throw on its
   first actionable tick without walking, or, while the defender's throw protection would make
   that whiff, the fewest ticks later (`delay`). `reaches`: it connects. `techable`: the
-  defender's throw input on the first tick it is thrown breaks it. **`throw`**: the same for a
+  defender's throw input on the first tick it is thrown breaks it (false when it is grabbed in
+  its move's recovery, ADR 0010). **`throw`**: the same for a
   move that is a throw.
 - **`freePressure`**: present when, after the move is blocked at point blank, the attacker's
   fastest-startup ground strike started on its first actionable tick hits and the attacker is not
