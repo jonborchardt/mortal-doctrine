@@ -373,9 +373,12 @@ move (on the one event that is its whirl gain), a follow-up's start and his spec
 projectile, so there is no projectile art. Package tests hold the key frames, the in-betweens,
 the startups that are not one held pose, the recorded look-alikes, the face on every frame and
 in a session with the trance off, on and run out, and his effects and cues once per event live,
-on repeated presents and in a replay. Not visible on the fighter: the trance in the stun clips,
-the guard pose, the match clips and the moves without a trance version (#666), and the whirl
-count (#664). The frame budget
+on repeated presents and in a replay. Not visible on the fighter as M4.13 built him: the trance
+in the stun clips, the guard pose, the match clips and the moves without a trance version, and
+the whirl count. Both are on him since: the whirl count as the tails of his sash (#664,
+`clips.stateAttachment`), and the face of the trance in every pose of the match view for as long
+as the trance runs (#666, `clips.attachmentsByMode`, an engine change in match-view), which in a
+match is from the first frame of `enter-trance`. The frame budget
 with two Dervishes is in
 [Diagnostics and performance](development.md#m413-dervish-2026-12-25-combat-sandbox).
 

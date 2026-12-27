@@ -61,7 +61,7 @@ export function clipEntries(table: ClipTable): ClipEntry[] {
     ...group('blockstun', Object.entries(blockstun)),
     ...group('throws', throws),
     // The match clips are optional in the type; a loaded character has them all. The table's
-    // `stateAttachment` is not a clip.
+    // `stateAttachment` and `attachmentsByMode` are not clips.
     ...Object.entries(single).flatMap(([id, clip]) =>
       clip && 'duration' in clip ? [clipEntry(id, clip)] : [],
     ),

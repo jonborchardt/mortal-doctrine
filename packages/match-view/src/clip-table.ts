@@ -78,6 +78,17 @@ export interface ClipTable {
     readonly slot: string;
     readonly values: Readonly<Record<string, string>>;
   };
+  /**
+   * Rig slots' attachments by the value of one mode (`state`, a mode id of the fighter's combat
+   * data): in every pose `poseFor` returns, a fighter whose mode is at a value named in `values`
+   * shows that value's attachment in each slot it lists (slot id to attachment id), whatever the
+   * clip keys there; any other value leaves the pose as sampled (#666). Applied before
+   * `stateAttachment`, which wins on a shared slot. `clipFor` does not read it.
+   */
+  readonly attachmentsByMode?: {
+    readonly state: string;
+    readonly values: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  };
 }
 
 /** The match clips of a `ClipTable`: optional in the type, reported by `clipCoverage`. */
@@ -91,6 +102,13 @@ function matchClip(table: ClipTable, key: MatchClip): Clip {
   return clip;
 }
 
+/** The name of the value `fighter`'s mode `state` is at; undefined when its data has no such mode. */
+function modeValue(fighter: SimulationState['combat'][0 | 1], state: string): string | undefined {
+  const entry = fighter.data.state?.find(({ id }) => id === state);
+  if (entry?.kind !== 'mode') return undefined;
+  return entry.values[own(fighter.state, entry.id) ?? 0];
+}
+
 /**
  * The neutral clips of `table` for a fighter: its mode value's (`table.neutral`), else the plain
  * ones.
@@ -98,9 +116,7 @@ function matchClip(table: ClipTable, key: MatchClip): Clip {
 function neutralClips(table: ClipTable, fighter: SimulationState['combat'][0 | 1]): NeutralClips {
   const { neutral } = table;
   if (!neutral) return table;
-  const entry = fighter.data.state?.find(({ id }) => id === neutral.state);
-  if (entry?.kind !== 'mode') return table;
-  const value = entry.values[own(fighter.state, entry.id) ?? 0];
+  const value = modeValue(fighter, neutral.state);
   const listed = value === undefined ? undefined : own(neutral.values, value);
   return listed ?? table;
 }
@@ -199,22 +215,31 @@ export function clipFor(
 
 /**
  * The pose of fighter `player` in a snapshot: `clipFor` sampled, then, with
- * `table.stateAttachment`, that slot set to the attachment listed for the fighter's current value
- * of that counter. An unlisted value, or a fighter whose data has no such counter, leaves the
- * sampled pose as it is.
+ * `table.attachmentsByMode`, each slot listed for the fighter's current value of that mode set to
+ * its attachment, then, with `table.stateAttachment`, that slot set to the attachment listed for
+ * the fighter's current value of that counter. An unlisted value, or a fighter whose data has no
+ * such mode or counter, leaves the sampled pose as it is.
  */
 export function poseFor(table: ClipTable, state: SimulationState, player: 0 | 1): AnimatedPose {
   const { clip, frame } = clipFor(table, state, player);
   const pose = sample(clip, frame);
-  const { stateAttachment } = table;
-  if (!stateAttachment) return pose;
   const fighter = state.combat[player];
-  const entry = fighter.data.state?.find(({ id }) => id === stateAttachment.state);
-  if (entry?.kind !== 'counter') return pose;
-  const value = own(fighter.state, entry.id) ?? entry.start;
-  const attachment = own(stateAttachment.values, String(value));
-  if (attachment === undefined) return pose;
-  return { ...pose, attachments: { ...pose.attachments, [stateAttachment.slot]: attachment } };
+  const { attachmentsByMode, stateAttachment } = table;
+  const set: Record<string, string> = {};
+  if (attachmentsByMode) {
+    const value = modeValue(fighter, attachmentsByMode.state);
+    if (value !== undefined) Object.assign(set, own(attachmentsByMode.values, value));
+  }
+  if (stateAttachment) {
+    const entry = fighter.data.state?.find(({ id }) => id === stateAttachment.state);
+    if (entry?.kind === 'counter') {
+      const value = own(fighter.state, entry.id) ?? entry.start;
+      const attachment = own(stateAttachment.values, String(value));
+      if (attachment !== undefined) set[stateAttachment.slot] = attachment;
+    }
+  }
+  if (Object.keys(set).length === 0) return pose;
+  return { ...pose, attachments: { ...pose.attachments, ...set } };
 }
 
 /**

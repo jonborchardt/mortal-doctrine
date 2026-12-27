@@ -389,12 +389,23 @@ character definition carries no constraints or meshes, so the poses are forward 
 - **A turn** cannot be drawn in a side view. The spins show it with the skirt's bell (the two
   panels swing apart), the hat's lag (it tips one way, then the other on the next hit) and the
   ribbon circling behind him and over the top.
-- **Trance.** The four trance moves wear `head-trance` on every frame; `enter-trance` changes to
-  it on frame 17, its one active frame; every other move wears `head` on every frame. In
-  neutral he wears it for as long as the trance runs: `clips.neutral` (state `trance`, value
-  `on`) lists a second `idle`, `walk`, `crouch` and `air` (`neutral.on.idle` and so on in the
-  Animation Lab), the plain four with `head-trance` on every frame: the same poses, lengths and
-  loop, so the face is the only difference (`tests/attachments.test.ts`).
+- **Trance.** As clips (what the Animation Lab plays): the four trance moves wear `head-trance`
+  on every frame; `enter-trance` changes to it on frame 17, its one active frame; every other
+  move clip, every stun clip and every match clip wears `head` on every frame; and
+  `clips.neutral` (state `trance`, value `on`) lists a second `idle`, `walk`, `crouch` and `air`
+  (`neutral.on.idle` and so on in the Animation Lab), the plain four with `head-trance` on every
+  frame: the same poses, lengths and loop, so the face is the only difference. In the match view
+  (the game, the Combat Sandbox, the Character Lab, the Match Stage Lab) he wears the face of
+  the trance in every pose for as long as the trance runs (#666): the clip table's
+  `attachmentsByMode` (`{ state: 'trance', values: { on: { head: 'head-trance' } } }`,
+  `src/clips.ts`) sets the `head` slot of every pose `poseFor` returns while the mode is `on`:
+  hitstun, blockstun, the air stun, `landing`, `falling`, `down`, `wakeup`, `thrown`, the
+  proximity-guard pose, the throw sequences, `win` and `timeOutLoss`, and every move without a
+  trance version. The face follows the mode's value and nothing else: `enter-trance` turns the
+  trance on on its start tick, so in a match he wears the face from the move's first frame, not
+  from clip frame 17; and when the trance runs out inside a stun or a move, the face changes
+  back on that tick (the four trance moves key it themselves and keep it to their end)
+  (`tests/attachments.test.ts`).
 - **Other clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
   `walk`), `crouch`, `air`, `landing`, hitstun and blockstun (standing, crouching), `airStun`,
   `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
@@ -404,18 +415,11 @@ character definition carries no constraints or meshes, so the poses are forward 
   its seconds left, and the clip table picks the neutral clips by the trance (`clips.neutral`):
   a Dervish in a trance wears its face standing, walking, crouching and in the air, in the four
   trance moves and from frame 17 of `enter-trance`. Since #664 the whirl count is on him too, as
-  the tails of his sash ([Rig and art](#rig-and-art)). What is still not shown:
-  - **The trance outside neutral and the trance moves.** The clip table has one clip per stun,
-    per match clip and per move, so inside a running trance he wears his everyday face in the
-    stun clips (hitstun, blockstun, the air stun, `landing`, `falling`, `down`, `wakeup`,
-    `thrown`), in the proximity-guard pose (the blockstun clip), in the throw sequences, in the
-    match clips and in every move without a trance version (the normals, `low-spin`,
-    `air-spin`, `updraft`, `grand-finale`, the throws and the guard cancels); the face of the
-    trance returns when he is neutral again. Showing it there needs an engine change: ticket
-    #666. After a round ends a neutral fighter shows `win` or `timeOutLoss`, not the neutral
-    clips, and the round reset returns the trance to `off`. The gold flash on `enter-trance`
-    marks the start of a trance, not that one is running: an effect does not follow the
-    fighter or the trance's timer.
+  the tails of his sash ([Rig and art](#rig-and-art)), and since #666 the face of the trance is
+  on him in every other pose as well (Trance, above). What is still not shown:
+  - **No effect follows a running trance.** The gold flash on `enter-trance` marks the start of
+    a trance, not that one is running: an effect does not follow the fighter or the trance's
+    timer. The round reset returns the trance to `off`.
   - **The marks name a kind of move, not a count.** The marks (Effects and sounds) name a
     "building move" and a "follow-up": the build mark also shows when the counter is already at
     3, and `reel`'s gain (its first hit group only, on hit) has no mark, because a mapping cannot
@@ -665,7 +669,16 @@ The game app's roster lists him since M4.15.
   clip (same length and bone transforms on every frame) with `head-trance`; in a session a
   Dervish shows `head` before `enter-trance`, the `on` clips with `head-trance` standing,
   walking, crouching and in the air while the trance runs, and `head` again once its timer has
-  run out, while the opponent shows `head` throughout. The whirl count (#664): the clip table's
+  run out, while the opponent shows `head` throughout. The trance in every pose (#666): the clip
+  table's `attachmentsByMode` names `trance`, `on` and `head: 'head-trance'`; in scripted
+  sessions with the trance on, `poseFor` shows `head-trance` on every tick, with ticks reached
+  in hitstun (the opponent's `palm`), the proximity guard and blockstun, the air stun and
+  `landing`, `falling`, `thrown`, `down` and `wakeup`, his own throw and its sequence, `palm`,
+  `streamer-snap`, `updraft` and `grand-finale`, while the clip as sampled shows `head`; the
+  same sessions with the trance off show `head`; a `round-end` snapshot shows it in `win` and
+  `timeOutLoss` with the trance on and `head` with it off; `enter-trance` shows it from its
+  first frame in a session; a trance that runs out inside a hitstun changes the face back on
+  that tick; and the opponent shows `head` on every tick. The whirl count (#664): the clip table's
   `stateAttachment` names `whirl`, `sash-tails` and one attachment for each of 1, 2 and 3; no
   clip keys the slot; standing, walking, crouching and in the air, trance off and on, the slot
   shows four different values for whirl 0 to 3 (nothing at 0) while the opponent at 0 shows

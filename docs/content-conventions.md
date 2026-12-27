@@ -420,8 +420,10 @@ everything a fighter is built from.
   degrees; the rig and clip loaders convert them once. Two optional entries follow a fighter's
   named state: `neutral: { state, values }` gives the four neutral clips by the value of one
   mode (#599), and `stateAttachment: { state, slot, values }` sets one rig slot's attachment by
-  the value of one counter, in every pose (#664: the Dervish's whirl count); a value not listed
-  changes nothing.
+  the value of one counter, in every pose (#664: the Dervish's whirl count); a third,
+  `attachmentsByMode: { state, values }`, sets rig slots' attachments (slot id to attachment id)
+  by the value of one mode, in every pose (#666: the face of the Dervish's trance); a value not
+  listed changes nothing.
 - `presentation` may also carry the character's own look and sound, all optional:
   - `effects`: effect definitions (`@mortal-doctrine/effects`), ids `<character>/<name>`;
   - `cues`: `{ id, bus, variations }`, ids `<character>/<name>`. Cues are synthesized tones:
