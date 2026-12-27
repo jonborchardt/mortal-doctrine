@@ -316,9 +316,12 @@ follow-through to the last active frame and a recovery that settles fast first, 
 hits of `chain-swing` and `final-appeal` have poses of their own on their hit frames. The 20
 moves with a `requires` show their Testament on every frame (New: the pole in the crook, the box
 at the belt, the smug face; Old: the pole and the box in his hands, the stern face), and the two
-switches change face and pole inside their 15 frames; stun and the seven both-Testament
-moves still show the New set (#599 added `clips.neutral` for the neutral clips and the HUD's
-Testament readout; #663 authored his Old idle, walk, crouch and air with it). His own effects and tone cues are mapped for his hits, his
+switches change face and pole inside their 15 frames; the stun clips and the seven
+both-Testament moves are keyed with the New set (#599 added `clips.neutral` for the neutral clips
+and the HUD's Testament readout; #663 authored his Old idle, walk, crouch and air with it; #659
+put the stern face on every pose of the match view while the Testament is `old`, with
+`clips.attachmentsByMode`, so in those clips only the pole and the box still show the New set:
+#728). His own effects and tone cues are mapped for his hits, his
 six specials and the two switches, and the coin purse of `collection` is drawn with its own
 texture. Package tests hold the key frames, the in-betweens, the startups that are not one held
 pose, the props and face of each Testament on every frame, the one deliberate look-alike startup,

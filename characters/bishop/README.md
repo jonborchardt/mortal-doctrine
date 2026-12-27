@@ -284,6 +284,13 @@ meshes (match-view README, Character definition), so the poses are forward angle
   `collection` keeps the box at the belt (he throws the purse) and `chain-swing` draws it out on
   frame 8. `turn-old` changes to the stern face on frame 7 with the pole planted in his hands from
   frame 0; `turn-new` tucks the pole into his arm from frame 0 and smiles again on frame 7.
+  In a match the stern face is on him in every pose for as long as the Testament is `old`,
+  whatever the clip keys (ticket 0659, the mechanism of #666: `poseFor` of match-view sets the
+  slot): `clips.attachmentsByMode: { state: 'testament', values: { old: { head: 'head-stern' } } }`.
+  So he keeps it through the stuns, the guard, the throws, the match clips and the seven moves of
+  both Testaments, and `turn-old` shows it from its first frame there, not frame 7 (the Testament
+  changes on the move's start tick); `turn-new` still changes on frame 7. `new` is not listed. The
+  Animation Lab shows clips as sampled, without the entry.
 - **Neutral clips.** `idle`, `walk` (one looping clip for both directions: the clip table has one
   `walk`), `crouch` and `air`, twice: the plain four show the New Testament, and
   `clips.neutral: { state: 'testament', values: { old: { idle, walk, crouch, air } } }` gives the
@@ -295,15 +302,17 @@ meshes (match-view README, Character definition), so the poses are forward angle
   `falling`, `down`, `wakeup`, `thrown`, the two 40-frame throw sequences, and the match clips
   `intro`, `win`, `timeOutLoss` and `ko`.
 - **Known limit.** Idle, walk, crouch and air follow the Testament (#663), as the HUD's readout
-  does (`testament new` / `testament old`, #599), and an Old Testament move ends in the pose of
-  the Old neutral clip that follows it. Every other clip is chosen by move id or by stun, never
-  by the Testament (the clip table has no per-mode entry for them), so in the Old Testament
-  these still show the New one (pole in the crook of his arm, box at his belt, the smug face)
-  for as long as they last: the stun clips (hitstun, blockstun, `airStun`), `landing` and the
-  other single clips (`falling`, `down`, `wakeup`, `thrown`, the match clips), and the seven
-  moves that work in both Testaments (`air-knee`, `air-kick`, `air-stomp`,
-  `throw`, `back-throw`, `guard-cancel`, `guard-cancel-low`, with the two throw sequences). An
-  air move out of an Old jump therefore changes to the New props and back.
+  does (`testament new` / `testament old`, #599), an Old Testament move ends in the pose of the
+  Old neutral clip that follows it, and the face follows the Testament in every pose (ticket
+  0659, above). The props do not: every other clip is chosen by move id or by stun, never by the
+  Testament (the clip table has no per-mode entry for them, and `attachmentsByMode` can set an
+  attachment of a slot but not hide one), so in the Old Testament these still show the pole in
+  the crook of his arm and the box at his belt for as long as they last: the stun clips
+  (hitstun, blockstun, `airStun`, `landing`, `falling`, `down`, `wakeup`, `thrown`), the guard,
+  the two throw sequences, the match clips, and the seven moves that work in both Testaments
+  (`air-knee`, `air-kick`, `air-stomp`, `throw`, `back-throw`, `guard-cancel`,
+  `guard-cancel-low`). An air move out of an Old jump therefore stows the props and takes them
+  out again, under the stern face. Whether the props must follow too is ticket #728.
 - **Non-move clips** are M4.09's: review found no defect in them, so none was changed.
 
 ### Authoring notes: startups
@@ -388,7 +397,11 @@ Animation Lab: `/labs/animation?rig=character-bishop&clip=idle&frame=0`, `clip=c
 `clip=moves.air-knee&frame=5`. Beside the mannequin at game scale: the Combat Sandbox,
 "P1 The Bishop". `e2e/studio-character.spec.ts` (a move's key poses and boxes) and
 `e2e/studio-sandbox.spec.ts` (him against the mannequin, his switch and his purse in flight,
-drawn with its texture) save a screenshot to their test output.
+drawn with its texture) save a screenshot to their test output. The same sandbox test saves his
+Testament on the fighter (ticket 0659): `sandbox-bishop-testament-new.png` (idle,
+`testament new`), `sandbox-bishop-testament-old.png` (idle after `turn-old`, `testament old`) and
+`sandbox-bishop-testament-old-air.png` (inside `air-knee` in the Old Testament: the stern face,
+the props stowed). By hand: `/labs/sandbox`, "P1 The Bishop", J to switch, then W and U.
 
 The M4.10 evidence (ticket 0586's job artifacts) was made with Playwright against the Studio dev
 server (`pnpm --filter @mortal-doctrine/studio exec vite --port <free port> --strictPort`), and
@@ -494,6 +507,14 @@ cannot block in the air there either. His controls are listed under the lab's bi
   New set; the Old walk loops over the plain walk's 32 frames; every Old move that ends in the
   Old Testament (and `turn-old`) ends in the pose of the Old idle or crouch; and in a session
   each player is shown in the four clips of his own Testament, through `turn-new` and `turn-old`.
+  The face in every pose (ticket 0659): the table's `attachmentsByMode` names `testament`, `old`
+  and `head: 'head-stern'`; in scripted sessions, each with player 0 in `old` and in `new`,
+  `poseFor` shows on every tick the stern face on a player in `old` and the smug one on a player
+  in `new`, while the clip as sampled shows the smug one and the pole, box and skirt slots are
+  the clip's: hitstun, the guard and blockstun, the air stun and landing, falling, down and
+  wake-up, thrown, both throws with their sequences, the three air moves and both guard cancels;
+  `win` and `timeOutLoss` after a round ends; `turn-old` stern from its first frame and
+  `turn-new` as sampled; and the smug face again after a round reset.
 - `tests/specials.test.ts` (ticket 0671): the rule of
   [Specials and normals](../../docs/content-conventions.md#specials-and-normals), driven by the
   definition (specials from the commands' motions, the command tones and flash from the core
