@@ -6,8 +6,8 @@
 import { sample } from '@mortal-doctrine/animation';
 import { visibleSpan } from '@mortal-doctrine/camera';
 import { createPresenter, poseFor, sessionOptions } from '@mortal-doctrine/match-view';
-import { CAMERA_CONFIG, hudRowsBottom } from '@mortal-doctrine/match-view/testing';
-import { worldToScreen, type View } from '@mortal-doctrine/renderer';
+import { CAMERA_CONFIG, CLOSEST_VIEW, hudRowsBottom } from '@mortal-doctrine/match-view/testing';
+import { worldToScreen } from '@mortal-doctrine/renderer';
 import { evaluate } from '@mortal-doctrine/rig';
 import { InputBit, SUBUNITS_PER_UNIT, type FrameInputs } from '@mortal-doctrine/sim-core';
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
@@ -37,17 +37,6 @@ const { bounds, maxVisibleWidth, viewport } = CAMERA_CONFIG;
 // The bottom of the deepest HUD of the roster: the Dervish's three rows (content packages do not
 // import each other, so the count is written here).
 const HUD_BOTTOM = hudRowsBottom(3);
-/** The closest production framing: the fit for a highest fighter at y 0. */
-const CLOSEST: View = {
-  scale:
-    (viewport.width * SUBUNITS_PER_UNIT) /
-    Math.max(
-      CAMERA_CONFIG.minVisibleWidth,
-      (CAMERA_CONFIG.headroom * viewport.width) / (viewport.height - CAMERA_CONFIG.groundMargin),
-    ),
-  originX: 0,
-  originY: viewport.height - CAMERA_CONFIG.groundMargin,
-};
 /** The standing and neutral clips, grounded, and the hoist: what the HUD rows must clear. */
 const NEUTRAL_CLIPS = GROUNDED_CLIPS.filter(
   ([key]) => ['idle', 'walk', 'crouch', 'moves.hoist'].includes(key) || key.startsWith('neutral.'),
@@ -186,7 +175,7 @@ describe('camera headroom over the Bishop', () => {
     for (const [key, clip] of NEUTRAL_CLIPS) {
       for (const frame of framesOf(clip)) {
         const { highest } = drawnSpan(sample(clip, frame));
-        const { y } = worldToScreen(CLOSEST, 0, highest * SUBUNITS_PER_UNIT);
+        const { y } = worldToScreen(CLOSEST_VIEW, 0, highest * SUBUNITS_PER_UNIT);
         expect(y, `${key} frame ${frame}, top ${highest}`).toBeGreaterThanOrEqual(
           HUD_BOTTOM - SLACK,
         );

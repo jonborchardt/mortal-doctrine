@@ -20,7 +20,9 @@ import { parseArena } from '@mortal-doctrine/arena';
 import { PLACEHOLDER_ARENA } from '@mortal-doctrine/arena/testing';
 import type { CameraConfig } from '@mortal-doctrine/camera';
 import { moveFrames } from '@mortal-doctrine/combat';
+import type { View } from '@mortal-doctrine/renderer';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
+import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 import {
   createInitialState,
   type InitialStateOptions,
@@ -50,6 +52,16 @@ export const SESSION_OPTIONS = {
 export const ARENA = parseArena(PLACEHOLDER_ARENA);
 /** The production camera defaults over the placeholder arena's visual bounds. */
 export const CAMERA_CONFIG: CameraConfig = { ...CAMERA_DEFAULTS, bounds: ARENA.visualBounds };
+
+const { groundMargin, headroom, minVisibleWidth, viewport } = CAMERA_CONFIG;
+/** The closest framing `CAMERA_CONFIG` gives: its fit for a highest fighter at y 0, x 0. */
+export const CLOSEST_VIEW: View = {
+  scale:
+    (viewport.width * SUBUNITS_PER_UNIT) /
+    Math.max(minVisibleWidth, (headroom * viewport.width) / (viewport.height - groundMargin)),
+  originX: 0,
+  originY: viewport.height - groundMargin,
+};
 
 const STAFF = { 'held-right': [{ frame: 0, attachment: 'staff' }] };
 /** A placeholder clip of `frames` frames: the right arm, staff in hand, swings to `to` degrees. */
