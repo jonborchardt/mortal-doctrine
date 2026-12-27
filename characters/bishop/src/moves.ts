@@ -703,10 +703,7 @@ const GUARD_CANCEL_LOW = guardCancel('guard-cancel-low', 'crouching');
  * scaling and the juggle limit are below (4 air hits: `hoist` > `chain-swing` >
  * `final-appeal`), the Dervish's values too. No `airBlock`, no `gainOnWhiff`.
  *
- * The hurtboxes follow his drawn head, not the mitre (#645, `tests/hurtboxes.test.ts`): in each
- * stance's neutral clip the box's top is at the head's crown or at most 10 units above it
- * (standing 175 over 170, crouching 120 over 116, airborne 160 over 154). The mitre is costume
- * only and has no box.
+ * The hurtboxes follow his drawn head, not the mitre (#645, `tests/hurtboxes.test.ts`).
  */
 export const COMBAT: FighterCombatData = {
   maxHealth: 1000,

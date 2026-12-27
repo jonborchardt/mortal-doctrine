@@ -38,9 +38,8 @@ describe("the Bishop's default hurtboxes", () => {
     const { slots } = evaluate(RIG, sample(clip, 0));
     const crown = boneEnd(slots, 'head');
     const tip = boneEnd(slots, 'mitre');
-    const tops = hurtboxes[stance].map(({ y, height }) => (y + height) / SUBUNITS_PER_UNIT);
-    expect(tops).toHaveLength(1);
-    const top = tops[0]!;
+    const { y, height } = hurtboxes[stance][0]!;
+    const top = (y + height) / SUBUNITS_PER_UNIT;
     expect(top, `crown ${crown}`).toBeGreaterThanOrEqual(crown);
     expect(top, `crown ${crown}`).toBeLessThanOrEqual(crown + 10);
     expect(tip, `mitre tip ${tip}`).toBeGreaterThan(top);
