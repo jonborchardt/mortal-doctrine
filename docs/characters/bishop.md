@@ -215,7 +215,7 @@ The branches that make these routes and not scripts:
   knockdown, and no guard cancel afterwards), or `chain-swing` for nothing, then `turn-new` for 25
   to stand next to the opponent in New as it lands.
 - **`collection`** branches on `meter` whiffed or not: for 25 he switches to New behind his own
-  purse (from move frame 24) and walks in with it. A purse hit does not convert into a New combo.
+  purse (from move frame 24) and walks in with it.
 
 ## Resources
 
