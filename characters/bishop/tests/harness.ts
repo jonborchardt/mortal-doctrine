@@ -57,16 +57,22 @@ export interface Setup {
   readonly action?: Action;
   /** Player 0 crouches. */
   readonly crouching?: boolean;
+  /** Player 1 stands against the right wall, `gap` from player 0. */
+  readonly corner?: boolean;
 }
 
 /** Point blank: the two 6000-wide pushboxes touch. */
 export const POINT_BLANK = 6000;
 
-/** A free-play session of two Bishops, player 0 at x 40000, set up as asked. Validated. */
+/**
+ * A free-play session of two Bishops, player 0 at x 40000 (or `gap` from a cornered player 1),
+ * set up as asked. Validated.
+ */
 export function session(setup: Setup = {}): SimulationState {
   const { gap = POINT_BLANK, testament = ['new', 'new'], meter = [0, 0], action } = setup;
   const crouching = setup.crouching ?? false;
   const initial = createInitialState(OPTIONS);
+  const x1 = setup.corner ? initial.arena.width - POINT_BLANK / 2 : 40_000 + gap;
   const [f0, f1] = initial.fighters;
   const fighter = (player: 0 | 1) => ({
     ...initial.combat[player],
@@ -78,8 +84,8 @@ export function session(setup: Setup = {}): SimulationState {
     serializeState({
       ...initial,
       fighters: [
-        { ...f0, x: 40_000, crouching },
-        { ...f1, x: 40_000 + gap },
+        { ...f0, x: x1 - gap, crouching },
+        { ...f1, x: x1 },
       ],
       combat: [action ? { ...p0, action } : p0, fighter(1)],
     }),

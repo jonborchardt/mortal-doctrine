@@ -167,7 +167,8 @@ standing normals are the special starters; the crouching normals chain only amon
 Solid arrows are `cancels` entries, labelled with their `on` and any cost. "50 meter" is the
 target move's own `cost`; "25 meter" is the cancel entry's
 (`cost: { resource: 'meter', amount: 25 }`). The `collection` entry is `on: 'always'` with
-`from` the frame after the purse spawns. The dotted arrow is a link: the next move starts after the
+`from` move frame 24, 8 frames after the purse spawns, so that no New move links after a purse
+hit: the switch out of Old is one-way through both `chain-swing` and `collection` (#695, #699). The dotted arrow is a link: the next move starts after the
 first has ended, because the opponent is still stunned.
 
 ```mermaid
@@ -196,7 +197,7 @@ flowchart LR
   end
   outreach -->|either, 25 meter| turn-old
   chain-swing -->|either, 25 meter| turn-new
-  collection -->|always, after the spawn, 25 meter| turn-new
+  collection -->|always, from frame 24, 25 meter| turn-new
   turn-old -.->|link on hit| pole-jab
 ```
 
@@ -214,7 +215,7 @@ The branches that make these routes and not scripts:
   knockdown, and no guard cancel afterwards), or `chain-swing` for nothing, then `turn-new` for 25
   to stand next to the opponent in New as it lands.
 - **`collection`** branches on `meter` whiffed or not: for 25 he switches to New behind his own
-  purse and walks in with it.
+  purse (from move frame 24) and walks in with it. A purse hit does not convert into a New combo.
 
 ## Resources
 
