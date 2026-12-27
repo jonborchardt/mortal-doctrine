@@ -253,7 +253,8 @@ describe('the cancel graph', () => {
     const start = events.find((e) => e.type === 'move-start' && e.move === 'collection')?.frame;
     const cancelled = cancelFrame({ events } as Run, 'collection', 'turn-new');
     expect(cancelled).toBeGreaterThan(spawn);
-    expect(cancelled).toBe((start ?? 0) + 24);
+    expect(start).toBeDefined();
+    expect(cancelled).toBe((start ?? Infinity) + 24);
   });
 });
 
