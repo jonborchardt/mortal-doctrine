@@ -78,7 +78,12 @@ export const CUES: readonly CueDefinition[] = [
  * caller adds them. A 960×540 viewport; visible width 48000 (2 px per world unit) to 104000
  * sub-units. The headroom covers the airborne mannequin pose: the raised hand (`grip-right`) is
  * 199 world units above the feet (`characters/mannequin/tests/headroom.test.ts`) and the 56-unit
- * staff sprite, held 45° from upright, ends about 238 above them. `land` and `wall-contact`
+ * staff sprite, held 45° from upright, ends about 238 above them. On the ground it also keeps
+ * the standing and neutral poses of the fighters and the Bishop's `hoist` (about 240 units)
+ * below the HUD's meter and state rows, which end at screen y 80 (#677): a grounded top `T`
+ * clears them while `T ≤ headroom × 380 / 460`. It stays below 29833, above which the view no
+ * longer widens for a jump's 20000 apex under `maxVisibleWidth`. Measured by the Bishop's and
+ * the Dervish's `tests/headroom.test.ts`. `land` and `wall-contact`
  * shake; a hit shakes harder and longer than a block, and both are shorter than a landing.
  * The camera package's `FIXTURE_CAMERA_CONFIG` (its `testing` entry) is a separate copy on
  * purpose: production code imports no `testing` entry.
@@ -88,7 +93,7 @@ export const CAMERA_DEFAULTS: Omit<CameraConfig, 'bounds'> = {
   minVisibleWidth: 48_000,
   maxVisibleWidth: 104_000,
   margin: 8000,
-  headroom: 25_000,
+  headroom: 29100,
   groundMargin: 80,
   smoothing: 0.15,
   shake: {

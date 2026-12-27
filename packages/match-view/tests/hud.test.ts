@@ -30,7 +30,7 @@ import {
   type HudView,
   type Tick,
 } from '../src/index';
-import { SESSION_OPTIONS } from '../src/testing';
+import { hudRowsBottom, SESSION_OPTIONS } from '../src/testing';
 
 const INITIAL = createInitialState({
   commands: CHAIN_COMMANDS,
@@ -1036,5 +1036,12 @@ describe('createHud: names and the match (M4.04)', () => {
     ]);
     hud.destroy();
     expect(children.every((child) => child.destroyed)).toBe(true);
+  });
+});
+
+describe('hudRowsBottom', () => {
+  it('ends the rows under the bars at y 80 for three rows (the Dervish), 12 px a row from 44', () => {
+    expect(hudRowsBottom(3)).toBe(80);
+    expect(hudRowsBottom(0)).toBe(44);
   });
 });
