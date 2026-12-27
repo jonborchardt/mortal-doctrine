@@ -339,8 +339,8 @@ scripted playstyles (also against the mannequin, in `apps/studio/tests`), counte
 eleven core options, an answer matrix in which every move and route loses to something, and
 repeat, restore, replay and mirror equivalence over one long match. No option without
 counterplay was found, and no scripted plan reached 3 whirl inside a trance (the design's watch
-item), so the design's remedy for that is not applied. `updraft`'s motion ends on a crouch, so
-its button has to come one standing tick later (#633). Without a `presentation` he was not
+item), so the design's remedy for that is not applied. `updraft`'s motion ends on a crouch; since
+#633 its button on that crouch holds the tick and it starts once he stands. Without a `presentation` he was not
 playable in the Combat Sandbox until M4.12 (below). #634 records what the scripted plans showed
 for playtesting; #632 proposes one home for the test helpers the two fighters repeat.
 

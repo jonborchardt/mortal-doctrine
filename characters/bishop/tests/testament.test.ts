@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { view } from '../src/testing';
 import {
   A1,
+  A2,
   A3,
   A4,
   DOWN,
@@ -15,6 +16,7 @@ import {
   LEFT,
   meterOf,
   OPTIONS,
+  RIGHT,
   route,
   run,
   scripted,
@@ -284,6 +286,48 @@ describe('the guard cancel', () => {
     );
     expect(starts(events)).toEqual(['open-hand']);
     expect(meterOf(state, 0)).toBe(100);
+  });
+});
+
+// Ticket 0633: only a crouch-motion special holds a crouching tick for its standing move.
+describe('from a crouch', () => {
+  const play = (frames: readonly number[], mode: Mode = 'new') =>
+    starts(
+      run(session({ testament: [mode, 'new'], gap: 30_000 }), scripted(from(0, frames)), idle, 12)
+        .events,
+    );
+
+  it('A3 + A4 is leg-sweep on the press tick, not a Testament switch (unchanged)', () => {
+    const { events } = run(
+      session({ gap: 30_000 }),
+      scripted(from(0, [DOWN, DOWN | A3 | A4])),
+      idle,
+      12,
+    );
+    expect(starts(events)).toEqual(['leg-sweep']);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'move-start', frame: 1, move: 'leg-sweep' }),
+    );
+  });
+
+  it('forward + A3 on the next tick is leg-sweep on the press tick, not finger-wag (unchanged)', () => {
+    const { events } = run(
+      session({ gap: 30_000 }),
+      scripted(from(0, [DOWN, RIGHT | A3])),
+      idle,
+      12,
+    );
+    expect(starts(events)).toEqual(['leg-sweep']);
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'move-start', frame: 1, move: 'leg-sweep' }),
+    );
+  });
+
+  it('a motion special pressed on its first forward or back tick is that special', () => {
+    // Before #633 the crouching normal of the button started instead.
+    expect(play([DOWN, DOWN | RIGHT, RIGHT | A2])).toEqual(['outreach']);
+    expect(play([DOWN, DOWN | RIGHT, RIGHT | A1], 'old')).toEqual(['collection']);
+    expect(play([DOWN, DOWN | LEFT, LEFT | A3], 'old')).toEqual(['chain-swing']);
   });
 });
 
