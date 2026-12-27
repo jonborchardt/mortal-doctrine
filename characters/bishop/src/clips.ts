@@ -923,7 +923,9 @@ const NEUTRAL_OLD = {
  * the stun clips, the neutral clips and the match clips. One `walk` serves both directions. The
  * plain neutral clips show the New Testament (pole in the crook of his arm, box at his belt);
  * `neutral` gives the Old Testament its own four (#663). The stun clips and the other single
- * clips show the New Testament whatever the Testament: the clip table has one of each (#599).
+ * clips are keyed with the New Testament whatever the Testament: the clip table has one of each
+ * (#599). `attachmentsByMode` sets the stern face on every pose of the match view while the
+ * Testament is `old` (#659); the pole and the box stay as each clip keys them.
  */
 export const CLIPS = {
   moves: { ...NEW_MOVES, ...OLD_MOVES, ...BOTH_MOVES },
@@ -1044,6 +1046,7 @@ export const CLIPS = {
   /** One held pose: the match view samples the air clip at its last frame. */
   air: clip('air', 1, [[0, AIR]], { airborne: true }),
   neutral: { state: 'testament', values: { old: NEUTRAL_OLD } },
+  attachmentsByMode: { state: 'testament', values: { old: { head: 'head-stern' } } },
   /**
    * The match clips (M4.04). The intro: 30 frames, a shallow, self-satisfied bow with the left
    * hand smoothing his robe, upright again by frame 30.
