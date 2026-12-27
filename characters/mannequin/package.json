@@ -7,7 +7,8 @@
     "layer": "content"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc",
@@ -18,12 +19,13 @@
     "@mortal-doctrine/combat": "workspace:*",
     "@mortal-doctrine/commands": "workspace:*",
     "@mortal-doctrine/match-view": "workspace:*",
-    "@mortal-doctrine/rig": "workspace:*"
+    "@mortal-doctrine/rig": "workspace:*",
+    "@mortal-doctrine/sim-core": "workspace:*"
   },
   "devDependencies": {
+    "@mortal-doctrine/analysis": "workspace:*",
     "@mortal-doctrine/camera": "workspace:*",
     "@mortal-doctrine/renderer": "workspace:*",
-    "@mortal-doctrine/sim-core": "workspace:*",
     "@mortal-doctrine/simulation": "workspace:*",
     "@types/node": "^24.19.4",
     "vitest": "^5.1.2"
