@@ -4,7 +4,8 @@ import { worldToScreen, type Renderable } from '@mortal-doctrine/renderer';
 import { SUBUNITS_PER_UNIT } from '@mortal-doctrine/sim-core';
 
 /**
- * Each owner's tint for a projectile without art: player 1 warm, player 2 cool.
+ * Each owner's tint, player 1 warm and player 2 cool: it colours the disc drawn for a projectile
+ * without art and the owner marker around a textured one, so retuning a tint recolours both.
  */
 const TINTS = [0xffa040, 0x60c0ff] as const;
 
@@ -66,6 +67,7 @@ export function createProjectileRenderable(
             const scale = width / texture.width;
             sprite.scale.set(projectile.facing * scale, scale);
             sprite.visible = true;
+            // An owner past the second falls back to player 1's marker, as the disc's tint does.
             const owner = player < MARKERS.length ? player : 0;
             const pool = markers[owner]!;
             let marker = pool[usedMarkers[owner]!];

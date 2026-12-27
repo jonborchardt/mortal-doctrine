@@ -147,6 +147,7 @@ describe('createProjectileRenderable', () => {
     const mirror = () => [new Map([['fireball', art]]), new Map([['fireball', art]])];
     const markersOf = (renderable: ReturnType<typeof createProjectileRenderable>) =>
       visible(renderable).filter((child) => child.label === 'projectile-marker');
+    // Inspects the marker's stroke geometry: each draw instruction's action and primitive types.
     const shape = (marker: Graphics) =>
       marker.context.instructions.map(({ action, data }) => [
         action,
