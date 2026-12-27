@@ -87,7 +87,8 @@ const stage = () => ({
   draw: () => {},
 });
 
-const host = {} as HTMLElement;
+/** A real element always has a `dataset`; the match writes its frame test hook there. */
+const host = { dataset: {} } as HTMLElement;
 const root = { querySelectorAll: () => [] } as unknown as HTMLElement;
 const picks = [ROSTER[0], ROSTER[1]] as const;
 /** Lets the stage's `ready` continuation run. */
@@ -160,6 +161,7 @@ describe('startMatch', () => {
       for (const run of [...fakes.state.frames]) run(250);
     }
     expect(results).toEqual([0]);
+    expect(Number(host.dataset.frame)).toBeGreaterThan(0);
     expect(onError).not.toHaveBeenCalled();
     expectReleased(mount);
   });

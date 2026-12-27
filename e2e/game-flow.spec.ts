@@ -65,16 +65,22 @@ async function screenshots(page: Page, testInfo: TestInfo, screen: string) {
 }
 
 /**
- * Player 1 presses the heavy at most this often (wall clock, not polls): longer than the heavy's
- * 31 frames, so the polls between are neutral frames he walks on, however slow a poll is.
+ * Player 1 presses the heavy at most this often (simulation frames, read from the arena's
+ * `data-frame`, not polls or wall clock): longer than the heavy's 31 frames, so the polls between
+ * are neutral frames he walks on, however slow a poll or the simulation is.
  */
-const HEAVY_GAP_MS = 2000;
+const HEAVY_GAP_FRAMES = 120;
 
 // This file is typechecked without DOM: what the announcement recorder uses of the page.
 interface Announcer {
   __announced: string[];
   __recorder?: { disconnect: () => void };
-  document: { body: unknown; querySelector: (s: string) => { textContent: string | null } | null };
+  document: {
+    body: unknown;
+    querySelector: (
+      s: string,
+    ) => { textContent: string | null; getAttribute: (name: string) => string | null } | null;
+  };
   MutationObserver: new (callback: () => void) => {
     observe: (target: unknown, options: object) => void;
     disconnect: () => void;
@@ -96,22 +102,36 @@ async function recordAnnouncements(page: Page) {
   });
 }
 
+/** The announcements recorded so far and the arena's simulation frame (`data-frame`). */
+function readMatch(page: Page) {
+  return page.evaluate(() => {
+    const host = globalThis as unknown as Announcer;
+    const frame = host.document.querySelector('[data-testid="arena"]')?.getAttribute('data-frame');
+    return { announced: host.__announced, frame: Number(frame) };
+  });
+}
+
 /**
- * Player 1 walks in and presses the heavy once every `HEAVY_GAP_MS` until the announcement has
- * shown `KO`; see docs/testing.md (tickets 0654, 0671).
+ * Player 1 walks in and presses the heavy once every `HEAVY_GAP_FRAMES` simulation frames until
+ * the announcement has shown `KO`; see docs/testing.md (tickets 0654, 0671, 0745).
  */
 async function knockOut(page: Page, walk: () => Promise<void>, heavy: () => Promise<void>) {
   await recordAnnouncements(page);
-  let pressed = Date.now();
+  const start = (await readMatch(page)).frame;
+  let pressFrame: number | undefined;
   await expect
     .poll(async () => {
-      if (Date.now() - pressed >= HEAVY_GAP_MS) {
-        pressed = Date.now();
+      const read = await readMatch(page);
+      // Return at once: the match result shows 180 frames after KO, and the caller must arm its
+      // result tap before then (ticket 0745).
+      if (read.announced.includes('KO')) return read.announced;
+      if (read.frame - (pressFrame ?? start) >= HEAVY_GAP_FRAMES) {
         await heavy();
-      } else {
+        pressFrame = (await readMatch(page)).frame;
+      } else if (pressFrame === undefined || read.frame > pressFrame) {
         await walk();
       }
-      return page.evaluate(() => (globalThis as unknown as Announcer).__announced);
+      return read.announced;
     }, FIGHT)
     .toContain('KO');
 }
@@ -202,6 +222,7 @@ test('two players play a match through the flow on the keyboard, rematch and go 
   await expectFocusRing(page.getByTestId('arena'));
   await expect(page.getByTestId('readouts')).toHaveCount(0);
   await expect(button(page, 'Combat boxes')).toHaveCount(0);
+  await expect(page.getByTestId('arena')).toHaveAttribute('data-frame', /^\d+$/);
   expect(await violations(page)).toEqual([]);
   await screenshots(page, testInfo, 'match');
   await playToResult(page, knockOutOnKeys);

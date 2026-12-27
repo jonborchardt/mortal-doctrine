@@ -142,6 +142,8 @@ export function startMatch(
         }
 
         write('frame', String(state.frame));
+        // Test hook, with or without `?debug`: the flow e2e paces its presses by it (ticket 0745).
+        host.dataset.frame = String(state.frame);
         write('fps', String(Math.round(renderer.fps)));
         write('frame-ms', renderer.frameCpuMs.toFixed(2));
         write('p1-x', String(state.fighters[0].x / SUBUNITS_PER_UNIT));
