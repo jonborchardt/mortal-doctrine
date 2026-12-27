@@ -358,7 +358,7 @@ and each move's striking part in or on its first hitbox. The Character Lab and t
 list him, and the Combat Sandbox offers him to each player beside the mannequin (the default)
 and the Bishop, which is where the two silhouettes are compared. The one deliberate look-alike
 startup (`over-turn` and `under-turn`) is recorded in the README's authoring notes. #655
-proposes moving `air-spin`'s hitboxes up to the forearms. The game app's roster is M4.15;
+moved `air-spin`'s hitboxes up to the forearms (done). The game app's roster is M4.15;
 in-betweens, effects, sounds and the trance's marker are M4.13 (the HUD shows the whirl count
 and the trance's time left, and the clip table can pick neutral clips by the trance,
 `clips.neutral`, since #599; M4.13 authored those clips, below).
@@ -608,7 +608,7 @@ the game's rules, deterministically.
 | Soak move coverage             | gap     | #680: three Dervish moves never start in the plan-driven soak                                                                                                                                                     |
 | Game flow and accessibility    | done    | `e2e/game-flow.spec.ts` (title, select, match, result, rematch, axe on each screen, `role="status"` announcements); open: #651 (loading not announced), #675 (Controls table)                                     |
 | Frame budget                   | done    | [M4.15 game, Bishop v Dervish in the church](development.md#m415-game-bishop-v-dervish-in-the-church-2026-12-25-game): median frame CPU 1.3 ms                                                                    |
-| Content rules                  | partial | Agent's review in #592's summary, no violation found; the owner's judgement of satire parity and the weapons: #682; `air-spin`'s hitboxes on the skirt: #655                                                      |
+| Content rules                  | partial | Agent's review in #592's summary, no violation found; the owner's judgement of satire parity and the weapons: #682; `air-spin`'s hitboxes on the skirt: #655 (done)                                               |
 | Playtest                       | pending | [playtest-m4.md](playtest-m4.md): the owner's step                                                                                                                                                                |
 | Balance and expression tooling | gap     | M5.01 to M5.07 (#635 to #641)                                                                                                                                                                                     |
 | A third fighter                | gap     | Roster and select layout for six, per-pair tests generated from the roster, every fighter's shared command ids agreeing (`sessionOptions` throws otherwise): #681; the designs #643 after the owner's choice #642 |
@@ -618,7 +618,7 @@ the game's rules, deterministically.
 Gaps, as orch tickets (`orch ticket show <id>`): **#679** balance findings of the plans;
 **#680** soak move coverage; **#681** what a third fighter and a second arena need (held as a
 question for the owner); **#682** the owner's content judgement; **#683** stale `docs/testing.md`.
-Existing: #593, #632, #635 to #643, #651, #655, #656, #668, #675, #676.
+Existing: #593, #632, #635 to #643, #651, #656, #668, #675, #676.
 
 ## M3 planning input: character artwork
 

@@ -346,7 +346,7 @@ const COUNTERPLAY: Readonly<Record<string, () => boolean>> = {
   // He cannot block in the air: the anti-air beats the jump-in, and, early, the cross-up.
   'jump-ins and air-spin': () => {
     const jumpIn = play({ gap: 16_000 }, scripted({ 0: UP | RIGHT, 22: A2 }), antiAir(9000));
-    const crossUp = play({ gap: 7000 }, scripted({ 0: UP | RIGHT, 10: A4 }), antiAir(9000));
+    const crossUp = play({ gap: 7000 }, scripted({ 0: UP | RIGHT, 15: A4 }), antiAir(9000));
     return [jumpIn, crossUp].every(
       (result) =>
         lost(result) &&
