@@ -978,6 +978,48 @@ describe('createHud: names and the match (M4.04)', () => {
     hud.destroy();
   });
 
+  it('keeps a two-digit timer plate at least 4 px inside the inner end of each bar', () => {
+    const hud = createHud(960);
+    hud.update(drawFrame(MATCH));
+    expect(text(hud, 'timer')?.text).toBe('99');
+    // The bars' inner ends are at 460 and 500.
+    const timer = text(hud, 'timer')!;
+    const plate = plates(hud).find(({ y, h }) => y <= timer.y && timer.y <= y + h);
+    expect(plate!.x).toBeGreaterThanOrEqual(464);
+    expect(plate!.x + plate!.w).toBeLessThanOrEqual(496);
+    hud.destroy();
+  });
+
+  it('hides the combo readouts while an announcement shows, and shows them again after it', () => {
+    const hud = createHud(960);
+    // Player 1's three-hit combo (frame 60 of the chain) under the round-end announcement, and
+    // the same combo as player 2's.
+    const { combat } = TWICE[59]!.state;
+    const swapped = [combat[1], combat[0]] as const;
+    hud.update(drawFrame({ ...WON, combat }));
+    expect(hud.match?.announcement).toBe('P1 wins');
+    expect(hud.view![0].combo).toEqual({ hits: 3, damage: 220 });
+    expect(text(hud, 'combo-p1')?.visible).toBe(false);
+    hud.update(drawFrame({ ...WON, frame: 501, combat: swapped }));
+    expect(hud.view![1].combo).toEqual({ hits: 3, damage: 220 });
+    expect(text(hud, 'combo-p2')?.visible).toBe(false);
+    // The announcement gone and the combo still showing: the readout is back, worded as usual.
+    const quiet = simulationStateSchema.parse({
+      ...MATCH,
+      frame: 502,
+      match: { ...MATCH.match, phase: 'fight', elapsed: 200 },
+    });
+    hud.update(drawFrame({ ...quiet, combat }));
+    expect(hud.match?.announcement).toBeNull();
+    expect(text(hud, 'combo-p1')).toMatchObject({
+      text: 'P1 · 3 hits · 220 damage',
+      visible: true,
+      y: 48,
+    });
+    expect(text(hud, 'combo-p2')?.visible).toBe(false);
+    hud.destroy();
+  });
+
   it('destroy() destroys the names, the timer, the announcement and its plates too', () => {
     const hud = createHud(960, ['A', 'B']);
     hud.update(drawFrame(WON));

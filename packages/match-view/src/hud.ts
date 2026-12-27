@@ -24,7 +24,8 @@ const ANNOUNCEMENT_Y = 104;
 // any arena (a light fixture behind the stage centre too). Sized from the monospace text without
 // measuring it (headless runs have no canvas): `advance` em per character, one em high, plus
 // the casing stroke and this padding. ponytail: an estimate; a font wider than 0.62 em overhangs.
-const PLATE = { alpha: 0.9, advance: 0.62, padX: 6, padY: 2 } as const;
+// `timerPadX` is narrower so a two-digit timer's plate clears the bars.
+const PLATE = { alpha: 0.9, advance: 0.62, padX: 6, timerPadX: 2, padY: 2 } as const;
 const COLOURS = { back: '#1c1a22', trail: '#d9534f', health: '#e8c547', frame: '#f2efe6' } as const;
 /** Resource fills by data position, repeating: a light and a dark hue. */
 const RESOURCE_COLOURS = ['#8fe0ff', '#9b5de5'] as const;
@@ -82,9 +83,10 @@ export interface Hud extends Renderable {
  * above its bar; with a `match` slice
  * (`matchHud`), the round timer between the bars, the round-win markers under each bar's inner
  * end and the announcement centred on the stage, the timer and the announcement each on a dark
- * plate. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
- * draws on top); the renderer's destroy destroys it. `viewportWidth` is the canvas width in
- * logical pixels (the stage's `viewport.width`).
+ * plate; the combo readouts are hidden while an announcement shows. The caller registers it with
+ * `ArenaRenderer.register` (after the box overlay, so it draws on top); the renderer's destroy
+ * destroys it. `viewportWidth` is the canvas width in logical pixels (the stage's
+ * `viewport.width`).
  */
 export function createHud(viewportWidth: number, names?: readonly [string, string]): Hud {
   const centreX = viewportWidth / 2;
@@ -157,6 +159,9 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
     update({ state, events }) {
       if (container.destroyed) return;
       ({ memory, view } = hudStep(memory, state, events));
+      match = matchHud(state);
+      // Any announcement hides the combo readouts: a wide plate would reach them.
+      const announcing = match.announcement !== null;
       bars.clear();
       view.forEach(({ health, trail, combo, resources, state: named }, player) => {
         const outer = outers[player]!;
@@ -224,12 +229,11 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
         for (const unused of texts.state[player]!.slice(named.length)) unused.visible = false;
         const text = combos[player]!;
         text.y = COMBO_Y + (resources.length + named.length) * RESOURCE.row;
-        text.visible = combo !== null;
+        text.visible = combo !== null && !announcing;
         // Labelled with the attacker, so the readout says whose combo it is.
         if (combo)
           text.text = `P${player + 1} · ${combo.hits} ${combo.hits === 1 ? 'hit' : 'hits'} · ${combo.damage} damage`;
       });
-      match = matchHud(state);
       // Lit markers filled like health, unlit like the bar's back; each outlined in the frame
       // colour, from the bar's inner end outward.
       match.markers.forEach((lit, player) => {
@@ -251,18 +255,18 @@ export function createHud(viewportWidth: number, names?: readonly [string, strin
       matchTexts.announcement.visible = match.announcement !== null;
       const { plates } = matchTexts;
       plates.clear();
-      for (const [text, { fontSize, stroke }] of [
-        [matchTexts.timer, TIMER_STYLE],
-        [matchTexts.announcement, ANNOUNCEMENT_STYLE],
+      for (const [text, { fontSize, stroke }, padX] of [
+        [matchTexts.timer, TIMER_STYLE, PLATE.timerPadX],
+        [matchTexts.announcement, ANNOUNCEMENT_STYLE, PLATE.padX],
       ] as const) {
         if (!text.visible) continue;
         const width = text.text.length * fontSize * PLATE.advance + stroke.width;
         const height = fontSize + stroke.width;
         plates
           .rect(
-            text.x - width / 2 - PLATE.padX,
+            text.x - width / 2 - padX,
             text.y - height / 2 - PLATE.padY,
-            width + 2 * PLATE.padX,
+            width + 2 * padX,
             height + 2 * PLATE.padY,
           )
           .fill({ color: COLOURS.back, alpha: PLATE.alpha });
