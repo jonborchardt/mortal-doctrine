@@ -2,11 +2,14 @@
 // against the Dervish: the hat, the wand and the ribbon stay below the viewport top standing,
 // through a full jump, in his four air moves, and in the two grounded moves that reach highest
 // (`updraft`, which rises, and `streamer-lash`, which draws the wand back over his shoulder).
+// Standing and in every standing and neutral clip they stay below the HUD's meter and state rows
+// too (#677).
+import { sample } from '@mortal-doctrine/animation';
 import { visibleSpan } from '@mortal-doctrine/camera';
 import { moveFrames } from '@mortal-doctrine/combat';
 import { createPresenter, poseFor, sessionOptions } from '@mortal-doctrine/match-view';
-import { CAMERA_CONFIG } from '@mortal-doctrine/match-view/testing';
-import { worldToScreen } from '@mortal-doctrine/renderer';
+import { CAMERA_CONFIG, hudRowsBottom } from '@mortal-doctrine/match-view/testing';
+import { worldToScreen, type View } from '@mortal-doctrine/renderer';
 import { evaluate } from '@mortal-doctrine/rig';
 import {
   InputBit,
@@ -17,7 +20,7 @@ import {
 import { createInitialState, step, type SimulationState } from '@mortal-doctrine/simulation';
 import { describe, expect, it } from 'vitest';
 import { SPECIAL_INPUTS } from '../src/testing';
-import { CLIPS, LOADED, RIG } from './poses';
+import { CLIPS, drawnSpan, framesOf, GROUNDED_CLIPS, LOADED, RIG } from './poses';
 
 const fighterPose = (state: SimulationState, player: 0 | 1) => poseFor(CLIPS, state, player);
 const PRESENTATION = {
@@ -32,6 +35,24 @@ const { LEFT, RIGHT, UP, A1, A2, A3, A4 } = InputBit;
 // Floating-point slack, in pixels.
 const SLACK = 1e-6;
 const { bounds, maxVisibleWidth, viewport } = CAMERA_CONFIG;
+// The bottom of the deepest HUD of the roster: the Dervish's own three rows (content packages do
+// not import each other, so the count is written here).
+const HUD_BOTTOM = hudRowsBottom(3);
+/** The closest production framing: the fit for a highest fighter at y 0. */
+const CLOSEST: View = {
+  scale:
+    (viewport.width * SUBUNITS_PER_UNIT) /
+    Math.max(
+      CAMERA_CONFIG.minVisibleWidth,
+      (CAMERA_CONFIG.headroom * viewport.width) / (viewport.height - CAMERA_CONFIG.groundMargin),
+    ),
+  originX: 0,
+  originY: viewport.height - CAMERA_CONFIG.groundMargin,
+};
+/** The standing and neutral clips, grounded: what the HUD rows must clear. */
+const NEUTRAL_CLIPS = GROUNDED_CLIPS.filter(
+  ([key]) => ['idle', 'walk', 'crouch'].includes(key) || key.startsWith('neutral.'),
+);
 /** The tops that must stay in view: the hat and every bone of the streamer, at both ends. */
 const TOPS = [
   'hat',
@@ -42,8 +63,16 @@ const TOPS = [
 ];
 type Camera = ReturnType<ReturnType<typeof presenter>['present']>['steady'];
 
-/** Expects every top of `player`'s drawn pose inside the view, and returns the ids measured. */
-function expectBelowTop(state: SimulationState, steady: Camera, player: 0 | 1): string[] {
+/**
+ * Expects every top of `player`'s drawn pose inside the view, and below the HUD rows when `hud`
+ * is set and he is on the ground, and returns the ids measured.
+ */
+function expectBelowTop(
+  state: SimulationState,
+  steady: Camera,
+  player: 0 | 1,
+  hud = false,
+): string[] {
   const fighter = state.fighters[player];
   const measured: string[] = [];
   for (const { id, bone, attachment, transform } of evaluate(RIG, fighterPose(state, player))
@@ -53,7 +82,8 @@ function expectBelowTop(state: SimulationState, steady: Camera, player: 0 | 1): 
     const length = RIG.bones.find((candidate) => candidate.id === bone)?.length ?? 0;
     const top = Math.max(transform.ty, transform.ty + transform.b * length);
     const y = worldToScreen(steady, 0, fighter.y + top * SUBUNITS_PER_UNIT).y;
-    expect(y, `${id} on frame ${state.frame}`).toBeGreaterThanOrEqual(-SLACK);
+    const limit = hud && fighter.y === 0 ? HUD_BOTTOM : 0;
+    expect(y, `${id} on frame ${state.frame}`).toBeGreaterThanOrEqual(limit - SLACK);
   }
   return measured;
 }
@@ -95,7 +125,8 @@ describe('camera headroom over the Dervish', () => {
       if (action.kind === 'move') started.add(action.move);
       for (const player of [0, 1] as const) {
         highest = Math.max(highest, state.fighters[player].y);
-        for (const id of expectBelowTop(state, steady, player)) checked.add(id);
+        // Standing, under the HUD rows too.
+        for (const id of expectBelowTop(state, steady, player, inputs[0] === 0)) checked.add(id);
       }
     }
     // The hat and the whole streamer were measured; the run did what its name says.
@@ -141,5 +172,22 @@ describe('camera headroom over the Dervish', () => {
     expect(shown.size).toBe(moveFrames(data));
     if (rises) expect(highest).toBeGreaterThan(0);
     else expect(highest).toBe(0);
+  });
+
+  it('keeps every standing and neutral pose below the HUD rows', () => {
+    // The clips the Decision of #677 covers: idle, walk, crouch and the grounded neutral clips of
+    // the trance (the attack clips and the airborne poses are not).
+    expect(NEUTRAL_CLIPS.map(([key]) => key)).toEqual(
+      expect.arrayContaining(['idle', 'walk', 'crouch', 'neutral.on.idle']),
+    );
+    for (const [key, clip] of NEUTRAL_CLIPS) {
+      for (const frame of framesOf(clip)) {
+        const { highest } = drawnSpan(sample(clip, frame));
+        const { y } = worldToScreen(CLOSEST, 0, highest * SUBUNITS_PER_UNIT);
+        expect(y, `${key} frame ${frame}, top ${highest}`).toBeGreaterThanOrEqual(
+          HUD_BOTTOM - SLACK,
+        );
+      }
+    }
   });
 });

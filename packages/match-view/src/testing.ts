@@ -33,6 +33,7 @@ import { CAMERA_DEFAULTS, SEED, STAGE_DEFAULTS } from './defaults';
 import type { ClipTable, MatchStageOptions, PresenterOptions } from './index';
 
 export { CUES, EFFECT_MAPPING, EFFECTS, SEED, toneAudio } from './defaults';
+export { hudRowsBottom } from './hud';
 
 const { gameplay } = GAMEPLAY_CHARACTER;
 
