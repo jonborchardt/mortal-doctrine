@@ -323,10 +323,14 @@ alone (the same after a restore or a seek):
 The names, timer and announcement are written in the frame colour (`#f2efe6`) with a casing
 stroke in the back colour (`#1c1a22`), 14.97:1, judged against the casing whatever is behind.
 The timer and the announcement also sit on a plate of the back colour at 90% alpha, sized to the
-text from its monospace character count (1 em high plus the casing) and redrawn when it changes, so their fill is at least
-11.16:1 even over a white light fixture behind the stage centre. Without names and a match (free
-play) nothing of this is drawn; the plates, timer and announcement are created on the first draw
-with a match.
+text from its monospace character count (1 em high plus the casing) and redrawn when it changes,
+so their fill is at least 11.16:1 even over a white light fixture behind the stage centre. The
+timer's plate has 2 px of side padding (the announcement's 6 px), so a two-digit timer's plate
+ends 4.84 px short of each bar's inner end. The combo readouts are hidden while an announcement
+shows (a wide plate reaches them); `hud.view` still reports the combo, and a readout still
+showing when the announcement clears is drawn again. Without names and a match (free play)
+nothing of this is drawn; the plates, timer and announcement are created on the first draw with
+a match.
 
 ## Character definition
 
@@ -512,7 +516,9 @@ mount.dispose();
   redraw; and the renderable's rectangles and texts, the same under two views, and its release;
   the names, timer, markers and announcement, their positions, nothing of them in free play,
   the 4.5:1 contrast of their text against its casing and of the timer and announcement against
-  their plate (also composited over white), the plates following the text, and their release;
+  their plate (also composited over white), the plates following the text, the two-digit timer
+  plate's clearance from the bars, the combo readouts hidden under an announcement, and their
+  release;
   named state (#599): the view's entries in data order, equal after a state round trip, an id
   such as `constructor` read as an own key, the pips and texts drawn and hidden again, the
   whole seconds left, the combo readout's row, and a wide counter written as text.
