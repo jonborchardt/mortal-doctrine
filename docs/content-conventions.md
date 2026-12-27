@@ -48,7 +48,8 @@ end with a check against these rules.
   was compared with the other fighters'.
 - **Every character has a home arena.** The Bishop's is the church (M4.14, #590) **(implemented: `arena-church`)**; the Dervish's
   is the mosque (#593, after M4). A character package never names its arena, because content
-  packages do not depend on each other: the pairing is the app's knowledge.
+  packages do not depend on each other: the pairing is the app's knowledge. A match is played in the
+  home arena of player 2's fighter (decided 2026-12-27; built with the mosque, #593).
 
 ## Coordinates and units
 
@@ -128,8 +129,8 @@ the roadmap's [M3 planning input: character artwork](roadmap.md#m3-planning-inpu
 Decided by the owner on 2026-12-25 after playtesting the Dervish (ticket 0671), for every
 fighter: **all special moves should look special, and all basic moves should look pretty
 basic.** A normal is a plain, quick strike; a special is unmistakable, from its pose, its hold,
-an effect and a sound that no normal has. The rule binds every fighter, and the M5 fighter
-designs (#643) follow it. **(implemented: the Bishop, the Dervish and the mannequin,
+an effect and a sound that no normal has. The rule binds every fighter, and the
+designs of later fighters (#643) follow it. **(implemented: the Bishop, the Dervish and the mannequin,
 `tests/specials.test.ts` of each)**
 
 - **Classes.** A **special** is a move whose command has a motion of two or more steps (a
