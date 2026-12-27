@@ -32,11 +32,7 @@ const OLD_INITIAL: SimulationState = {
 const { LEFT, RIGHT, UP, A1, A2, A3 } = InputBit;
 // Floating-point slack, in pixels.
 const SLACK = 1e-6;
-/**
- * The bottom of the HUD bars band, in pixels (`packages/match-view/src/hud.ts`): the health bars
- * at y 20–38, then the first two 6 px rows under them at y 44 and 56 (each fighter's meter and
- * its second row), ending at 62, plus the frame stroke and slack.
- */
+/** The bottom of the HUD bars band, in pixels (health bars and the two rows under them, `match-view/src/hud.ts`). */
 const HUD_BARS_BOTTOM = 66;
 /** The highest a top may be drawn: under the HUD bars on the ground, in the viewport in the air. */
 const lowestTop = (fighterY: number) => (fighterY === 0 ? HUD_BARS_BOTTOM : 0) - SLACK;
