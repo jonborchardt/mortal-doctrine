@@ -24,8 +24,7 @@ const ANNOUNCEMENT_Y = 104;
 // any arena (a light fixture behind the stage centre too). Sized from the monospace text without
 // measuring it (headless runs have no canvas): `advance` em per character, one em high, plus
 // the casing stroke and this padding. ponytail: an estimate; a font wider than 0.62 em overhangs.
-// The timer's side padding is narrower, so a two-digit timer's plate ends 4.84 px short of each
-// bar's inner end.
+// `timerPadX` is narrower so a two-digit timer's plate clears the bars.
 const PLATE = { alpha: 0.9, advance: 0.62, padX: 6, timerPadX: 2, padY: 2 } as const;
 const COLOURS = { back: '#1c1a22', trail: '#d9534f', health: '#e8c547', frame: '#f2efe6' } as const;
 /** Resource fills by data position, repeating: a light and a dark hue. */
@@ -84,9 +83,10 @@ export interface Hud extends Renderable {
  * above its bar; with a `match` slice
  * (`matchHud`), the round timer between the bars, the round-win markers under each bar's inner
  * end and the announcement centred on the stage, the timer and the announcement each on a dark
- * plate; the combo readouts are hidden while an announcement shows. The caller registers it with `ArenaRenderer.register` (after the box overlay, so it
- * draws on top); the renderer's destroy destroys it. `viewportWidth` is the canvas width in
- * logical pixels (the stage's `viewport.width`).
+ * plate; the combo readouts are hidden while an announcement shows. The caller registers it with
+ * `ArenaRenderer.register` (after the box overlay, so it draws on top); the renderer's destroy
+ * destroys it. `viewportWidth` is the canvas width in logical pixels (the stage's
+ * `viewport.width`).
  */
 export function createHud(viewportWidth: number, names?: readonly [string, string]): Hud {
   const centreX = viewportWidth / 2;
