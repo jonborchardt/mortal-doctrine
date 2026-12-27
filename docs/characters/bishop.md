@@ -250,6 +250,17 @@ field for him.
 `maxAirHits` is 4, the fewest that keep `hoist` > `chain-swing` > `final-appeal` whole (five
 hits, the last four on an airborne defender); the Dervish has the same values (#697).
 
+**Hurtboxes (#645).** The mitre has no hurtbox: it is costume only, on its own bone so that it
+can lag and tilt, and a box that followed it would let follow-through animation decide a hit.
+The rule: in each stance's neutral clip (`idle`, `crouch`, `air` and the Old Testament's three)
+the top of the stance's default hurtbox is at the head's crown (the end of the `head` bone) or at
+most 10 units above it; `tests/hurtboxes.test.ts` measures it. Standing: 175 over a crown of 170.
+Crouching: 120 over 116. Airborne: 160 over 154. Move poses are not held to the rule (a stance
+box, not a pose box). Deliberately kept from the first pass: the standing box, every box's `x`
+and width, and the airborne bottom (20, so the drawn shins are uncovered and a jump leaves low
+attacks at once, as on every fighter). `pole-prod`'s hitbox starts at the crouching box's top
+(y 12000), so "crouch under `pole-prod`" holds in the mirror too.
+
 ## Playstyles
 
 ### Pulpit
@@ -336,7 +347,7 @@ SVG sources, about a thousand shapes.
 | Part                                | Notes                                                                                                     |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `head`                              | Heavy jowls, raised eyebrow. A second face attachment for the stern Old expression is optional.           |
-| `mitre`                             | **Costume only.** Its own part so it can lag and tilt; abstract trim, no symbol.                          |
+| `mitre`                             | **Costume only.** Its own part so it can lag and tilt; abstract trim, no symbol. No hurtbox.              |
 | `torso`                             | Robe chest and the cope's shoulders. **Costume only.**                                                    |
 | `pelvis`                            | The robe's skirt to the shins; hides the thighs' tops. **Costume only.**                                  |
 | `cope-tail`                         | The cope's back drape, a follow-through part. **Costume only.**                                           |
