@@ -82,8 +82,8 @@ export const CUES: readonly CueDefinition[] = [
  * the standing and neutral poses of the fighters and the Bishop's `hoist` (about 240 units)
  * below the HUD's meter and state rows, which end at screen y 80 (#677): a grounded top `T`
  * clears them while `T ≤ headroom × 380 / 460`. At the closest zoom every grounded top up to
- * about 249 world units is drawn below the HUD bars band's bottom at y 66 px (the health bars and
- * the first two rows under them, `hud.ts`; ticket 0646). It stays below 29833, above which the
+ * about 249 world units is drawn below y 66 px, the HUD bars band's bottom as measured for ticket
+ * 0646 (not a constant of `hud.ts`). It stays below 29833, above which the
  * view no longer widens for a jump's 20000 apex under `maxVisibleWidth`. Measured by the Bishop's,
  * the Dervish's and the mannequin's `tests/headroom.test.ts`. In the air the tops stay inside the
  * viewport, but near a jump's apex a raised staff, pole or hat may be drawn under the HUD bars,
