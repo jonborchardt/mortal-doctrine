@@ -1,8 +1,10 @@
 // The production camera's headroom (`CAMERA_CONFIG`, the framing the game and the labs use)
-// against the Bishop: the mitre and the appeal pole stay below the viewport top standing,
-// through a full jump and in his three air moves, in the New Testament and, with the pole in
-// his hand, in the Old one (#663). Standing, in the hoist and in every standing and neutral clip
-// they stay below the HUD's meter and state rows too (#677).
+// against the Bishop: the mitre and the appeal pole stay below the HUD bars while he is on the
+// ground and below the viewport top while he is in the air, standing, through a full jump and in
+// his three air moves, in the New Testament and, with the pole in his hand, in the Old one (#663).
+// Standing, in the hoist and in every standing and neutral clip they stay below the HUD's meter
+// and state rows too (#677). Near a jump's apex the HUD may draw over the pole on purpose (ticket
+// 0646, `CAMERA_DEFAULTS`).
 import { sample } from '@mortal-doctrine/animation';
 import { visibleSpan } from '@mortal-doctrine/camera';
 import { createPresenter, poseFor, sessionOptions } from '@mortal-doctrine/match-view';
@@ -33,6 +35,13 @@ const OLD_INITIAL: SimulationState = {
 const { LEFT, RIGHT, UP, A1, A2, A3 } = InputBit;
 // Floating-point slack, in pixels.
 const SLACK = 1e-6;
+/**
+ * The bottom of the HUD bars band, in pixels: the value measured for ticket 0646, not a constant
+ * of `match-view/src/hud.ts`.
+ */
+const HUD_BARS_BOTTOM = 66;
+/** The highest a top may be drawn: under the HUD bars on the ground, in the viewport in the air. */
+const lowestTop = (fighterY: number) => (fighterY === 0 ? HUD_BARS_BOTTOM : 0) - SLACK;
 const { bounds, maxVisibleWidth, viewport } = CAMERA_CONFIG;
 // The bottom of the deepest HUD of the roster: the Dervish's three rows (content packages do not
 // import each other, so the count is written here).
@@ -75,10 +84,11 @@ describe('camera headroom over the Bishop', () => {
       old: true,
       hud: true,
     },
-  ])('keeps the mitre and the pole below the viewport top: $name', (run) => {
+  ])('keeps the mitre and the pole clear of the HUD bars: $name', (run) => {
     const { inputs, attack, move, old, hud } = run;
-    // In the standing runs a fighter on the ground stays below the HUD rows; else the viewport top.
-    const limit = (y: number) => (hud && y === 0 ? HUD_BOTTOM : 0) - SLACK;
+    // In the standing runs a fighter on the ground stays below the HUD rows; else below the bars
+    // on the ground and below the viewport top in the air.
+    const limit = (y: number) => (hud && y === 0 ? HUD_BOTTOM - SLACK : lowestTop(y));
     const initial = old ? OLD_INITIAL : PRESENTATION.initial;
     const presenter = createPresenter({
       ...PRESENTATION,
@@ -138,7 +148,7 @@ describe('camera headroom over the Bishop', () => {
     expect(widest).toBeLessThan(Math.min(maxVisibleWidth, bounds.right - bounds.left));
   });
 
-  it('keeps the planted pole of the Old Testament below the viewport top', () => {
+  it('keeps the planted pole of the Old Testament below the HUD bars', () => {
     // A4 from neutral: `turn-old` plants the pole in front of him, in his hands from frame 0.
     const presenter = createPresenter({
       ...PRESENTATION,
@@ -156,9 +166,10 @@ describe('camera headroom over the Bishop', () => {
       held += 1;
       const { b, ty } = pole.transform;
       const length = RIG.bones.find(({ id }) => id === pole.bone)?.length ?? 0;
-      const top = Math.max(ty, ty + b * length) * SUBUNITS_PER_UNIT;
+      const { y } = state.fighters[0];
+      const top = y + Math.max(ty, ty + b * length) * SUBUNITS_PER_UNIT;
       expect(worldToScreen(steady, 0, top).y, `frame ${state.frame}`).toBeGreaterThanOrEqual(
-        -SLACK,
+        lowestTop(y),
       );
     }
     // The 15 frames of the switch and the 20 after it: since #663 the Old neutral clips keep the

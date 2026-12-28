@@ -81,10 +81,16 @@ export const CUES: readonly CueDefinition[] = [
  * staff sprite, held 45° from upright, ends about 238 above them. On the ground it also keeps
  * the standing and neutral poses of the fighters and the Bishop's `hoist` (about 240 units)
  * below the HUD's meter and state rows, which end at screen y 80 (#677): a grounded top `T`
- * clears them while `T ≤ headroom × 380 / 460`. It stays below 29833, above which the view no
- * longer widens for a jump's 20000 apex under `maxVisibleWidth`. Measured by the Bishop's and
- * the Dervish's `tests/headroom.test.ts`. `land` and `wall-contact`
- * shake; a hit shakes harder and longer than a block, and both are shorter than a landing.
+ * clears them while `T ≤ headroom × 380 / 460`. At the closest zoom every grounded top up to
+ * about 249 world units is drawn below y 66 px, the HUD bars band's bottom as measured for ticket
+ * 0646 (not a constant of `hud.ts`). It stays below 29833, above which the
+ * view no longer widens for a jump's 20000 apex under `maxVisibleWidth`. Measured by the Bishop's,
+ * the Dervish's and the mannequin's `tests/headroom.test.ts`. In the air the tops stay inside the
+ * viewport, but near a jump's apex a raised staff, pole or hat may be drawn under the HUD bars,
+ * which draw over the stage: that is deliberate (ticket 0646), because keeping it clear would
+ * need a view wider than the arena (the apex fit is already about 102470 of the 104000 maximum
+ * width). `land` and `wall-contact` shake; a hit shakes harder and longer than a block, and both
+ * are shorter than a landing.
  * The camera package's `FIXTURE_CAMERA_CONFIG` (its `testing` entry) is a separate copy on
  * purpose: production code imports no `testing` entry.
  */

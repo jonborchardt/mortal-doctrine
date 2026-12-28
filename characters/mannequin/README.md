@@ -146,5 +146,7 @@ PNGs are committed; no build step runs the script.
 - `tests/grounded.test.ts`: the drawn mannequin stands on its origin, standing and crouching,
   and its top is still the bare skeleton's (ticket 0302); knocked out by a scripted light under
   match rules, its KO pose lies on the floor like `down` (ticket 0580).
-- `tests/headroom.test.ts`: under the production camera defaults over the placeholder arena (`CAMERA_CONFIG`) the airborne mannequin,
-  jumping attack included, stays below the viewport top.
+- `tests/headroom.test.ts`: under the production camera defaults over the placeholder arena (`CAMERA_CONFIG`) the crown, the raised
+  hand and the staff's far end (the end of the 56-unit sprite in `held-right`) stay below the HUD
+  bars (y 66 px) on the ground and below the viewport top in the air, through jumps and the
+  jumping attack. Near a jump's apex the HUD may draw over the staff on purpose (ticket 0646).
