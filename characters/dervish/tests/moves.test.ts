@@ -567,8 +567,9 @@ describe('frame data', () => {
   });
 
   it('air-spin also hits behind him: a cross-up', () => {
-    // A forward jump over player 1 from close; the button on the way up.
-    const frames = [UP | RIGHT, ...Array<number>(9).fill(0), A4];
+    // A forward jump over player 1 from close; the button 15 ticks after the jump, the earliest
+    // press whose raised (forearm-height) boxes still reach a standing defender, on the way down.
+    const frames = [UP | RIGHT, ...Array<number>(14).fill(0), A4];
     const { events, states } = run(session({ gap: 7000 }), scripted(from(0, frames)), idle, 60);
     const hit = events.find((e) => e.type === 'hit' && e.attacker === 0);
     expect(hit).toMatchObject({ move: 'air-spin' });

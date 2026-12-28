@@ -33,6 +33,7 @@ import {
   START,
   type Mode,
   type Run,
+  type Setup,
 } from './harness';
 
 const MODES: readonly Mode[] = ['new', 'old'];
@@ -246,17 +247,22 @@ describe('the cancel graph', () => {
   });
 
   it('the purse has spawned before collection cancels into turn-new', () => {
+    // #699: the window opens on move frame 24, 8 frames after the purse spawns on frame 16.
     const { events } = cancelRun('collection', 'turn-new', 'whiff', 25);
     const spawn = events.find(({ type }) => type === 'projectile-spawn')?.frame ?? Infinity;
-    expect(cancelFrame({ events } as Run, 'collection', 'turn-new')).toBe(spawn + 1);
+    const start = events.find((e) => e.type === 'move-start' && e.move === 'collection')?.frame;
+    const cancelled = cancelFrame({ events } as Run, 'collection', 'turn-new');
+    expect(cancelled).toBeGreaterThan(spawn);
+    expect(start).toBeDefined();
+    expect(cancelled).toBe((start ?? Infinity) + 24);
   });
 });
 
 describe('the links', () => {
   /** The route against a defender that takes it; the combo count when `last` hits. */
-  function linked(steps: readonly string[], last: string): number | undefined {
+  function linked(steps: readonly string[], last: string, setup: Setup = {}): number | undefined {
     const { events } = run(
-      session({ testament: [modeOf(steps[0] ?? '') ?? 'new', 'new'], meter: [25, 0] }),
+      session({ ...setup, testament: [modeOf(steps[0] ?? '') ?? 'new', 'new'], meter: [25, 0] }),
       route(steps),
       idle,
       160,
@@ -275,6 +281,20 @@ describe('the links', () => {
     // #695: the switch out of Old is one-way. open-hand, a New move, still hits (so turn-new was
     // taken), but player 1 is out of hitstun first, so it opens a fresh combo.
     expect(linked(['chain-swing', 'turn-new', 'open-hand'], 'open-hand')).toBe(1);
+  });
+
+  it('turn-new, cancelled into behind a point-blank purse that hit, does not link into open-hand', () => {
+    // #699: the switch out of Old is one-way through collection too. open-hand, the fastest New
+    // move, hits, but opens a fresh combo.
+    expect(linked(['collection', 'turn-new', 'open-hand'], 'open-hand')).toBe(1);
+  });
+
+  it('turn-new, cancelled into behind a ranged purse that hit, does not link into outreach', () => {
+    // #699: against the wall at 15000 the purse hits late, leaving the most hitstun that outreach,
+    // the longest New reach, can still use without a step.
+    expect(
+      linked(['collection', 'turn-new', 'outreach'], 'outreach', { gap: 15_000, corner: true }),
+    ).toBe(1);
   });
 });
 

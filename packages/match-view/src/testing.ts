@@ -18,8 +18,9 @@ import {
 } from '@mortal-doctrine/animation/testing';
 import { parseArena } from '@mortal-doctrine/arena';
 import { PLACEHOLDER_ARENA } from '@mortal-doctrine/arena/testing';
-import type { CameraConfig } from '@mortal-doctrine/camera';
+import { createCamera, type CameraConfig } from '@mortal-doctrine/camera';
 import { moveFrames } from '@mortal-doctrine/combat';
+import type { View } from '@mortal-doctrine/renderer';
 import { MANNEQUIN_RIG } from '@mortal-doctrine/rig/testing';
 import {
   createInitialState,
@@ -33,6 +34,7 @@ import { CAMERA_DEFAULTS, SEED, STAGE_DEFAULTS } from './defaults';
 import type { ClipTable, MatchStageOptions, PresenterOptions } from './index';
 
 export { CUES, EFFECT_MAPPING, EFFECTS, SEED, toneAudio } from './defaults';
+export { hudRowsBottom } from './hud';
 
 const { gameplay } = GAMEPLAY_CHARACTER;
 
@@ -49,6 +51,23 @@ export const SESSION_OPTIONS = {
 export const ARENA = parseArena(PLACEHOLDER_ARENA);
 /** The production camera defaults over the placeholder arena's visual bounds. */
 export const CAMERA_CONFIG: CameraConfig = { ...CAMERA_DEFAULTS, bounds: ARENA.visualBounds };
+
+/**
+ * The closest framing `CAMERA_CONFIG` gives, as the production camera draws it: its view of the
+ * placeholder match's first frame with both fighters standing at x 0 on the ground. The x origin
+ * is arbitrary; tests read its scale and ground line.
+ */
+export const CLOSEST_VIEW: View = (() => {
+  const initial = createInitialState(SESSION_OPTIONS);
+  const [first, second] = initial.fighters;
+  return createCamera(CAMERA_CONFIG).update({
+    ...initial,
+    fighters: [
+      { ...first, x: 0, y: 0 },
+      { ...second, x: 0, y: 0 },
+    ],
+  }).view;
+})();
 
 const STAFF = { 'held-right': [{ frame: 0, attachment: 'staff' }] };
 /** A placeholder clip of `frames` frames: the right arm, staff in hand, swings to `to` degrees. */

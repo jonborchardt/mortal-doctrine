@@ -20,13 +20,23 @@ import {
   createCaravan,
   createWhirlwind,
 } from '@mortal-doctrine/character-dervish/testing';
+import { MANNEQUIN } from '@mortal-doctrine/character-mannequin';
 import { loadCharacter, SEED, sessionOptions } from '@mortal-doctrine/match-view';
 import type { InitialStateOptions } from '@mortal-doctrine/simulation';
 
-const LOADED = { bishop: loadCharacter(BISHOP), dervish: loadCharacter(DERVISH) } as const;
-type CharacterId = keyof typeof LOADED;
+/**
+ * The characters a session can hold: the roster's, and the mannequin, whose combo routes the
+ * Character Lab explores (ticket 0640).
+ */
+export const LOADED = {
+  bishop: loadCharacter(BISHOP),
+  dervish: loadCharacter(DERVISH),
+  mannequin: loadCharacter(MANNEQUIN),
+} as const;
 
-export const CHARACTERS = Object.keys(LOADED) as readonly CharacterId[];
+/** The roster: the characters of the balance commands. */
+export const CHARACTERS = ['bishop', 'dervish'] as const;
+type CharacterId = (typeof CHARACTERS)[number];
 
 export const ROSTER: readonly (Entrant & { readonly character: CharacterId })[] = [
   { character: 'bishop', plan: 'pulpit', create: createPulpit },
@@ -47,11 +57,11 @@ export const COMBO_STARTS: Readonly<Record<CharacterId, readonly NamedStart[]>> 
   dervish: DERVISH_STARTS,
 };
 
-/** The session of a match of two roster characters, without match rules. */
+/** The session of a match of two `LOADED` characters, without match rules. */
 export function session([one, two]: readonly [string, string]): InitialStateOptions {
   return {
     seed: SEED,
-    ...sessionOptions([LOADED[one as CharacterId], LOADED[two as CharacterId]]),
+    ...sessionOptions([LOADED[one as keyof typeof LOADED], LOADED[two as keyof typeof LOADED]]),
     arena: CHURCH.rules,
   };
 }

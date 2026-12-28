@@ -48,14 +48,11 @@ const PLANS: Readonly<Record<FighterId, readonly (readonly [string, () => Policy
  * coverage of plan-driven play (and noise) against raw input.
  */
 const NEVER_STARTED: Readonly<Record<FighterId, readonly string[]>> = {
-  // No Bishop plan or noise presses up + A3 (#695, #702). Under the fighters' damage scaling and
-  // juggle limit (#697), and since a hit reel's follow-up is a reset (#696), the noise also misses
-  // the Bishop's back + A5 and the Dervish's A1 in the air, which no plan presses (#680). Since a
-  // crouch-motion special holds a crouching tick (#633), the matches play out differently and
-  // the noise also misses the Bishop's A2 in the air. A throw out of a move's recovery cannot be
-  // teched (#692), so the noise also misses the Dervish's `updraft` and back + A5.
-  bishop: ['air-stomp', 'air-kick', 'back-throw'],
-  dervish: ['updraft', 'air-knee', 'back-throw'],
+  // The noise starts every Dervish move and every Bishop move but its A2 in the air
+  // (`air-kick`): since `collection`'s switch to New opens on move frame 24 (#699), the matches
+  // play out differently and the noise never starts it.
+  bishop: ['air-kick'],
+  dervish: [],
 };
 
 // Every match is simulated four times (live, restored, recorded and played back), which takes

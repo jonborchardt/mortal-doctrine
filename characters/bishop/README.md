@@ -158,7 +158,9 @@ he lands (`landing`), and their advantage varies with the height of the hit (`-`
 
 A 25-`meter` `turn-old` out of `outreach` leaves him +9 on hit (enough to link `pole-jab`, 7)
 and +2 on block. A 25-`meter` `turn-new` out of `chain-swing` leaves him +4 on hit (too little
-to link `open-hand`, 4: the switch out of Old is one-way) and -4 on block. Every value is inside
+to link `open-hand`, 4) and -4 on block. Out of `collection` the `turn-new` window opens on move
+frame 24, 8 frames after the purse spawns: whatever range the purse hits at, no New move links
+after it. The switch out of Old is one-way through both `chain-swing` and `collection`. Every value is inside
 bishop.md's range (`tests/moves.test.ts` holds the ranges).
 
 ## Evidence
@@ -177,7 +179,8 @@ content package may not depend on another one; the mannequin is the opponent in 
   design gives it; each of the 21 cancel edges is taken when its `on` holds and
   `moveAvailability` names `on` (or `cost`, one `meter` short) when it is closed; the one link
   (`turn-old` into `pole-jab`) continues the combo, and `turn-new` out of a landed `chain-swing`
-  does not link into `open-hand`.
+  does not link into `open-hand`, nor `turn-new` behind a `collection` purse that hit into
+  `open-hand` point blank or `outreach` at range in the corner.
 - **Two playstyles** (`tests/playstyles.test.ts`, `apps/studio/tests/bishop-vs-mannequin.test.ts`):
   the Pulpit and Mission plans each play a full match (default rules) against each other, from
   each side, and against the mannequin. Each run logs the plan's move starts and the `meter` it
@@ -544,8 +547,12 @@ cannot block in the air there either. His controls are listed under the lab's bi
 - `tests/headroom.test.ts`: under the production camera the mitre and the pole stay below the
   HUD bars (y 66 px) while he is on the ground and below the viewport top while he is in the air,
   standing, through full jumps, in the three air moves and through `turn-old`; and with both in
-  the Old Testament, the pole in his hand, standing and through full jumps. Near a jump's apex
-  the HUD may draw over the pole on purpose (ticket 0646).
+  the Old Testament, the pole in his hand, standing and through full jumps. Standing (New and Old)
+  and in the hoist they also stay below the HUD's meter and state rows (screen y 80,
+  `hudRowsBottom(3)`), as does the top of every frame of `idle`, `walk`, `crouch`, the grounded
+  Old neutral clips and `hoist` at the closest framing (#677); the tall attack clips and the
+  airborne poses only keep the viewport top. Near a jump's apex the HUD may draw over the pole on
+  purpose (ticket 0646).
 - `tests/hurtboxes.test.ts` (#645): the three default hurtboxes; in each stance's neutral clip,
   New and Old, the box's top is at the head's crown or at most 10 units above it, under the
   mitre's tip.

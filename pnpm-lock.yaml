@@ -285,6 +285,9 @@ importers:
 
   apps/studio:
     dependencies:
+      '@mortal-doctrine/analysis':
+        specifier: workspace:*
+        version: link:../../packages/analysis
       '@mortal-doctrine/animation':
         specifier: workspace:*
         version: link:../../packages/animation
@@ -361,9 +364,6 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@mortal-doctrine/analysis':
-        specifier: workspace:*
-        version: link:../../packages/analysis
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.3.8(@types/node@24.19.4)(jiti@2.7.0))
@@ -554,16 +554,19 @@ importers:
       '@mortal-doctrine/rig':
         specifier: workspace:*
         version: link:../../packages/rig
+      '@mortal-doctrine/sim-core':
+        specifier: workspace:*
+        version: link:../../packages/sim-core
     devDependencies:
+      '@mortal-doctrine/analysis':
+        specifier: workspace:*
+        version: link:../../packages/analysis
       '@mortal-doctrine/camera':
         specifier: workspace:*
         version: link:../../packages/camera
       '@mortal-doctrine/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
-      '@mortal-doctrine/sim-core':
-        specifier: workspace:*
-        version: link:../../packages/sim-core
       '@mortal-doctrine/simulation':
         specifier: workspace:*
         version: link:../../packages/simulation

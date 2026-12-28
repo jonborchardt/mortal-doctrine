@@ -12,9 +12,11 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   comboFlags,
+  COMBO_PROGRESS_STEPS,
   comboMarkdown,
   combos,
   playRoute,
+  routeFrames,
   routeReplay,
   type ComboFighter,
   type ComboOptions,
@@ -461,5 +463,64 @@ describe('the combo explorer plays real inputs', { timeout: 60_000 }, () => {
     const free = play(28);
     expect(free.started).toBe(false);
     expect(free.state.fighters[0].crouching).toBe(true);
+  });
+});
+
+describe('one situation of the combo explorer (ticket 0640)', { timeout: 60_000 }, () => {
+  const one = {
+    ...OPTIONS,
+    starters: ['jab'],
+    meter: 0,
+    named: 'default',
+    position: 'midscreen',
+    stance: 'standing',
+    hit: 'counter',
+    top: 20,
+  } satisfies ComboOptions;
+
+  it('narrows to the named start, position, stance and hit kind given, with the same result', () => {
+    const report = combos(one);
+    expect(report.situations.map(({ situation }) => situation)).toEqual([
+      {
+        starter: 'jab',
+        named: 'default',
+        meter: 0,
+        position: 'midscreen',
+        stance: 'standing',
+        hit: 'counter',
+      },
+    ]);
+    expect(report.situations[0]).toEqual(resultOf(REPORT, { starter: 'jab', hit: 'counter' }));
+    expect(combos({ ...one, named: 'none' }).situations).toEqual([]);
+  });
+
+  it('reports progress every COMBO_PROGRESS_STEPS steps without changing the report', () => {
+    const calls: [number, number][] = [];
+    const budget = 2 * COMBO_PROGRESS_STEPS + 1;
+    const report = combos({
+      ...one,
+      budget,
+      progress: (steps, of) => calls.push([steps, of]),
+    });
+    const { steps } = report.situations[0]!.search!;
+    expect(calls).toEqual(
+      Array.from({ length: Math.floor(steps / COMBO_PROGRESS_STEPS) }, (_, index) => [
+        (index + 1) * COMBO_PROGRESS_STEPS,
+        budget,
+      ]),
+    );
+    expect(report).toEqual(combos({ ...one, budget }));
+  });
+
+  it("gives a route's start state and decoded frames, which play to its hash", () => {
+    const route = combos(one).situations[0]!.search!.routes[0]!;
+    const { start, inputs } = routeFrames(OPTIONS, route);
+    expect(start).toEqual(createInitialState(OPTIONS.session()));
+    let state = start;
+    for (let tick = 0; tick < inputs[0].length; tick++) {
+      state = step(state, [inputs[0][tick] ?? 0, inputs[1][tick] ?? 0]).state;
+    }
+    expect(hashState(state)).toBe(route.hash);
+    expect(hashState(playRoute(OPTIONS, route).state)).toBe(route.hash);
   });
 });

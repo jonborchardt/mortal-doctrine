@@ -57,6 +57,12 @@ const COMBO_STYLE = {
 } as const;
 
 /**
+ * The bottom, in logical pixels, of `rows` persistent rows (resources and named states) under the
+ * health bars: where the HUD's meter and state rows end. Exposed through the `testing` entry.
+ */
+export const hudRowsBottom = (rows: number) => RESOURCE.y + rows * RESOURCE.row;
+
+/**
  * A named state's text: a mode's id and value name, with its whole seconds left while timed; a
  * counter's id beside its pips, or `<id> <value>/<max>` when it has none.
  */

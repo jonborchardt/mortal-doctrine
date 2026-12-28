@@ -1,6 +1,7 @@
 // The projectile renderable: one disc per projectile in the snapshot, at its hitbox through the
 // view, none after removal, the snapshot untouched, its release on destroy; and the owner's
-// texture instead of the disc where its character has one (ticket 0581).
+// texture instead of the disc where its character has one (ticket 0581), inside a marker whose
+// shape and tint say its owner (ticket 0611).
 import { Sprite, Texture, TextureSource, type Graphics } from 'pixi.js';
 import {
   MOVE_SET_FIREBALL,
@@ -109,10 +110,14 @@ describe('createProjectileRenderable', () => {
       textures[owner] = new Map([['fireball', art]]);
       const renderable = createProjectileRenderable(textures);
       renderable.update(frameOf(flying));
-      const [first, second] = visible(renderable);
-      // Drawn in player order; the sprite is created after the other player's disc or before it.
-      const sprite = [first, second].find((child) => child instanceof Sprite) as unknown as Sprite;
-      const disc = [first, second].find((child) => !(child instanceof Sprite))!;
+      const drawn = visible(renderable);
+      // Drawn in player order; the sprite (with its owner marker) is created after the other
+      // player's disc or before it.
+      expect(drawn).toHaveLength(3);
+      const sprite = drawn.find((child) => child instanceof Sprite) as unknown as Sprite;
+      const disc = drawn.find(
+        (child) => child.label === 'projectile' && !(child instanceof Sprite),
+      )!;
       const projectile = owner === 0 ? right! : left!;
       expect(sprite.texture).toBe(art);
       expect(sprite.anchor).toMatchObject({ x: 0.5, y: 0.5 });
@@ -128,12 +133,78 @@ describe('createProjectileRenderable', () => {
       renderable.update(frameOf(STATES[10]!));
       expect(visible(renderable)).toHaveLength(0);
       renderable.update(frameOf(flying));
-      expect(renderable.container.children).toHaveLength(2);
+      // Sprite, its owner marker and the disc.
+      expect(renderable.container.children).toHaveLength(3);
       renderable.destroy();
       expect(sprite.destroyed).toBe(true);
       // The textures are the caller's.
       expect(art.destroyed).toBe(false);
     }
+  });
+
+  it("rings player 1's textured projectile and diamonds player 2's, in the owner's tint, unmirrored", () => {
+    const art = new Texture({ source: new TextureSource({ width: 60, height: 20 }) });
+    const mirror = () => [new Map([['fireball', art]]), new Map([['fireball', art]])];
+    const markersOf = (renderable: ReturnType<typeof createProjectileRenderable>) =>
+      visible(renderable).filter((child) => child.label === 'projectile-marker');
+    // Inspects the marker's stroke geometry: each draw instruction's action and primitive types.
+    const shape = (marker: Graphics) =>
+      marker.context.instructions.map(({ action, data }) => [
+        action,
+        'path' in data ? data.path.shapePath.shapePrimitives.map(({ shape }) => shape.type) : [],
+      ]);
+    const flying = STATES[20]!;
+    const projectiles = flying.combat.map(({ projectiles }) => projectiles![0]!);
+    expect(projectiles.map(({ facing }) => facing)).toEqual([1, -1]);
+
+    const renderable = createProjectileRenderable(mirror());
+    renderable.update(frameOf(flying));
+    expect(visible(renderable).filter((child) => child instanceof Sprite)).toHaveLength(2);
+    const markers = markersOf(renderable);
+    expect(markers).toHaveLength(2);
+    // The two differ in shape, not only tint: a circle against a polygon, each a dark rim under
+    // a light line the tint colours.
+    expect(shape(markers[0]!)).toEqual([
+      ['stroke', ['circle']],
+      ['stroke', ['circle']],
+    ]);
+    expect(shape(markers[1]!)).toEqual([
+      ['stroke', ['polygon']],
+      ['stroke', ['polygon']],
+    ]);
+    expect(markers.map(({ tint }) => tint)).toEqual([0xffa040, 0x60c0ff]);
+    projectiles.forEach(({ x, y }, player) => {
+      const marker = markers[player]!;
+      expect(marker.position).toMatchObject(worldToScreen(VIEW, x, y));
+      // Not mirrored with the sprite: player 2's faces left, its marker's scale is positive.
+      expect(marker.scale.x).toBeCloseTo(30, 9);
+      expect(marker.scale.y).toBeCloseTo(30, 9);
+    });
+
+    // Player 1's marker keys on the owner, not on facing or draw order: alone, it is the ring.
+    const alone = createProjectileRenderable([mirror()[0]]);
+    alone.update(frameOf(flying));
+    const [ring] = markersOf(alone);
+    expect(markersOf(alone)).toHaveLength(1);
+    expect(shape(ring!)).toEqual(shape(markers[0]!));
+    expect(ring!.tint).toBe(0xffa040);
+    // Player 2 alone: the diamond.
+    const second = createProjectileRenderable([undefined, mirror()[1]]);
+    second.update(frameOf(flying));
+    expect(shape(markersOf(second)[0]!)).toEqual(shape(markers[1]!));
+    alone.destroy();
+    second.destroy();
+
+    // None visible without projectiles; reused, not recreated, for the same snapshot again.
+    renderable.update(frameOf(STATES[10]!));
+    expect(visible(renderable)).toHaveLength(0);
+    const children = [...renderable.container.children];
+    renderable.update(frameOf(flying));
+    expect(renderable.container.children).toEqual(children);
+    expect(markersOf(renderable)).toEqual(markers);
+    renderable.destroy();
+    expect(markers.every((marker) => marker.destroyed)).toBe(true);
+    expect(art.destroyed).toBe(false);
   });
 
   it('destroy() destroys its container and every disc; again, and update after, are no-ops', () => {

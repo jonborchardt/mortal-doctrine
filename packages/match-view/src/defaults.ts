@@ -76,15 +76,21 @@ export const CUES: readonly CueDefinition[] = [
 /**
  * The camera configuration without `bounds`, which are an arena's (`arena.visualBounds`): the
  * caller adds them. A 960×540 viewport; visible width 48000 (2 px per world unit) to 104000
- * sub-units. The headroom, 29000, keeps a grounded fighter clear of the HUD bars: at the closest
- * zoom every top up to 248 world units above the feet is drawn below the bars band's bottom at
- * y 66 px (the health bars and the first two rows under them, `hud.ts`). The Bishop's pole
- * (about 233) and the mannequin's staff tip (about 238) clear it, measured by the Bishop and
- * mannequin headroom tests. In the air the tops stay inside the viewport, but near a jump's apex
- * a raised staff, pole or hat may be drawn under the HUD bars, which draw over the stage: that is
- * deliberate, because keeping it clear would need a view wider than the arena (the apex fit is
- * already 102261 of the 104000 the maximum width and the placeholder arena allow). `land` and
- * `wall-contact` shake; a hit shakes harder and longer than a block, and both are shorter than a landing.
+ * sub-units. The headroom covers the airborne mannequin pose: the raised hand (`grip-right`) is
+ * 199 world units above the feet (`characters/mannequin/tests/headroom.test.ts`) and the 56-unit
+ * staff sprite, held 45° from upright, ends about 238 above them. On the ground it also keeps
+ * the standing and neutral poses of the fighters and the Bishop's `hoist` (about 240 units)
+ * below the HUD's meter and state rows, which end at screen y 80 (#677): a grounded top `T`
+ * clears them while `T ≤ headroom × 380 / 460`. At the closest zoom every grounded top up to
+ * about 249 world units is drawn below the HUD bars band's bottom at y 66 px (the health bars and
+ * the first two rows under them, `hud.ts`; ticket 0646). It stays below 29833, above which the
+ * view no longer widens for a jump's 20000 apex under `maxVisibleWidth`. Measured by the Bishop's,
+ * the Dervish's and the mannequin's `tests/headroom.test.ts`. In the air the tops stay inside the
+ * viewport, but near a jump's apex a raised staff, pole or hat may be drawn under the HUD bars,
+ * which draw over the stage: that is deliberate (ticket 0646), because keeping it clear would
+ * need a view wider than the arena (the apex fit is already about 102470 of the 104000 maximum
+ * width). `land` and `wall-contact` shake; a hit shakes harder and longer than a block, and both
+ * are shorter than a landing.
  * The camera package's `FIXTURE_CAMERA_CONFIG` (its `testing` entry) is a separate copy on
  * purpose: production code imports no `testing` entry.
  */
@@ -93,7 +99,7 @@ export const CAMERA_DEFAULTS: Omit<CameraConfig, 'bounds'> = {
   minVisibleWidth: 48_000,
   maxVisibleWidth: 104_000,
   margin: 8000,
-  headroom: 29_000,
+  headroom: 29100,
   groundMargin: 80,
   smoothing: 0.15,
   shake: {

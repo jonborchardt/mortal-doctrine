@@ -2,8 +2,9 @@
 
 **Layer:** `content` · **May depend on:** `match-view` (the `FullCharacterDefinitionData` type),
 `combat` and `commands` (the `Move`, `FighterCombatData` and `CommandDefinition` types), `rig`
-(the `RigData` type) and `animation` (`defineClip`, `key`): public entry points only,
-no `./testing` entry. Tests also use `camera` (`visibleSpan`), `renderer`
+(the `RigData` type) and `animation` (`defineClip`, `key`); its `./testing` entry also uses
+`sim-core` (`InputBit`) and the `NamedStart` type of `analysis`: public entry points only. Tests
+also use `camera` (`visibleSpan`), `renderer`
 (`parseTextureManifest`, `worldToScreen`), `simulation` (`parseCharacterDefinition`,
 `createInitialState`, `step`), `sim-core` (`InputBit`), the fixtures `CAMERA_CONFIG`
 (`@mortal-doctrine/match-view/testing`) and `MANNEQUIN_RIG` (`@mortal-doctrine/rig/testing`), and
@@ -27,6 +28,13 @@ Character Lab (`/labs/character`), which reviews it (M3.07), and the Studio's An
 
 Load it with `loadCharacter(MANNEQUIN)` (`@mortal-doctrine/match-view`); the manifest URL is
 `/content/character-mannequin/manifest.json`.
+
+`./testing` (`@mortal-doctrine/character-mannequin/testing`) is the combo explorer's entry, as the
+Bishop's and the Dervish's: `START`, the inputs that start each move from neutral (facing right,
+the button last; none for `guard-cancel` and `burst`, which start only out of a stun), and
+`COMBO_STARTS`, its named-state starts (`neutral`, then `fury` with its 90-tick timer, which the
+`fury-jab` needs). The Character Lab's Routes panel uses them (ticket 0640);
+`tests/start-inputs.test.ts` proves each input starts its move.
 
 ## The data
 

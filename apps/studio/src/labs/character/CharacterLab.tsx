@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createAudioPlayer } from '@mortal-doctrine/audio';
 import { moveFrames, movePhase } from '@mortal-doctrine/combat';
 import { createEffectsRenderable } from '@mortal-doctrine/effects';
@@ -34,6 +34,12 @@ import {
   type FighterValues,
   type Validation,
 } from './review';
+
+// Its own chunk: it composes every character package (the balance roster), loaded only once the
+// panel is opened, so an invalid definition under review never breaks the lab's own loading.
+const RoutesPanel = lazy(() => import('./RoutesPanel').then((m) => ({ default: m.RoutesPanel })));
+/** The panel's own query keys that name something of one character. */
+const CHARACTER_ROUTE_KEYS = { starter: null, named: null, route: null, tick: null } as const;
 
 // One canvas: the three key poses on the left, then the stepped pose with its combat boxes at
 // player 1's (index 0's) start position (24000). Player 2 starts 480 world units further right,
@@ -126,6 +132,8 @@ export function CharacterLab() {
   // The named state and resources set in `Review`, with the package they are for. Held here so
   // they survive an invalid definition, as they survive a valid hot update.
   const [kept, setKept] = useState<{ readonly id: string; readonly values: FighterValues }>();
+  // The Routes panel: open when the URL holds its selection.
+  const [routesOpen, setRoutesOpen] = useState(() => queryValue('starter') !== null);
 
   // Runs after mount, on a package change and again after a hot update of the package or
   // anything it imports: `review.ts` is evaluated again then, so `entry` is a new object whose
@@ -153,7 +161,10 @@ export function CharacterLab() {
           id="character-package"
           className={fieldClass}
           value={packageId}
-          onChange={(event) => setPackageId(event.target.value)}
+          onChange={(event) => {
+            replaceQuery(CHARACTER_ROUTE_KEYS);
+            setPackageId(event.target.value);
+          }}
         >
           {CHARACTER_PACKAGES.map(({ id, name }) => (
             <option key={id} value={id}>
@@ -192,6 +203,29 @@ export function CharacterLab() {
           kept={kept?.id === packageId ? kept.values : undefined}
           onValues={(values) => setKept({ id: packageId, values })}
         />
+      )}
+      {validation?.character && (
+        <section aria-labelledby="character-routes-heading" className="space-y-2">
+          <h2 id="character-routes-heading" className="text-sm text-neutral-400">
+            Combo routes (player 1 against player 2)
+          </h2>
+          <button
+            type="button"
+            className="rounded bg-neutral-800 px-3 py-1 text-sm hover:bg-neutral-700"
+            aria-expanded={routesOpen}
+            aria-controls="character-routes"
+            onClick={() => setRoutesOpen(!routesOpen)}
+          >
+            {routesOpen ? 'Hide routes' : 'Show routes'}
+          </button>
+          <div id="character-routes">
+            {routesOpen && (
+              <Suspense fallback={<p className="text-sm text-neutral-400">loading routes…</p>}>
+                <RoutesPanel key={packageId} character={packageId} />
+              </Suspense>
+            )}
+          </div>
+        </section>
       )}
     </section>
   );
