@@ -154,7 +154,8 @@ additions below. `CAMERA_DEFAULTS` is a 960×540 viewport, visible width 48000 t
 sub-units, margin 8000, headroom 29100 (standing and neutral poses below the HUD rows, ticket 0677), ground margin 80, smoothing 0.15, with `land` (12 px, 12
 frames) and `wall-contact` (6 px, 8 frames) shakes and the two below. The headroom also keeps a
 grounded fighter below the HUD bars: at the closest zoom any top up to about 249 world units above
-the feet is drawn below y 66 px, the bottom of the health bars and the first two rows under them.
+the feet is drawn below y 66 px, the HUD bars band's bottom as measured for ticket 0646 (not a
+constant of `hud.ts`).
 Near a jump's apex a raised staff, pole or hat may be drawn under the HUD bars, which draw over
 the stage; that is deliberate, because keeping it clear would need a view wider than the arena
 (ticket 0646). It has no `bounds`: they

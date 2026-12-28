@@ -28,7 +28,10 @@ const PRESENTATION = {
 const { LEFT, RIGHT, UP, A2 } = InputBit;
 // Floating-point slack, in pixels.
 const SLACK = 1e-6;
-/** The bottom of the HUD bars band, in pixels: the value measured for ticket 0646, not a constant of `match-view/src/hud.ts`. */
+/**
+ * The bottom of the HUD bars band, in pixels: the value measured for ticket 0646, not a constant
+ * of `match-view/src/hud.ts`.
+ */
 const HUD_BARS_BOTTOM = 66;
 /** The highest a top may be drawn: under the HUD bars on the ground, in the viewport in the air. */
 const lowestTop = (fighterY: number) => (fighterY === 0 ? HUD_BARS_BOTTOM : 0) - SLACK;
